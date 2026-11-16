@@ -1,0 +1,50 @@
+package poll
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/gluck/ebac/internal/model"
+)
+
+func TestDisclosure(t *testing.T) {
+	for _, tc := range []struct{ body, want string }{
+		{"Fixed at 1a2b3c4; the local CI run is green and the failing test now passes.", ""},
+		{"Reviewed by Figaro agent on behalf of Jack", ""},
+		{"FIGARO checked this", ""},
+		{"verified on the login stack", "login"},
+		{"see keel example/plan", "keel"},
+		{"the boat keeled over; a stewardship model", ""},
+		{"the Owner ruled", "Owner"},
+		{"routed via RELAY", "RELAY"},
+		{"posted by ebac", "ebac"},
+		{"band-work gate-kit 5336", "band-work"},
+		{"d6761919 forked it", ""},
+		{"branch d6761919, a fork of the parent", "d6761919"},
+		{"from docs/x.md", "notes/"},
+	} {
+		got := Disclosure(tc.body)
+		if (tc.want == "") != (got == "") || !strings.Contains(got, tc.want) {
+			t.Errorf("%q: got %q, want a refusal naming %q", tc.body, got, tc.want)
+		}
+	}
+	// Authorize refuses a disclosing body and passes the same post clean.
+	w := &model.Critic{Name: "rw", Write: true}
+	snap := &model.Snapshot{PRs: map[model.PRKey]*model.PRState{"acme/widget#1": {Key: "acme/widget#1"}}}
+	if got := Authorize(w, snap, "jack", &model.Post{PR: "acme/widget#1", Body: "checked on login"}); !strings.Contains(got, `"login"`) {
+		t.Errorf("disclosing body: %q", got)
+	}
+	if got := Authorize(w, snap, "jack", &model.Post{PR: "acme/widget#1", Body: "checked locally"}); got != "" {
+		t.Errorf("clean body refused: %q", got)
+	}
+}
+
+func TestPostMarkerNeutral(t *testing.T) {
+	m := model.PostMarker("keel-decisions-owner", "p123")
+	if Disclosure(m) != "" || strings.Contains(m, "owner") || strings.Contains(m, "p123") {
+		t.Fatalf("marker leaks: %s", m)
+	}
+	if m == model.PostMarker("keel-decisions-owner", "p124") {
+		t.Fatal("marker does not depend on the post id")
+	}
+}
