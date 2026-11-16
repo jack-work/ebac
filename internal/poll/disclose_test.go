@@ -15,13 +15,15 @@ func TestDisclosure(t *testing.T) {
 		{"verified on the login stack", "login"},
 		{"see keel example/plan", "keel"},
 		{"the boat keeled over; a stewardship model", ""},
-		{"the Owner ruled", "Owner"},
+		{"the Owner ruled; aria-label kept; the merge queue landed it; docs/notes/x.md; frequency band", ""},
 		{"routed via RELAY", "RELAY"},
 		{"posted by ebac", "ebac"},
 		{"band-work gate-kit 5336", "band-work"},
 		{"d6761919 forked it", ""},
-		{"branch d6761919, a fork of the parent", "d6761919"},
-		{"from docs/x.md", "notes/"},
+		{"branch d6761919, a fork of the parent", ""},
+		{"d6761919 is the seat that ran it", "d6761919"},
+		{"see bandhub and the band hub", "bandhub"},
+		{"from ~/team/notes/x.md", "notes"},
 	} {
 		got := Disclosure(tc.body)
 		if (tc.want == "") != (got == "") || !strings.Contains(got, tc.want) {
