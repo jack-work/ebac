@@ -143,3 +143,27 @@ func TestRoleInPathDeepestSegmentAndFileName(t *testing.T) {
 		}
 	}
 }
+
+func TestStampRoleRoutesFindingsToTheBuilderAndAnswersToThePool(t *testing.T) {
+	rs := mustParse(t, `[{"stamp_role":"reviewer","to":"@0000006b","action":"wake"},
+ {"stamp_role":"builder","to":"@00000069","action":"wake"},
+ {"default":true,"action":"keep"}]`)
+	cases := map[string]string{
+		"Figaro e680885d (reviewer) ⟩ jack":                  "@0000006b",
+		"Figaro aa758aa465de4f91b483184ab59a0e59 (reviewer)": "@0000006b",
+		"Figaro 6d1ebf69 (builder) ⟩ jack":                    "@00000069",
+		"Figaro e680885d (system1-engineer) ⟩ jack":          "",
+		"jack ⟩ jack":                       "",
+		"Someone (reviewer) ⟩ jack":         "",
+		"Figaro zzzzzzzz (reviewer) ⟩ jack": "",
+	}
+	for author, want := range cases {
+		kept, _ := rs.Apply([]model.Event{{Kind: model.EvCommentNew, Author: author}}, nil)
+		if kept[0].Route != want {
+			t.Errorf("%q: route %q, want %q", author, kept[0].Route, want)
+		}
+	}
+	if StampRole("Figaro e680885d (system1-engineer) ⟩ jack") != "system1-engineer" {
+		t.Errorf("digit role not read")
+	}
+}
