@@ -1,0 +1,161 @@
+[
+  {
+    "protocol": 1,
+    "critic": {
+      "name": "band-state",
+      "form_id": "@x",
+      "mode": "",
+      "host": "",
+      "created_at": "0001-01-01T00:00:00Z",
+      "prs": null,
+      "source": "band-hub",
+      "band_hub": {
+        "socket": "/run/band-hub/sock",
+        "utility": [
+          "util-a",
+          "util-b"
+        ]
+      },
+      "stop": {
+        "until_all_closed": false,
+        "archive_grace_sec": 0,
+        "max_consecutive_failures": 0
+      },
+      "runtime": {
+        "round": 0,
+        "last_polled": "0001-01-01T00:00:00Z",
+        "last_success": "2026-11-09T22:06:03.101Z",
+        "consecutive_failures": 0,
+        "pending_since": "0001-01-01T00:00:00Z",
+        "next_retry_at": "0001-01-01T00:00:00Z",
+        "last_delivered": "0001-01-01T00:00:00Z",
+        "last_ping": "0001-01-01T00:00:00Z",
+        "band_hub": {
+          "view": {
+            "queues": [
+              "work.clippy-pr ready=0 leased=1 oldest_ready=-",
+              "work.decision ready=0 leased=3 oldest_ready=-",
+              "flake.gate ready=0 leased=1 oldest_ready=-",
+              "gate.change ready=9 leased=2 oldest_ready=4250@20:39Z"
+            ],
+            "nodes": [
+              "heavy-d class=heavy free_slots=3 running=4246 disk_free=230G tier=1",
+              "util-a class=utility free_slots=2 running=- disk_free=780G tier=0",
+              "heavy-b class=heavy free_slots=3 running=4191 disk_free=210G tier=1",
+              "util-b class=utility free_slots=3 running=4276 disk_free=910G tier=0",
+              "heavy-a class=heavy free_slots=3 running=4259 disk_free=250G tier=0",
+              "heavy-c class=heavy free_slots=3 running=4168 disk_free=180G tier=1"
+            ],
+            "dupes": []
+          },
+          "slim": true,
+          "rows": true,
+          "updated_at": 1794261963101,
+          "tips_at": "2026-11-09T22:06:03.101Z",
+          "desc_err_at": "0001-01-01T00:00:00Z"
+        },
+        "stopped": false,
+        "archived": false,
+        "archived_at": "0001-01-01T00:00:00Z"
+      }
+    },
+    "set": {
+      "dupes": [],
+      "node_load": {
+        "heavy-d": "heavy-d free_slots=3 running=4246 disk_free=230G",
+        "util-a": "util-a free_slots=2 running=- disk_free=780G",
+        "heavy-b": "heavy-b free_slots=3 running=4191 disk_free=210G",
+        "util-b": "util-b free_slots=3 running=4276 disk_free=910G",
+        "heavy-a": "heavy-a free_slots=3 running=4259 disk_free=250G",
+        "heavy-c": "heavy-c free_slots=3 running=4168 disk_free=180G"
+      },
+      "nodes": {
+        "heavy-d": "heavy-d class=heavy tier=1",
+        "util-a": "util-a class=utility tier=0",
+        "heavy-b": "heavy-b class=heavy tier=1",
+        "util-b": "util-b class=utility tier=0",
+        "heavy-a": "heavy-a class=heavy tier=0",
+        "heavy-c": "heavy-c class=heavy tier=1"
+      },
+      "queues": {
+        "work_clippy-pr": "work.clippy-pr ready=0 leased=1 oldest_ready=-",
+        "work_decision": "work.decision ready=0 leased=3 oldest_ready=-",
+        "flake_gate": "flake.gate ready=0 leased=1 oldest_ready=-",
+        "gate_change": "gate.change ready=9 leased=2 oldest_ready=4250@20:39Z"
+      },
+      "updated": "2026-11-09T22:06:03Z"
+    },
+    "unset": [
+      "live"
+    ],
+    "done": true,
+    "log": [
+      "band-state: round 0 wrote [nodes dupes queues node_load]"
+    ]
+  },
+  {
+    "protocol": 1,
+    "critic": {
+      "name": "band-state",
+      "form_id": "@x",
+      "mode": "",
+      "host": "",
+      "created_at": "0001-01-01T00:00:00Z",
+      "prs": null,
+      "source": "band-hub",
+      "band_hub": {
+        "socket": "/run/band-hub/sock",
+        "utility": [
+          "util-a",
+          "util-b"
+        ]
+      },
+      "stop": {
+        "until_all_closed": false,
+        "archive_grace_sec": 0,
+        "max_consecutive_failures": 0
+      },
+      "runtime": {
+        "round": 0,
+        "last_polled": "0001-01-01T00:00:00Z",
+        "last_success": "2026-11-09T22:07:03.101Z",
+        "consecutive_failures": 0,
+        "pending_since": "0001-01-01T00:00:00Z",
+        "next_retry_at": "0001-01-01T00:00:00Z",
+        "last_delivered": "0001-01-01T00:00:00Z",
+        "last_ping": "0001-01-01T00:00:00Z",
+        "band_hub": {
+          "view": {
+            "queues": [
+              "work.clippy-pr ready=0 leased=1 oldest_ready=-",
+              "work.decision ready=0 leased=3 oldest_ready=-",
+              "flake.gate ready=0 leased=1 oldest_ready=-",
+              "gate.change ready=9 leased=2 oldest_ready=4250@20:39Z"
+            ],
+            "nodes": [
+              "heavy-d class=heavy free_slots=3 running=4246 disk_free=230G tier=1",
+              "util-a class=utility free_slots=2 running=- disk_free=780G tier=0",
+              "heavy-b class=heavy free_slots=3 running=4191 disk_free=210G tier=1",
+              "util-b class=utility free_slots=3 running=4276 disk_free=910G tier=0",
+              "heavy-a class=heavy free_slots=3 running=4259 disk_free=250G tier=0",
+              "heavy-c class=heavy free_slots=3 running=4168 disk_free=180G tier=1"
+            ],
+            "dupes": []
+          },
+          "slim": true,
+          "rows": true,
+          "updated_at": 1794261963101,
+          "tips_at": "2026-11-09T22:06:03.101Z",
+          "desc_err_at": "0001-01-01T00:00:00Z"
+        },
+        "stopped": false,
+        "archived": false,
+        "archived_at": "0001-01-01T00:00:00Z"
+      }
+    },
+    "done": true,
+    "log": [
+      "band-state: round 0 unchanged"
+    ]
+  }
+]
