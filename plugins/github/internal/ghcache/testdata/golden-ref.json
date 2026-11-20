@@ -1,0 +1,176 @@
+{
+ "900900": {
+  "architect": [
+   {
+    "at": "2026-11-10T15:15:09Z",
+    "at_head": false,
+    "sha": "f894a218bfc5c4e369005719ad811e332b4e9a44",
+    "verdict": "changes"
+   },
+   {
+    "at": "2026-11-13T15:41:17Z",
+    "at_head": true,
+    "sha": "4d82be978ff0cab97ea6ac10ef901aea3170170d",
+    "verdict": "changes"
+   }
+  ],
+  "lair": {},
+  "praxis": null
+ },
+ "903500": {
+  "architect": [
+   {
+    "at": "2026-11-17T18:38:24Z",
+    "at_head": false,
+    "sha": "9acfbc0d1d8df346b13e4f17646f82bff4150d03",
+    "verdict": "approve"
+   },
+   {
+    "at": "2026-11-17T22:02:38Z",
+    "at_head": false,
+    "sha": "a5d472f530332d7ccc72de54f8265eaf93903e15",
+    "verdict": "approve"
+   },
+   {
+    "at": "2026-11-18T03:48:16Z",
+    "at_head": true,
+    "sha": "71b443dad892ba506cd59ce42738b78e3959b547",
+    "verdict": "approve"
+   }
+  ],
+  "lair": {},
+  "praxis": null
+ },
+ "903800": {
+  "architect": [
+   {
+    "at": "2026-11-18T07:06:22Z",
+    "at_head": false,
+    "sha": "fa85a81c55fac02f9f25443f890a024f2183aaf5",
+    "verdict": "approve"
+   },
+   {
+    "at": "2026-11-19T02:40:51Z",
+    "at_head": true,
+    "sha": "592cbeae4671d353d85e5435eb8d372a7ed3056a",
+    "verdict": "approve"
+   },
+   {
+    "at": "2026-11-19T02:40:54Z",
+    "at_head": true,
+    "sha": "592cbeae4671d353d85e5435eb8d372a7ed3056a",
+    "verdict": "approve"
+   }
+  ],
+  "lair": {
+   "ken": {
+    "ruling": "approved",
+    "sha": "592cbeae4671d353d85e5435eb8d372a7ed3056a",
+    "url": "https://github.example/example-org/example-repo/pull/903800#issuecomment-293627386"
+   },
+   "yugo": {
+    "ruling": "ruled every item not BLOCKING",
+    "sha": "592cbeae",
+    "url": "https://github.example/example-org/example-repo/pull/903800#issuecomment-293630301"
+   }
+  },
+  "praxis": null
+ },
+ "905200": {
+  "architect": [
+   {
+    "at": "2026-11-17T17:53:57Z",
+    "at_head": false,
+    "sha": "0abc44e23a2fda55f767136b8578963739358c06",
+    "verdict": "approve"
+   },
+   {
+    "at": "2026-11-17T17:54:00Z",
+    "at_head": true,
+    "sha": "455462520e07cd376f2ba5df287150bbb6c12c38",
+    "verdict": "approve"
+   },
+   {
+    "at": "2026-11-18T20:14:40Z",
+    "at_head": true,
+    "sha": "455462520e07cd376f2ba5df287150bbb6c12c38",
+    "verdict": "approve"
+   }
+  ],
+  "lair": {},
+  "praxis": {
+   "at": "2026-11-18T06:20:46Z",
+   "at_head": false,
+   "head": "0abc44e2",
+   "items": [],
+   "url": "https://github.example/example-org/example-repo/pull/905200#issuecomment-292935516",
+   "verdict": "safe"
+  }
+ },
+ "907100": {
+  "architect": [
+   {
+    "at": "2026-11-19T01:54:04Z",
+    "at_head": false,
+    "sha": "4dd03c5b16d36dbfeddb0f59b886b3d8ed5703da",
+    "verdict": "approve"
+   },
+   {
+    "at": "2026-11-19T07:23:44Z",
+    "at_head": false,
+    "sha": "ba1e8160405525e026bfb132f1e90ed9455f1e74",
+    "verdict": "approve"
+   },
+   {
+    "at": "2026-11-19T09:36:20Z",
+    "at_head": false,
+    "sha": "2cd2d31509bbc1adfe4e1842f6e69d06e5c6cc62",
+    "verdict": "approve"
+   },
+   {
+    "at": "2026-11-19T10:59:35Z",
+    "at_head": false,
+    "sha": "4843d308c04b9a91e504c85bc25b5cb863e996e7",
+    "verdict": "approve"
+   },
+   {
+    "at": "2026-11-19T10:59:39Z",
+    "at_head": false,
+    "sha": "5e593bbbba30555797ddde49a8054aac8684f70a",
+    "verdict": "approve"
+   },
+   {
+    "at": "2026-11-19T21:37:24Z",
+    "at_head": false,
+    "sha": "8c2b3fdab9928e5aac33b59fdb9c0662810a1dc4",
+    "verdict": "changes"
+   },
+   {
+    "at": "2026-11-20T03:08:25Z",
+    "at_head": true,
+    "sha": "2674b06b28ae21e087e74859124c5c0fac51bd4a",
+    "verdict": "changes"
+   }
+  ],
+  "lair": {},
+  "praxis": null
+ },
+ "908100": {
+  "architect": [
+   {
+    "at": "2026-11-19T08:03:23Z",
+    "at_head": false,
+    "sha": "9cc60ad0d13840cd645f673fcd442e7def9d1ab9",
+    "verdict": "approve"
+   },
+   {
+    "at": "2026-11-19T08:03:26Z",
+    "at_head": false,
+    "sha": "a6ca22880ecfb022276de97a8a243ccbbc1ef04d",
+    "verdict": "approve"
+   }
+  ],
+  "lair": {},
+  "praxis": null
+ }
+}
