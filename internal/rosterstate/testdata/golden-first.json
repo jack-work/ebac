@@ -1,0 +1,16 @@
+{
+  "set": {
+    "forks": "alpha-leader/alpha-maintainer 1, loner.v2 1",
+    "role:alpha-builder": "@000000ce -\u003e 22222222 lt-seat under alpha-leader/alpha-maintainer",
+    "role:alpha-leader": "@00000089 -\u003e 11111111 lead-seat",
+    "role:alpha-maintainer": "@0000001c -\u003e 11111111 lead-seat",
+    "role:ebac-pr-critic": "@000000ea -\u003e 22222222 lt-seat under alpha-leader/alpha-maintainer",
+    "role:ghost": "@0000006c -\u003e deadbeef (not in the store)",
+    "role:loner%2Ev2": "@000000ac -\u003e 33333333 lone-seat",
+    "role:short-lived": "@000000e8 -\u003e 77777777 ttl-holder under alpha-leader/alpha-maintainer"
+  },
+  "unset": [
+    "updated"
+  ],
+  "done": true
+}

@@ -1,0 +1,9 @@
+{
+  "set": {
+    "role:alpha-scout": "@0000005e -\u003e 33333333 lone-seat"
+  },
+  "unset": [
+    "role:ghost"
+  ],
+  "done": true
+}
