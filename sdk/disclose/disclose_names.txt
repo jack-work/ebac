@@ -1,6 +1,6 @@
 # Internal names (case-insensitive regex, one per line). A hit is a CANDIDATE: a fork judges context
 # (e.g. "maintainer" or "builder" in ordinary prose is not a disclosure).
-# ebac copy (internal/poll/disclose_names.txt): a HARD refuse list. Plain prose words (owner, builder, planner,
+# ebac copy (sdk/disclose/disclose_names.txt): a HARD refuse list. Plain prose words (owner, builder, planner,
 # assistant, maintainer, aria, merge queue, notes/, bare band) and "fork" after a hex id are dropped (ebac-leader, 11-16).
 \bcheroot\b
 \bwarden\b
