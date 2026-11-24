@@ -14,7 +14,7 @@ import (
 )
 
 const (
-	builder    = "@8d70861a00000000000000000000aaaa"
+	builder   = "@8d70861a00000000000000000000aaaa"
 	lead      = "@cc540006000000000000000000000bbb"
 	assistant = "@3dbeb326000000000000000000000ccc"
 )

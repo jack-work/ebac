@@ -30,7 +30,7 @@ func (c *countWriter) handle(_ context.Context, req plugin.Request) (*plugin.Rep
 
 const (
 	holderAria = "aa758aa465de4f91b483184ab59a0e59"
-	poolForm   = "@000000fa7bba75918d1f52b0b986b3cf"
+	poolForm   = "@000000a59578e0502343dbd0f6679c7c"
 )
 
 func TestRecheckKeelRolesArms(t *testing.T) {

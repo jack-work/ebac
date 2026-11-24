@@ -19,7 +19,7 @@ func archHold(at, sha string) map[string]any {
 		"body": "<!-- architect-review-hold -->\n\U0001F6AB **MERGE BLOCKED \u2014 Architect review in progress.**\nHead: " + sha + "\n"}
 }
 
-// The positive control the Monitor asked for (11-13): RC then APPROVE is not blocked; APPROVE then RC is. The
+// The positive control the Gatekeeper asked for (11-13): RC then APPROVE is not blocked; APPROVE then RC is. The
 // blocked state overrides the step order, names the RC's head, and pings the owner role once per RC comment.
 func TestArchitectRCBlocks(t *testing.T) {
 	w := newWorld(t)
@@ -98,7 +98,7 @@ func TestArchitectHold(t *testing.T) {
 	}
 }
 
-// Seeding (Monitor 11-13): the first pass that knows RC pings records the RCs already standing as pinged, so a deploy
+// Seeding (Gatekeeper 11-13): the first pass that knows RC pings records the RCs already standing as pinged, so a deploy
 // pings nobody; only an RC arriving after that pass pings.
 func TestArchitectRCSeed(t *testing.T) {
 	w := newWorld(t)

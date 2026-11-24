@@ -42,11 +42,11 @@ func TestMayPostAndMayVerdictArms(t *testing.T) {
 		{"a fork through a reaped ancestor", id(58), "reviewer", res{true, ""}, res{false, "is not the holder"}},
 		{"the reaped ancestor itself", id(57), "reviewer", res{false, "is reaped"}, res{false, "is reaped"}},
 		{"caller reaped", id(56), "reviewer", res{false, "is reaped"}, res{false, "is reaped"}},
-		{"unknown role", id(1), "monitor", res{false, `role "monitor": no live role form of that name`}, res{false, "no live role form"}},
+		{"unknown role", id(1), "gatekeeper", res{false, `role "gatekeeper": no live role form of that name`}, res{false, "no live role form"}},
 		{"duplicate name", id(1), "dup", res{false, "2 live forms carry that name (" + fid(901) + ", " + fid(902) + "): ambiguous, refused"}, res{false, "ambiguous"}},
 		{"no seat", id(1), "empty", res{false, "has no seat cast"}, res{false, "has no seat cast"}},
 		{"caller unlisted", id(77), "reviewer", res{false, "is not a live aria"}, res{false, "is not a live aria"}},
-		{"short caller", "e680885d", "reviewer", res{false, "want a full 32-hex aria id"}, res{false, "32-hex"}},
+		{"short caller", "000000aa", "reviewer", res{false, "want a full 32-hex aria id"}, res{false, "32-hex"}},
 	}
 	for _, c := range cases {
 		for kind, want := range map[string]res{"post": c.post, "verdict": c.verdict} {

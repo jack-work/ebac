@@ -11,7 +11,7 @@ import (
 
 func TestVerdictGuardArms(t *testing.T) {
 	a := func(n int) string { return fmt.Sprintf("%032x", n) }
-	rf, kf := "@000000fa7bba75918d1f52b0b986b3cf", "@6d1ebf6900000000000000000000000a"
+	rf, kf := "@000000a59578e0502343dbd0f6679c7c", "@000000a900000000000000000000000a"
 	// 1 holds reviewer, 9 holds builder (the author), 10 is a fork of 9 holding nothing.
 	d := identity.Directory{
 		Forms:  map[string][]string{"reviewer": {rf}, "builder": {kf}},
@@ -45,7 +45,7 @@ func TestVerdictGuardArms(t *testing.T) {
 
 func TestReviewGuardArms(t *testing.T) {
 	a := func(n int) string { return fmt.Sprintf("%032x", n) }
-	rf, kf := "@000000fa7bba75918d1f52b0b986b3cf", "@6d1ebf6900000000000000000000000a"
+	rf, kf := "@000000a59578e0502343dbd0f6679c7c", "@000000a900000000000000000000000a"
 	d := identity.Directory{
 		Forms:  map[string][]string{"reviewer": {rf}, "builder": {kf}},
 		Holder: map[string]string{rf: a(1), kf: a(9)},
@@ -65,7 +65,7 @@ func TestReviewGuardArms(t *testing.T) {
 		{"no caller", "", "builder", []string{"reviewer"}, "no caller aria"},
 		{"not the author side", a(1), "builder", []string{"reviewer"}, "only the author role's holder"},
 		{"no reviewers", a(9), "builder", nil, "are required"},
-		{"unknown reviewer", a(9), "builder", []string{"monitor"}, `role "monitor": no live role form`},
+		{"unknown reviewer", a(9), "builder", []string{"gatekeeper"}, `role "gatekeeper": no live role form`},
 		{"author as reviewer", a(9), "builder", []string{"reviewer", "builder"}, "cannot be a reviewer"},
 	}
 	for _, c := range cases {

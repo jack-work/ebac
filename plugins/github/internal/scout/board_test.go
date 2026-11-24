@@ -30,7 +30,7 @@ func (w *world) setBoard(at time.Time, checks map[int]string) {
 
 func itoa(n int) string { b, _ := json.Marshal(n); return string(b) }
 
-// A settling PR the board carries is re-read only when its board state moves (Monitor GO 11-17: PR state from the
+// A settling PR the board carries is re-read only when its board state moves (Gatekeeper GO 11-17: PR state from the
 // board, cost 0); off the board it takes the GitHub path.
 func TestSettlingPRReReadOnlyOnABoardChange(t *testing.T) {
 	w := newWorld(t)

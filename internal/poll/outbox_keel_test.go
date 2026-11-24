@@ -10,8 +10,8 @@ import (
 func TestAuthorizeKeelArms(t *testing.T) {
 	w := &model.Critic{Name: "keel-notes", Mode: model.ModeKeel, Source: "keel-threads", Write: true,
 		Keel: &model.KeelRef{Repo: "team/notes", Paths: []string{"2026/**", "handoffs/*.md"}}}
-	const aria, role = "e680885d31ef318df6abd5ffbfe69868", "figaro-builder"
-	const form = "@000000fa7bba75918d1f52b0b986b3cf"
+	const aria, role = "000000aa31ef318df6abd5ffbfe69868", "figaro-builder"
+	const form = "@000000a59578e0502343dbd0f6679c7c"
 	ok := func(p model.Post) model.Post {
 		p.PR, p.ByAria, p.ByRole, p.ByRoleForm = "team/notes", aria, role, form
 		return p

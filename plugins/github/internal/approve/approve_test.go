@@ -66,7 +66,7 @@ const (
 )
 
 var watch = model.ApproveWatch{Chat: chat, ChatAlias: "person", AskFrom: person, Grant: "ebac-approve.example",
-	Principal: "sbx-operator-sec", PingTo: "@000000a5", AskName: "person Kotb"}
+	Principal: "sbx-ops-sec", PingTo: "@000000a4", AskName: "Pat Doe"}
 
 var now = time.Date(2026, 11, 12, 21, 0, 0, 0, time.UTC)
 
@@ -159,13 +159,13 @@ func msg(id, from, content, arrival string) tomb.TeamsMsg {
 
 func liveGrants() ([]grants.Grant, error) {
 	return []grants.Grant{
-		{ID: "a", Principal: "sbx-operator-sec", Credential: "tomb-live.notes", ExpiresAt: now.Unix() + 3600, ApprovedBy: "flake:operator"},
-		{ID: "b", Principal: "sbx-operator-sec", Credential: "ebac-approve.example", ExpiresAt: now.Unix() + 86400, ApprovedBy: "jack"},
+		{ID: "a", Principal: "sbx-ops-sec", Credential: "tomb-live.notes", ExpiresAt: now.Unix() + 3600, ApprovedBy: "flake:ops"},
+		{ID: "b", Principal: "sbx-ops-sec", Credential: "ebac-approve.example", ExpiresAt: now.Unix() + 86400, ApprovedBy: "jack"},
 	}, nil
 }
 
 // world is one scenario: an open work PR 910001 with an old approval, and
-// person's ask naming it after that approval.
+// Pat's ask naming it after that approval.
 func world() (*fakeHub, fakeTeams) {
 	h := &fakeHub{prs: map[int]PRInfo{110001: {State: "open"}, 110002: {State: "open", Draft: true}, 110003: {State: "closed"}},
 		reviews: map[int][]Review{110001: {{ID: 1, State: "APPROVED", Body: "lgtm", SubmittedAt: "2026-11-12T19:00:00Z"},
@@ -247,7 +247,7 @@ func TestApproveHappyPath(t *testing.T) {
 	if !r.OK || r.ReviewID == 0 || r.At != "2026-11-12T21:00:00Z" || h.posts() != 1 {
 		t.Fatalf("result %+v, posts %d", r, h.posts())
 	}
-	if len(out.Pings) != 1 || out.Pings[0].To != "@000000a5" || !strings.Contains(out.Pings[0].Text, "example-org/example-repo#110001") ||
+	if len(out.Pings) != 1 || out.Pings[0].To != "@000000a4" || !strings.Contains(out.Pings[0].Text, "example-org/example-repo#110001") ||
 		!strings.Contains(out.Pings[0].Text, msgID) || strings.ContainsAny(out.Pings[0].Text, "\n\r") {
 		t.Fatalf("pings %+v", out.Pings)
 	}
@@ -298,15 +298,15 @@ func TestApproveRefusals(t *testing.T) {
 				return nil, errors.New("open /var/lib/band-grants/grants.json: no such file")
 			}
 		}, want: "grant: grants unreadable"},
-		{name: "grant absent", req: reqJSON(good()), mut: withGrants(), want: "grant: no live grant ebac-approve.example for sbx-operator-sec"},
-		{name: "grant figaro principal", req: reqJSON(good()), mut: withGrants(g("sandbox:operator-sec@local:box", "ebac-approve.example", live, "jack")),
+		{name: "grant absent", req: reqJSON(good()), mut: withGrants(), want: "grant: no live grant ebac-approve.example for sbx-ops-sec"},
+		{name: "grant figaro principal", req: reqJSON(good()), mut: withGrants(g("sandbox:ops-sec@local:box", "ebac-approve.example", live, "jack")),
 			want: "grant: no live grant"},
-		{name: "grant prefix only", req: reqJSON(good()), mut: withGrants(g("sbx-operator-sec", "ebac-approve.*", live, "jack")), want: "grant: no live grant"},
-		{name: "grant longer name", req: reqJSON(good()), mut: withGrants(g("sbx-operator-sec", "ebac-approve.example2", live, "jack")), want: "grant: no live grant"},
+		{name: "grant prefix only", req: reqJSON(good()), mut: withGrants(g("sbx-ops-sec", "ebac-approve.*", live, "jack")), want: "grant: no live grant"},
+		{name: "grant longer name", req: reqJSON(good()), mut: withGrants(g("sbx-ops-sec", "ebac-approve.example2", live, "jack")), want: "grant: no live grant"},
 		{name: "grant other principal", req: reqJSON(good()), mut: withGrants(g("sbx-other", "ebac-approve.example", live, "jack")), want: "grant: no live grant"},
-		{name: "grant expired", req: reqJSON(good()), mut: withGrants(g("sbx-operator-sec", "ebac-approve.example", now.Unix(), "jack")), want: "expired"},
-		{name: "grant standing", req: reqJSON(good()), mut: withGrants(g("sbx-operator-sec", "ebac-approve.example", live, "flake:operator")), want: "is standing"},
-		{name: "grant no approver", req: reqJSON(good()), mut: withGrants(g("sbx-operator-sec", "ebac-approve.example", live, "")), want: "is standing"},
+		{name: "grant expired", req: reqJSON(good()), mut: withGrants(g("sbx-ops-sec", "ebac-approve.example", now.Unix(), "jack")), want: "expired"},
+		{name: "grant standing", req: reqJSON(good()), mut: withGrants(g("sbx-ops-sec", "ebac-approve.example", live, "flake:ops")), want: "is standing"},
+		{name: "grant no approver", req: reqJSON(good()), mut: withGrants(g("sbx-ops-sec", "ebac-approve.example", live, "")), want: "is standing"},
 		{name: "repo app-studio", req: with("repo", "example-org/app-studio"), want: `scope: repo "example-org/app-studio" is not example-org/example-repo`},
 		{name: "repo case", req: with("repo", "example-org/Example"), want: "scope: repo"},
 		{name: "pr draft", req: with("pr", 110002), want: "is a draft"},
@@ -503,14 +503,14 @@ func TestNamesPR(t *testing.T) {
 func TestLiveGrantShape(t *testing.T) {
 	// The live file's shape (band-grants save()): principal is the band-grants
 	// principal name, never figaro's sandbox principal.
-	b := []byte(`{"grants":[{"id":"c1","principal":"sbx-operator-sec","credential":"ebac-approve.example","expires_at":1794532485,"approved_by":"jack"}]}`)
+	b := []byte(`{"grants":[{"id":"c1","principal":"sbx-ops-sec","credential":"ebac-approve.example","expires_at":1794532485,"approved_by":"jack"}]}`)
 	p := t.TempDir() + "/grants.json"
 	if err := os.WriteFile(p, b, 0o644); err != nil {
 		t.Fatal(err)
 	}
 	gs, err := grants.ReadGrants(p)
-	if err != nil || grants.LiveGrant(gs, "sbx-operator-sec", "ebac-approve.example", 1794532484) != "" ||
-		grants.LiveGrant(gs, "sandbox:operator-sec@local:box", "ebac-approve.example", 1794532484) == "" {
+	if err != nil || grants.LiveGrant(gs, "sbx-ops-sec", "ebac-approve.example", 1794532484) != "" ||
+		grants.LiveGrant(gs, "sandbox:ops-sec@local:box", "ebac-approve.example", 1794532484) == "" {
 		t.Fatalf("grants %+v %v", gs, err)
 	}
 	if _, err := grants.ReadGrants(t.TempDir() + "/none.json"); err == nil {
@@ -556,7 +556,7 @@ func TestApproveTwoAskersOneForm(t *testing.T) {
 		t.Fatalf("person critic: results %+v (want a1 ok only; s1 and x1 untouched)", out.Results)
 	}
 	last := h.calls[len(h.calls)-2]
-	if !strings.HasSuffix(strings.Join(last, " "), "on person Kotb's ask "+msgID+".\n\n<!-- figaro-ask:a1 -->") || !strings.Contains(out.Pings[0].Text, "person Kotb") {
+	if !strings.HasSuffix(strings.Join(last, " "), "on Pat Doe's ask "+msgID+".\n\n<!-- figaro-ask:a1 -->") || !strings.Contains(out.Pings[0].Text, "Pat Doe") {
 		t.Fatalf("person body %q ping %q", last, out.Pings[0].Text)
 	}
 

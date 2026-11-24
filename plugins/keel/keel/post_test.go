@@ -58,7 +58,7 @@ func (f *fakeWriter) Write(_ context.Context, method, path, aria, role string, b
 
 const (
 	repo  = "team/notes"
-	aria  = "e680885d31ef318df6abd5ffbfe69868"
+	aria  = "000000aa31ef318df6abd5ffbfe69868"
 	role  = "figaro-builder"
 	tpath = "/api/r/team-notes/threads"
 )
@@ -150,7 +150,7 @@ func TestKeelNewThreadWithoutAnIDIsAnErrorNotASend(t *testing.T) {
 
 func TestKeelMarkerAlreadyOnTheThreadIsRecoveredNotResent(t *testing.T) {
 	marker := model.PostMarker("keel-notes", "r1")
-	byPath := map[string][]Thread{"a.md": {{ID: "t1", Comments: []Comment{{Body: "jack via Figaro e680885d (figaro-builder): answered\n\n" + marker}}}}}
+	byPath := map[string][]Thread{"a.md": {{ID: "t1", Comments: []Comment{{Body: "jack via Figaro 000000aa (figaro-builder): answered\n\n" + marker}}}}}
 	wr := &fakeWriter{}
 	p := &model.Post{PR: repo, ReplyTo: "t1", Body: "answered", ByAria: aria, ByRole: role, Attempts: 1, Error: "timeout"}
 	runPosts(t, byPath, wr, map[string]*model.Post{"r1": p})
@@ -202,7 +202,7 @@ func TestKeel4xxIsAFinalRefusalAnd5xxIsARetry(t *testing.T) {
 	}
 }
 
-// operator's ask: ebac's own client never sends an unmarked write, whatever
+// ops's ask: ebac's own client never sends an unmarked write, whatever
 // reaches it.
 func TestKeelClientRefusesAnUnmarkedWriteWithoutSending(t *testing.T) {
 	for name, p := range map[string]*model.Post{

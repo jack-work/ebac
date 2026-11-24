@@ -11,7 +11,7 @@ import (
 )
 
 // cmdAddRoster mints the role roster (plugin ebac-roster): a role form the
-// owner and operator study, derived from the aria store each round; no seat,
+// owner and ops study, derived from the aria store each round; no seat,
 // never a wake (owner ask B, 2026-11-09).
 func cmdAddRoster(ctx context.Context, g globals, args []string) error {
 	fs := newFlagSet("add-roster")
