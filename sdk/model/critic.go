@@ -153,6 +153,7 @@ type Runtime struct {
 	// the full-read interval passed (GHE GraphQL quota, 2026-11-17).
 	Probe      map[string]string `json:"probe,omitempty"`
 	FullReadAt *time.Time        `json:"full_read_at,omitempty"`
+	EditsSince *time.Time        `json:"edits_since,omitempty"` // #84 red: unused until the fix
 
 	// Teams is a teams critic's seen-map and gone tracking.
 	Teams  *TeamsState  `json:"teams,omitempty"`

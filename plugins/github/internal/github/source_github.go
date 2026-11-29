@@ -106,6 +106,12 @@ func retireGone(rep *plugin.Reply, w *model.Critic, gone []model.PRRef, errs map
 		w.Name, strings.Join(names, ", "), prGoneAfter))
 }
 
+// clock is read's time (tests set it).
+var clock = time.Now
+
+// editSlack (#84 red: unused until the fix).
+const editSlack = 2 * time.Minute
+
 // FullReadEvery bounds how long a PR whose fingerprint has not moved goes
 // without a full read: a comment edit moves no fingerprint. 2 h since the GHE
 // quota (11-17): a full read of ledger-front's 16 PRs is ~13 points.
@@ -121,7 +127,7 @@ const probeFrom = 3
 // full-read interval has passed. An unmoved PR carries its previous state.
 // sts[i] is nil exactly when errs[i] is set.
 func read(ctx context.Context, gh *forge.GH, w *model.Critic, prev *model.Snapshot, rep *plugin.Reply) ([]*model.PRState, []error) {
-	now := time.Now().UTC()
+	now := clock().UTC()
 	full := prev == nil || w.Runtime.FullReadAt == nil || now.Sub(*w.Runtime.FullReadAt) >= FullReadEvery
 	if len(w.PRs) < probeFrom {
 		sts, errs := gh.FetchPRs(ctx, w.PRs)

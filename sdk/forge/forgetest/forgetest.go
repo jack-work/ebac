@@ -154,6 +154,27 @@ func HelperProcess(t *testing.T) {
 		// Each PR is the file $EBAC_FAKE_PRS/<n>.json (its later reviews page <n>.p2.json); a PR without one is not
 		// found. Every call is logged to $EBAC_FAKE_LOG as one line: CALL <aliases asked> <probe|full>.
 		dir := os.Getenv("EBAC_FAKE_PRS")
+		if len(rest) >= 2 && rest[0] == "api" && strings.Contains(rest[1], "/comments?since=") {
+			// A PR's review comments changed since a time (REST): repos/O/R/pulls/<n>/comments?...; the answer is
+			// $EBAC_FAKE_PRS/edits.<n>.json, absent = []; edits.fail makes every such call fail. Logged as:
+			// CALL edits <path>.
+			if p := os.Getenv("EBAC_FAKE_LOG"); p != "" {
+				f, _ := os.OpenFile(p, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+				fmt.Fprintf(f, "CALL edits %s\n", rest[1])
+				f.Close()
+			}
+			if _, err := os.Stat(dir + "/edits.fail"); err == nil {
+				os.Stderr.WriteString("gh: Server Error (HTTP 502)\n")
+				os.Exit(1)
+			}
+			n := strings.TrimPrefix(rest[1][:strings.Index(rest[1], "/comments?")], "repos/acme/widget/pulls/")
+			b, err := os.ReadFile(dir + "/edits." + n + ".json")
+			if err != nil {
+				b = []byte("[]")
+			}
+			os.Stdout.Write(b)
+			return
+		}
 		kind := "full"
 		if !strings.Contains(q, "body") {
 			kind = "probe"

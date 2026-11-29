@@ -276,7 +276,7 @@ func Adopt(core, from *model.Critic) {
 	r.LastError = f.LastError
 	r.ConsecutiveFailures = f.ConsecutiveFailures
 	r.GoneStreak = f.GoneStreak
-	r.Probe, r.FullReadAt = f.Probe, f.FullReadAt
+	r.Probe, r.FullReadAt, r.EditsSince = f.Probe, f.FullReadAt, f.EditsSince
 	r.Teams = f.Teams
 	r.Author = f.Author
 	r.Keel = f.Keel
