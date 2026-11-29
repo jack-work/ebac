@@ -66,6 +66,12 @@ type Runtime struct {
 	// ArchivedAt + DefaultPurgeAfter.
 	PurgeAt *time.Time `json:"purge_at,omitempty"`
 
+	// DeclaredPRs are the PR keys of the critic's registration (critic.prs in
+	// ebac's configuration) as last applied to this critic (#85): a key is
+	// added to the critic once, when it first appears there, so a PR ebac
+	// later prunes is not added back. nil = never recorded.
+	DeclaredPRs *[]string `json:"declared_prs,omitempty"`
+
 	Round               int       `json:"round"`
 	LastPolled          time.Time `json:"last_polled"`
 	LastSuccess         time.Time `json:"last_success"`

@@ -1,0 +1,182 @@
+package form
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"testing"
+
+	"github.com/gluck/ebac/sdk/model"
+)
+
+// #85: a registration's declared critic.prs reach an EXISTING critic's form (add-only), once per declaration.
+// Production shape: a PR critic at its role form, prs declared in /etc/ebac/config.json registrations.
+
+func declare(t *testing.T, regs string) {
+	t.Helper()
+	p := filepath.Join(t.TempDir(), "c.json")
+	if err := os.WriteFile(p, []byte(`{"registrations":`+regs+`}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ResetTrusted(p)
+	t.Cleanup(func() { ResetTrusted(model.TrustedConfigPath) })
+}
+
+func pr(n int) string {
+	return `{"owner":"acme","repo":"widgets","number":` + itoa(n) + `,"url":""}`
+}
+
+func itoa(n int) string { b, _ := json.Marshal(n); return string(b) }
+
+// load is one round's load of the critic form: critic key and the runtime the last save wrote.
+func load(t *testing.T, id string, critic string, runtime *model.Runtime) *model.Critic {
+	t.Helper()
+	keys := map[string]json.RawMessage{model.CriticKey: json.RawMessage(critic)}
+	if runtime != nil {
+		sys, _ := json.Marshal(map[string]any{"ebac": map[string]any{"runtime": runtime}})
+		keys["system"] = sys
+	}
+	w, err := (&CriticForm{ID: id, Keys: keys}).Critic()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return w
+}
+
+func nums(w *model.Critic) string {
+	var s []string
+	for _, r := range w.PRs {
+		s = append(s, itoa(r.Number))
+	}
+	sort.Strings(s)
+	return strings.Join(s, ",")
+}
+
+func recorded(w *model.Critic) string {
+	if w.Runtime.DeclaredPRs == nil {
+		return "<nil>"
+	}
+	return strings.Join(*w.Runtime.DeclaredPRs, ",")
+}
+
+// A PR newly declared on an existing critic is on the loaded critic (so the round's save writes it) and recorded;
+// a seat-added PR is kept. RED at the unfixed load (nothing applied).
+func TestDeclaredPRReachesExistingCritic(t *testing.T) {
+	declare(t, `{"watch-a":{"form":"@lf","critic":{"name":"watch-a","prs":[`+pr(100)+`,`+pr(200)+`]}}}`)
+	rt := &model.Runtime{DeclaredPRs: &[]string{"acme/widgets#100"}} // 100 applied at an earlier round
+	w := load(t, "@lf", `{"name":"watch-a","prs":[`+pr(100)+`,`+pr(555)+`]}`, rt)
+	if got := nums(w); got != "100,200,555" {
+		t.Fatalf("prs %s, want 100,200,555 (200 declared, 555 seat-added kept)", got)
+	}
+	if got := recorded(w); got != "acme/widgets#100,acme/widgets#200" {
+		t.Fatalf("recorded %s", got)
+	}
+}
+
+// A declared PR ebac already applied and later pruned (closed past grace) is NOT added back: it was applied once.
+// RED if the record is ignored (every round would re-poll pruned PRs).
+func TestPrunedDeclaredPRIsNotReAdded(t *testing.T) {
+	declare(t, `{"watch-a":{"form":"@lf","critic":{"name":"watch-a","prs":[`+pr(100)+`,`+pr(900)+`]}}}`)
+	rt := &model.Runtime{DeclaredPRs: &[]string{"acme/widgets#100", "acme/widgets#900"}}
+	w := load(t, "@lf", `{"name":"watch-a","prs":[`+pr(100)+`]}`, rt)
+	if got := nums(w); got != "100" {
+		t.Fatalf("prs %s, want 100 (900 was applied, then pruned)", got)
+	}
+}
+
+// Removed from the declaration, then declared again: applied again. RED if the record keeps stale keys.
+func TestReDeclaredPRIsAppliedAgain(t *testing.T) {
+	declare(t, `{"watch-a":{"form":"@lf","critic":{"name":"watch-a","prs":[`+pr(100)+`]}}}`)
+	w := load(t, "@lf", `{"name":"watch-a","prs":[`+pr(100)+`]}`,
+		&model.Runtime{DeclaredPRs: &[]string{"acme/widgets#100", "acme/widgets#300"}})
+	if got := recorded(w); got != "acme/widgets#100" {
+		t.Fatalf("recorded %s, want only what is declared now", got)
+	}
+	declare(t, `{"watch-a":{"form":"@lf","critic":{"name":"watch-a","prs":[`+pr(100)+`,`+pr(300)+`]}}}`)
+	w = load(t, "@lf", `{"name":"watch-a","prs":[`+pr(100)+`]}`, &w.Runtime)
+	if got := nums(w); got != "100,300" {
+		t.Fatalf("prs %s, want 100,300", got)
+	}
+}
+
+// No record yet (the first round after this lands): the record is seeded from the declaration and nothing is
+// added, so PRs pruned before the record existed stay pruned. An empty declaration still records (non-nil), so a
+// later declaration is not mistaken for a seed.
+func TestFirstRoundSeedsWithoutAdding(t *testing.T) {
+	declare(t, `{"watch-a":{"form":"@lf","critic":{"name":"watch-a","prs":[`+pr(100)+`,`+pr(900)+`]}},`+
+		`"quiet":{"form":"@q","critic":{"name":"quiet"}}}`)
+	w := load(t, "@lf", `{"name":"watch-a","prs":[`+pr(100)+`]}`, nil)
+	if got, rec := nums(w), recorded(w); got != "100" || rec != "acme/widgets#100,acme/widgets#900" {
+		t.Fatalf("seed: prs %s recorded %s", got, rec)
+	}
+	q := load(t, "@q", `{"name":"quiet"}`, nil)
+	if recorded(q) != "" {
+		t.Fatalf("empty declaration recorded %q, want empty (non-nil)", recorded(q))
+	}
+	b, _ := json.Marshal(q.Runtime)
+	var back model.Runtime
+	_ = json.Unmarshal(b, &back)
+	if back.DeclaredPRs == nil {
+		t.Fatalf("an empty record does not survive the save: %s", b)
+	}
+	declare(t, `{"quiet":{"form":"@q","critic":{"name":"quiet","prs":[`+pr(400)+`]}}}`)
+	q = load(t, "@q", `{"name":"quiet"}`, &back)
+	if got := nums(q); got != "400" {
+		t.Fatalf("after an empty seed, a new declaration: prs %s, want 400", got)
+	}
+}
+
+// Only the declared critic at its declared form: another name, or the same name at another form, is untouched,
+// and nothing is applied with no registrations. RED if the guard goes.
+func TestOnlyTheDeclaredCriticAtItsForm(t *testing.T) {
+	declare(t, `{"watch-a":{"form":"@lf","critic":{"name":"watch-a","prs":[`+pr(200)+`]}}}`)
+	rt := &model.Runtime{DeclaredPRs: &[]string{}}
+	for _, c := range []struct{ id, name string }{{"@other", "watch-a"}, {"@lf", "someone-else"}} {
+		w := load(t, c.id, `{"name":"`+c.name+`","prs":[`+pr(100)+`]}`, rt)
+		if got := nums(w); got != "100" || w.Runtime.DeclaredPRs != rt.DeclaredPRs && recorded(w) != "" {
+			t.Fatalf("%s at %s: prs %s recorded %s", c.name, c.id, got, recorded(w))
+		}
+	}
+	ResetTrusted(filepath.Join(t.TempDir(), "absent.json"))
+	w := load(t, "@lf", `{"name":"watch-a","prs":[`+pr(100)+`]}`, rt)
+	if got := nums(w); got != "100" {
+		t.Fatalf("no registrations: prs %s", got)
+	}
+}
+
+// The round's save carries the added PR: mergeCritic(base = the form's key as loaded, mine = the loaded critic,
+// theirs = the form unchanged) keeps it, and a seat's PR added mid-round is not lost. RED if the add happens after
+// the critic config is built, or the base is the applied critic.
+func TestSaveCarriesTheDeclaredPR(t *testing.T) {
+	declare(t, `{"watch-a":{"form":"@lf","critic":{"name":"watch-a","prs":[`+pr(200)+`]}}}`)
+	form := `{"name":"watch-a","prs":[` + pr(100) + `]}`
+	w := load(t, "@lf", form, &model.Runtime{DeclaredPRs: &[]string{}})
+	mine, err := json.Marshal(criticConfig(w))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, conflicts, err := mergeCritic(json.RawMessage(form), mine, json.RawMessage(form))
+	if err != nil || len(conflicts) != 0 {
+		t.Fatalf("merge: %v %v", err, conflicts)
+	}
+	var c model.Critic
+	if err := json.Unmarshal(got, &c); err != nil {
+		t.Fatal(err)
+	}
+	if n := nums(&c); n != "100,200" {
+		t.Fatalf("written prs %s, want 100,200", n)
+	}
+}
+
+// An unreadable declaration (critic not an object) leaves the critic and its record as they are: a record cleared
+// here would add every declared PR back once the declaration reads again. RED if the error is ignored.
+func TestUnreadableDeclarationKeepsTheRecord(t *testing.T) {
+	declare(t, `{"watch-a":{"form":"@lf","critic":"not an object"}}`)
+	w := load(t, "@lf", `{"name":"watch-a","prs":[`+pr(100)+`]}`,
+		&model.Runtime{DeclaredPRs: &[]string{"acme/widgets#100", "acme/widgets#900"}})
+	if got := recorded(w); got != "acme/widgets#100,acme/widgets#900" {
+		t.Fatalf("recorded %s, want the record untouched", got)
+	}
+}
