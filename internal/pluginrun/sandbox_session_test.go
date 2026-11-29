@@ -4,6 +4,7 @@ import (
 	"context"
 	"net"
 	"os"
+	"os/user"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -107,6 +108,20 @@ func TestSandboxHidesTheSessionManager(t *testing.T) {
 	// r3 (review B2): ~/.nix-profile (absent here) must not be creatable, and
 	// renaming a PARENT of a read-only path must fail (ebac owns ~/.config).
 	denied = append(denied, filepath.Join(home, ".nix-profile"))
+	// r3 (review r2 B1): the nix profile /etc/profiles/per-user/<name>
+	// resolves through must not be repointable.
+	savedRoot := ProfilesRoot
+	t.Cleanup(func() { ProfilesRoot = savedRoot })
+	ProfilesRoot = t.TempDir()
+	me, err := user.Current()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(ProfilesRoot, me.Username), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	profileLink := filepath.Join(ProfilesRoot, me.Username, "profile-probe")
+	denied = append(denied, profileLink)
 	allowed := filepath.Join(home, ".config", "tomb", "probe")
 	t.Setenv("EBAC_FAKE_WRITE", strings.Join(append(append([]string{}, denied...), allowed), "\n"))
 	renameFrom := filepath.Join(home, ".config")
@@ -156,7 +171,7 @@ func TestSandboxHidesTheSessionManager(t *testing.T) {
 		t.Fatalf("control: unsandboxed probe cannot run %s: %s", cmdExe, got)
 	}
 	// Reset what the control wrote: the sandboxed runs must create or change it themselves.
-	for _, p := range []string{denied[0], denied[1], denied[3], allowed} {
+	for _, p := range []string{denied[0], denied[1], denied[3], denied[4], allowed} {
 		_ = os.Remove(p)
 	}
 	_ = os.Remove(filepath.Dir(denied[0]))

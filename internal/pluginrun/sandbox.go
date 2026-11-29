@@ -3,6 +3,7 @@ package pluginrun
 import (
 	"fmt"
 	"os"
+	"os/user"
 	"path/filepath"
 	"sort"
 	"strconv"
@@ -101,9 +102,12 @@ type Sandbox struct {
 	// empty tmpfs in every plugin's sandbox but for the needed grant paths
 	// inside it (Keep), bound back.
 	Runtime []string
-	// Home is the core uid's home: its HomeExec paths are read-only (or
-	// masked when absent) in every plugin's sandbox.
+	// Home is the core uid's home: read-only in every plugin's sandbox but
+	// for the HomeWritable dirs (#86 r3).
 	Home string
+	// Profile is the core uid's nix profile dir
+	// (/nix/var/nix/profiles/per-user/<name>): read-only.
+	Profile string
 }
 
 // RuntimeDirs are this uid's runtime dirs: /run/user/<uid>, and
@@ -120,31 +124,25 @@ func RuntimeDirs() []string {
 	return dirs
 }
 
-// HomeExec are the paths under the core uid's home that something running
-// OUTSIDE the sandbox later executes or loads as that uid (#86 r2): the
-// systemd user manager's units, drop-ins and environment (an ExecStartPre or
-// an LD_PRELOAD there runs at the next reload), git's and ssh's config (hooks,
-// fsmonitor, ProxyCommand), shell start files, nix and home-manager profiles
-// and their PATH entries. A plugin sees each read-only; an absent directory is
-// masked (a read-only empty directory), so it cannot create it either; an
-// absent file stays absent (no unsandboxed ebac process sources one today).
-// Kind: true for a directory.
-var HomeExec = map[string]bool{
-	".config/systemd": true, ".local/share/systemd": true, ".config/environment.d": true,
-	".config/git": true, ".ssh": true, ".config/nix": true, ".config/nixpkgs": true,
-	".config/home-manager": true, ".local/state/nix": true, ".local/state/home-manager": true,
-	".local/bin": true, ".config/fish": true, ".config/autostart": true,
-	".gitconfig": false, ".profile": false, ".bashrc": false, ".bash_profile": false,
-	".bash_login": false, ".bash_logout": false, ".pam_environment": false,
-	".zshrc": false, ".zshenv": false, ".zprofile": false,
-}
+// HomeWritable are the only dirs under the core uid's home a plugin may write
+// (#86 r3, review B2: a read-only list of executed paths lost to a rename of
+// their parent, and missed ~/.nix-profile; so the whole home is read-only and
+// these are bound back): tomb's database and archive (the tomb and teamslive
+// plugins), msauth's cache, the XDG cache. One that does not exist stays
+// absent (the home is read-only: it cannot be created either).
+var HomeWritable = []string{".config/tomb", ".local/share/tomb", ".config/msauth", ".cache"}
 
-// emptyDir is a read-only empty directory to mask an absent HomeExec dir.
-var emptyDir = "/var/empty"
+// ProfilesRoot holds each user's nix profiles: /etc/profiles/per-user/<name>
+// and the ebac CLI's sudo door resolve through <root>/<name> (review r2 B1).
+var ProfilesRoot = "/nix/var/nix/profiles/per-user"
+
+// WSLDoors run Windows binaries OUTSIDE the sandbox through WSL interop
+// (binfmt + the /run/WSL interop sockets; review r2 B3), and WSLg's sockets.
+var WSLDoors = []string{"/run/WSL", "/mnt/wslg"}
 
 // SessionEnv are the variables that name the session bus: never passed to a
 // plugin.
-var SessionEnv = []string{"DBUS_SESSION_BUS_ADDRESS"}
+var SessionEnv = []string{"DBUS_SESSION_BUS_ADDRESS", "WSL_INTEROP"}
 
 // Keep is the needed grant paths of plugin for critic c (bound back inside a
 // masked runtime dir).
@@ -239,6 +237,25 @@ func (s *Sandbox) Args(exe string, hide, keep []string) []string {
 		"--unshare-pid", "--proc", "/proc",
 		"--die-with-parent",
 	}
+	// The home first: read-only, its writable dirs bound back. Every mount
+	// below lands on top of it (a later read-only bind of the home would
+	// bring back what a hide covered).
+	if s.Home != "" {
+		if fi, err := os.Stat(s.Home); err == nil && fi.IsDir() {
+			args = append(args, "--ro-bind", s.Home, s.Home)
+			for _, rel := range HomeWritable {
+				p := filepath.Join(s.Home, rel)
+				if fi, err := os.Stat(p); err == nil && fi.IsDir() {
+					args = append(args, "--bind", p, p)
+				}
+			}
+		}
+	}
+	if s.Profile != "" {
+		if _, err := os.Stat(s.Profile); err == nil {
+			args = append(args, "--ro-bind", s.Profile, s.Profile)
+		}
+	}
 	for _, d := range hide {
 		args = append(args, "--tmpfs", d)
 	}
@@ -257,25 +274,9 @@ func (s *Sandbox) Args(exe string, hide, keep []string) []string {
 			}
 		}
 	}
-	// The home's executed and loaded paths: read-only, or masked if absent.
-	if s.Home != "" {
-		rels := make([]string, 0, len(HomeExec))
-		for rel := range HomeExec {
-			rels = append(rels, rel)
-		}
-		sort.Strings(rels)
-		for _, rel := range rels {
-			p := filepath.Join(s.Home, rel)
-			switch _, err := os.Lstat(p); {
-			case err == nil:
-				args = append(args, "--ro-bind", p, p)
-			case HomeExec[rel]:
-				// An absent dir is masked (bwrap makes an empty mount point:
-				// harmless to the manager that would read it).
-				args = append(args, "--ro-bind", emptyDir, p)
-			}
-			// An absent FILE is left absent: masking it would create an empty
-			// file home-manager then refuses to clobber.
+	for _, d := range WSLDoors {
+		if fi, err := os.Stat(d); err == nil && fi.IsDir() {
+			args = append(args, "--tmpfs", d)
 		}
 	}
 	for _, v := range SessionEnv {
@@ -297,5 +298,9 @@ func NewSandbox(grants Grants) (*Sandbox, error) {
 		return nil, fmt.Errorf("sandbox: no figaro socket to hide")
 	}
 	home, _ := os.UserHomeDir()
-	return &Sandbox{Bwrap: BwrapPath, Grants: grants, Runtime: RuntimeDirs(), Home: home}, nil
+	profile := ""
+	if u, err := user.Current(); err == nil && u.Username != "" {
+		profile = filepath.Join(ProfilesRoot, u.Username)
+	}
+	return &Sandbox{Bwrap: BwrapPath, Grants: grants, Runtime: RuntimeDirs(), Home: home, Profile: profile}, nil
 }
