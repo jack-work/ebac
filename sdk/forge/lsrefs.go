@@ -6,7 +6,9 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
+	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -28,11 +30,30 @@ func (g *GH) PullHeads(ctx context.Context, repo string, prs []int) (map[int]str
 		}
 		tok = t
 	}
-	base := g.GitBase
+	base, cl := g.GitBase, g.httpClient()
 	if base == "" {
 		base = "https://" + gitHost(g.Host)
+		if sock := os.Getenv(GHESocketEnv); sock != "" && g.HTTP == nil {
+			// #80 (relay G3 C3): plain HTTP with the real Host over ebac's gh-relay adapter socket, which carries it to
+			// relay /s/ghe-api with ebac's key. No proxy and no fallback: an absent socket fails the call.
+			base, cl = "http://"+gitHost(g.Host), socketClient(sock)
+		}
 	}
-	return lsPullHeads(ctx, g.httpClient(), base+"/"+repo+".git/git-upload-pack", tok, prs)
+	return lsPullHeads(ctx, cl, base+"/"+repo+".git/git-upload-pack", tok, prs)
+}
+
+// GHESocketEnv names the unix socket every GHE byte from ebac leaves through (the fleet's ebac wrapper forces it):
+// gh reads the same socket from its config (http_unix_socket); ls-refs, the one GHE dial not made by gh, reads this.
+const GHESocketEnv = "EBAC_GHE_SOCKET"
+
+func socketClient(sock string) *http.Client {
+	return &http.Client{Timeout: 30 * time.Second, Transport: &http.Transport{
+		Proxy: nil,
+		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+			var d net.Dialer
+			return d.DialContext(ctx, "unix", sock)
+		},
+	}}
 }
 
 func gitHost(host string) string {
