@@ -47,6 +47,12 @@ const (
 	// GrantStampKey is the HMAC key that stamps reviews and verdicts. No
 	// plugin ever sees it: the core verifies and tells the plugin.
 	GrantStampKey Grant = "stamp-key"
+	// GrantGHESocket is ebac's gh-rou2 adapter socket (#80): every GHE byte
+	// leaves through it under ebac's rou2 identity.
+	GrantGHESocket Grant = "ghe-socket"
+	// GrantRou2Key is ebac's rou2 caller key (#80). No plugin ever sees it:
+	// only the adapter, a separate unit, reads it.
+	GrantRou2Key Grant = "rou2-key"
 )
 
 // Needs is what one plugin may use for one critic. The network is shared by

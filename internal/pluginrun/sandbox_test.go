@@ -363,3 +363,50 @@ func TestSandboxHidesTheStampKeyFromEveryPlugin(t *testing.T) {
 		}
 	}
 }
+
+// #80 (review GPT B1): ebac's GHE socket (its gh-rou2 adapter) is a grant: only a plugin that holds GHE (band-cred)
+// sees it; a plugin without one (keel, roster, a public releases critic) does not. ebac's rou2 key is never in any
+// plugin's reach (only the adapter, a separate unit, reads it). RED if either is left in the shared view.
+func TestSandboxGHESocketAndRou2Key(t *testing.T) {
+	dir := t.TempDir()
+	sockDir, keyDir := filepath.Join(dir, "gh-rou2"), filepath.Join(dir, "rou2-keys-ebac")
+	for _, d := range []string{sockDir, keyDir} {
+		if err := os.MkdirAll(d, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	sock, key := filepath.Join(sockDir, "sock"), filepath.Join(keyDir, "ebac")
+	for _, f := range []string{sock, key} {
+		if err := os.WriteFile(f, []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	sb := &Sandbox{Bwrap: "bwrap", Grants: Grants{GrantFigaro: {"/nonexistent/fig.sock"}, GrantGHESocket: {sock}, GrantRou2Key: {key}}}
+	hides := func(p string, c *model.Critic, d string) bool {
+		for _, h := range sb.Hide(p, c) {
+			if h == d {
+				return true
+			}
+		}
+		return false
+	}
+	for _, p := range []string{"keel", "roster"} {
+		if !hides(p, &model.Critic{}, sockDir) {
+			t.Errorf("plugin %s (no GHE grant) sees ebac's GHE socket: %v", p, sb.Hide(p, &model.Critic{}))
+		}
+	}
+	rel := &model.Critic{Source: model.SourceReleases}
+	if !hides("gh", rel, sockDir) {
+		t.Errorf("a public releases critic sees ebac's GHE socket: %v", sb.Hide("gh", rel))
+	}
+	for _, p := range []string{"gh", "approve", "bandhub", "tomb"} {
+		if hides(p, &model.Critic{}, sockDir) {
+			t.Errorf("plugin %s (GHE grant) cannot reach ebac's GHE socket: %v", p, sb.Hide(p, &model.Critic{}))
+		}
+	}
+	for _, p := range []string{"keel", "gh", "tomb", "approve", "bandhub", "roster"} {
+		if !hides(p, &model.Critic{}, keyDir) {
+			t.Errorf("plugin %s sees ebac's rou2 key dir: %v", p, sb.Hide(p, &model.Critic{}))
+		}
+	}
+}
