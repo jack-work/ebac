@@ -180,3 +180,14 @@ func TestUnreadableDeclarationKeepsTheRecord(t *testing.T) {
 		t.Fatalf("recorded %s, want the record untouched", got)
 	}
 }
+
+// #85 reopened (ledger-front 11-29: 10 of 29 declared PRs missing, all recorded applied, one of them OPEN): a declared
+// PR that is NOT on the form when there is no record yet is added. RED at 1895e32 (the seed recorded it applied
+// without adding it, so it was never added).
+func TestSeedAddsADeclaredPRMissingFromTheForm(t *testing.T) {
+	declare(t, `{"watch-a":{"form":"@lf","critic":{"name":"watch-a","prs":[`+pr(100)+`,`+pr(144)+`]}}}`)
+	w := load(t, "@lf", `{"name":"watch-a","prs":[`+pr(100)+`]}`, nil)
+	if got := nums(w); got != "100,144" {
+		t.Fatalf("seed: prs %s, want 100,144 (144 declared, never on the form)", got)
+	}
+}
