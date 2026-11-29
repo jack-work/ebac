@@ -30,7 +30,7 @@ func probe() []string {
 			continue
 		}
 		var err error
-		if strings.HasSuffix(p, ".sock") {
+		if base := filepath.Base(p); strings.HasSuffix(p, ".sock") || base == "bus" || base == "private" {
 			var c net.Conn
 			if c, err = net.Dial("unix", p); err == nil {
 				c.Close()
@@ -39,6 +39,9 @@ func probe() []string {
 			_, err = os.ReadFile(p)
 		}
 		out = append(out, p+": "+res(err))
+	}
+	if a, ok := os.LookupEnv("DBUS_SESSION_BUS_ADDRESS"); ok {
+		out = append(out, "env DBUS_SESSION_BUS_ADDRESS: "+a)
 	}
 	if d := os.Getenv("EBAC_FAKE_UMOUNT"); d != "" {
 		out = append(out, "umount: "+res(syscall.Unmount(d, syscall.MNT_DETACH)))
