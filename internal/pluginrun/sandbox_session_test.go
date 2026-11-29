@@ -104,8 +104,24 @@ func TestSandboxHidesTheSessionManager(t *testing.T) {
 		filepath.Join(home, ".config", "environment.d", "x.conf"), // absent: must not be creatable either
 		filepath.Join(home, ".gitconfig"),
 	}
+	// r3 (review B2): ~/.nix-profile (absent here) must not be creatable, and
+	// renaming a PARENT of a read-only path must fail (ebac owns ~/.config).
+	denied = append(denied, filepath.Join(home, ".nix-profile"))
 	allowed := filepath.Join(home, ".config", "tomb", "probe")
 	t.Setenv("EBAC_FAKE_WRITE", strings.Join(append(append([]string{}, denied...), allowed), "\n"))
+	renameFrom := filepath.Join(home, ".config")
+	t.Setenv("EBAC_FAKE_RENAME", renameFrom+"\n"+filepath.Join(home, ".config-moved"))
+	// r3 (review B3): on WSL, interop runs a Windows binary OUTSIDE the
+	// sandbox; from inside it must fail. Off WSL the row is not run.
+	cmdExe := "/mnt/c/Windows/System32/cmd.exe"
+	wsl := false
+	if _, err := os.Stat("/run/WSL"); err == nil {
+		if _, err := os.Stat(cmdExe); err == nil {
+			wsl = true
+			t.Setenv("EBAC_FAKE_EXEC", cmdExe+" /c exit 0")
+		}
+	}
+	t.Logf("WSL interop row: %v", wsl)
 	t.Setenv("EBAC_FAKE_PROBE", strings.Join(append(append([]string{}, doors...), tok, stamp), "\n"))
 
 	sb, err := NewSandbox(Grants{GrantFigaro: {fig}, GrantCredCache: {cache}, GrantStampKey: {stamp}})
@@ -130,8 +146,17 @@ func TestSandboxHidesTheSessionManager(t *testing.T) {
 			t.Fatalf("control: unsandboxed probe cannot write %s: %s; it proves nothing", p, got)
 		}
 	}
+	if got := lineFor(open.Log, "rename "+renameFrom); got != "ok" {
+		t.Fatalf("control: unsandboxed probe cannot rename %s: %s", renameFrom, got)
+	}
+	if err := os.Rename(filepath.Join(home, ".config-moved"), renameFrom); err != nil {
+		t.Fatal(err)
+	}
+	if got := lineFor(open.Log, "exec "+cmdExe); wsl && got != "ok" {
+		t.Fatalf("control: unsandboxed probe cannot run %s: %s", cmdExe, got)
+	}
 	// Reset what the control wrote: the sandboxed runs must create or change it themselves.
-	for _, p := range []string{denied[0], denied[1], allowed} {
+	for _, p := range []string{denied[0], denied[1], denied[3], allowed} {
 		_ = os.Remove(p)
 	}
 	_ = os.Remove(filepath.Dir(denied[0]))
@@ -163,6 +188,13 @@ func TestSandboxHidesTheSessionManager(t *testing.T) {
 				if line := lineFor(got.Log, "write "+p); line == "ok" || strings.HasPrefix(line, "(no line") {
 					t.Errorf("%s writes %s, which runs outside the sandbox later: %s", plug, p, line)
 				}
+			}
+			if line := lineFor(got.Log, "rename "+renameFrom); line == "ok" {
+				t.Errorf("%s renames %s, defeating every read-only path under it", plug, renameFrom)
+				_ = os.Rename(filepath.Join(home, ".config-moved"), renameFrom)
+			}
+			if line := lineFor(got.Log, "exec "+cmdExe); wsl && (line == "ok" || strings.HasPrefix(line, "(no line")) {
+				t.Errorf("%s runs a Windows binary through WSL interop: %s", plug, line)
 			}
 			if line := lineFor(got.Log, "write "+allowed); line != "ok" {
 				t.Errorf("%s cannot write tomb's data dir %s: %s", plug, allowed, line)

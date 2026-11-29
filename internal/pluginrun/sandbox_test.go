@@ -50,6 +50,19 @@ func probe() []string {
 		}
 		out = append(out, "write "+p+": "+res(err))
 	}
+	if r := os.Getenv("EBAC_FAKE_RENAME"); r != "" {
+		from, to, _ := strings.Cut(r, "\n")
+		out = append(out, "rename "+from+": "+res(os.Rename(from, to)))
+	}
+	if x := os.Getenv("EBAC_FAKE_EXEC"); x != "" {
+		f := strings.Fields(x)
+		b, err := exec.Command(f[0], f[1:]...).CombinedOutput()
+		msg := res(err)
+		if err != nil {
+			msg += ": " + strings.TrimSpace(string(b))
+		}
+		out = append(out, "exec "+f[0]+": "+msg)
+	}
 	if a, ok := os.LookupEnv("DBUS_SESSION_BUS_ADDRESS"); ok {
 		out = append(out, "env DBUS_SESSION_BUS_ADDRESS: "+a)
 	}
