@@ -10,6 +10,7 @@ import (
 	"github.com/gluck/ebac/internal/figaro"
 	"github.com/gluck/ebac/internal/identity"
 	keelcfg "github.com/gluck/ebac/sdk/cfg/keel"
+	"github.com/gluck/ebac/sdk/forge"
 )
 
 // grants are this process's access grants, by the paths that carry them: the
@@ -34,6 +35,13 @@ func pluginGrants(g globals) pluginrun.Grants {
 	}
 	if s := os.Getenv("EBAC_BAND_CRED_SOCKET"); s != "" {
 		gr[pluginrun.GrantBandCred] = []string{s}
+	}
+	// #80: ebac's gh-rou2 adapter socket (GHE plugins only) and its rou2 key (no plugin), both set by the fleet wrapper.
+	if s := os.Getenv(forge.GHESocketEnv); s != "" {
+		gr[pluginrun.GrantGHESocket] = []string{s}
+	}
+	if s := os.Getenv("EBAC_ROU2_KEY"); s != "" {
+		gr[pluginrun.GrantRou2Key] = []string{s}
 	}
 	return gr
 }
