@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/user"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -58,6 +59,16 @@ const (
 // Needs is what one plugin may use for one critic. The network is shared by
 // every plugin (each reaches its upstream through the host's egress rules).
 func Needs(plugin string, c *model.Critic) []Grant {
+	g := needs(plugin, c)
+	// #80: a plugin that holds GHE (band-cred) reaches GHE only through ebac's
+	// gh-relay adapter socket; one without it does not see the socket.
+	if slices.Contains(g, GrantBandCred) {
+		g = append(g, GrantGHESocket)
+	}
+	return g
+}
+
+func needs(plugin string, c *model.Critic) []Grant {
 	if c != nil && c.SourceName() == model.SourceReleases {
 		return nil // public github.com releases, read without a credential
 	}
