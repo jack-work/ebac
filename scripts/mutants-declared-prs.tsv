@@ -1,12 +1,14 @@
 # #85 declared prs mutants: id file line old new package test-regex
 D1-no-apply	internal/form/formstate.go	320	applyDeclaredPRs(&w)	// applyDeclaredPRs(&w)	./internal/form	TestDeclaredPRReachesExistingCritic$
-D2-ignore-record	internal/form/formstate.go	1145	case applied[k] || onForm[k]:	case onForm[k]:	./internal/form	TestPrunedDeclaredPRIsNotReAdded$
-D3-seed-adds-nothing	internal/form/formstate.go	1145	case applied[k] || onForm[k]:	case applied[k] || onForm[k] || w.Runtime.DeclaredApplied == nil:	./internal/form	TestSeedAddsADeclaredPRMissingFromTheForm$
+D2-ignore-record	internal/form/formstate.go	1149	case applied[k] || onForm[k]:	case onForm[k]:	./internal/form	TestPrunedDeclaredPRIsNotReAdded$
+D3-seed-adds-nothing	internal/form/formstate.go	1149	case applied[k] || onForm[k]:	case applied[k] || onForm[k] || w.Runtime.DeclaredApplied == nil:	./internal/form	TestSeedAddsADeclaredPRMissingFromTheForm$
 D4-any-form	internal/form/formstate.go	1117	if !ok || d.Form != w.FormID {	if !ok {	./internal/form	TestOnlyTheDeclaredCriticAtItsForm$
 D5-unreadable-clears	internal/form/formstate.go	1123	if err := json.Unmarshal(d.Critic, &dc); err != nil {	if err := json.Unmarshal(d.Critic, &dc); false && err != nil {	./internal/form	TestUnreadableDeclarationKeepsTheRecord$
 D6-empty-record-nil	internal/form/formstate.go	1138	rec, wait := []string{}, []string(nil)	var rec, wait []string	./internal/form	TestFirstRoundSeedsFromTheForm$
-D7-onform-not-applied	internal/form/formstate.go	1145	case applied[k] || onForm[k]:	case applied[k]:	./internal/form	TestFirstRoundSeedsFromTheForm$
-D8-closed-kept	sdk/model/critic.go	332	if st.Closed() {	if false && st.Closed() {	./internal/form	TestRoundSettlesTheDeclaredPRsItAdded$
-D9-settled-not-recorded	sdk/model/critic.go	341	applied = append(applied, k)	_ = k	./internal/form	TestRoundSettlesTheDeclaredPRsItAdded$
+D7-onform-not-applied	internal/form/formstate.go	1149	case applied[k] || onForm[k]:	case applied[k]:	./internal/form	TestFirstRoundSeedsFromTheForm$
+D8-closed-kept	sdk/model/critic.go	345	if st.Closed() {	if false && st.Closed() {	./internal/form	TestRoundSettlesTheDeclaredPRsItAdded$
+D9-settled-not-recorded	sdk/model/critic.go	354	applied = append(applied, k) // read: settled, open or not	_ = k	./internal/form	TestRoundSettlesTheDeclaredPRsItAdded$
 D11-check-ignores-applied	sdk/model/registry.go	96	if !gone[p.Key()] {	if true {	./sdk/model	TestCheckRegistrationsAppliedAbsentPRIsNoDifference$
 D12-check-skips-prs	sdk/model/registry.go	64	if k == "prs" && !prsDiffer(r.Critic, l.Critic, l.Applied) {	if k == "prs" {	./sdk/model	TestCheckRegistrationsAppliedAbsentPRIsNoDifference$
+D13-pruned-stays-pending	sdk/model/critic.go	332	if !held[k] {	if false && !held[k] {	./internal/form	TestPluginPrunedDeclaredPRIsSettled$
+D14-seat-removed-readded	internal/form/formstate.go	1142	case pending[k] && !onForm[k]:	case false && pending[k] && !onForm[k]:	./internal/form	TestSeatRemovedPendingDeclaredPRStaysRemoved$
