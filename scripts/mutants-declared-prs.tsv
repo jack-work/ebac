@@ -1,15 +1,15 @@
 # #88 declared prs mutants: id file line old new package test-regex
 P1-no-apply	internal/form/formstate.go	320	applyDeclaredPRs(&w)	// applyDeclaredPRs(&w)	./internal/form	TestDeclaredPRReachesExistingCritic$
-P2-config-removal-kept	internal/form/formstate.go	1139	case was[k] == model.OriginDeclared:	case false:	./internal/form	TestConfigRemovalLeavesTheCritic$
+P2-config-removal-kept	internal/form/formstate.go	1139	case was[k] == model.OriginDeclared:	case was[k] == model.OriginDeclared && false:	./internal/form	TestConfigRemovalLeavesTheCritic$
 P3-closed-reseeded	internal/form/formstate.go	1149	if origin[k] == "" && !closed[k] {	if origin[k] == "" {	./internal/form	TestClosedDeclaredPRIsNotReSeeded$
 P4-seat-as-declared	internal/form/formstate.go	1142	origin[k] = model.OriginSeat	origin[k] = model.OriginDeclared	./internal/form	TestSeatPRSurvivesAConfigChange$
 P5-any-form	internal/form/formstate.go	1114	if !ok || d.Form != w.FormID {	if !ok {	./internal/form	TestOnlyTheDeclaredCriticAtItsForm$
 P6-unreadable-clears	internal/form/formstate.go	1120	if err := json.Unmarshal(d.Critic, &dc); err != nil {	if err := json.Unmarshal(d.Critic, &dc); false && err != nil {	./internal/form	TestUnreadableDeclarationKeepsTheRecord$
 P7-closed-never-forgotten	internal/form/formstate.go	1158	if want[k] {	if true {	./internal/form	TestClosedDeclaredPRIsNotReSeeded$
-P8-prune-not-recorded	sdk/model/critic.go	329	if o == OriginDeclared && !slices.Contains(w.Runtime.DeclaredClosed, k) {	if false {	./internal/form	TestClosedDeclaredPRIsNotReSeeded$
-P9-seat-recorded-closed	sdk/model/critic.go	329	if o == OriginDeclared && !slices.Contains(w.Runtime.DeclaredClosed, k) {	if !slices.Contains(w.Runtime.DeclaredClosed, k) {	./internal/form	TestPrunedSeatPRIsNotRecordedClosed$
+P8-prune-not-recorded	sdk/model/critic.go	329	if o == OriginDeclared && !slices.Contains(w.Runtime.DeclaredClosed, k) {	if false && o == OriginDeclared && !slices.Contains(w.Runtime.DeclaredClosed, k) {	./internal/form	TestClosedDeclaredPRIsNotReSeeded$
+P9-seat-recorded-closed	sdk/model/critic.go	329	if o == OriginDeclared && !slices.Contains(w.Runtime.DeclaredClosed, k) {	if (o == OriginDeclared || true) && !slices.Contains(w.Runtime.DeclaredClosed, k) {	./internal/form	TestPrunedSeatPRIsNotRecordedClosed$
 P10-check-counts-seat	sdk/model/registry.go	96	if !slices.Contains(seat, string(p.Key())) {	if true {	./sdk/model	TestCheckRegistrationsSeatAndClosedPRs$
 P11-check-counts-closed	sdk/model/registry.go	91	if !slices.Contains(closed, string(p.Key())) {	if true {	./sdk/model	TestCheckRegistrationsSeatAndClosedPRs$
 P12-check-skips-prs	sdk/model/registry.go	66	if k == "prs" && !prsDiffer(r.Critic, l.Critic, l.Seat, l.Closed) {	if k == "prs" {	./sdk/model	TestCheckRegistrationsSeatAndClosedPRs$
-P13-no-removable	sdk/model/registry.go	121	if k := string(p.Key()); slices.Contains(l.Closed, k) {	if k := string(p.Key()); false {	./sdk/model	TestCheckRegistrationsSeatAndClosedPRs$
+P13-no-removable	sdk/model/registry.go	121	if k := string(p.Key()); slices.Contains(l.Closed, k) {	if k := string(p.Key()); false && slices.Contains(l.Closed, k) {	./sdk/model	TestCheckRegistrationsSeatAndClosedPRs$
 P14-lost-add-not-readded	internal/form/formstate.go	1149	if origin[k] == "" && !closed[k] {	if origin[k] == "" && !closed[k] && was[k] == "" {	./internal/form	TestLostDeclaredAddIsAddedAgain$
