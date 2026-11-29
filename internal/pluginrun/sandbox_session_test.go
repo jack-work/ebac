@@ -1,0 +1,140 @@
+package pluginrun
+
+import (
+	"context"
+	"net"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/gluck/ebac/sdk/model"
+	"github.com/gluck/ebac/sdk/plugin"
+)
+
+// listen serves a unix socket at p until the test ends.
+func listen(t *testing.T, p string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	l, err := net.Listen("unix", p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { l.Close() })
+	go func() {
+		for {
+			c, err := l.Accept()
+			if err != nil {
+				return
+			}
+			c.Close()
+		}
+	}()
+}
+
+// #86: the core uid's session manager is a door out of the sandbox. Through
+// the user bus ($XDG_RUNTIME_DIR/bus) or systemd's private socket
+// ($XDG_RUNTIME_DIR/systemd/private) a plugin could run `systemd-run --user`
+// as the core uid OUTSIDE bubblewrap, where every hidden grant is in reach
+// (measured 11-29 on the box: from inside today's sandbox args,
+// `systemd-run --user --wait true` exits 0). Every plugin's sandbox must show
+// neither door, nor DBUS_SESSION_BUS_ADDRESS, nor the stamp key, while a
+// needed grant in the same runtime dir (the cred cache) stays readable.
+// Controls: unsandboxed, the same probe reaches every door.
+func TestSandboxHidesTheSessionManager(t *testing.T) {
+	bw := testBwrap(t)
+	saved := BwrapPath
+	t.Cleanup(func() { BwrapPath = saved })
+	BwrapPath = bw
+	t.Setenv(SandboxOffEnv, "")
+
+	rt := t.TempDir()
+	t.Setenv("XDG_RUNTIME_DIR", rt)
+	bus := filepath.Join(rt, "bus")
+	private := filepath.Join(rt, "systemd", "private")
+	svc := filepath.Join(rt, "dbus-1", "services", "probe.service")
+	listen(t, bus)
+	listen(t, private)
+	if err := os.MkdirAll(filepath.Dir(svc), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(svc, []byte("[D-BUS Service]\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("DBUS_SESSION_BUS_ADDRESS", "unix:path="+bus)
+
+	fig := filepath.Join(rt, "figaro", "angelus.sock")
+	listen(t, fig)
+	cache := filepath.Join(rt, "ebac-cred")
+	tok := filepath.Join(cache, "ghe-ebac.json")
+	if err := os.MkdirAll(cache, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(tok, []byte("{}"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	stamp := filepath.Join(t.TempDir(), "ebac-stamp", "stamp.key")
+	if err := os.MkdirAll(filepath.Dir(stamp), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(stamp, []byte(strings.Repeat("k", 32)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	doors := []string{bus, private, svc}
+	t.Setenv("EBAC_FAKE_PROBE", strings.Join(append(append([]string{}, doors...), tok, stamp), "\n"))
+
+	sb, err := NewSandbox(Grants{GrantFigaro: {fig}, GrantCredCache: {cache}, GrantStampKey: {stamp}})
+	if err != nil || sb == nil {
+		t.Fatalf("NewSandbox: %v %v", sb, err)
+	}
+	r := runner(t, "probe")
+	critic := plugin.Request{Op: plugin.OpRound, Critic: model.Critic{Name: "c"}}
+
+	// Control: unsandboxed, the probe reaches every door and sees the address.
+	open, err := r.Call(context.Background(), "fake", critic)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range append(doors, tok, stamp) {
+		if got := lineFor(open.Log, p); got != "ok" {
+			t.Fatalf("control: unsandboxed probe cannot reach %s: %s; it proves nothing", p, got)
+		}
+	}
+
+	for _, plug := range []string{"gh", "tomb", "keel", "bandhub", "roster", "approve"} {
+		t.Run(plug, func(t *testing.T) {
+			rr := *r
+			rr.Sandbox = sb
+			if err := os.Symlink(filepath.Join(r.Dir, "ebac-fake"), filepath.Join(r.Dir, "ebac-"+plug)); err != nil && !os.IsExist(err) {
+				t.Fatal(err)
+			}
+			got, err := rr.Call(context.Background(), plug, critic)
+			if err != nil {
+				t.Fatalf("sandboxed plugin failed outright: %v", err)
+			}
+			t.Logf("%s sees:\n%s", plug, strings.Join(got.Log, "\n"))
+			for _, p := range doors {
+				if line := lineFor(got.Log, p); line == "ok" || strings.HasPrefix(line, "(no line") {
+					t.Errorf("%s reaches the session manager at %s: %s", plug, p, line)
+				}
+			}
+			for _, l := range got.Log {
+				if strings.HasPrefix(l, "env DBUS_SESSION_BUS_ADDRESS: ") {
+					t.Errorf("%s is told the session bus: %s", plug, l)
+				}
+			}
+			if line := lineFor(got.Log, stamp); line == "ok" {
+				t.Errorf("%s reads the stamp key", plug)
+			}
+			needCache := false
+			for _, g := range Needs(plug, &critic.Critic) {
+				needCache = needCache || g == GrantCredCache
+			}
+			if line := lineFor(got.Log, tok); needCache && line != "ok" {
+				t.Errorf("%s needs the cred cache beside the masked doors but cannot read it: %s", plug, line)
+			}
+		})
+	}
+}
