@@ -3,3 +3,7 @@ S1-socket-ignored	sdk/forge/lsrefs.go	36	sock != "" && g.HTTP == nil	false && so
 S2-tls-over-socket	sdk/forge/lsrefs.go	39	base, cl = "http://"+gitHost(g.Host)	base, cl = "https://"+gitHost(g.Host)	./sdk/forge	TestPullHeadsThroughTheGHESocket
 S3-tcp-not-socket	sdk/forge/lsrefs.go	54	return d.DialContext(ctx, "unix", sock)	return d.DialContext(ctx, "tcp", "api.microsoft.ghe.com:443")	./sdk/forge	TestPullHeadsThroughTheGHESocket|TestPullHeadsGHESocketFailsClosed
 S4-wrong-host	sdk/forge/lsrefs.go	39	"http://"+gitHost(g.Host)	"http://"+g.Host	./sdk/forge	TestPullHeadsThroughTheGHESocket
+S5-socket-grant-never	internal/pluginrun/sandbox.go	65	if slices.Contains(g, GrantBandCred) {	if false && slices.Contains(g, GrantBandCred) {	./internal/pluginrun	TestSandboxGHESocketAndRou2Key
+S6-socket-grant-always	internal/pluginrun/sandbox.go	65	if slices.Contains(g, GrantBandCred) {	if true || slices.Contains(g, GrantBandCred) {	./internal/pluginrun	TestSandboxGHESocketAndRou2Key
+S7-socket-unregistered	cmd/ebac/plugins.go	41	gr[pluginrun.GrantGHESocket] = []string{s}	_ = s	./cmd/ebac	TestGrantsRegisterTheGHESocketAndTheRou2Key
+S8-key-unregistered	cmd/ebac/plugins.go	44	gr[pluginrun.GrantRou2Key] = []string{s}	_ = s	./cmd/ebac	TestGrantsRegisterTheGHESocketAndTheRou2Key

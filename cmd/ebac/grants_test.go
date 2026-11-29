@@ -23,3 +23,24 @@ func TestGrantsRegisterTheStampKey(t *testing.T) {
 		}
 	}
 }
+
+// #80 (review GPT B1): ebac's GHE socket and its rou2 key are registered as grants from the wrapper's env, so the
+// sandbox shows the socket only to GHE plugins and the key to none.
+func TestGrantsRegisterTheGHESocketAndTheRou2Key(t *testing.T) {
+	t.Setenv("EBAC_GHE_SOCKET", "/run/user/988/gh-rou2/sock")
+	t.Setenv("EBAC_ROU2_KEY", "/var/lib/rou2-keys-ebac/ebac")
+	gr := pluginGrants(globals{})
+	if got := gr[pluginrun.GrantGHESocket]; !reflect.DeepEqual(got, []string{"/run/user/988/gh-rou2/sock"}) {
+		t.Fatalf("ghe-socket grant %v", got)
+	}
+	if got := gr[pluginrun.GrantRou2Key]; !reflect.DeepEqual(got, []string{"/var/lib/rou2-keys-ebac/ebac"}) {
+		t.Fatalf("rou2-key grant %v", got)
+	}
+	for _, p := range []string{"keel", "gh", "tomb", "approve", "bandhub", "roster"} {
+		for _, g := range pluginrun.Needs(p, nil) {
+			if g == pluginrun.GrantRou2Key {
+				t.Errorf("plugin %s needs ebac's rou2 key", p)
+			}
+		}
+	}
+}
