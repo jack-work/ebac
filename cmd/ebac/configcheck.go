@@ -38,7 +38,11 @@ func cmdConfig(ctx context.Context, g globals, args []string) error {
 		if err != nil {
 			return fmt.Errorf("%s: %w", w.Name, err)
 		}
-		live[w.Name] = model.Registration{Form: w.FormID, Critic: f.Keys[model.CriticKey]}
+		reg := model.Registration{Form: w.FormID, Critic: f.Keys[model.CriticKey]}
+		if w.Runtime.DeclaredApplied != nil {
+			reg.Applied = *w.Runtime.DeclaredApplied
+		}
+		live[w.Name] = reg
 	}
 	diff := model.CheckRegistrations(regs, live)
 	for _, l := range diff {

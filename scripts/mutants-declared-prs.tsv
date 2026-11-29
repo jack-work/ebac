@@ -1,8 +1,12 @@
 # #85 declared prs mutants: id file line old new package test-regex
 D1-no-apply	internal/form/formstate.go	320	applyDeclaredPRs(&w)	// applyDeclaredPRs(&w)	./internal/form	TestDeclaredPRReachesExistingCritic$
-D2-ignore-record	internal/form/formstate.go	1133	if !seed && !applied[k] {	if !seed {	./internal/form	TestPrunedDeclaredPRIsNotReAdded$
-D3-seed-adds	internal/form/formstate.go	1133	if !seed && !applied[k] {	if !applied[k] {	./internal/form	TestFirstRoundSeedsWithoutAdding$
-D4-any-form	internal/form/formstate.go	1114	if !ok || d.Form != w.FormID {	if !ok {	./internal/form	TestOnlyTheDeclaredCriticAtItsForm$
-D5-unreadable-clears	internal/form/formstate.go	1120	if err := json.Unmarshal(d.Critic, &dc); err != nil {	if err := json.Unmarshal(d.Critic, &dc); false && err != nil {	./internal/form	TestUnreadableDeclarationKeepsTheRecord$
-D6-record-keeps-stale	internal/form/formstate.go	1130	now := []string{}	now := []string{}\n\tfor k := range applied {\n\t\tnow = append(now, k)\n\t}	./internal/form	TestReDeclaredPRIsAppliedAgain$
-D7-empty-record-nil	internal/form/formstate.go	1130	now := []string{}	var now []string	./internal/form	TestFirstRoundSeedsWithoutAdding$
+D2-ignore-record	internal/form/formstate.go	1145	case applied[k] || onForm[k]:	case onForm[k]:	./internal/form	TestPrunedDeclaredPRIsNotReAdded$
+D3-seed-adds-nothing	internal/form/formstate.go	1145	case applied[k] || onForm[k]:	case applied[k] || onForm[k] || w.Runtime.DeclaredApplied == nil:	./internal/form	TestSeedAddsADeclaredPRMissingFromTheForm$
+D4-any-form	internal/form/formstate.go	1117	if !ok || d.Form != w.FormID {	if !ok {	./internal/form	TestOnlyTheDeclaredCriticAtItsForm$
+D5-unreadable-clears	internal/form/formstate.go	1123	if err := json.Unmarshal(d.Critic, &dc); err != nil {	if err := json.Unmarshal(d.Critic, &dc); false && err != nil {	./internal/form	TestUnreadableDeclarationKeepsTheRecord$
+D6-empty-record-nil	internal/form/formstate.go	1138	rec, wait := []string{}, []string(nil)	var rec, wait []string	./internal/form	TestFirstRoundSeedsFromTheForm$
+D7-onform-not-applied	internal/form/formstate.go	1145	case applied[k] || onForm[k]:	case applied[k]:	./internal/form	TestFirstRoundSeedsFromTheForm$
+D8-closed-kept	sdk/model/critic.go	332	if st.Closed() {	if false && st.Closed() {	./internal/form	TestRoundSettlesTheDeclaredPRsItAdded$
+D9-settled-not-recorded	sdk/model/critic.go	341	applied = append(applied, k)	_ = k	./internal/form	TestRoundSettlesTheDeclaredPRsItAdded$
+D11-check-ignores-applied	sdk/model/registry.go	96	if !gone[p.Key()] {	if true {	./sdk/model	TestCheckRegistrationsAppliedAbsentPRIsNoDifference$
+D12-check-skips-prs	sdk/model/registry.go	64	if k == "prs" && !prsDiffer(r.Critic, l.Critic, l.Applied) {	if k == "prs" {	./sdk/model	TestCheckRegistrationsAppliedAbsentPRIsNoDifference$

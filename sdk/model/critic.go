@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"path"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -66,11 +67,18 @@ type Runtime struct {
 	// ArchivedAt + DefaultPurgeAfter.
 	PurgeAt *time.Time `json:"purge_at,omitempty"`
 
-	// DeclaredPRs are the PR keys of the critic's registration (critic.prs in
-	// ebac's configuration) as last applied to this critic (#85): a key is
-	// added to the critic once, when it first appears there, so a PR ebac
-	// later prunes is not added back. nil = never recorded.
-	DeclaredPRs *[]string `json:"declared_prs,omitempty"`
+	// DeclaredApplied are the declared PR keys (critic.prs of the critic's
+	// registration in ebac's configuration) that have reached this critic
+	// (#85): a key counts once the form carries it and a round has read it, or
+	// once a round read it CLOSED/MERGED and dropped it. An applied key is
+	// never added again, so a PR the seat later removes stays removed. nil =
+	// never recorded (the 1895e32 record, declared_prs, marked keys applied
+	// that never reached the form and is not read).
+	DeclaredApplied *[]string `json:"declared_applied,omitempty"`
+	// DeclaredNew are declared keys added to the critic and not yet read: the
+	// round that reads one keeps it if open, drops it if closed or merged,
+	// and records it applied either way (SettleDeclared).
+	DeclaredNew []string `json:"declared_new,omitempty"`
 
 	Round               int       `json:"round"`
 	LastPolled          time.Time `json:"last_polled"`
@@ -297,6 +305,49 @@ func (w *Critic) AddPR(r PRRef) bool {
 	}
 	w.PRs = append(w.PRs, r)
 	sort.Slice(w.PRs, func(i, j int) bool { return w.PRs[i].Key() < w.PRs[j].Key() })
+	return true
+}
+
+// SettleDeclared settles the declared PRs this round added and read (#85):
+// one read CLOSED or MERGED leaves the critic again (a declared PR that ended
+// before it ever reached the form is read once, never kept); every one read is
+// recorded applied, so none is added again. One the round did not read stays
+// pending. It reports whether the critic changed.
+func (w *Critic) SettleDeclared(snap *Snapshot) bool {
+	if len(w.Runtime.DeclaredNew) == 0 || snap == nil {
+		return false
+	}
+	applied := []string{}
+	if w.Runtime.DeclaredApplied != nil {
+		applied = append(applied, *w.Runtime.DeclaredApplied...)
+	}
+	var pending []string
+	changed := false
+	for _, k := range w.Runtime.DeclaredNew {
+		st := snap.PRs[PRKey(k)]
+		if st == nil {
+			pending = append(pending, k)
+			continue
+		}
+		if st.Closed() {
+			kept := w.PRs[:0]
+			for _, r := range w.PRs {
+				if string(r.Key()) != k {
+					kept = append(kept, r)
+				}
+			}
+			w.PRs = kept
+		}
+		applied = append(applied, k)
+		changed = true
+	}
+	if !changed {
+		return false
+	}
+	sort.Strings(applied)
+	applied = slices.Compact(applied)
+	w.Runtime.DeclaredApplied = &applied
+	w.Runtime.DeclaredNew = pending
 	return true
 }
 

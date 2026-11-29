@@ -1099,12 +1099,15 @@ func undeclared(name, formID string) bool {
 
 // applyDeclaredPRs adds the PRs the critic's registration declares (critic.prs
 // in ebac's configuration) to an existing critic, ADD-ONLY (#85): a seat's own
-// PRs stay. Each declared key is added once, when it first appears in the
-// declaration (runtime.declared_prs records the declaration as applied), so a
-// PR ebac later prunes as closed is not added back every round. With no record
-// yet the record is seeded and nothing is added: PRs pruned before the record
-// existed stay pruned. The round's save writes both (the critic key merges
-// against the form as loaded, so the added PRs are this round's change).
+// PRs stay. A declared key already on the form is recorded applied
+// (runtime.declared_applied); one the critic lacks and that was never applied
+// is added and waits in runtime.declared_new until a round reads it
+// (Critic.SettleDeclared: kept if open, dropped again if closed or merged,
+// applied either way). An applied key is never added again, so a PR the seat
+// removes stays removed. The record holds only keys declared now, so a PR
+// declared again after leaving the declaration is applied again. The round's
+// save writes both (the critic key merges against the form as loaded, so the
+// added PRs are this round's change).
 func applyDeclaredPRs(w *model.Critic) {
 	r, declared := Registrations()
 	if !declared {
@@ -1120,21 +1123,34 @@ func applyDeclaredPRs(w *model.Critic) {
 	if err := json.Unmarshal(d.Critic, &dc); err != nil {
 		return // an unreadable declaration leaves the critic and its record as they are
 	}
-	applied := map[string]bool{}
-	seed := w.Runtime.DeclaredPRs == nil
-	if !seed {
-		for _, k := range *w.Runtime.DeclaredPRs {
+	applied, pending, onForm := map[string]bool{}, map[string]bool{}, map[string]bool{}
+	if w.Runtime.DeclaredApplied != nil {
+		for _, k := range *w.Runtime.DeclaredApplied {
 			applied[k] = true
 		}
 	}
-	now := []string{}
+	for _, k := range w.Runtime.DeclaredNew {
+		pending[k] = true
+	}
+	for _, p := range w.PRs {
+		onForm[string(p.Key())] = true
+	}
+	rec, wait := []string{}, []string(nil)
 	for _, p := range dc.PRs {
 		k := string(p.Key())
-		if !seed && !applied[k] {
+		switch {
+		case pending[k]:
+			w.AddPR(p) // added, not yet read: stays on the critic until a round settles it
+			wait = append(wait, k)
+		case applied[k] || onForm[k]:
+			rec = append(rec, k)
+		default:
 			w.AddPR(p)
+			wait = append(wait, k)
 		}
-		now = append(now, k)
 	}
-	sort.Strings(now)
-	w.Runtime.DeclaredPRs = &now
+	sort.Strings(rec)
+	sort.Strings(wait)
+	w.Runtime.DeclaredApplied = &rec
+	w.Runtime.DeclaredNew = wait
 }

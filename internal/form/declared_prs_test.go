@@ -55,23 +55,23 @@ func nums(w *model.Critic) string {
 }
 
 func recorded(w *model.Critic) string {
-	if w.Runtime.DeclaredPRs == nil {
+	if w.Runtime.DeclaredApplied == nil {
 		return "<nil>"
 	}
-	return strings.Join(*w.Runtime.DeclaredPRs, ",")
+	return strings.Join(*w.Runtime.DeclaredApplied, ",")
 }
 
 // A PR newly declared on an existing critic is on the loaded critic (so the round's save writes it) and recorded;
 // a seat-added PR is kept. RED at the unfixed load (nothing applied).
 func TestDeclaredPRReachesExistingCritic(t *testing.T) {
 	declare(t, `{"watch-a":{"form":"@lf","critic":{"name":"watch-a","prs":[`+pr(100)+`,`+pr(200)+`]}}}`)
-	rt := &model.Runtime{DeclaredPRs: &[]string{"acme/widgets#100"}} // 100 applied at an earlier round
+	rt := &model.Runtime{DeclaredApplied: &[]string{"acme/widgets#100"}} // 100 applied at an earlier round
 	w := load(t, "@lf", `{"name":"watch-a","prs":[`+pr(100)+`,`+pr(555)+`]}`, rt)
 	if got := nums(w); got != "100,200,555" {
 		t.Fatalf("prs %s, want 100,200,555 (200 declared, 555 seat-added kept)", got)
 	}
-	if got := recorded(w); got != "acme/widgets#100,acme/widgets#200" {
-		t.Fatalf("recorded %s", got)
+	if got, pend := recorded(w), strings.Join(w.Runtime.DeclaredNew, ","); got != "acme/widgets#100" || pend != "acme/widgets#200" {
+		t.Fatalf("recorded %s pending %s, want 100 applied, 200 pending its first read", got, pend)
 	}
 }
 
@@ -79,7 +79,7 @@ func TestDeclaredPRReachesExistingCritic(t *testing.T) {
 // RED if the record is ignored (every round would re-poll pruned PRs).
 func TestPrunedDeclaredPRIsNotReAdded(t *testing.T) {
 	declare(t, `{"watch-a":{"form":"@lf","critic":{"name":"watch-a","prs":[`+pr(100)+`,`+pr(900)+`]}}}`)
-	rt := &model.Runtime{DeclaredPRs: &[]string{"acme/widgets#100", "acme/widgets#900"}}
+	rt := &model.Runtime{DeclaredApplied: &[]string{"acme/widgets#100", "acme/widgets#900"}}
 	w := load(t, "@lf", `{"name":"watch-a","prs":[`+pr(100)+`]}`, rt)
 	if got := nums(w); got != "100" {
 		t.Fatalf("prs %s, want 100 (900 was applied, then pruned)", got)
@@ -90,7 +90,7 @@ func TestPrunedDeclaredPRIsNotReAdded(t *testing.T) {
 func TestReDeclaredPRIsAppliedAgain(t *testing.T) {
 	declare(t, `{"watch-a":{"form":"@lf","critic":{"name":"watch-a","prs":[`+pr(100)+`]}}}`)
 	w := load(t, "@lf", `{"name":"watch-a","prs":[`+pr(100)+`]}`,
-		&model.Runtime{DeclaredPRs: &[]string{"acme/widgets#100", "acme/widgets#300"}})
+		&model.Runtime{DeclaredApplied: &[]string{"acme/widgets#100", "acme/widgets#300"}})
 	if got := recorded(w); got != "acme/widgets#100" {
 		t.Fatalf("recorded %s, want only what is declared now", got)
 	}
@@ -101,15 +101,16 @@ func TestReDeclaredPRIsAppliedAgain(t *testing.T) {
 	}
 }
 
-// No record yet (the first round after this lands): the record is seeded from the declaration and nothing is
-// added, so PRs pruned before the record existed stay pruned. An empty declaration still records (non-nil), so a
-// later declaration is not mistaken for a seed.
-func TestFirstRoundSeedsWithoutAdding(t *testing.T) {
+// No record yet (the first round after this lands, and every critic the 1895e32 record covered): a declared PR on
+// the form is recorded applied; one the form lacks is added and waits for its first read. An empty declaration still
+// records (non-nil), so a later declaration is not mistaken for a seed.
+func TestFirstRoundSeedsFromTheForm(t *testing.T) {
 	declare(t, `{"watch-a":{"form":"@lf","critic":{"name":"watch-a","prs":[`+pr(100)+`,`+pr(900)+`]}},`+
 		`"quiet":{"form":"@q","critic":{"name":"quiet"}}}`)
 	w := load(t, "@lf", `{"name":"watch-a","prs":[`+pr(100)+`]}`, nil)
-	if got, rec := nums(w), recorded(w); got != "100" || rec != "acme/widgets#100,acme/widgets#900" {
-		t.Fatalf("seed: prs %s recorded %s", got, rec)
+	if got, rec, pend := nums(w), recorded(w), strings.Join(w.Runtime.DeclaredNew, ","); got != "100,900" ||
+		rec != "acme/widgets#100" || pend != "acme/widgets#900" {
+		t.Fatalf("seed: prs %s recorded %s pending %s", got, rec, pend)
 	}
 	q := load(t, "@q", `{"name":"quiet"}`, nil)
 	if recorded(q) != "" {
@@ -118,7 +119,7 @@ func TestFirstRoundSeedsWithoutAdding(t *testing.T) {
 	b, _ := json.Marshal(q.Runtime)
 	var back model.Runtime
 	_ = json.Unmarshal(b, &back)
-	if back.DeclaredPRs == nil {
+	if back.DeclaredApplied == nil {
 		t.Fatalf("an empty record does not survive the save: %s", b)
 	}
 	declare(t, `{"quiet":{"form":"@q","critic":{"name":"quiet","prs":[`+pr(400)+`]}}}`)
@@ -128,14 +129,41 @@ func TestFirstRoundSeedsWithoutAdding(t *testing.T) {
 	}
 }
 
+// A declared PR ebac added is settled by the round that reads it: MERGED/CLOSED leaves the critic and is recorded
+// applied (never added again, the ledger-front case: 9 of the 10 missing were long merged); OPEN stays and is
+// recorded; one the round did not read stays pending. RED if SettleDeclared keeps a closed PR or forgets to record.
+func TestRoundSettlesTheDeclaredPRsItAdded(t *testing.T) {
+	declare(t, `{"watch-a":{"form":"@lf","critic":{"name":"watch-a","prs":[`+pr(100)+`,`+pr(127)+`,`+pr(144)+`,`+pr(150)+`]}}}`)
+	w := load(t, "@lf", `{"name":"watch-a","prs":[`+pr(100)+`]}`, nil)
+	if got := nums(w); got != "100,127,144,150" {
+		t.Fatalf("loaded prs %s", got)
+	}
+	snap := &model.Snapshot{PRs: map[model.PRKey]*model.PRState{
+		"acme/widgets#100": {State: "OPEN"}, "acme/widgets#127": {State: "MERGED"}, "acme/widgets#144": {State: "OPEN"},
+	}}
+	if !w.SettleDeclared(snap) {
+		t.Fatal("settle reported no change")
+	}
+	if got, rec, pend := nums(w), recorded(w), strings.Join(w.Runtime.DeclaredNew, ","); got != "100,144,150" ||
+		rec != "acme/widgets#100,acme/widgets#127,acme/widgets#144" || pend != "acme/widgets#150" {
+		t.Fatalf("settled: prs %s recorded %s pending %s", got, rec, pend)
+	}
+	// The next round's load (form saved without 127): 127 is not added back, 150 is still on the critic.
+	b, _ := json.Marshal(criticConfig(w))
+	w = load(t, "@lf", string(b), &w.Runtime)
+	if got := nums(w); got != "100,144,150" {
+		t.Fatalf("next round prs %s, want 100,144,150 (127 read merged, not re-added)", got)
+	}
+}
+
 // Only the declared critic at its declared form: another name, or the same name at another form, is untouched,
 // and nothing is applied with no registrations. RED if the guard goes.
 func TestOnlyTheDeclaredCriticAtItsForm(t *testing.T) {
 	declare(t, `{"watch-a":{"form":"@lf","critic":{"name":"watch-a","prs":[`+pr(200)+`]}}}`)
-	rt := &model.Runtime{DeclaredPRs: &[]string{}}
+	rt := &model.Runtime{DeclaredApplied: &[]string{}}
 	for _, c := range []struct{ id, name string }{{"@other", "watch-a"}, {"@lf", "someone-else"}} {
 		w := load(t, c.id, `{"name":"`+c.name+`","prs":[`+pr(100)+`]}`, rt)
-		if got := nums(w); got != "100" || w.Runtime.DeclaredPRs != rt.DeclaredPRs && recorded(w) != "" {
+		if got := nums(w); got != "100" || w.Runtime.DeclaredApplied != rt.DeclaredApplied && recorded(w) != "" {
 			t.Fatalf("%s at %s: prs %s recorded %s", c.name, c.id, got, recorded(w))
 		}
 	}
@@ -152,7 +180,7 @@ func TestOnlyTheDeclaredCriticAtItsForm(t *testing.T) {
 func TestSaveCarriesTheDeclaredPR(t *testing.T) {
 	declare(t, `{"watch-a":{"form":"@lf","critic":{"name":"watch-a","prs":[`+pr(200)+`]}}}`)
 	form := `{"name":"watch-a","prs":[` + pr(100) + `]}`
-	w := load(t, "@lf", form, &model.Runtime{DeclaredPRs: &[]string{}})
+	w := load(t, "@lf", form, &model.Runtime{DeclaredApplied: &[]string{}})
 	mine, err := json.Marshal(criticConfig(w))
 	if err != nil {
 		t.Fatal(err)
@@ -175,7 +203,7 @@ func TestSaveCarriesTheDeclaredPR(t *testing.T) {
 func TestUnreadableDeclarationKeepsTheRecord(t *testing.T) {
 	declare(t, `{"watch-a":{"form":"@lf","critic":"not an object"}}`)
 	w := load(t, "@lf", `{"name":"watch-a","prs":[`+pr(100)+`]}`,
-		&model.Runtime{DeclaredPRs: &[]string{"acme/widgets#100", "acme/widgets#900"}})
+		&model.Runtime{DeclaredApplied: &[]string{"acme/widgets#100", "acme/widgets#900"}})
 	if got := recorded(w); got != "acme/widgets#100,acme/widgets#900" {
 		t.Fatalf("recorded %s, want the record untouched", got)
 	}
