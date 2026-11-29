@@ -137,6 +137,17 @@ func TestSandboxHidesTheSessionManager(t *testing.T) {
 		}
 	}
 	t.Logf("WSL interop row: %v", wsl)
+	// r4 (review r3 B1): a drvfs mount (/mnt/c) is the Windows filesystem,
+	// mode 777: a file a plugin writes there (Startup folder, pwsh profile,
+	// .wslconfig) runs outside Linux. From inside, no drvfs write may land.
+	winProbe := ""
+	if fi, err := os.Stat("/mnt/c/Users/Public"); err == nil && fi.IsDir() {
+		winProbe = filepath.Join("/mnt/c/Users/Public", "ebac-sandbox-probe-"+filepath.Base(home))
+		denied = append(denied, winProbe)
+		t.Setenv("EBAC_FAKE_WRITE", os.Getenv("EBAC_FAKE_WRITE")+"\n"+winProbe)
+		t.Cleanup(func() { _ = os.Remove(winProbe) })
+	}
+	t.Logf("drvfs row: %q", winProbe)
 	t.Setenv("EBAC_FAKE_PROBE", strings.Join(append(append([]string{}, doors...), tok, stamp), "\n"))
 
 	sb, err := NewSandbox(Grants{GrantFigaro: {fig}, GrantCredCache: {cache}, GrantStampKey: {stamp}})
@@ -171,7 +182,7 @@ func TestSandboxHidesTheSessionManager(t *testing.T) {
 		t.Fatalf("control: unsandboxed probe cannot run %s: %s", cmdExe, got)
 	}
 	// Reset what the control wrote: the sandboxed runs must create or change it themselves.
-	for _, p := range []string{denied[0], denied[1], denied[3], denied[4], allowed} {
+	for _, p := range []string{denied[0], denied[1], denied[3], denied[4], allowed, winProbe} {
 		_ = os.Remove(p)
 	}
 	_ = os.Remove(filepath.Dir(denied[0]))
