@@ -211,6 +211,15 @@ func TestSandboxHidesTheSessionManager(t *testing.T) {
 				}
 			}
 			for _, p := range denied {
+				if p == winProbe {
+					// A masked drvfs is an empty tmpfs: the write may land
+					// THERE. What must not happen is the file on Windows.
+					if _, err := os.Stat(p); err == nil {
+						t.Errorf("%s wrote %s on the Windows filesystem (probe said %s)", plug, p, lineFor(got.Log, "write "+p))
+						_ = os.Remove(p)
+					}
+					continue
+				}
 				if line := lineFor(got.Log, "write "+p); line == "ok" || strings.HasPrefix(line, "(no line") {
 					t.Errorf("%s writes %s, which runs outside the sandbox later: %s", plug, p, line)
 				}
