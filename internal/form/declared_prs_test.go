@@ -251,3 +251,26 @@ func TestSeatRemovedPendingDeclaredPRStaysRemoved(t *testing.T) {
 		t.Fatalf("prs %s recorded %s, want 144 applied and not re-added", got, rec)
 	}
 }
+
+// #88: critics.json is the one source of truth for declared PRs: a PR removed from the declaration leaves the
+// critic at the next load. RED at ea8fed5 (declared prs were add-only).
+func TestConfigRemovalLeavesTheCritic(t *testing.T) {
+	declare(t, `{"watch-a":{"form":"@lf","critic":{"name":"watch-a","prs":[`+pr(100)+`,`+pr(200)+`]}}}`)
+	w := load(t, "@lf", `{"name":"watch-a","prs":[`+pr(100)+`,`+pr(200)+`]}`, nil)
+	declare(t, `{"watch-a":{"form":"@lf","critic":{"name":"watch-a","prs":[`+pr(100)+`]}}}`)
+	w = load(t, "@lf", `{"name":"watch-a","prs":[`+pr(100)+`,`+pr(200)+`]}`, &w.Runtime)
+	if got := nums(w); got != "100" {
+		t.Fatalf("prs %s, want 100 (200 removed from the config)", got)
+	}
+}
+
+// #88 folds #85b: whether a declared PR reached the critic is decided from the form as read. An add whose save was
+// lost (the next load's form still lacks it) is added again. RED at ea8fed5 (recorded applied, never re-added).
+func TestLostDeclaredAddIsAddedAgain(t *testing.T) {
+	declare(t, `{"watch-a":{"form":"@lf","critic":{"name":"watch-a","prs":[`+pr(100)+`,`+pr(200)+`]}}}`)
+	w := load(t, "@lf", `{"name":"watch-a","prs":[`+pr(100)+`]}`, nil)
+	w = load(t, "@lf", `{"name":"watch-a","prs":[`+pr(100)+`]}`, &w.Runtime) // the add did not land
+	if got := nums(w); got != "100,200" {
+		t.Fatalf("prs %s, want 100,200 (the lost add is re-added)", got)
+	}
+}
