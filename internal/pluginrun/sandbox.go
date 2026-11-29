@@ -47,6 +47,12 @@ const (
 	// GrantStampKey is the HMAC key that stamps reviews and verdicts. No
 	// plugin ever sees it: the core verifies and tells the plugin.
 	GrantStampKey Grant = "stamp-key"
+	// GrantGHESocket is ebac's gh-relay adapter socket (#80): every GHE byte
+	// leaves through it under ebac's relay identity.
+	GrantGHESocket Grant = "ghe-socket"
+	// GrantRelayKey is ebac's relay caller key (#80). No plugin ever sees it:
+	// only the adapter, a separate unit, reads it.
+	GrantRelayKey Grant = "relay-key"
 )
 
 // Needs is what one plugin may use for one critic. The network is shared by
