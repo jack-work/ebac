@@ -317,6 +317,7 @@ func (f *CriticForm) Critic() (*model.Critic, error) {
 	w.FormIgnored = append(w.FormIgnored, applyAuthority(&w)...)
 	w.Undeclared = undeclared(w.Name, w.FormID)
 	w.Runtime = f.ebac().Runtime
+	applyDeclaredPRs(&w)
 	w.Trigger = f.Keys[trigger.FormKey]
 	for _, k := range model.SourceReads[w.SourceName()] {
 		if v, ok := f.Keys[k]; ok {
@@ -1094,4 +1095,46 @@ func undeclared(name, formID string) bool {
 	}
 	d, ok := r[name]
 	return !ok || d.Form != formID
+}
+
+// applyDeclaredPRs adds the PRs the critic's registration declares (critic.prs
+// in ebac's configuration) to an existing critic, ADD-ONLY (#85): a seat's own
+// PRs stay. Each declared key is added once, when it first appears in the
+// declaration (runtime.declared_prs records the declaration as applied), so a
+// PR ebac later prunes as closed is not added back every round. With no record
+// yet the record is seeded and nothing is added: PRs pruned before the record
+// existed stay pruned. The round's save writes both (the critic key merges
+// against the form as loaded, so the added PRs are this round's change).
+func applyDeclaredPRs(w *model.Critic) {
+	r, declared := Registrations()
+	if !declared {
+		return
+	}
+	d, ok := r[w.Name]
+	if !ok || d.Form != w.FormID {
+		return
+	}
+	var dc struct {
+		PRs []model.PRRef `json:"prs"`
+	}
+	if err := json.Unmarshal(d.Critic, &dc); err != nil {
+		return // an unreadable declaration leaves the critic and its record as they are
+	}
+	applied := map[string]bool{}
+	seed := w.Runtime.DeclaredPRs == nil
+	if !seed {
+		for _, k := range *w.Runtime.DeclaredPRs {
+			applied[k] = true
+		}
+	}
+	now := []string{}
+	for _, p := range dc.PRs {
+		k := string(p.Key())
+		if !seed && !applied[k] {
+			w.AddPR(p)
+		}
+		now = append(now, k)
+	}
+	sort.Strings(now)
+	w.Runtime.DeclaredPRs = &now
 }
