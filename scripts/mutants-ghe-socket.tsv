@@ -1,0 +1,5 @@
+# #80 ls-refs through ebac's GHE socket: id file line old new package test-regex
+S1-socket-ignored	sdk/forge/lsrefs.go	36	sock != "" && g.HTTP == nil	false && sock != ""	./sdk/forge	TestPullHeadsThroughTheGHESocket|TestPullHeadsGHESocketFailsClosed
+S2-tls-over-socket	sdk/forge/lsrefs.go	39	base, cl = "http://"+gitHost(g.Host)	base, cl = "https://"+gitHost(g.Host)	./sdk/forge	TestPullHeadsThroughTheGHESocket
+S3-tcp-not-socket	sdk/forge/lsrefs.go	54	return d.DialContext(ctx, "unix", sock)	return d.DialContext(ctx, "tcp", "api.microsoft.ghe.com:443")	./sdk/forge	TestPullHeadsThroughTheGHESocket|TestPullHeadsGHESocketFailsClosed
+S4-wrong-host	sdk/forge/lsrefs.go	39	"http://"+gitHost(g.Host)	"http://"+g.Host	./sdk/forge	TestPullHeadsThroughTheGHESocket
