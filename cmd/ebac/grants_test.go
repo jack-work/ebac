@@ -23,3 +23,24 @@ func TestGrantsRegisterTheStampKey(t *testing.T) {
 		}
 	}
 }
+
+// #80 (review GPT B1): ebac's GHE socket and its relay key are registered as grants from the wrapper's env, so the
+// sandbox shows the socket only to GHE plugins and the key to none.
+func TestGrantsRegisterTheGHESocketAndTheRelayKey(t *testing.T) {
+	t.Setenv("EBAC_GHE_SOCKET", "/run/user/988/gh-relay/sock")
+	t.Setenv("EBAC_RELAY_KEY", "/var/lib/relay-keys/ebac")
+	gr := pluginGrants(globals{})
+	if got := gr[pluginrun.GrantGHESocket]; !reflect.DeepEqual(got, []string{"/run/user/988/gh-relay/sock"}) {
+		t.Fatalf("ghe-socket grant %v", got)
+	}
+	if got := gr[pluginrun.GrantRelayKey]; !reflect.DeepEqual(got, []string{"/var/lib/relay-keys/ebac"}) {
+		t.Fatalf("relay-key grant %v", got)
+	}
+	for _, p := range []string{"keel", "gh", "tomb", "approve", "bandhub", "roster"} {
+		for _, g := range pluginrun.Needs(p, nil) {
+			if g == pluginrun.GrantRelayKey {
+				t.Errorf("plugin %s needs ebac's relay key", p)
+			}
+		}
+	}
+}
