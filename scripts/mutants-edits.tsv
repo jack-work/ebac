@@ -1,0 +1,14 @@
+# #84 no periodic full read mutants: id file line old new package test-regex
+E1-edited-pr-kept	plugins/github/internal/github/source_github.go	154	if eerr == nil && !edited[ref.Key()] && old != nil && old.Complete && w.Runtime.Probe[key] == fps[i] {	if eerr == nil && old != nil && old.Complete && w.Runtime.Probe[key] == fps[i] {	./plugins/github/internal/github	TestAnEditedThreadCommentIsReadInFull
+E2-unknown-edits-trusted	plugins/github/internal/github/source_github.go	154	if eerr == nil && !edited[ref.Key()] && old != nil && old.Complete && w.Runtime.Probe[key] == fps[i] {	if !edited[ref.Key()] && old != nil && old.Complete && w.Runtime.Probe[key] == fps[i] {	./plugins/github/internal/github	TestUnknownEditsReadEveryPRInFull
+E3-full-read-no-watermark	plugins/github/internal/github/source_github.go	184	if eerr == nil || readAll {	if eerr == nil || readAll && false {	./plugins/github/internal/github	TestAnIdlePRIsNeverReadInFullAgain|TestUnknownEditsReadEveryPRInFull
+E4-no-slack	plugins/github/internal/github/source_github.go	185	since := now.Add(-editSlack)	since := now	./plugins/github/internal/github	TestTheEditsWatermarkIsTheRoundStartLessSlack
+E5-no-watermark-trusted	plugins/github/internal/github/source_github.go	203	if w.Runtime.EditsSince == nil {	if w.Runtime.EditsSince == nil && false {	./plugins/github/internal/github	TestAnIdlePRIsNeverReadInFullAgain|TestTheEditsWatermarkIsTheRoundStartLessSlack
+E6-edit-not-marked	plugins/github/internal/github/source_github.go	212	if edited {	if edited && false {	./plugins/github/internal/github	TestAnEditedThreadCommentIsReadInFull
+E7-rest-error-swallowed	sdk/forge/gql.go	470	return false, fmt.Errorf("review comments of %s since %s: %w", ref.Key(), since.UTC().Format(time.RFC3339), err)	return false, nil	./plugins/github/internal/github	TestUnknownEditsReadEveryPRInFull
+E8-any-row-ignored	sdk/forge/gql.go	476	return len(rows) > 0, nil	return len(rows) > 1, nil	./plugins/github/internal/github	TestAnEditedThreadCommentIsReadInFull
+E10-review-edit-not-digested	sdk/forge/gql.go	424	LastEditedAt string `json:"lastEditedAt"`	LastEditedAt string `json:"-"`	./plugins/github/internal/github	TestAReviewBodyEditedInPlaceIsReadInFull
+E11-comment-edit-not-digested	sdk/forge/gql.go	431	UpdatedAt string `json:"updatedAt"`	UpdatedAt string `json:"-"`	./plugins/github/internal/github	TestAnEditedPRCommentIsReadInFull
+E12-threads-unsorted	sdk/forge/gql.go	455	sort.Slice(p.ReviewThreads.Nodes, func(a, b int) bool { return p.ReviewThreads.Nodes[a].ID < p.ReviewThreads.Nodes[b].ID })	_ = sort.Slice	./sdk/forge	TestFingerprintIgnoresThreadOrder
+E13-raw-digest	sdk/forge/gql.go	456	b, _ := json.Marshal(p)	b := []byte(raw)	./sdk/forge	TestFingerprintDigestsOnlyTheProbesFields
+E14-failed-read-counts	plugins/github/internal/github/source_github.go	181	readAll = false	_ = err	./plugins/github/internal/github	TestAPartialRoundKeepsTheWatermark

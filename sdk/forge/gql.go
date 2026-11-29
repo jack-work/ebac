@@ -165,12 +165,15 @@ func prSel(threadsAfter, reviewsAfter string) string {
 }
 
 // probeSel is the cheap read of one PR: what moves when anything a critic
-// diffs moves, except an edit to a comment body (the periodic full read
-// catches those). 10 PRs in one query measured 1 point.
+// diffs moves. An edited PR comment moves its updatedAt and an edited review
+// body its lastEditedAt (#84); an edited review-THREAD comment moves nothing
+// here (asking every thread's comments would cost a point per few PRs):
+// ReviewCommentEdited finds those. The newest 100 reviews and comments: the
+// likeliest to be edited (review 11-29 N1); a new one moves totalCount. 10 PRs in one query measured 1 point.
 const probeSel = `updatedAt headRefOid state merged isDraft reviewDecision baseRefName title
       pending: reviews(states:PENDING, first:5){ nodes{ id comments{ totalCount } } }
-      reviews{ totalCount }
-      comments{ totalCount }
+      reviews(last:100){ totalCount nodes{ id lastEditedAt } }
+      comments(last:100){ totalCount nodes{ id updatedAt } }
       reviewThreads(first:100){ totalCount nodes{ id isResolved isOutdated comments{ totalCount } } }`
 
 // aliasedPRs is one query reading each PR under alias p<i>.
@@ -395,25 +398,82 @@ func (g *GH) ProbePRs(ctx context.Context, refs []model.PRRef) ([]string, []erro
 	return fps, errs
 }
 
-// fingerprint is a digest of a probe answer with its thread list in a stable
-// order (GitHub's order is stable, but a digest must not depend on it).
+// probeFields is what a fingerprint digests: exactly probeSel's fields, so an
+// answer carrying more (a deep-read document) digests the same as the probe.
+type probeFields struct {
+	UpdatedAt      string `json:"updatedAt"`
+	HeadRefOid     string `json:"headRefOid"`
+	State          string `json:"state"`
+	Merged         bool   `json:"merged"`
+	IsDraft        bool   `json:"isDraft"`
+	ReviewDecision string `json:"reviewDecision"`
+	BaseRefName    string `json:"baseRefName"`
+	Title          string `json:"title"`
+	Pending        struct {
+		Nodes []struct {
+			ID       string `json:"id"`
+			Comments struct {
+				TotalCount int `json:"totalCount"`
+			} `json:"comments"`
+		} `json:"nodes"`
+	} `json:"pending"`
+	Reviews struct {
+		TotalCount int `json:"totalCount"`
+		Nodes      []struct {
+			ID           string `json:"id"`
+			LastEditedAt string `json:"lastEditedAt"`
+		} `json:"nodes"`
+	} `json:"reviews"`
+	Comments struct {
+		TotalCount int `json:"totalCount"`
+		Nodes      []struct {
+			ID        string `json:"id"`
+			UpdatedAt string `json:"updatedAt"`
+		} `json:"nodes"`
+	} `json:"comments"`
+	ReviewThreads struct {
+		TotalCount int `json:"totalCount"`
+		Nodes      []struct {
+			ID         string `json:"id"`
+			IsResolved bool   `json:"isResolved"`
+			IsOutdated bool   `json:"isOutdated"`
+			Comments   struct {
+				TotalCount int `json:"totalCount"`
+			} `json:"comments"`
+		} `json:"nodes"`
+	} `json:"reviewThreads"`
+}
+
+// fingerprint is a digest of a probe answer's probeSel fields, its thread
+// list in a stable order (GitHub's order is stable, but a digest must not
+// depend on it).
 func fingerprint(raw json.RawMessage) string {
-	var p map[string]any
+	var p probeFields
 	if json.Unmarshal(raw, &p) != nil {
 		return "undecodable:" + strconv.Itoa(len(raw))
 	}
-	if rt, ok := p["reviewThreads"].(map[string]any); ok {
-		if nodes, ok := rt["nodes"].([]any); ok {
-			sort.Slice(nodes, func(a, b int) bool {
-				ia, _ := nodes[a].(map[string]any)["id"].(string)
-				ib, _ := nodes[b].(map[string]any)["id"].(string)
-				return ia < ib
-			})
-		}
-	}
-	b, _ := json.Marshal(p) // map keys marshal sorted
+	sort.Slice(p.ReviewThreads.Nodes, func(a, b int) bool { return p.ReviewThreads.Nodes[a].ID < p.ReviewThreads.Nodes[b].ID })
+	b, _ := json.Marshal(p)
 	sum := sha256.Sum256(b)
 	return hex.EncodeToString(sum[:8])
+}
+
+// ReviewCommentEdited says whether a pull request has a review-thread comment
+// created or edited at or after since: one REST call per PR (0 GraphQL
+// points), asking for at most one row. Per PR, not repository-wide: a busy repository
+// changes ~650 review comments an hour, so a repository list overflows any
+// page cap (review 11-29 B1).
+func (g *GH) ReviewCommentEdited(ctx context.Context, ref model.PRRef, since time.Time) (bool, error) {
+	raw, err := g.run(ctx, []string{"api", fmt.Sprintf("repos/%s/%s/pulls/%d/comments?since=%s&per_page=1",
+		ref.Owner, ref.Repo, ref.Number, since.UTC().Format(time.RFC3339))}, nil)
+	if err != nil {
+		return false, fmt.Errorf("review comments of %s since %s: %w", ref.Key(), since.UTC().Format(time.RFC3339), err)
+	}
+	var rows []json.RawMessage
+	if err := json.Unmarshal(raw, &rows); err != nil {
+		return false, fmt.Errorf("decode review comments of %s: %w", ref.Key(), err)
+	}
+	return len(rows) > 0, nil
 }
 
 type gqlAuthor struct {
