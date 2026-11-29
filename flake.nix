@@ -9,36 +9,140 @@
       systems = [
         "x86_64-linux"
         "aarch64-linux"
-        "aarch64-darwin"
-        "x86_64-darwin"
       ];
       forAllSystems =
-        f: nixpkgs.lib.genAttrs systems (system: f (import nixpkgs { inherit system; overlays = [ self.overlays.default ]; }));
-    in
-    {
-      overlays.default = final: _: {
-        ebac = final.buildGoModule {
-          pname = "ebac";
-          version = self.shortRev or self.dirtyShortRev or "dev";
-          src = self;
-          vendorHash = "sha256-fmtX87r3nqAG9XtHBOyPUtetewd84F3CnhTnGGIC9iM=";
-          subPackages = [
-            "cmd/ebac"
-            "cmd/praxis"
-            "cmd/praxis-check"
-            "cmd/praxis-doc"
+        f:
+        nixpkgs.lib.genAttrs systems (
+          system:
+          f (
+            import nixpkgs {
+              inherit system;
+              overlays = [ self.overlays.default ];
+            }
+          )
+        );
+      version = self.shortRev or self.dirtyShortRev or "dev";
+
+      plugins = {
+        gh = {
+          modRoot = "plugins/github";
+          sources = [
+            "github-pr"
+            "github-author"
+            "github-releases"
+            "github-scout"
+            "github-cache"
           ];
-          env.CGO_ENABLED = 0;
-          ldflags = [
-            "-s"
-            "-w"
+        };
+        approve = {
+          modRoot = "plugins/github";
+          sources = [
+            "approve-requests"
+            "org-approve"
           ];
-          meta.mainProgram = "ebac";
+        };
+        keel = {
+          modRoot = "plugins/keel";
+          sources = [
+            "keel-threads"
+            "keel-branches"
+          ];
+        };
+        bandhub = {
+          modRoot = "plugins/bandhub";
+          sources = [ "band-hub" ];
+        };
+        roster = {
+          modRoot = "plugins/roster";
+          sources = [ "aria-roster" ];
         };
       };
 
+      vendorHashes = {
+        core = "sha256-fmtX87r3nqAG9XtHBOyPUtetewd84F3CnhTnGGIC9iM=";
+        "plugins/github" = "sha256-onXOKrP8Mgk/wFwCxZrfWRzLqk4I9WnGVrAy1axuN4c=";
+        "plugins/keel" = "sha256-a/Q3Gsha2afNVZLU/eMkEFThkVNAa7lJdPjTmEmudnU=";
+        "plugins/bandhub" = "sha256-tB6K1VsALZxK5FLlG/3JparCqZed3CZKfOfdV4bYEnk=";
+        "plugins/roster" = "sha256-Inhxarlsoypaj4GUHxOCqtwpXyobh4aAoBLDDmJVidk=";
+      };
+    in
+    {
+      overlays.default =
+        final: _:
+        let
+          lib = final.lib;
+
+          goBuild =
+            args:
+            final.buildGoModule (
+              {
+                inherit version;
+                src = self;
+                env.CGO_ENABLED = 0;
+                doCheck = false;
+              }
+              // args
+            );
+
+          pluginModule =
+            modRoot:
+            goBuild {
+              pname = "ebac-" + baseNameOf modRoot;
+              inherit modRoot;
+              vendorHash = vendorHashes.${modRoot};
+              subPackages = [ "cmd/..." ];
+              ldflags = [
+                "-s"
+                "-w"
+              ];
+            };
+
+          modules = lib.genAttrs (lib.unique (lib.mapAttrsToList (_: p: p.modRoot) plugins)) pluginModule;
+
+          manifest =
+            name: p:
+            ''
+              install -Dm755 ${modules.${p.modRoot}}/bin/ebac-${name} $out/bin/ebac-${name}
+              sha=$(sha256sum $out/bin/ebac-${name} | cut -d' ' -f1)
+              printf '{"name":"%s","exe":"bin/ebac-%s","sha256":"%s","protocol":{"major":1,"minor":1},"sources":%s}\n' \
+                ${name} ${name} "$sha" ${lib.escapeShellArg (builtins.toJSON p.sources)} > $out/${name}.plugin.json
+            '';
+        in
+        {
+          ebac-plugins = final.runCommand "ebac-plugins-${version}" { } (
+            lib.concatStrings (lib.mapAttrsToList manifest plugins)
+          );
+
+          ebac-unwrapped = goBuild {
+            pname = "ebac-unwrapped";
+            vendorHash = vendorHashes.core;
+            doCheck = true;
+            subPackages = [
+              "cmd/ebac"
+              "cmd/praxis"
+              "cmd/praxis-check"
+              "cmd/praxis-doc"
+            ];
+            ldflags = [
+              "-s"
+              "-w"
+              "-X github.com/gluck/ebac/internal/pluginrun.BwrapPath=${final.bubblewrap}/bin/bwrap"
+            ];
+          };
+
+          ebac = final.symlinkJoin {
+            name = "ebac-${version}";
+            paths = [ final.ebac-unwrapped ];
+            nativeBuildInputs = [ final.makeWrapper ];
+            postBuild = ''
+              wrapProgram $out/bin/ebac --set EBAC_PLUGIN_DIR ${final.ebac-plugins}
+            '';
+            meta.mainProgram = "ebac";
+          };
+        };
+
       packages = forAllSystems (pkgs: {
-        ebac = pkgs.ebac;
+        inherit (pkgs) ebac ebac-plugins ebac-unwrapped;
         default = pkgs.ebac;
       });
     };
