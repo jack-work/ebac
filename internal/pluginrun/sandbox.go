@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/gluck/ebac/sdk/model"
@@ -96,7 +97,38 @@ type Grants map[Grant][]string
 type Sandbox struct {
 	Bwrap  string
 	Grants Grants
+	// Session are the core uid's session-manager doors (SessionDoors):
+	// masked in every plugin's sandbox whatever it needs.
+	Session []string
 }
+
+// sessionDoorNames are the session-manager doors under a runtime dir: the user
+// bus socket, the systemd user manager's directory (its private socket) and
+// dbus-1. Through any of them a plugin could ask the core uid's systemd to
+// start a unit OUTSIDE the sandbox (systemd-run --user), where every hidden
+// grant is in reach (#86, measured 11-29: systemd-run --user --wait true
+// exited 0 from inside the sandbox).
+var sessionDoorNames = []string{"bus", "systemd", "dbus-1"}
+
+// SessionDoors are the session-manager doors of this uid: under
+// /run/user/<uid> and under $XDG_RUNTIME_DIR when it differs.
+func SessionDoors() []string {
+	dirs := []string{filepath.Join("/run/user", strconv.Itoa(os.Getuid()))}
+	if rt := os.Getenv("XDG_RUNTIME_DIR"); rt != "" && filepath.Clean(rt) != dirs[0] {
+		dirs = append(dirs, filepath.Clean(rt))
+	}
+	var doors []string
+	for _, d := range dirs {
+		for _, n := range sessionDoorNames {
+			doors = append(doors, filepath.Join(d, n))
+		}
+	}
+	return doors
+}
+
+// SessionEnv are the variables that name the session bus: never passed to a
+// plugin.
+var SessionEnv = []string{"DBUS_SESSION_BUS_ADDRESS"}
 
 // Hide is the directories hidden from plugin for critic c: every grant it
 // does not need, except a directory that also holds one it does.
@@ -173,6 +205,23 @@ func (s *Sandbox) Args(exe string, hide []string) []string {
 	for _, d := range hide {
 		args = append(args, "--tmpfs", d)
 	}
+	// The session manager's doors, after the hides (a hidden runtime dir is
+	// then masked inside the tmpfs, harmlessly): a directory becomes an
+	// empty tmpfs, a socket /dev/null (connect: connection refused). One
+	// that does not exist now has nothing to reach.
+	for _, p := range s.Session {
+		fi, err := os.Lstat(p)
+		switch {
+		case err != nil:
+		case fi.IsDir():
+			args = append(args, "--tmpfs", p)
+		default:
+			args = append(args, "--ro-bind", "/dev/null", p)
+		}
+	}
+	for _, v := range SessionEnv {
+		args = append(args, "--unsetenv", v)
+	}
 	return append(args, "--", exe)
 }
 
@@ -188,5 +237,5 @@ func NewSandbox(grants Grants) (*Sandbox, error) {
 	if len(grants[GrantFigaro]) == 0 {
 		return nil, fmt.Errorf("sandbox: no figaro socket to hide")
 	}
-	return &Sandbox{Bwrap: BwrapPath, Grants: grants}, nil
+	return &Sandbox{Bwrap: BwrapPath, Grants: grants, Session: SessionDoors()}, nil
 }
