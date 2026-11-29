@@ -67,18 +67,16 @@ type Runtime struct {
 	// ArchivedAt + DefaultPurgeAfter.
 	PurgeAt *time.Time `json:"purge_at,omitempty"`
 
-	// DeclaredApplied are the declared PR keys (critic.prs of the critic's
-	// registration in ebac's configuration) that have reached this critic
-	// (#85): a key counts once the form carries it and a round has read it, or
-	// once a round read it CLOSED/MERGED and dropped it. An applied key is
-	// never added again, so a PR the seat later removes stays removed. nil =
-	// never recorded (the 1895e32 record, declared_prs, marked keys applied
-	// that never reached the form and is not read).
-	DeclaredApplied *[]string `json:"declared_applied,omitempty"`
-	// DeclaredNew are declared keys added to the critic and not yet read: the
-	// round that reads one keeps it if open, drops it if closed or merged,
-	// and records it applied either way (SettleDeclared).
-	DeclaredNew []string `json:"declared_new,omitempty"`
+	// PROrigin is where each PR on the critic came from (#88): OriginDeclared
+	// (critic.prs of its registration in ebac's configuration, the one source
+	// of truth for those: one removed from the configuration leaves) or
+	// OriginSeat (added on the form by its seat: stays until the seat removes
+	// it). Decided from the form as read at every load.
+	PROrigin map[string]string `json:"pr_origin,omitempty"`
+	// DeclaredClosed are declared PR keys a round's plugin pruned (closed or
+	// merged past the archive grace) or found gone: never added again while
+	// declared; ebac config check names them removable from the configuration.
+	DeclaredClosed []string `json:"declared_closed,omitempty"`
 
 	Round               int       `json:"round"`
 	LastPolled          time.Time `json:"last_polled"`
@@ -308,60 +306,34 @@ func (w *Critic) AddPR(r PRRef) bool {
 	return true
 }
 
-// SettleDeclared settles the declared PRs this round added and read (#85):
-// one read CLOSED or MERGED leaves the critic again (a declared PR that ended
-// before it ever reached the form is read once, never kept); every one read is
-// recorded applied, so none is added again. One the round did not read stays
-// pending; one the plugin itself removed (pruned, gone) is settled too. It
-// reports whether the critic changed.
-func (w *Critic) SettleDeclared(snap *Snapshot) bool {
-	if len(w.Runtime.DeclaredNew) == 0 || snap == nil {
-		return false
-	}
-	applied := []string{}
-	if w.Runtime.DeclaredApplied != nil {
-		applied = append(applied, *w.Runtime.DeclaredApplied...)
-	}
-	var pending []string
-	changed := false
+// Origins of a PR on a critic (Runtime.PROrigin, #88).
+const (
+	OriginDeclared = "declared"
+	OriginSeat     = "seat"
+)
+
+// SettleDeclared runs after a round's plugin reply is adopted (#88): a
+// declared PR the plugin removed from the critic (pruned closed past the
+// archive grace, or gone) is recorded in DeclaredClosed, so no later load adds
+// it back from the configuration. It reports whether the record changed.
+func (w *Critic) SettleDeclared() bool {
 	held := map[string]bool{}
 	for _, r := range w.PRs {
 		held[string(r.Key())] = true
 	}
-	for _, k := range w.Runtime.DeclaredNew {
-		if !held[k] {
-			// The round's plugin removed it (pruned closed past the archive
-			// grace, or gone: a 404), so it is in no snapshot: settled, never
-			// added again (review 85r B1).
-			applied = append(applied, k)
-			changed = true
+	changed := false
+	for k, o := range w.Runtime.PROrigin {
+		if held[k] {
 			continue
 		}
-		st := snap.PRs[PRKey(k)]
-		if st == nil {
-			pending = append(pending, k)
-			continue
+		if o == OriginDeclared && !slices.Contains(w.Runtime.DeclaredClosed, k) {
+			w.Runtime.DeclaredClosed = append(w.Runtime.DeclaredClosed, k)
+			sort.Strings(w.Runtime.DeclaredClosed)
 		}
-		if st.Closed() {
-			kept := w.PRs[:0]
-			for _, r := range w.PRs {
-				if string(r.Key()) != k {
-					kept = append(kept, r)
-				}
-			}
-			w.PRs = kept
-		}
-		applied = append(applied, k) // read: settled, open or not
+		delete(w.Runtime.PROrigin, k)
 		changed = true
 	}
-	if !changed {
-		return false
-	}
-	sort.Strings(applied)
-	applied = slices.Compact(applied)
-	w.Runtime.DeclaredApplied = &applied
-	w.Runtime.DeclaredNew = pending
-	return true
+	return changed
 }
 
 // DefaultEvery is a new PR critic's poll interval when none is given: 30 min

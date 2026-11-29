@@ -356,8 +356,8 @@ func (p *Poller) apply(ctx context.Context, w *model.Critic, rep *plugin.Reply) 
 		p.Me = rep.Me
 	}
 	plugin.Adopt(w, rep.Critic)
-	// Declared PRs this round added and read: closed ones leave again (#85).
-	w.SettleDeclared(rep.Snapshot)
+	// A declared PR the plugin pruned or found gone is never re-added (#88).
+	w.SettleDeclared()
 	for _, g := range rep.Gone {
 		if err := p.MarkGone(ctx, w, g); err != nil {
 			return false, err

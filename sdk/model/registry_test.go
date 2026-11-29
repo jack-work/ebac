@@ -74,26 +74,28 @@ func TestCheckRegistrationsOnlyApproveDiffers(t *testing.T) {
 	}
 }
 
-// #85 reopened: declared prs are add-only, so a declared PR the critic records applied but no longer carries (read
-// closed and dropped, or removed by its seat) is not a difference; any other absent declared PR, or a live PR not
-// declared, still is. RED if prsDiffer ignores the record or the check stops comparing prs.
-func TestCheckRegistrationsAppliedAbsentPRIsNoDifference(t *testing.T) {
+// #88: config check compares the declared PRs with the live ones, not counting a live PR its seat added nor a
+// declared PR a round recorded closed; the closed one is named removable (RemovablePRs), not drift. RED if prsDiffer
+// ignores the records, or the check stops comparing prs.
+func TestCheckRegistrationsSeatAndClosedPRs(t *testing.T) {
 	pr := func(n string) string { return `{"owner":"o","repo":"r","number":` + n + `}` }
 	decl := `{"name":"a","prs":[` + pr("1") + `,` + pr("2") + `]}`
-	check := func(live string, applied []string) string {
-		return strings.Join(CheckRegistrations(
-			map[string]Registration{"a": {Form: "@a", Critic: json.RawMessage(decl)}},
-			map[string]Registration{"a": {Form: "@a", Critic: json.RawMessage(live), Applied: applied}}), "|")
+	regs := map[string]Registration{"a": {Form: "@a", Critic: json.RawMessage(decl)}}
+	live := func(prs string, seat, closed []string) map[string]Registration {
+		return map[string]Registration{"a": {Form: "@a", Critic: json.RawMessage(`{"name":"a","prs":[` + prs + `]}`), Seat: seat, Closed: closed}}
 	}
-	one := `{"name":"a","prs":[` + pr("1") + `]}`
-	if got := check(one, []string{"o/r#1", "o/r#2"}); got != "" {
-		t.Fatalf("applied-absent pr flagged: %q", got)
+	check := func(l map[string]Registration) string { return strings.Join(CheckRegistrations(regs, l), "|") }
+	if got := check(live(pr("1")+","+pr("3"), []string{"o/r#3"}, []string{"o/r#2"})); got != "" {
+		t.Fatalf("seat 3 + closed 2 flagged: %q", got)
 	}
-	if got := check(one, []string{"o/r#1"}); got != "a: critic.prs differs" {
-		t.Fatalf("unapplied absent pr: %q", got)
+	if got := check(live(pr("1"), nil, nil)); got != "a: critic.prs differs" {
+		t.Fatalf("declared 2 missing, not closed: %q", got)
 	}
-	extra := `{"name":"a","prs":[` + pr("1") + `,` + pr("3") + `]}`
-	if got := check(extra, []string{"o/r#1", "o/r#2"}); got != "a: critic.prs differs" {
-		t.Fatalf("live pr not declared: %q", got)
+	if got := check(live(pr("1")+","+pr("2")+","+pr("3"), nil, nil)); got != "a: critic.prs differs" {
+		t.Fatalf("live 3 neither declared nor seat: %q", got)
+	}
+	rm := strings.Join(RemovablePRs(regs, live(pr("1"), nil, []string{"o/r#2"})), "|")
+	if rm != "a: declared pr o/r#2 is closed: removable from the configuration" {
+		t.Fatalf("removable %q", rm)
 	}
 }

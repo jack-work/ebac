@@ -1097,17 +1097,14 @@ func undeclared(name, formID string) bool {
 	return !ok || d.Form != formID
 }
 
-// applyDeclaredPRs adds the PRs the critic's registration declares (critic.prs
-// in ebac's configuration) to an existing critic, ADD-ONLY (#85): a seat's own
-// PRs stay. A declared key already on the form is recorded applied
-// (runtime.declared_applied); one the critic lacks and that was never applied
-// is added and waits in runtime.declared_new until a round reads it
-// (Critic.SettleDeclared: kept if open, dropped again if closed or merged,
-// applied either way). An applied key is never added again, so a PR the seat
-// removes stays removed. The record holds only keys declared now, so a PR
-// declared again after leaving the declaration is applied again. The round's
-// save writes both (the critic key merges against the form as loaded, so the
-// added PRs are this round's change).
+// applyDeclaredPRs makes a declared critic's PRs follow its registration
+// (critic.prs in ebac's configuration), the one source of truth for declared
+// PRs (#88), decided from the form as read (#85b): every PR on the form gets
+// an origin (declared if the configuration names it, else seat); a
+// declared-origin PR the configuration no longer names leaves; a declared PR
+// missing from the form is added (again, if an earlier add was lost) unless a
+// round recorded it closed (Runtime.DeclaredClosed); a seat's PRs stay. The
+// round's save writes the critic and the record together.
 func applyDeclaredPRs(w *model.Critic) {
 	r, declared := Registrations()
 	if !declared {
@@ -1123,38 +1120,44 @@ func applyDeclaredPRs(w *model.Critic) {
 	if err := json.Unmarshal(d.Critic, &dc); err != nil {
 		return // an unreadable declaration leaves the critic and its record as they are
 	}
-	applied, pending, onForm := map[string]bool{}, map[string]bool{}, map[string]bool{}
-	if w.Runtime.DeclaredApplied != nil {
-		for _, k := range *w.Runtime.DeclaredApplied {
-			applied[k] = true
-		}
-	}
-	for _, k := range w.Runtime.DeclaredNew {
-		pending[k] = true
-	}
-	for _, p := range w.PRs {
-		onForm[string(p.Key())] = true
-	}
-	rec, wait := []string{}, []string(nil)
+	want := map[string]bool{}
 	for _, p := range dc.PRs {
+		want[string(p.Key())] = true
+	}
+	closed := map[string]bool{}
+	for _, k := range w.Runtime.DeclaredClosed {
+		closed[k] = true
+	}
+	was := w.Runtime.PROrigin
+	origin := map[string]string{}
+	kept := w.PRs[:0]
+	for _, p := range w.PRs {
 		k := string(p.Key())
 		switch {
-		case pending[k] && !onForm[k]:
-			// Added and saved (the record and the critic land in one write),
-			// then gone from the form before a round read it: its seat removed
-			// it. Applied, never added again (review 85r N1).
-			rec = append(rec, k)
-		case pending[k]:
-			wait = append(wait, k) // on the form, not yet read: a round settles it
-		case applied[k] || onForm[k]:
-			rec = append(rec, k)
+		case want[k]:
+			origin[k] = model.OriginDeclared
+		case was[k] == model.OriginDeclared:
+			continue // declared once, no longer: leaves the critic
 		default:
+			origin[k] = model.OriginSeat
+		}
+		kept = append(kept, p)
+	}
+	w.PRs = kept
+	for _, p := range dc.PRs {
+		k := string(p.Key())
+		if origin[k] == "" && !closed[k] {
 			w.AddPR(p)
-			wait = append(wait, k)
+			origin[k] = model.OriginDeclared
 		}
 	}
-	sort.Strings(rec)
-	sort.Strings(wait)
-	w.Runtime.DeclaredApplied = &rec
-	w.Runtime.DeclaredNew = wait
+	// A closed key the configuration no longer names is forgotten: declared
+	// again later, it is a new PR to watch.
+	var still []string
+	for _, k := range w.Runtime.DeclaredClosed {
+		if want[k] {
+			still = append(still, k)
+		}
+	}
+	w.Runtime.PROrigin, w.Runtime.DeclaredClosed = origin, still
 }
