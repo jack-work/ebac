@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"sort"
 )
 
@@ -15,10 +16,11 @@ import (
 type Registration struct {
 	Form   string          `json:"form"`
 	Critic json.RawMessage `json:"critic"`
-	// Applied (live side only) are the declared PR keys the critic records
-	// applied (runtime.declared_applied, #85): one absent from the live
-	// critic was read closed and dropped, or removed by its seat.
-	Applied []string `json:"-"`
+	// Live side only (#88): Seat are the live PRs its seat added
+	// (runtime.pr_origin seat), Closed the declared PRs a round pruned closed
+	// or found gone (runtime.declared_closed). Neither is a difference.
+	Seat   []string `json:"-"`
+	Closed []string `json:"-"`
 }
 
 // LoadRegistrations reads the "registrations" key of path. declared is false
@@ -61,7 +63,7 @@ func CheckRegistrations(regs map[string]Registration, live map[string]Registrati
 			out = append(out, fmt.Sprintf("%s: form %s declared, %s live", name, r.Form, l.Form))
 		}
 		for _, k := range diffKeys(r.Critic, l.Critic) {
-			if k == "prs" && !prsDiffer(r.Critic, l.Critic, l.Applied) {
+			if k == "prs" && !prsDiffer(r.Critic, l.Critic, l.Seat, l.Closed) {
 				continue
 			}
 			out = append(out, fmt.Sprintf("%s: critic.%s differs", name, k))
@@ -76,33 +78,53 @@ func CheckRegistrations(regs map[string]Registration, live map[string]Registrati
 	return out
 }
 
-// prsDiffer: the live critic's PRs differ from the declared ones, except that
-// a declared PR recorded applied may be absent (#85: read closed and dropped,
-// or removed by its seat after it reached the critic). Everything else is
-// compared as diffKeys does (the decoded PRs, re-encoded).
-func prsDiffer(declared, live json.RawMessage, applied []string) bool {
+// prsDiffer: the live critic's PRs differ from the declared ones (#88), not
+// counting the live PRs its seat added nor the declared PRs a round pruned
+// closed (RemovablePRs names those). Everything else is compared as diffKeys
+// does (the decoded PRs, re-encoded).
+func prsDiffer(declared, live json.RawMessage, seat, closed []string) bool {
 	var d, l Critic
 	_ = json.Unmarshal(declared, &d)
 	_ = json.Unmarshal(live, &l)
-	gone := map[PRKey]bool{}
-	for _, k := range applied {
-		gone[PRKey(k)] = true
-	}
-	for _, p := range l.PRs {
-		delete(gone, p.Key())
-	}
-	var want []PRRef
+	var want, have []PRRef
 	for _, p := range d.PRs {
-		if !gone[p.Key()] {
+		if !slices.Contains(closed, string(p.Key())) {
 			want = append(want, p)
 		}
 	}
-	a, _ := json.Marshal(want)
-	b, _ := json.Marshal(l.PRs)
-	if len(want) == 0 && len(l.PRs) == 0 {
+	for _, p := range l.PRs {
+		if !slices.Contains(seat, string(p.Key())) {
+			have = append(have, p)
+		}
+	}
+	if len(want) == 0 && len(have) == 0 {
 		return false
 	}
+	a, _ := json.Marshal(want)
+	b, _ := json.Marshal(have)
 	return !bytes.Equal(a, b)
+}
+
+// RemovablePRs are the declared PRs a live critic recorded closed (#88): they
+// are no drift (never added back), but the configuration can drop them. One
+// line each, sorted.
+func RemovablePRs(regs map[string]Registration, live map[string]Registration) []string {
+	var out []string
+	for name, r := range regs {
+		l, ok := live[name]
+		if !ok {
+			continue
+		}
+		var d Critic
+		_ = json.Unmarshal(r.Critic, &d)
+		for _, p := range d.PRs {
+			if k := string(p.Key()); slices.Contains(l.Closed, k) {
+				out = append(out, fmt.Sprintf("%s: declared pr %s is closed: removable from the configuration", name, k))
+			}
+		}
+	}
+	sort.Strings(out)
+	return out
 }
 
 // diffKeys names the top-level keys whose values differ in the critic ebac

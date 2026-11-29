@@ -39,10 +39,16 @@ func cmdConfig(ctx context.Context, g globals, args []string) error {
 			return fmt.Errorf("%s: %w", w.Name, err)
 		}
 		reg := model.Registration{Form: w.FormID, Critic: f.Keys[model.CriticKey]}
-		if w.Runtime.DeclaredApplied != nil {
-			reg.Applied = *w.Runtime.DeclaredApplied
+		for k, o := range w.Runtime.PROrigin {
+			if o == model.OriginSeat {
+				reg.Seat = append(reg.Seat, k)
+			}
 		}
+		reg.Closed = w.Runtime.DeclaredClosed
 		live[w.Name] = reg
+	}
+	for _, l := range model.RemovablePRs(regs, live) {
+		fmt.Println(l) // not a difference: closed, never added back
 	}
 	diff := model.CheckRegistrations(regs, live)
 	for _, l := range diff {
