@@ -30,7 +30,7 @@ func probe() []string {
 			continue
 		}
 		var err error
-		if base := filepath.Base(p); strings.HasSuffix(p, ".sock") || base == "bus" || base == "private" {
+		if base := filepath.Base(p); strings.HasSuffix(p, ".sock") || base == "bus" || base == "private" || base == "ssh" {
 			var c net.Conn
 			if c, err = net.Dial("unix", p); err == nil {
 				c.Close()
@@ -39,6 +39,16 @@ func probe() []string {
 			_, err = os.ReadFile(p)
 		}
 		out = append(out, p+": "+res(err))
+	}
+	for _, p := range strings.Split(os.Getenv("EBAC_FAKE_WRITE"), "\n") {
+		if p == "" {
+			continue
+		}
+		err := os.MkdirAll(filepath.Dir(p), 0o755)
+		if err == nil {
+			err = os.WriteFile(p, []byte("x"), 0o644)
+		}
+		out = append(out, "write "+p+": "+res(err))
 	}
 	if a, ok := os.LookupEnv("DBUS_SESSION_BUS_ADDRESS"); ok {
 		out = append(out, "env DBUS_SESSION_BUS_ADDRESS: "+a)
