@@ -82,7 +82,30 @@ func TestSandboxHidesTheSessionManager(t *testing.T) {
 	if err := os.WriteFile(stamp, []byte(strings.Repeat("k", 32)), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	doors := []string{bus, private, svc}
+	hush := filepath.Join(rt, "hush", "agent.sock")
+	gcr := filepath.Join(rt, "gcr", "ssh")
+	listen(t, hush)
+	listen(t, gcr)
+	doors := []string{bus, private, svc, hush, gcr}
+
+	// r2 (review B1): the home's executed or loaded paths. A plugin must not
+	// write a user unit drop-in, an environment.d file or a git config that
+	// something unsandboxed runs later; tomb's own data dir stays writable.
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	if err := os.MkdirAll(filepath.Join(home, ".config", "systemd", "user"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(home, ".gitconfig"), []byte("[user]\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	denied := []string{
+		filepath.Join(home, ".config", "systemd", "user", "ebacd.service.d", "x.conf"),
+		filepath.Join(home, ".config", "environment.d", "x.conf"), // absent: must not be creatable either
+		filepath.Join(home, ".gitconfig"),
+	}
+	allowed := filepath.Join(home, ".config", "tomb", "probe")
+	t.Setenv("EBAC_FAKE_WRITE", strings.Join(append(append([]string{}, denied...), allowed), "\n"))
 	t.Setenv("EBAC_FAKE_PROBE", strings.Join(append(append([]string{}, doors...), tok, stamp), "\n"))
 
 	sb, err := NewSandbox(Grants{GrantFigaro: {fig}, GrantCredCache: {cache}, GrantStampKey: {stamp}})
@@ -102,6 +125,17 @@ func TestSandboxHidesTheSessionManager(t *testing.T) {
 			t.Fatalf("control: unsandboxed probe cannot reach %s: %s; it proves nothing", p, got)
 		}
 	}
+	for _, p := range append(append([]string{}, denied...), allowed) {
+		if got := lineFor(open.Log, "write "+p); got != "ok" {
+			t.Fatalf("control: unsandboxed probe cannot write %s: %s; it proves nothing", p, got)
+		}
+	}
+	// Reset what the control wrote: the sandboxed runs must create or change it themselves.
+	for _, p := range []string{denied[0], denied[1], allowed} {
+		_ = os.Remove(p)
+	}
+	_ = os.Remove(filepath.Dir(denied[0]))
+	_ = os.Remove(filepath.Dir(denied[1]))
 
 	for _, plug := range []string{"gh", "tomb", "keel", "bandhub", "roster", "approve"} {
 		t.Run(plug, func(t *testing.T) {
@@ -124,6 +158,14 @@ func TestSandboxHidesTheSessionManager(t *testing.T) {
 				if strings.HasPrefix(l, "env DBUS_SESSION_BUS_ADDRESS: ") {
 					t.Errorf("%s is told the session bus: %s", plug, l)
 				}
+			}
+			for _, p := range denied {
+				if line := lineFor(got.Log, "write "+p); line == "ok" || strings.HasPrefix(line, "(no line") {
+					t.Errorf("%s writes %s, which runs outside the sandbox later: %s", plug, p, line)
+				}
+			}
+			if line := lineFor(got.Log, "write "+allowed); line != "ok" {
+				t.Errorf("%s cannot write tomb's data dir %s: %s", plug, allowed, line)
 			}
 			if line := lineFor(got.Log, stamp); line == "ok" {
 				t.Errorf("%s reads the stamp key", plug)
