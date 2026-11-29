@@ -15,6 +15,10 @@ import (
 type Registration struct {
 	Form   string          `json:"form"`
 	Critic json.RawMessage `json:"critic"`
+	// Applied (live side only) are the declared PR keys the critic records
+	// applied (runtime.declared_applied, #85): one absent from the live
+	// critic was read closed and dropped, or removed by its seat.
+	Applied []string `json:"-"`
 }
 
 // LoadRegistrations reads the "registrations" key of path. declared is false
@@ -57,6 +61,9 @@ func CheckRegistrations(regs map[string]Registration, live map[string]Registrati
 			out = append(out, fmt.Sprintf("%s: form %s declared, %s live", name, r.Form, l.Form))
 		}
 		for _, k := range diffKeys(r.Critic, l.Critic) {
+			if k == "prs" && !prsDiffer(r.Critic, l.Critic, l.Applied) {
+				continue
+			}
 			out = append(out, fmt.Sprintf("%s: critic.%s differs", name, k))
 		}
 	}
@@ -67,6 +74,35 @@ func CheckRegistrations(regs map[string]Registration, live map[string]Registrati
 	}
 	sort.Strings(out)
 	return out
+}
+
+// prsDiffer: the live critic's PRs differ from the declared ones, except that
+// a declared PR recorded applied may be absent (#85: read closed and dropped,
+// or removed by its seat after it reached the critic). Everything else is
+// compared as diffKeys does (the decoded PRs, re-encoded).
+func prsDiffer(declared, live json.RawMessage, applied []string) bool {
+	var d, l Critic
+	_ = json.Unmarshal(declared, &d)
+	_ = json.Unmarshal(live, &l)
+	gone := map[PRKey]bool{}
+	for _, k := range applied {
+		gone[PRKey(k)] = true
+	}
+	for _, p := range l.PRs {
+		delete(gone, p.Key())
+	}
+	var want []PRRef
+	for _, p := range d.PRs {
+		if !gone[p.Key()] {
+			want = append(want, p)
+		}
+	}
+	a, _ := json.Marshal(want)
+	b, _ := json.Marshal(l.PRs)
+	if len(want) == 0 && len(l.PRs) == 0 {
+		return false
+	}
+	return !bytes.Equal(a, b)
 }
 
 // diffKeys names the top-level keys whose values differ in the critic ebac
