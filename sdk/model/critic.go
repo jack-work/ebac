@@ -148,12 +148,12 @@ type Runtime struct {
 	GoneStreak map[string]int `json:"gone_streak,omitempty"`
 
 	// Probe is each PR's cheap fingerprint as of its last full read (PR
-	// key -> digest), and FullReadAt when every PR was last read in full: a
-	// review critic reads a PR in full only when its fingerprint moved or
-	// the full-read interval passed (GHE GraphQL quota, 2026-11-17).
+	// key -> digest), and EditsSince the time from which the next round asks
+	// GitHub for edited review-thread comments: a review critic reads a PR in
+	// full only when its fingerprint moved or one of its comments was edited
+	// (GHE GraphQL quota, 2026-11-17; #84: no periodic full read).
 	Probe      map[string]string `json:"probe,omitempty"`
-	FullReadAt *time.Time        `json:"full_read_at,omitempty"`
-	EditsSince *time.Time        `json:"edits_since,omitempty"` // #84 red: unused until the fix
+	EditsSince *time.Time        `json:"edits_since,omitempty"`
 
 	// Teams is a teams critic's seen-map and gone tracking.
 	Teams  *TeamsState  `json:"teams,omitempty"`

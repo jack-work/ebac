@@ -109,39 +109,35 @@ func retireGone(rep *plugin.Reply, w *model.Critic, gone []model.PRRef, errs map
 // clock is read's time (tests set it).
 var clock = time.Now
 
-// editSlack (#84 red: unused until the fix).
+// editSlack moves the next round's edits watermark back from this round's
+// start: a comment GitHub stamps a little before our clock is still asked.
 const editSlack = 2 * time.Minute
-
-// FullReadEvery bounds how long a PR whose fingerprint has not moved goes
-// without a full read: a comment edit moves no fingerprint. 2 h since the GHE
-// quota (11-17): a full read of ledger-front's 16 PRs is ~13 points.
-const FullReadEvery = 2 * time.Hour
 
 // probeFrom is the PR count from which a cheap probe (1 point for the whole
 // set) before the full read pays: a full read of one PR also costs 1 point.
 const probeFrom = 3
 
 // read is the round's PR states, w.PRs order: one aliased probe of every PR,
-// then one aliased full read of only the PRs whose fingerprint moved (or that
-// the previous snapshot lacks, or read partially), every PR when the
-// full-read interval has passed. An unmoved PR carries its previous state.
-// sts[i] is nil exactly when errs[i] is set.
+// the review-thread comments edited since the last round (REST, per PR),
+// then one aliased full read of only the PRs whose fingerprint moved, that
+// had a thread comment edited, or that the previous snapshot lacks or read
+// partially. An unmoved, unedited PR carries its previous state, however long
+// (#84: no periodic full read). When the edits cannot be read (no watermark
+// yet, a REST error) every PR is read in full.
 func read(ctx context.Context, gh *forge.GH, w *model.Critic, prev *model.Snapshot, rep *plugin.Reply) ([]*model.PRState, []error) {
 	now := clock().UTC()
-	full := prev == nil || w.Runtime.FullReadAt == nil || now.Sub(*w.Runtime.FullReadAt) >= FullReadEvery
 	if len(w.PRs) < probeFrom {
 		sts, errs := gh.FetchPRs(ctx, w.PRs)
-		w.Runtime.Probe = nil
-		if full {
-			w.Runtime.FullReadAt = &now
-		}
+		w.Runtime.Probe, w.Runtime.EditsSince = nil, nil
 		return sts, errs
 	}
 	fps, perrs := gh.ProbePRs(ctx, w.PRs)
+	edited, eerr := editedThreads(ctx, gh, w)
 	sts := make([]*model.PRState, len(w.PRs))
 	errs := make([]error, len(w.PRs))
 	var ask []model.PRRef
 	var at []int
+	nEdited := 0
 	for i, ref := range w.PRs {
 		key := string(ref.Key())
 		if perrs[i] != nil {
@@ -152,7 +148,10 @@ func read(ctx context.Context, gh *forge.GH, w *model.Critic, prev *model.Snapsh
 		if prev != nil {
 			old = prev.PRs[ref.Key()]
 		}
-		if !full && old != nil && old.Complete && w.Runtime.Probe[key] == fps[i] {
+		if edited[ref.Key()] {
+			nEdited++
+		}
+		if eerr == nil && !edited[ref.Key()] && old != nil && old.Complete && w.Runtime.Probe[key] == fps[i] {
 			sts[i] = old
 			continue
 		}
@@ -173,11 +172,48 @@ func read(ctx context.Context, gh *forge.GH, w *model.Critic, prev *model.Snapsh
 		}
 	}
 	w.Runtime.Probe = probe
-	if full {
-		w.Runtime.FullReadAt = &now
+	// The watermark moves when this round saw every edit since it: the edits
+	// were read, or every PR was read in full without an error (a first round,
+	// or one whose edits read failed).
+	readAll := len(ask) == len(w.PRs)
+	for _, err := range errs {
+		if err != nil {
+			readAll = false
+		}
 	}
-	rep.Logf("%s: %d PR(s) probed, %d read in full", w.Name, len(w.PRs), len(ask))
+	if eerr == nil || readAll {
+		since := now.Add(-editSlack)
+		w.Runtime.EditsSince = &since
+	}
+	if eerr == nil {
+		rep.Logf("%s: %d PR(s) probed, %d with an edited thread comment, %d read in full", w.Name, len(w.PRs), nEdited, len(ask))
+	} else {
+		rep.Logf("%s: %d PR(s) probed, edits unknown (%v): %d read in full", w.Name, len(w.PRs), eerr, len(ask))
+	}
 	return sts, errs
+}
+
+// errNoWatermark: the critic has never read the edits (a first round, or
+// state from before #84), so it cannot tell an unedited PR.
+var errNoWatermark = errors.New("no edits watermark")
+
+// editedThreads is the critic's PRs with a review-thread comment created or
+// edited since its watermark: one REST call per PR.
+func editedThreads(ctx context.Context, gh *forge.GH, w *model.Critic) (map[model.PRKey]bool, error) {
+	if w.Runtime.EditsSince == nil {
+		return nil, errNoWatermark
+	}
+	out := map[model.PRKey]bool{}
+	for _, ref := range w.PRs {
+		edited, err := gh.ReviewCommentEdited(ctx, ref, *w.Runtime.EditsSince)
+		if err != nil {
+			return nil, err
+		}
+		if edited {
+			out[ref.Key()] = true
+		}
+	}
+	return out, nil
 }
 
 func round(ctx context.Context, gh *forge.GH, req plugin.Request, me string, rep *plugin.Reply) {

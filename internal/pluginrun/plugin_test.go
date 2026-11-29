@@ -218,16 +218,16 @@ func TestAdoptKeepsTheGHCacheState(t *testing.T) {
 	}
 }
 
-// A review critic's probe fingerprints and its last full read are the github source's: not adopted, every round
+// A review critic's probe fingerprints and its edits watermark are the github source's: not adopted, every round
 // read every PR in full (ledger-front 11-17: 14 points a round instead of 1).
 func TestAdoptKeepsTheProbe(t *testing.T) {
 	at := time.Date(2026, 11, 17, 18, 0, 0, 0, time.UTC)
 	from := &model.Critic{}
-	from.Runtime.Probe, from.Runtime.FullReadAt = map[string]string{"example-org/example-repo#1": "ab"}, &at
+	from.Runtime.Probe, from.Runtime.EditsSince = map[string]string{"acme/widget#1": "ab"}, &at
 	core := &model.Critic{}
 	plugin.Adopt(core, from)
-	if core.Runtime.Probe["example-org/example-repo#1"] != "ab" || core.Runtime.FullReadAt == nil || !core.Runtime.FullReadAt.Equal(at) {
-		t.Fatalf("probe state not adopted: %+v %v", core.Runtime.Probe, core.Runtime.FullReadAt)
+	if core.Runtime.Probe["acme/widget#1"] != "ab" || core.Runtime.EditsSince == nil || !core.Runtime.EditsSince.Equal(at) {
+		t.Fatalf("probe state not adopted: %+v %v", core.Runtime.Probe, core.Runtime.EditsSince)
 	}
 }
 
