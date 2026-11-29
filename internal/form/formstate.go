@@ -1139,9 +1139,13 @@ func applyDeclaredPRs(w *model.Critic) {
 	for _, p := range dc.PRs {
 		k := string(p.Key())
 		switch {
+		case pending[k] && !onForm[k]:
+			// Added and saved (the record and the critic land in one write),
+			// then gone from the form before a round read it: its seat removed
+			// it. Applied, never added again (review 85r N1).
+			rec = append(rec, k)
 		case pending[k]:
-			w.AddPR(p) // added, not yet read: stays on the critic until a round settles it
-			wait = append(wait, k)
+			wait = append(wait, k) // on the form, not yet read: a round settles it
 		case applied[k] || onForm[k]:
 			rec = append(rec, k)
 		default:

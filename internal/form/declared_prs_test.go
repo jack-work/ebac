@@ -219,3 +219,35 @@ func TestSeedAddsADeclaredPRMissingFromTheForm(t *testing.T) {
 		t.Fatalf("seed: prs %s, want 100,144 (144 declared, never on the form)", got)
 	}
 }
+
+// Review 85r B1: the round's plugin prunes a closed PR past its archive grace (or retires a 404) from the critic AND
+// the snapshot, so a declared PR merged long ago is never in rep.Snapshot. It is settled (recorded applied) because
+// the critic no longer holds it after Adopt, and the next load does not add it back. RED if SettleDeclared only
+// looks at the snapshot (the key stays pending and is re-added every round).
+func TestPluginPrunedDeclaredPRIsSettled(t *testing.T) {
+	declare(t, `{"watch-a":{"form":"@lf","critic":{"name":"watch-a","prs":[`+pr(100)+`,`+pr(127)+`]}}}`)
+	w := load(t, "@lf", `{"name":"watch-a","prs":[`+pr(100)+`]}`, nil)
+	w.PRs = w.PRs[:1] // the plugin's prune: 127 gone from the critic it returns
+	snap := &model.Snapshot{PRs: map[model.PRKey]*model.PRState{"acme/widgets#100": {State: "OPEN"}}}
+	if !w.SettleDeclared(snap) {
+		t.Fatal("settle reported no change")
+	}
+	if rec, pend := recorded(w), strings.Join(w.Runtime.DeclaredNew, ","); rec != "acme/widgets#100,acme/widgets#127" || pend != "" {
+		t.Fatalf("recorded %s pending %s, want 127 applied", rec, pend)
+	}
+	b, _ := json.Marshal(criticConfig(w))
+	w = load(t, "@lf", string(b), &w.Runtime)
+	if got := nums(w); got != "100" {
+		t.Fatalf("next round prs %s, want 100 (127 pruned, not re-added)", got)
+	}
+}
+
+// Review 85r N1: a pending declared PR its seat removed before a round read it is applied, not added back.
+func TestSeatRemovedPendingDeclaredPRStaysRemoved(t *testing.T) {
+	declare(t, `{"watch-a":{"form":"@lf","critic":{"name":"watch-a","prs":[`+pr(100)+`,`+pr(144)+`]}}}`)
+	w := load(t, "@lf", `{"name":"watch-a","prs":[`+pr(100)+`]}`,
+		&model.Runtime{DeclaredApplied: &[]string{"acme/widgets#100"}, DeclaredNew: []string{"acme/widgets#144"}})
+	if got, rec := nums(w), recorded(w); got != "100" || rec != "acme/widgets#100,acme/widgets#144" {
+		t.Fatalf("prs %s recorded %s, want 144 applied and not re-added", got, rec)
+	}
+}
