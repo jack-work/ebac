@@ -1,0 +1,8 @@
+# #85 declared prs mutants: id file line old new package test-regex
+D1-no-apply	internal/form/formstate.go	320	applyDeclaredPRs(&w)	// applyDeclaredPRs(&w)	./internal/form	TestDeclaredPRReachesExistingCritic$
+D2-ignore-record	internal/form/formstate.go	1133	if !seed && !applied[k] {	if !seed {	./internal/form	TestPrunedDeclaredPRIsNotReAdded$
+D3-seed-adds	internal/form/formstate.go	1133	if !seed && !applied[k] {	if !applied[k] {	./internal/form	TestFirstRoundSeedsWithoutAdding$
+D4-any-form	internal/form/formstate.go	1114	if !ok || d.Form != w.FormID {	if !ok {	./internal/form	TestOnlyTheDeclaredCriticAtItsForm$
+D5-unreadable-clears	internal/form/formstate.go	1120	if err := json.Unmarshal(d.Critic, &dc); err != nil {	if err := json.Unmarshal(d.Critic, &dc); false && err != nil {	./internal/form	TestUnreadableDeclarationKeepsTheRecord$
+D6-record-keeps-stale	internal/form/formstate.go	1130	now := []string{}	now := []string{}\n\tfor k := range applied {\n\t\tnow = append(now, k)\n\t}	./internal/form	TestReDeclaredPRIsAppliedAgain$
+D7-empty-record-nil	internal/form/formstate.go	1130	now := []string{}	var now []string	./internal/form	TestFirstRoundSeedsWithoutAdding$
