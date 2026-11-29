@@ -4,8 +4,10 @@ import (
 	"bufio"
 	"context"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -79,5 +81,53 @@ func TestPullHeadsAuth(t *testing.T) {
 	}
 	if user != "x-access-token" || pass != "tok123" || strings.Contains(url, "tok123") {
 		t.Fatalf("auth %q:%q url %q", user, pass, url)
+	}
+}
+
+// #80 (relay G3 C3): with EBAC_GHE_SOCKET set, ls-refs speaks plain HTTP over that unix socket (ebac's gh-relay adapter,
+// which carries it to relay /s/ghe-api with ebac's key) with the real Host, and never dials GHE itself: HTTPS_PROXY
+// points nowhere, so a direct or proxied dial fails. RED if PullHeads ignores the socket.
+func TestPullHeadsThroughTheGHESocket(t *testing.T) {
+	sock := filepath.Join(t.TempDir(), "gh-relay.sock")
+	ln, err := net.Listen("unix", sock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var gotHost, gotPath, gotMethod, gotPass string
+	srv := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotHost, gotPath, gotMethod = r.Host, r.URL.Path, r.Method
+		_, gotPass, _ = r.BasicAuth()
+		io.WriteString(w, "003e3fdce1806b21348b50a91c13f0ab270edfb6191c refs/pull/1/head\n0000")
+	})}
+	go srv.Serve(ln)
+	defer srv.Close()
+	t.Setenv("EBAC_GHE_SOCKET", sock)
+	t.Setenv("HTTPS_PROXY", "http://127.0.0.1:1")
+	t.Setenv("HTTP_PROXY", "http://127.0.0.1:1")
+	g := &GH{Host: "microsoft.ghe.com", NoCred: true}
+	heads, err := g.PullHeads(context.Background(), "o/r", []int{1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if heads[1] != "3fdce1806b21348b50a91c13f0ab270edfb6191c" {
+		t.Fatalf("heads %v", heads)
+	}
+	if gotHost != "api.microsoft.ghe.com" || gotPath != "/o/r.git/git-upload-pack" || gotMethod != "POST" {
+		t.Fatalf("over the socket: host %q path %q method %q", gotHost, gotPath, gotMethod)
+	}
+	_ = gotPass
+}
+
+// A socket that is set but absent fails the call: no fallback to a direct dial (fail closed).
+func TestPullHeadsGHESocketFailsClosed(t *testing.T) {
+	t.Setenv("EBAC_GHE_SOCKET", filepath.Join(t.TempDir(), "absent.sock"))
+	direct := false
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { direct = true; io.WriteString(w, "0000") }))
+	defer srv.Close()
+	t.Setenv("HTTPS_PROXY", srv.URL)
+	t.Setenv("HTTP_PROXY", srv.URL)
+	_, err := (&GH{Host: "microsoft.ghe.com", NoCred: true}).PullHeads(context.Background(), "o/r", []int{1})
+	if err == nil || direct || !strings.Contains(err.Error(), "absent.sock") {
+		t.Fatalf("absent socket: err %v (must name the socket), reached a direct/proxied server %v", err, direct)
 	}
 }
