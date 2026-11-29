@@ -1,12 +1,13 @@
-# #86 session-manager + home mutants: id file line old new package test-regex
-S1-runtime-open	internal/pluginrun/sandbox.go	251	args = append(args, "--tmpfs", rt)	_ = rt	./internal/pluginrun	TestSandboxHidesTheSessionManager
-S2-keep-dropped	internal/pluginrun/sandbox.go	255	args = append(args, "--bind", p, p)	_ = p	./internal/pluginrun	TestSandboxHidesTheSessionManager
-S3-home-writable	internal/pluginrun/sandbox.go	271	args = append(args, "--ro-bind", p, p)	_ = p	./internal/pluginrun	TestSandboxHidesTheSessionManager
-S4-absent-dir-creatable	internal/pluginrun/sandbox.go	275	args = append(args, "--ro-bind", emptyDir, p)	_ = p	./internal/pluginrun	TestSandboxHidesTheSessionManager
-S5-env-kept	internal/pluginrun/sandbox.go	282	args = append(args, "--unsetenv", v)	_ = v	./internal/pluginrun	TestSandboxHidesTheSessionManager
-S6-ignore-xdg	internal/pluginrun/sandbox.go	117	if rt := os.Getenv("XDG_RUNTIME_DIR"); rt != ""	if rt := os.Getenv("XDG_RUNTIME_DIR"); false	./internal/pluginrun	TestSandboxHidesTheSessionManager
-S7-no-runtime	internal/pluginrun/sandbox.go	300	Runtime: RuntimeDirs(), Home: home}	Runtime: nil, Home: home}	./internal/pluginrun	TestSandboxHidesTheSessionManager
-S8-no-home	internal/pluginrun/sandbox.go	299	home, _ := os.UserHomeDir()	home := ""	./internal/pluginrun	TestSandboxHidesTheSessionManager
-S9-no-systemd-dir	internal/pluginrun/sandbox.go	133	".config/systemd": true, 		./internal/pluginrun	TestSandboxHidesTheSessionManager
-S10-no-envd	internal/pluginrun/sandbox.go	133	".config/environment.d": true,		./internal/pluginrun	TestSandboxHidesTheSessionManager
-S11-no-gitconfig	internal/pluginrun/sandbox.go	137	".gitconfig": false,		./internal/pluginrun	TestSandboxHidesTheSessionManager
+# #86 r3 sandbox mutants (home ro + bind-back, profile, runtime, WSL, env): id file line old new package test-regex
+R1-home-rw	internal/pluginrun/sandbox.go	245	args = append(args, "--ro-bind", s.Home, s.Home)	_ = s.Home	./internal/pluginrun	TestSandboxHidesTheSessionManager
+R2-no-bindback	internal/pluginrun/sandbox.go	248	os.Stat(p); err == nil && fi.IsDir() {	os.Stat(p); false && err == nil && fi.IsDir() {	./internal/pluginrun	TestSandboxHidesTheSessionManager
+R3-profile-rw	internal/pluginrun/sandbox.go	256	args = append(args, "--ro-bind", s.Profile, s.Profile)	_ = s.Profile	./internal/pluginrun	TestSandboxHidesTheSessionManager
+R4-hide-off	internal/pluginrun/sandbox.go	259	for _, d := range hide {\n\t\targs = append(args, "--tmpfs", d)	for _, d := range hide {\n\t\t_ = d	./internal/pluginrun	TestSandbox
+R5-runtime-open	internal/pluginrun/sandbox.go	268	args = append(args, "--tmpfs", rt)	_ = rt	./internal/pluginrun	TestSandboxHidesTheSessionManager
+R6-keep-dropped	internal/pluginrun/sandbox.go	270	if strings.HasPrefix(p, rt+"/") {	if false && strings.HasPrefix(p, rt+"/") {	./internal/pluginrun	TestSandboxHidesTheSessionManager
+R7-wsl-open	internal/pluginrun/sandbox.go	141	var WSLDoors = []string{"/run/WSL", "/mnt/wslg"}	var WSLDoors = []string{"/mnt/wslg"}	./internal/pluginrun	TestSandboxHidesTheSessionManager
+R8-env-kept	internal/pluginrun/sandbox.go	283	args = append(args, "--unsetenv", v)	_ = v	./internal/pluginrun	TestSandboxHidesTheSessionManager
+R9-ignore-xdg	internal/pluginrun/sandbox.go	121	if rt := os.Getenv("XDG_RUNTIME_DIR"); rt != ""	if rt := os.Getenv("XDG_RUNTIME_DIR"); false	./internal/pluginrun	TestSandboxHidesTheSessionManager
+R10-no-profile	internal/pluginrun/sandbox.go	303	profile = filepath.Join(ProfilesRoot, u.Username)	profile = ""	./internal/pluginrun	TestSandboxHidesTheSessionManager
+R11-no-home	internal/pluginrun/sandbox.go	300	home, _ := os.UserHomeDir()	home := ""	./internal/pluginrun	TestSandboxHidesTheSessionManager
+R12-tomb-readonly	internal/pluginrun/sandbox.go	133	".config/tomb", 		./internal/pluginrun	TestSandboxHidesTheSessionManager
