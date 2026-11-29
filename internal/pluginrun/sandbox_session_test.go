@@ -128,10 +128,16 @@ func TestSandboxHidesTheSessionManager(t *testing.T) {
 	t.Setenv("EBAC_FAKE_RENAME", renameFrom+"\n"+filepath.Join(home, ".config-moved"))
 	// r3 (review B3): on WSL, interop runs a Windows binary OUTSIDE the
 	// sandbox; from inside it must fail. Off WSL the row is not run.
-	cmdExe := "/mnt/c/Windows/System32/cmd.exe"
+	// The binary is a copy OFF drvfs (interop runs any PE file by binfmt, so a
+	// plugin could drop one in /tmp): masking /mnt/c alone must not pass.
+	cmdExe := ""
 	wsl := false
 	if _, err := os.Stat("/run/WSL"); err == nil {
-		if _, err := os.Stat(cmdExe); err == nil {
+		if b, err := os.ReadFile("/mnt/c/Windows/System32/cmd.exe"); err == nil {
+			cmdExe = filepath.Join(t.TempDir(), "cmd.exe")
+			if err := os.WriteFile(cmdExe, b, 0o755); err != nil {
+				t.Fatal(err)
+			}
 			wsl = true
 			t.Setenv("EBAC_FAKE_EXEC", cmdExe+" /c exit 0")
 		}
