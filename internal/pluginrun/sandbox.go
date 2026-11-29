@@ -105,6 +105,8 @@ type Sandbox struct {
 	// Home is the core uid's home: read-only in every plugin's sandbox but
 	// for the HomeWritable dirs (#86 r3).
 	Home string
+	// Drvfs are the WSL drvfs mounts (the Windows filesystem): masked.
+	Drvfs []string
 	// Profile is the core uid's nix profile dir
 	// (/nix/var/nix/profiles/per-user/<name>): read-only.
 	Profile string
@@ -128,9 +130,10 @@ func RuntimeDirs() []string {
 // (#86 r3, review B2: a read-only list of executed paths lost to a rename of
 // their parent, and missed ~/.nix-profile; so the whole home is read-only and
 // these are bound back): tomb's database and archive (the tomb and teamslive
-// plugins), msauth's cache, the XDG cache. One that does not exist stays
+// plugins; review r3 N1: no dir home-manager manages, where a planted file
+// would fail its activation). One that does not exist stays
 // absent (the home is read-only: it cannot be created either).
-var HomeWritable = []string{".config/tomb", ".local/share/tomb", ".config/msauth", ".cache"}
+var HomeWritable = []string{".config/tomb", ".local/share/tomb"}
 
 // ProfilesRoot holds each user's nix profiles: /etc/profiles/per-user/<name>
 // and the ebac CLI's sudo door resolve through <root>/<name> (review r2 B1).
@@ -139,6 +142,45 @@ var ProfilesRoot = "/nix/var/nix/profiles/per-user"
 // WSLDoors run Windows binaries OUTSIDE the sandbox through WSL interop
 // (binfmt + the /run/WSL interop sockets; review r2 B3), and WSLg's sockets.
 var WSLDoors = []string{"/run/WSL", "/mnt/wslg"}
+
+// DrvfsMounts are the mount points of WSL drvfs (fstype 9p with
+// aname=drvfs, or drvfs) in a /proc/<pid>/mountinfo text: the Windows
+// filesystem, mode 777, where a file a plugin writes (a Startup entry, a
+// pwsh profile, .wslconfig) runs outside Linux (review r3 B1).
+func DrvfsMounts(mountinfo string) []string {
+	var out []string
+	for _, line := range strings.Split(mountinfo, "\n") {
+		pre, post, ok := strings.Cut(line, " - ")
+		if !ok {
+			continue
+		}
+		f, g := strings.Fields(pre), strings.Fields(post)
+		if len(f) < 5 || len(g) < 3 {
+			continue
+		}
+		if g[0] == "drvfs" || (g[0] == "9p" && strings.Contains(","+g[2], ",aname=drvfs")) {
+			out = append(out, unescapeMount(f[4]))
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+// unescapeMount undoes mountinfo's octal escapes (\040 is a space).
+func unescapeMount(s string) string {
+	var b strings.Builder
+	for i := 0; i < len(s); i++ {
+		if s[i] == '\\' && i+3 < len(s) {
+			if n, err := strconv.ParseUint(s[i+1:i+4], 8, 8); err == nil {
+				b.WriteByte(byte(n))
+				i += 3
+				continue
+			}
+		}
+		b.WriteByte(s[i])
+	}
+	return b.String()
+}
 
 // SessionEnv are the variables that name the session bus: never passed to a
 // plugin.
@@ -274,6 +316,11 @@ func (s *Sandbox) Args(exe string, hide, keep []string) []string {
 			}
 		}
 	}
+	for _, d := range s.Drvfs {
+		if fi, err := os.Stat(d); err == nil && fi.IsDir() {
+			args = append(args, "--tmpfs", d)
+		}
+	}
 	for _, d := range WSLDoors {
 		if fi, err := os.Stat(d); err == nil && fi.IsDir() {
 			args = append(args, "--tmpfs", d)
@@ -302,5 +349,9 @@ func NewSandbox(grants Grants) (*Sandbox, error) {
 	if u, err := user.Current(); err == nil && u.Username != "" {
 		profile = filepath.Join(ProfilesRoot, u.Username)
 	}
-	return &Sandbox{Bwrap: BwrapPath, Grants: grants, Runtime: RuntimeDirs(), Home: home, Profile: profile}, nil
+	mi, err := os.ReadFile("/proc/self/mountinfo")
+	if err != nil {
+		return nil, fmt.Errorf("sandbox: reading the mount table for drvfs mounts: %w", err)
+	}
+	return &Sandbox{Bwrap: BwrapPath, Grants: grants, Runtime: RuntimeDirs(), Home: home, Profile: profile, Drvfs: DrvfsMounts(string(mi))}, nil
 }

@@ -238,3 +238,18 @@ func TestSandboxHidesTheSessionManager(t *testing.T) {
 		})
 	}
 }
+
+// The drvfs mounts come from the mount table: 9p with aname=drvfs (any drive
+// letter, any mount point, octal escapes undone) or fstype drvfs; WSL's other
+// 9p mounts (drivers) are not the Windows filesystem.
+func TestDrvfsMounts(t *testing.T) {
+	mi := `90 97 0:36 / /usr/lib/wsl/drivers ro,nosuid shared:28 - 9p drivers ro,aname=drivers;fmask=222,access=client
+333 97 0:73 / /mnt/c rw,noatime shared:32 - 9p C:\134 rw,aname=drvfs;path=C:\;uid=1000,access=client
+334 97 0:74 / /mnt/my\040d rw,noatime shared:33 - 9p D:\134 rw,aname=drvfs;path=D:\,access=client
+335 97 0:75 / /win/e rw shared:34 - drvfs E: rw,metadata
+36 97 0:31 / /tmp rw shared:5 - tmpfs tmpfs rw`
+	got := strings.Join(DrvfsMounts(mi), "|")
+	if want := "/mnt/c|/mnt/my d|/win/e"; got != want {
+		t.Fatalf("DrvfsMounts = %q, want %q", got, want)
+	}
+}
