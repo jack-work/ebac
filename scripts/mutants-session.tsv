@@ -1,10 +1,12 @@
-# #86 session-manager mask mutants: id file line old new package test-regex
-S1-no-bus	internal/pluginrun/sandbox.go	111	[]string{"bus", "systemd", "dbus-1"}	[]string{"systemd", "dbus-1"}	./internal/pluginrun	TestSandboxHidesTheSessionManager
-S2-no-systemd	internal/pluginrun/sandbox.go	111	[]string{"bus", "systemd", "dbus-1"}	[]string{"bus", "dbus-1"}	./internal/pluginrun	TestSandboxHidesTheSessionManager
-S3-no-dbus1	internal/pluginrun/sandbox.go	111	[]string{"bus", "systemd", "dbus-1"}	[]string{"bus", "systemd"}	./internal/pluginrun	TestSandboxHidesTheSessionManager
-S4-ignore-xdg	internal/pluginrun/sandbox.go	117	if rt := os.Getenv("XDG_RUNTIME_DIR"); rt != ""	if rt := os.Getenv("XDG_RUNTIME_DIR"); false	./internal/pluginrun	TestSandboxHidesTheSessionManager
-S5-dir-not-masked	internal/pluginrun/sandbox.go	217	args = append(args, "--tmpfs", p)	_ = p	./internal/pluginrun	TestSandboxHidesTheSessionManager
-S6-socket-not-masked	internal/pluginrun/sandbox.go	219	args = append(args, "--ro-bind", "/dev/null", p)	_ = p	./internal/pluginrun	TestSandboxHidesTheSessionManager
-S7-env-kept	internal/pluginrun/sandbox.go	223	args = append(args, "--unsetenv", v)	_ = v	./internal/pluginrun	TestSandboxHidesTheSessionManager
-S8-no-session	internal/pluginrun/sandbox.go	240	Session: SessionDoors()}	Session: nil}	./internal/pluginrun	TestSandboxHidesTheSessionManager
-S9-loop-off	internal/pluginrun/sandbox.go	212	for _, p := range s.Session {	for _, p := range s.Session[:0] {	./internal/pluginrun	TestSandboxHidesTheSessionManager
+# #86 session-manager + home mutants: id file line old new package test-regex
+S1-runtime-open	internal/pluginrun/sandbox.go	251	args = append(args, "--tmpfs", rt)	_ = rt	./internal/pluginrun	TestSandboxHidesTheSessionManager
+S2-keep-dropped	internal/pluginrun/sandbox.go	255	args = append(args, "--bind", p, p)	_ = p	./internal/pluginrun	TestSandboxHidesTheSessionManager
+S3-home-writable	internal/pluginrun/sandbox.go	271	args = append(args, "--ro-bind", p, p)	_ = p	./internal/pluginrun	TestSandboxHidesTheSessionManager
+S4-absent-dir-creatable	internal/pluginrun/sandbox.go	275	args = append(args, "--ro-bind", emptyDir, p)	_ = p	./internal/pluginrun	TestSandboxHidesTheSessionManager
+S5-env-kept	internal/pluginrun/sandbox.go	282	args = append(args, "--unsetenv", v)	_ = v	./internal/pluginrun	TestSandboxHidesTheSessionManager
+S6-ignore-xdg	internal/pluginrun/sandbox.go	117	if rt := os.Getenv("XDG_RUNTIME_DIR"); rt != ""	if rt := os.Getenv("XDG_RUNTIME_DIR"); false	./internal/pluginrun	TestSandboxHidesTheSessionManager
+S7-no-runtime	internal/pluginrun/sandbox.go	300	Runtime: RuntimeDirs(), Home: home}	Runtime: nil, Home: home}	./internal/pluginrun	TestSandboxHidesTheSessionManager
+S8-no-home	internal/pluginrun/sandbox.go	299	home, _ := os.UserHomeDir()	home := ""	./internal/pluginrun	TestSandboxHidesTheSessionManager
+S9-no-systemd-dir	internal/pluginrun/sandbox.go	133	".config/systemd": true, 		./internal/pluginrun	TestSandboxHidesTheSessionManager
+S10-no-envd	internal/pluginrun/sandbox.go	133	".config/environment.d": true,		./internal/pluginrun	TestSandboxHidesTheSessionManager
+S11-no-gitconfig	internal/pluginrun/sandbox.go	137	".gitconfig": false,		./internal/pluginrun	TestSandboxHidesTheSessionManager

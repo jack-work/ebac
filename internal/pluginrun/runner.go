@@ -135,7 +135,7 @@ func (r *Runner) handshake(ctx context.Context, name string) error {
 func (r *Runner) command(ctx context.Context, plugin, exe string, c *model.Critic) *exec.Cmd {
 	var cmd *exec.Cmd
 	if r.Sandbox != nil {
-		cmd = exec.CommandContext(ctx, r.Sandbox.Bwrap, r.Sandbox.Args(exe, r.Sandbox.Hide(plugin, c))...)
+		cmd = exec.CommandContext(ctx, r.Sandbox.Bwrap, r.Sandbox.Args(exe, r.Sandbox.Hide(plugin, c), r.Sandbox.Keep(plugin, c))...)
 	} else {
 		cmd = exec.CommandContext(ctx, exe)
 	}
