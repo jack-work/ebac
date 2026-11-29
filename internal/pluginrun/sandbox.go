@@ -97,38 +97,74 @@ type Grants map[Grant][]string
 type Sandbox struct {
 	Bwrap  string
 	Grants Grants
-	// Session are the core uid's session-manager doors (SessionDoors):
-	// masked in every plugin's sandbox whatever it needs.
-	Session []string
+	// Runtime are the core uid's runtime dirs (RuntimeDirs): each is an
+	// empty tmpfs in every plugin's sandbox but for the needed grant paths
+	// inside it (Keep), bound back.
+	Runtime []string
+	// Home is the core uid's home: its HomeExec paths are read-only (or
+	// masked when absent) in every plugin's sandbox.
+	Home string
 }
 
-// sessionDoorNames are the session-manager doors under a runtime dir: the user
-// bus socket, the systemd user manager's directory (its private socket) and
-// dbus-1. Through any of them a plugin could ask the core uid's systemd to
-// start a unit OUTSIDE the sandbox (systemd-run --user), where every hidden
-// grant is in reach (#86, measured 11-29: systemd-run --user --wait true
-// exited 0 from inside the sandbox).
-var sessionDoorNames = []string{"bus", "systemd", "dbus-1"}
-
-// SessionDoors are the session-manager doors of this uid: under
-// /run/user/<uid> and under $XDG_RUNTIME_DIR when it differs.
-func SessionDoors() []string {
+// RuntimeDirs are this uid's runtime dirs: /run/user/<uid>, and
+// $XDG_RUNTIME_DIR when it differs. Everything there but a needed grant is a
+// door a plugin must not reach (#86): the user bus and the systemd user
+// manager (systemd-run --user starts a unit OUTSIDE the sandbox, where every
+// hidden grant is in reach: measured 11-29, systemd-run --user --wait true
+// exited 0 from inside), dbus-1, the hush agent, gcr's ssh agent.
+func RuntimeDirs() []string {
 	dirs := []string{filepath.Join("/run/user", strconv.Itoa(os.Getuid()))}
 	if rt := os.Getenv("XDG_RUNTIME_DIR"); rt != "" && filepath.Clean(rt) != dirs[0] {
 		dirs = append(dirs, filepath.Clean(rt))
 	}
-	var doors []string
-	for _, d := range dirs {
-		for _, n := range sessionDoorNames {
-			doors = append(doors, filepath.Join(d, n))
-		}
-	}
-	return doors
+	return dirs
 }
+
+// HomeExec are the paths under the core uid's home that something running
+// OUTSIDE the sandbox later executes or loads as that uid (#86 r2): the
+// systemd user manager's units, drop-ins and environment (an ExecStartPre or
+// an LD_PRELOAD there runs at the next reload), git's and ssh's config (hooks,
+// fsmonitor, ProxyCommand), shell start files, nix and home-manager profiles
+// and their PATH entries. A plugin sees each read-only; an absent directory is
+// masked (a read-only empty directory), so it cannot create it either; an
+// absent file stays absent (no unsandboxed ebac process sources one today).
+// Kind: true for a directory.
+var HomeExec = map[string]bool{
+	".config/systemd": true, ".local/share/systemd": true, ".config/environment.d": true,
+	".config/git": true, ".ssh": true, ".config/nix": true, ".config/nixpkgs": true,
+	".config/home-manager": true, ".local/state/nix": true, ".local/state/home-manager": true,
+	".local/bin": true, ".config/fish": true, ".config/autostart": true,
+	".gitconfig": false, ".profile": false, ".bashrc": false, ".bash_profile": false,
+	".bash_login": false, ".bash_logout": false, ".pam_environment": false,
+	".zshrc": false, ".zshenv": false, ".zprofile": false,
+}
+
+// emptyDir is a read-only empty directory to mask an absent HomeExec dir.
+var emptyDir = "/var/empty"
 
 // SessionEnv are the variables that name the session bus: never passed to a
 // plugin.
 var SessionEnv = []string{"DBUS_SESSION_BUS_ADDRESS"}
+
+// Keep is the needed grant paths of plugin for critic c (bound back inside a
+// masked runtime dir).
+func (s *Sandbox) Keep(plugin string, c *model.Critic) []string {
+	need := map[Grant]bool{}
+	for _, g := range Needs(plugin, c) {
+		need[g] = true
+	}
+	var keep []string
+	for g, paths := range s.Grants {
+		if need[g] && g != GrantFigaro {
+			keep = append(keep, paths...)
+		}
+	}
+	if plugin == "bandhub" && c != nil && c.Band != nil && c.Band.Socket != "" {
+		keep = append(keep, c.Band.Socket)
+	}
+	sort.Strings(keep)
+	return keep
+}
 
 // Hide is the directories hidden from plugin for critic c: every grant it
 // does not need, except a directory that also holds one it does.
@@ -194,8 +230,9 @@ func holdsAny(dir string, paths []string) bool {
 	return false
 }
 
-// Args is bwrap's argument list for one plugin executable.
-func (s *Sandbox) Args(exe string, hide []string) []string {
+// Args is bwrap's argument list for one plugin executable: hide are the
+// unneeded grant dirs (Hide), keep the needed grant paths (Keep).
+func (s *Sandbox) Args(exe string, hide, keep []string) []string {
 	args := []string{
 		"--dev-bind", "/", "/",
 		"--unshare-user", "--disable-userns",
@@ -205,18 +242,40 @@ func (s *Sandbox) Args(exe string, hide []string) []string {
 	for _, d := range hide {
 		args = append(args, "--tmpfs", d)
 	}
-	// The session manager's doors, after the hides (a hidden runtime dir is
-	// then masked inside the tmpfs, harmlessly): a directory becomes an
-	// empty tmpfs, a socket /dev/null (connect: connection refused). One
-	// that does not exist now has nothing to reach.
-	for _, p := range s.Session {
-		fi, err := os.Lstat(p)
-		switch {
-		case err != nil:
-		case fi.IsDir():
-			args = append(args, "--tmpfs", p)
-		default:
-			args = append(args, "--ro-bind", "/dev/null", p)
+	// The runtime dirs: an empty tmpfs each, the needed grants inside bound
+	// back (one that does not exist now has nothing to reach).
+	for _, rt := range s.Runtime {
+		if fi, err := os.Stat(rt); err != nil || !fi.IsDir() {
+			continue
+		}
+		args = append(args, "--tmpfs", rt)
+		for _, p := range keep {
+			if strings.HasPrefix(p, rt+"/") {
+				if _, err := os.Lstat(p); err == nil {
+					args = append(args, "--bind", p, p)
+				}
+			}
+		}
+	}
+	// The home's executed and loaded paths: read-only, or masked if absent.
+	if s.Home != "" {
+		rels := make([]string, 0, len(HomeExec))
+		for rel := range HomeExec {
+			rels = append(rels, rel)
+		}
+		sort.Strings(rels)
+		for _, rel := range rels {
+			p := filepath.Join(s.Home, rel)
+			switch _, err := os.Lstat(p); {
+			case err == nil:
+				args = append(args, "--ro-bind", p, p)
+			case HomeExec[rel]:
+				// An absent dir is masked (bwrap makes an empty mount point:
+				// harmless to the manager that would read it).
+				args = append(args, "--ro-bind", emptyDir, p)
+			}
+			// An absent FILE is left absent: masking it would create an empty
+			// file home-manager then refuses to clobber.
 		}
 	}
 	for _, v := range SessionEnv {
@@ -237,5 +296,6 @@ func NewSandbox(grants Grants) (*Sandbox, error) {
 	if len(grants[GrantFigaro]) == 0 {
 		return nil, fmt.Errorf("sandbox: no figaro socket to hide")
 	}
-	return &Sandbox{Bwrap: BwrapPath, Grants: grants, Session: SessionDoors()}, nil
+	home, _ := os.UserHomeDir()
+	return &Sandbox{Bwrap: BwrapPath, Grants: grants, Runtime: RuntimeDirs(), Home: home}, nil
 }

@@ -79,7 +79,7 @@ func testBwrap(t *testing.T) string {
 	if bw == "" {
 		t.Skip("no bubblewrap: build with plugin.BwrapPath or set EBAC_TEST_BWRAP")
 	}
-	cmd := exec.Command(bw, (&Sandbox{Bwrap: bw}).Args(os.Args[0], nil)...)
+	cmd := exec.Command(bw, (&Sandbox{Bwrap: bw}).Args(os.Args[0], nil, nil)...)
 	cmd.Args = append(cmd.Args, "-test.run=^$")
 	cmd.Env = []string{"PATH=" + os.Getenv("PATH")}
 	if out, err := cmd.CombinedOutput(); err != nil {
