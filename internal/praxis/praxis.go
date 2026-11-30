@@ -63,7 +63,72 @@ type Issue struct {
 	// ID is the new-issue id (12 hex); the body carries it as a hidden marker so a retried
 	// create adopts the issue it already made.
 	ID string `json:"id,omitempty"`
+
+	// The optional quality keys (#94), each rendered as its own section of the body. LiveChange
+	// ("yes" or "no") is required when an issue is created (ValidateNew); "yes" (the piece changes
+	// live behaviour) then needs Repro, Verify and Risks. An issue created before the key existed
+	// carries none of them and still validates.
+	LiveChange    string         `json:"live_change,omitempty"`
+	Repro         string         `json:"repro,omitempty"`
+	Evidence      *Evidence      `json:"evidence,omitempty"`
+	Files         []string       `json:"files,omitempty"`
+	Verify        []string       `json:"verify,omitempty"` // exact commands, one per entry
+	MustNotBreak  []string       `json:"must_not_break,omitempty"`
+	Size          string         `json:"size,omitempty"`
+	Risks         []string       `json:"risks,omitempty"`
+	Assumptions   []Assumption   `json:"assumptions,omitempty"`
+	CriticalPaths []CriticalPath `json:"critical_paths,omitempty"`
 }
+
+// Evidence is the measurement behind an issue: the query that finds the cases, its window and
+// the counts it returned.
+type Evidence struct {
+	Query  string `json:"query,omitempty"`
+	Window string `json:"window,omitempty"`
+	Counts string `json:"counts,omitempty"`
+}
+
+// Proof is how far a load-bearing assumption is proven.
+type Proof string
+
+const (
+	Proven   Proof = "proven"
+	Unproven Proof = "unproven"
+	Refuted  Proof = "refuted"
+)
+
+// Proofs lists every proof status.
+var Proofs = []Proof{Proven, Unproven, Refuted}
+
+func (p Proof) valid() bool {
+	for _, v := range Proofs {
+		if p == v {
+			return true
+		}
+	}
+	return false
+}
+
+// Assumption is one load-bearing assumption, its proof status and where the proof (or its
+// absence) is recorded.
+type Assumption struct {
+	Text  string `json:"text"`
+	Proof Proof  `json:"proof"`
+	Ref   string `json:"ref,omitempty"`
+}
+
+// CriticalPath is one code path the change touches: what changes there and the evidence.
+type CriticalPath struct {
+	Path     string `json:"path"`
+	Change   string `json:"change,omitempty"`
+	Evidence string `json:"evidence,omitempty"`
+}
+
+// LiveChange values.
+const (
+	LiveYes = "yes"
+	LiveNo  = "no"
+)
 
 // Marker renders the hidden praxis-id marker the body ends with.
 func Marker(id string) string { return "<!-- praxis-id: " + id + " -->" }
@@ -101,6 +166,11 @@ func FromForm(form map[string]any) (Issue, error) {
 			}
 		}
 		src["children"] = norm
+	}
+	for _, k := range []string{"files", "verify", "must_not_break", "risks"} {
+		if v, ok := src[k].(string); ok {
+			src[k] = []any{v}
+		}
 	}
 	for _, k := range []string{"k", "n", "parent", "number"} {
 		if v, ok := src[k].(string); ok {

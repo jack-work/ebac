@@ -102,7 +102,7 @@ const askID = "000000000001"
 
 func ask(over map[string]any) map[string]json.RawMessage {
 	m := map[string]any{"repo": "example/repo", "topic": "Example topic", "k": 0, "n": 1, "summary": "One outcome", "delivers": "A checkable result",
-		"status": "claimed", "assignee": "ours", "by": "@00000001", "at": "2026-11-25T06:00:00Z"}
+		"live_change": "no", "status": "claimed", "assignee": "ours", "by": "@00000001", "at": "2026-11-25T06:00:00Z"}
 	for k, v := range over {
 		m[k] = v
 	}
@@ -578,5 +578,25 @@ func TestCreatesInFlightAreBoundedInBytes(t *testing.T) {
 	}
 	if inFlight(&State{Creates: map[string]*Create{"x": {State: "creating", Body: "12345", Praxis: json.RawMessage(`{}`)}}}) != 7 {
 		t.Fatal("inFlight miscounts a creating record")
+	}
+}
+
+// #94: the sync's create record holds a new issue to the create-time rules: no live_change, or a
+// live change without its verify, is refused with the praxis rule, and nothing is posted.
+func TestACreateWithoutLiveChangeOrItsVerifyIsRefused(t *testing.T) {
+	t0 := time.Date(2026, 11, 25, 6, 0, 0, 0, time.UTC)
+	for _, c := range []struct {
+		over map[string]any
+		rule string
+	}{
+		{map[string]any{"live_change": nil}, "praxis:no_live_change"},
+		{map[string]any{"live_change": "yes", "repro": "R", "risks": []string{"r"}}, "praxis:live_change_incomplete"},
+	} {
+		gh, st := &createGH{}, &State{}
+		createRound(t, gh, st, ask(c.over), t0, nil)
+		cr := st.Creates[askID]
+		if len(gh.mutations) != 0 || cr == nil || cr.State != "refused" || cr.Rule != c.rule {
+			t.Fatalf("%v: mutations %v create %+v, want refused %s", c.over, gh.mutations, cr, c.rule)
+		}
 	}
 }
