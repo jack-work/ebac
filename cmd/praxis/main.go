@@ -3,8 +3,12 @@
 // renders and creates the GitHub issue from those forms; praxis never
 // calls GitHub.
 //
-//	praxis issue new    --topic T --k K --n N [--parent P] --summary S --delivers D [--contract-file F] [--assignee A]
-//	praxis issue split  <parent> --child "summary|delivers" [--child ...]
+//	praxis issue new    --topic T --k K --n N [--parent P] --summary S --delivers D --live-change yes|no
+//	                    [--contract-file F] [--assignee A] [--repro-file F] [--evidence-query Q --evidence-window W
+//	                    --evidence-counts C] [--file P ...] [--verify CMD ...] [--must-not-break B ...] [--size S]
+//	                    [--risk R ...] [--assumption 'proof|text|ref' ...] [--critical-path 'path|change|evidence' ...]
+//	                    (--live-change yes needs --repro-file, --verify and --risk)
+//	praxis issue split  <parent> --live-change yes|no --child "summary|delivers" [--child ...]
 //	praxis issue status <n> <claimed|split|in-progress|pr-open|done> [--pr N ...]
 //	praxis issue done   <n> [--pr N ...]
 //	praxis issue adopt  <n> --spec FILE

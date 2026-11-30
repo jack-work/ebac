@@ -46,6 +46,16 @@ func GenDoc() string {
 		{"praxis.prs[]", "the PRs that fix it"},
 		{"praxis.children[]", "an issue 0's pieces (number, k, summary, status)"},
 		{"praxis.contract", "optional: the body of its ## Contract section"},
+		{"praxis.live_change", "`yes` or `no`: does the piece change live behaviour; required when the issue is created (an issue created before the key existed has none); `yes` needs repro, verify and risks"},
+		{"praxis.repro", "optional: how to reproduce what the piece fixes (## Repro)"},
+		{"praxis.evidence", "optional: {query, window, counts}: the measurement behind it (## Evidence)"},
+		{"praxis.files[]", "optional: the files it touches (## Files)"},
+		{"praxis.verify[]", "optional: the exact commands that prove it, one per entry (## Verify)"},
+		{"praxis.must_not_break[]", "optional: behaviour that must survive it (## Must not break)"},
+		{"praxis.size", "optional: its size (## Size)"},
+		{"praxis.risks[]", "optional: what can go wrong (## Risks)"},
+		{"praxis.assumptions[]", "optional: {text, proof: " + proofList() + ", ref} (## Load-bearing assumptions)"},
+		{"praxis.critical_paths[]", "optional: {path, change, evidence}; effort work lists the KV cache (## Critical paths)"},
 	} {
 		w("| `%s` | %s |\n", r[0], r[1])
 	}
@@ -80,10 +90,23 @@ func GenDoc() string {
 		{RuleSplitWithoutChildren, "the status is split with no children"},
 		{RuleChildOutOfRange, "a child's k is outside 1..n"},
 		{RuleDoneWithoutPRs, "done with no PRs (an issue 0 may be done when every child is done)"},
+		{RuleNoLiveChange, "a new issue carries no live_change (checked at create only)"},
+		{RuleBadLiveChange, "live_change is neither yes nor no"},
+		{RuleLiveChangeIncomplete, "live_change is yes and repro, verify or risks is missing (the detail names each)"},
+		{RuleBadAssumption, "an assumption has no text, or its proof is not one of " + Rule(proofList())},
+		{RuleBadCriticalPath, "a critical path names no path"},
 	} {
 		w("| `%s` | %s |\n", r[0], r[1])
 	}
 	return b.String()
+}
+
+func proofList() string {
+	s := make([]string, len(Proofs))
+	for k, v := range Proofs {
+		s[k] = "`" + string(v) + "`"
+	}
+	return strings.Join(s, ", ")
 }
 
 func statusList() string {

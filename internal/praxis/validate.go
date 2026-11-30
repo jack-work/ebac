@@ -85,6 +85,9 @@ func Validate(i Issue, parent *ParentState) error {
 			return refuse(RuleChildOutOfRange, "child #%d has k = %d, outside 1..%d", c.Number, c.K, i.N)
 		}
 	}
+	if err := validateQuality(i); err != nil {
+		return err
+	}
 	if i.Status == Done && len(i.PRs) == 0 {
 		allDone := len(i.Children) > 0
 		for _, c := range i.Children {
@@ -99,7 +102,59 @@ func Validate(i Issue, parent *ParentState) error {
 	return nil
 }
 
-// ValidateNew is Validate for an issue being created: it also requires live_change.
+// ValidateNew is Validate for an issue being created: it also requires live_change. An issue
+// created before live_change existed is never re-validated by this; Validate accepts it.
 func ValidateNew(i Issue, parent *ParentState) error {
+	if strings.TrimSpace(i.LiveChange) == "" {
+		return &Refusal{Rule: RuleNoLiveChange, Detail: "a new issue says whether it changes live behaviour: live_change yes or no"}
+	}
 	return Validate(i, parent)
+}
+
+// validateQuality checks the optional quality keys (#94).
+func validateQuality(i Issue) error {
+	refuse := func(r Rule, f string, a ...any) error { return &Refusal{Rule: r, Detail: fmt.Sprintf(f, a...)} }
+	switch i.LiveChange {
+	case "", LiveNo:
+	case LiveYes:
+		var missing []string
+		if strings.TrimSpace(i.Repro) == "" {
+			missing = append(missing, "repro")
+		}
+		if nonEmpty(i.Verify) == 0 {
+			missing = append(missing, "verify")
+		}
+		if nonEmpty(i.Risks) == 0 {
+			missing = append(missing, "risks")
+		}
+		if len(missing) > 0 {
+			return refuse(RuleLiveChangeIncomplete, "live_change yes needs %s", strings.Join(missing, ", "))
+		}
+	default:
+		return refuse(RuleBadLiveChange, "live_change %q is not yes or no", i.LiveChange)
+	}
+	for n, a := range i.Assumptions {
+		if strings.TrimSpace(a.Text) == "" {
+			return refuse(RuleBadAssumption, "assumption %d has no text", n+1)
+		}
+		if !a.Proof.valid() {
+			return refuse(RuleBadAssumption, "assumption %d: proof %q is not one of %v", n+1, a.Proof, Proofs)
+		}
+	}
+	for n, c := range i.CriticalPaths {
+		if strings.TrimSpace(c.Path) == "" {
+			return refuse(RuleBadCriticalPath, "critical path %d names no path", n+1)
+		}
+	}
+	return nil
+}
+
+func nonEmpty(xs []string) int {
+	n := 0
+	for _, x := range xs {
+		if strings.TrimSpace(x) != "" {
+			n++
+		}
+	}
+	return n
 }

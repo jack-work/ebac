@@ -109,12 +109,29 @@ func praxisKeys(is praxis.Issue) map[string]any {
 	if children == nil {
 		children = []praxis.Child{}
 	}
-	return map[string]any{
+	m := map[string]any{
 		"topic": is.Topic, "k": is.K, "n": is.N, "parent": is.Parent,
 		"summary": is.Summary, "delivers": is.Delivers, "contract": is.Contract,
 		"status": string(is.Status), "assignee": is.Assignee,
 		"prs": prs, "children": children,
 	}
+	// the #94 quality keys, only those the issue carries (an older form has none)
+	set := func(k string, v any, ok bool) {
+		if ok {
+			m[k] = v
+		}
+	}
+	set("live_change", is.LiveChange, is.LiveChange != "")
+	set("repro", is.Repro, is.Repro != "")
+	set("evidence", is.Evidence, is.Evidence != nil)
+	set("files", is.Files, len(is.Files) > 0)
+	set("verify", is.Verify, len(is.Verify) > 0)
+	set("must_not_break", is.MustNotBreak, len(is.MustNotBreak) > 0)
+	set("size", is.Size, is.Size != "")
+	set("risks", is.Risks, len(is.Risks) > 0)
+	set("assumptions", is.Assumptions, len(is.Assumptions) > 0)
+	set("critical_paths", is.CriticalPaths, len(is.CriticalPaths) > 0)
+	return m
 }
 
 // ---- new ----
@@ -122,6 +139,70 @@ func praxisKeys(is praxis.Issue) map[string]any {
 type newFlags struct {
 	topic, summary, delivers, contractFile, assignee string
 	k, n, parent                                     int
+	q                                                qualityFlags
+}
+
+// qualityFlags are the #94 quality keys as praxis flags.
+type qualityFlags struct {
+	liveChange, reproFile, size        string
+	evQuery, evWindow, evCounts        string
+	files, verify, mustNotBreak, risks []string
+	assumptions                        []praxis.Assumption
+	criticalPaths                      []praxis.CriticalPath
+}
+
+func (q *qualityFlags) register(fs *flag.FlagSet) {
+	add := func(dst *[]string) func(string) error {
+		return func(s string) error { *dst = append(*dst, s); return nil }
+	}
+	fs.StringVar(&q.liveChange, "live-change", "", "yes|no: does it change live behaviour (required; yes needs --repro-file, --verify, --risk)")
+	fs.StringVar(&q.reproFile, "repro-file", "", "Repro section body (file)")
+	fs.StringVar(&q.evQuery, "evidence-query", "", "the query that finds the cases")
+	fs.StringVar(&q.evWindow, "evidence-window", "", "the query's window")
+	fs.StringVar(&q.evCounts, "evidence-counts", "", "the counts it returned")
+	fs.Func("file", "a file it touches (repeatable)", add(&q.files))
+	fs.Func("verify", "an exact command that proves it (repeatable)", add(&q.verify))
+	fs.Func("must-not-break", "behaviour that must survive it (repeatable)", add(&q.mustNotBreak))
+	fs.StringVar(&q.size, "size", "", "its size")
+	fs.Func("risk", "what can go wrong (repeatable)", add(&q.risks))
+	fs.Func("assumption", "'proven|unproven|refuted|text|ref' (ref optional; repeatable)", func(s string) error {
+		p := strings.SplitN(s, "|", 3)
+		if len(p) < 2 {
+			return fmt.Errorf("assumption %q: want 'proof|text|ref'", s)
+		}
+		a := praxis.Assumption{Proof: praxis.Proof(strings.TrimSpace(p[0])), Text: strings.TrimSpace(p[1])}
+		if len(p) == 3 {
+			a.Ref = strings.TrimSpace(p[2])
+		}
+		q.assumptions = append(q.assumptions, a)
+		return nil
+	})
+	fs.Func("critical-path", "'path|what changes|evidence' (repeatable)", func(s string) error {
+		p := strings.SplitN(s, "|", 3)
+		for len(p) < 3 {
+			p = append(p, "")
+		}
+		q.criticalPaths = append(q.criticalPaths, praxis.CriticalPath{Path: strings.TrimSpace(p[0]), Change: strings.TrimSpace(p[1]), Evidence: strings.TrimSpace(p[2])})
+		return nil
+	})
+}
+
+// apply sets the quality keys on is (reading --repro-file).
+func (q qualityFlags) apply(is *praxis.Issue) error {
+	is.LiveChange = strings.TrimSpace(q.liveChange)
+	if q.reproFile != "" {
+		b, err := os.ReadFile(q.reproFile)
+		if err != nil {
+			return err
+		}
+		is.Repro = strings.TrimSpace(string(b))
+	}
+	if q.evQuery != "" || q.evWindow != "" || q.evCounts != "" {
+		is.Evidence = &praxis.Evidence{Query: q.evQuery, Window: q.evWindow, Counts: q.evCounts}
+	}
+	is.Files, is.Verify, is.MustNotBreak, is.Risks = q.files, q.verify, q.mustNotBreak, q.risks
+	is.Size, is.Assumptions, is.CriticalPaths = strings.TrimSpace(q.size), q.assumptions, q.criticalPaths
+	return nil
 }
 
 func parseNew(args []string) (newFlags, error) {
@@ -136,6 +217,7 @@ func parseNew(args []string) (newFlags, error) {
 	fs.StringVar(&f.delivers, "delivers", "", "one-line Delivers")
 	fs.StringVar(&f.contractFile, "contract-file", "", "Contract section body (file)")
 	fs.StringVar(&f.assignee, "assignee", "", "GitHub login")
+	f.q.register(fs)
 	if err := fs.Parse(args); err != nil {
 		return f, err
 	}
@@ -160,6 +242,9 @@ func (a *App) cmdNew(ctx context.Context, args []string) error {
 	}
 	is := praxis.Issue{Topic: f.topic, K: f.k, N: f.n, Parent: f.parent, Summary: f.summary,
 		Delivers: f.delivers, Contract: contract, Assignee: f.assignee, Status: praxis.Claimed}
+	if err := f.q.apply(&is); err != nil {
+		return err
+	}
 	n, form, err := a.newIssue(ctx, is)
 	if err != nil {
 		return err
@@ -175,7 +260,7 @@ func (a *App) newIssue(ctx context.Context, is praxis.Issue) (int, string, error
 	if err != nil {
 		return 0, "", err
 	}
-	if err := praxis.Validate(is, ps); err != nil {
+	if err := praxis.ValidateNew(is, ps); err != nil {
 		return 0, "", err
 	}
 	id := a.NewID()
@@ -234,16 +319,18 @@ func (a *App) await(ctx context.Context, id string) (int, string, error) {
 
 func (a *App) cmdSplit(ctx context.Context, args []string) error {
 	if len(args) < 1 {
-		return errors.New("usage: praxis issue split <parent> --child 'summary|delivers' [--child ...]")
+		return errors.New("usage: praxis issue split <parent> --live-change yes|no --child 'summary|delivers' [--child ...]")
 	}
 	parent, err := strconv.Atoi(strings.TrimPrefix(args[0], "#"))
 	if err != nil {
 		return fmt.Errorf("parent %q: %w", args[0], err)
 	}
 	var kids []string
+	var live string
 	fs := flag.NewFlagSet("split", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	fs.Func("child", "'summary|delivers'", func(s string) error { kids = append(kids, s); return nil })
+	fs.StringVar(&live, "live-change", "", "yes|no for every child (required; a live child needs repro, verify and risks: create it with issue new)")
 	if err := fs.Parse(args[1:]); err != nil {
 		return err
 	}
@@ -262,7 +349,7 @@ func (a *App) cmdSplit(ctx context.Context, args []string) error {
 	for i, c := range kids {
 		s, d, _ := strings.Cut(c, "|")
 		child := praxis.Issue{Topic: p.Topic, K: i + 1, N: len(kids), Parent: parent,
-			Summary: strings.TrimSpace(s), Delivers: strings.TrimSpace(d), Status: praxis.Claimed}
+			Summary: strings.TrimSpace(s), Delivers: strings.TrimSpace(d), Status: praxis.Claimed, LiveChange: strings.TrimSpace(live)}
 		n, form, err := a.newIssue(ctx, child)
 		if err != nil {
 			return fmt.Errorf("child %d/%d: %w", i+1, len(kids), err)
