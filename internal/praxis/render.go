@@ -39,7 +39,9 @@ func childLine(i Issue, c Child) string {
 // Body renders the issue body: a child opens with "Part of #<parent>", "Stack: <k> of <n>",
 // "Delivers: ..."; an issue 0 opens with "Delivers: ..." (after "Part of" when it sits under a
 // child) and lists its children under "## Stack" in k order. A "## Contract" section follows when
-// the form carries one, and the praxis-id marker closes the body when the form has an id.
+// the form carries one, then one section per quality key the form carries (Repro, Evidence,
+// Files, Verify, Must not break, Size, Risks, Load-bearing assumptions, Critical paths), and the
+// praxis-id marker closes the body when the form has an id.
 func Body(i Issue) string {
 	var b strings.Builder
 	if i.Parent != 0 {
@@ -49,6 +51,9 @@ func Body(i Issue) string {
 		fmt.Fprintf(&b, "Stack: %d of %d\n", i.K, i.N)
 	}
 	fmt.Fprintf(&b, "Delivers: %s\n", strings.TrimSpace(i.Delivers))
+	if i.LiveChange != "" {
+		fmt.Fprintf(&b, "Live change: %s\n", i.LiveChange)
+	}
 	if i.K == 0 {
 		b.WriteString("\n## Stack\n")
 		cs := sortedChildren(i)
@@ -62,6 +67,7 @@ func Body(i Issue) string {
 	if c := strings.TrimSpace(i.Contract); c != "" {
 		b.WriteString("\n## Contract\n" + c + "\n")
 	}
+	quality(&b, i)
 	if i.ID != "" {
 		b.WriteString("\n" + Marker(i.ID) + "\n")
 	}
@@ -151,5 +157,81 @@ func pieces(n int) string {
 
 // RenderNew validates (ValidateNew) and renders an issue being created.
 func RenderNew(i Issue, parent *ParentState) (Rendered, error) {
+	if err := ValidateNew(i, parent); err != nil {
+		return Rendered{}, err
+	}
 	return Render(i, parent)
+}
+
+// quality renders the optional quality keys (#94), each its own section, in the standard's order.
+func quality(b *strings.Builder, i Issue) {
+	sec := func(h string) { b.WriteString("\n## " + h + "\n") }
+	list := func(h string, xs []string, code bool) {
+		if nonEmpty(xs) == 0 {
+			return
+		}
+		sec(h)
+		for _, x := range xs {
+			if x = strings.TrimSpace(x); x == "" {
+				continue
+			}
+			if code {
+				x = "`" + x + "`"
+			}
+			b.WriteString("- " + x + "\n")
+		}
+	}
+	if r := strings.TrimSpace(i.Repro); r != "" {
+		sec("Repro")
+		b.WriteString(r + "\n")
+	}
+	if e := i.Evidence; e != nil && (e.Query != "" || e.Window != "" || e.Counts != "") {
+		sec("Evidence")
+		if q := strings.TrimSpace(e.Query); q != "" {
+			b.WriteString("Query:\n```\n" + q + "\n```\n")
+		}
+		if w := strings.TrimSpace(e.Window); w != "" {
+			b.WriteString("Window: " + w + "\n")
+		}
+		if c := strings.TrimSpace(e.Counts); c != "" {
+			b.WriteString("Counts: " + c + "\n")
+		}
+	}
+	list("Files", i.Files, true)
+	if nonEmpty(i.Verify) > 0 {
+		sec("Verify")
+		b.WriteString("```\n")
+		for _, v := range i.Verify {
+			if v = strings.TrimSpace(v); v != "" {
+				b.WriteString(v + "\n")
+			}
+		}
+		b.WriteString("```\n")
+	}
+	list("Must not break", i.MustNotBreak, false)
+	if s := strings.TrimSpace(i.Size); s != "" {
+		sec("Size")
+		b.WriteString(s + "\n")
+	}
+	list("Risks", i.Risks, false)
+	if len(i.Assumptions) > 0 {
+		sec("Load-bearing assumptions")
+		b.WriteString("| Assumption | Proof | Ref |\n|---|---|---|\n")
+		for _, a := range i.Assumptions {
+			fmt.Fprintf(b, "| %s | %s | %s |\n", cell(a.Text), cell(string(a.Proof)), cell(a.Ref))
+		}
+	}
+	if len(i.CriticalPaths) > 0 {
+		sec("Critical paths")
+		b.WriteString("| Path | What changes | Evidence |\n|---|---|---|\n")
+		for _, c := range i.CriticalPaths {
+			fmt.Fprintf(b, "| %s | %s | %s |\n", cell(c.Path), cell(c.Change), cell(c.Evidence))
+		}
+	}
+}
+
+// cell makes text safe for one Markdown table cell.
+func cell(s string) string {
+	s = strings.Join(strings.Fields(s), " ")
+	return strings.ReplaceAll(s, "|", "\\|")
 }

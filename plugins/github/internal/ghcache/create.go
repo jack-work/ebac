@@ -311,7 +311,7 @@ func (c *creator) record(id string, raw json.RawMessage) *Create {
 		cr.Rule, cr.Detail = "scope", why
 		return cr
 	}
-	r, err := praxisstd.Render(issue, c.parent(repo, issue.Parent))
+	r, err := praxisstd.RenderNew(issue, c.parent(repo, issue.Parent))
 	if err != nil {
 		if ref, ok := err.(*praxisstd.Refusal); ok {
 			cr.Rule, cr.Detail = "praxis:"+string(ref.Rule), ref.Detail
