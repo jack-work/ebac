@@ -23,6 +23,7 @@ const capRepo = "acme/widget"
 type capCase struct {
 	live, ended, fresh []int // PRs: held and open, held and merged (in their grace), open and not yet tracked
 	labeled            []int // of the live PRs, those a label rule holds too (#71y)
+	explicit           []int // issues an explicit rule asks for by number, not yet held (#71z)
 	ours               []int // our created issues, held and open
 	creates            int   // creates recorded "creating" (they post this round)
 	max, reserve       int
@@ -60,6 +61,13 @@ func newCapWorld(t *testing.T, cc capCase, now time.Time) *capWorld {
 	fg := &fakeGH{t: t, failLand: -1, children: map[string]string{}, prs: map[string]map[int]*PR{capRepo: prs},
 		search: map[string][]int{"repo:" + capRepo + " is:pr is:open author:our-author": open}}
 	rules := fmt.Sprintf(`{"repo":%q,"author":["our-author"]}`, capRepo)
+	if len(cc.explicit) > 0 {
+		ns := make([]string, len(cc.explicit))
+		for i, n := range cc.explicit {
+			ns[i] = fmt.Sprint(n)
+		}
+		rules += fmt.Sprintf(`,{"repo":%q,"issues":[%s]}`, capRepo, strings.Join(ns, ","))
+	}
 	if len(cc.labeled) > 0 {
 		fg.search["repo:"+capRepo+` is:pr is:open label:"keep"`] = cc.labeled
 		rules += fmt.Sprintf(`,{"repo":%q,"label":["keep"]}`, capRepo)
