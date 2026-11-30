@@ -181,3 +181,25 @@ func TestFromFormReadsTheQualityKeys(t *testing.T) {
 		t.Fatalf("read form: %v", err)
 	}
 }
+
+// Review N2/N3: a blank evidence renders no section; a fence or a path with backticks cannot
+// break out of its code block.
+func TestQualitySectionsHoldTheirText(t *testing.T) {
+	i := livePiece()
+	i.Evidence = &Evidence{Query: " ", Window: "  "}
+	i.Verify = []string{"echo ```", "go test ./..."}
+	i.Files = []string{"odd`name.rs"}
+	r, err := RenderNew(i, openParent)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(r.Body, "## Evidence") {
+		t.Fatalf("blank evidence rendered a section:\n%s", r.Body)
+	}
+	if !strings.Contains(r.Body, "````\necho ```\ngo test ./...\n````\n") {
+		t.Fatalf("verify fence not longer than its text:\n%s", r.Body)
+	}
+	if !strings.Contains(r.Body, "- odd`name.rs\n") {
+		t.Fatalf("a path with a backtick was wrapped in backticks:\n%s", r.Body)
+	}
+}

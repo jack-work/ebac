@@ -10,8 +10,11 @@ Q8-quality-unchecked-on-edit	internal/praxis/validate.go	88	if err := validateQu
 Q9-no-sections	internal/praxis/render.go	70	quality(&b, i)	_ = i	./internal/praxis	TestAFullPieceRendersEachSectionOnceInOrder
 Q10-render-new-skips-create-rule	internal/praxis/render.go	160	if err := ValidateNew(i, parent); err != nil {	if err := Validate(i, parent); err != nil {	./internal/praxis	TestNewWithoutLiveChangeIsRefused
 Q11-no-live-line	internal/praxis/render.go	54	if i.LiveChange != "" {	if false {	./internal/praxis	TestAFullPieceRendersEachSectionOnceInOrder
-Q12-section-twice	internal/praxis/render.go	211	list("Must not break", i.MustNotBreak, false)	list("Must not break", i.MustNotBreak, false); list("Must not break", i.MustNotBreak, false)	./internal/praxis	TestAFullPieceRendersEachSectionOnceInOrder
+Q12-section-twice	internal/praxis/render.go	213	list("Must not break", i.MustNotBreak, false)	list("Must not break", i.MustNotBreak, false); list("Must not break", i.MustNotBreak, false)	./internal/praxis	TestAFullPieceRendersEachSectionOnceInOrder
 Q13-sync-old-render	plugins/github/internal/ghcache/create.go	314	praxisstd.RenderNew(issue	praxisstd.Render(issue	./plugins/github/internal/ghcache	TestACreateWithoutLiveChangeOrItsVerifyIsRefused
 Q14-cli-old-validate	cmd/praxis/app.go	263	if err := praxis.ValidateNew(is, ps); err != nil {	if err := praxis.Validate(is, ps); err != nil {	./cmd/praxis	TestNewLiveChangeIncompleteOrMissingWritesNothing
 Q15-cli-drops-flags	cmd/praxis/app.go	203	is.Files, is.Verify, is.MustNotBreak, is.Risks = q.files, q.verify, q.mustNotBreak, q.risks	is.Files, is.MustNotBreak, is.Risks = q.files, q.mustNotBreak, q.risks	./cmd/praxis	TestNewFlagsCarryEveryQualityKey
 Q16-cli-request-drops-verify	cmd/praxis/app.go	128	set("verify", is.Verify, len(is.Verify) > 0)	set("verify", is.Verify, false)	./cmd/praxis	TestNewFlagsCarryEveryQualityKey
+Q17-evidence-untrimmed	internal/praxis/render.go	188	strings.TrimSpace(e.Query+e.Window+e.Counts) != ""	e.Query+e.Window+e.Counts != ""	./internal/praxis	TestQualitySectionsHoldTheirText
+Q18-short-fence	internal/praxis/render.go	248	return strings.Repeat("`", max(3, longest+1))	return "```"	./internal/praxis	TestQualitySectionsHoldTheirText
+Q19-split-live-yes	cmd/praxis/app.go	340	if strings.TrimSpace(live) == praxis.LiveYes {	if false {	./cmd/praxis	TestSplitLiveChangeYesIsRefusedBeforeAnyWrite
