@@ -358,3 +358,20 @@ func TestNewLiveChangeIncompleteOrMissingWritesNothing(t *testing.T) {
 		}
 	}
 }
+
+// Review N4: split --live-change yes is refused at once (its children carry no verify).
+func TestSplitLiveChangeYesIsRefusedBeforeAnyWrite(t *testing.T) {
+	f := newFake()
+	f.ensure(reg)
+	f.answer = created(f)
+	seedIssue(f, 1476, map[string]any{"topic": "Effort ledger live", "k": 0, "n": 1, "summary": "P", "delivers": "PD", "status": "claimed"})
+	app, _ := testApp(f)
+	err := app.Dispatch(context.Background(), []string{"issue", "split", "1476",
+		"--live-change", "yes", "--child", "first|does one", "--child", "second|does two"})
+	if err == nil || !strings.Contains(err.Error(), "issue new") {
+		t.Fatalf("err = %v, want split --live-change yes refused pointing at issue new", err)
+	}
+	if len(f.sets) != 0 {
+		t.Fatalf("sets = %v, want none", f.sets)
+	}
+}

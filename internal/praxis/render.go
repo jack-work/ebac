@@ -175,7 +175,7 @@ func quality(b *strings.Builder, i Issue) {
 			if x = strings.TrimSpace(x); x == "" {
 				continue
 			}
-			if code {
+			if code && !strings.Contains(x, "`") {
 				x = "`" + x + "`"
 			}
 			b.WriteString("- " + x + "\n")
@@ -185,10 +185,11 @@ func quality(b *strings.Builder, i Issue) {
 		sec("Repro")
 		b.WriteString(r + "\n")
 	}
-	if e := i.Evidence; e != nil && (e.Query != "" || e.Window != "" || e.Counts != "") {
+	if e := i.Evidence; e != nil && strings.TrimSpace(e.Query+e.Window+e.Counts) != "" {
 		sec("Evidence")
 		if q := strings.TrimSpace(e.Query); q != "" {
-			b.WriteString("Query:\n```\n" + q + "\n```\n")
+			f := fence(q)
+			b.WriteString("Query:\n" + f + "\n" + q + "\n" + f + "\n")
 		}
 		if w := strings.TrimSpace(e.Window); w != "" {
 			b.WriteString("Window: " + w + "\n")
@@ -200,13 +201,14 @@ func quality(b *strings.Builder, i Issue) {
 	list("Files", i.Files, true)
 	if nonEmpty(i.Verify) > 0 {
 		sec("Verify")
-		b.WriteString("```\n")
+		f := fence(strings.Join(i.Verify, "\n"))
+		b.WriteString(f + "\n")
 		for _, v := range i.Verify {
 			if v = strings.TrimSpace(v); v != "" {
 				b.WriteString(v + "\n")
 			}
 		}
-		b.WriteString("```\n")
+		b.WriteString(f + "\n")
 	}
 	list("Must not break", i.MustNotBreak, false)
 	if s := strings.TrimSpace(i.Size); s != "" {
@@ -228,6 +230,22 @@ func quality(b *strings.Builder, i Issue) {
 			fmt.Fprintf(b, "| %s | %s | %s |\n", cell(c.Path), cell(c.Change), cell(c.Evidence))
 		}
 	}
+}
+
+// fence is a code fence longer than any backtick run in text, so the text cannot close it.
+func fence(text string) string {
+	longest, run := 0, 0
+	for _, r := range text {
+		if r == '`' {
+			run++
+			if run > longest {
+				longest = run
+			}
+		} else {
+			run = 0
+		}
+	}
+	return strings.Repeat("`", max(3, longest+1))
 }
 
 // cell makes text safe for one Markdown table cell.

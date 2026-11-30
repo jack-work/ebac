@@ -337,6 +337,9 @@ func (a *App) cmdSplit(ctx context.Context, args []string) error {
 	if len(kids) < 2 {
 		return errors.New("split needs at least two --child")
 	}
+	if strings.TrimSpace(live) == praxis.LiveYes {
+		return errors.New("split --live-change yes: a live piece needs repro, verify and risks; create each with praxis issue new")
+	}
 	p, _, err := a.loadIssue(ctx, parent)
 	if err != nil {
 		return fmt.Errorf("parent #%d: %w", parent, err)
