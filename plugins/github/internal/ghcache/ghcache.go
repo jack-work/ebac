@@ -701,14 +701,20 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 	// longest that only an author search holds (never one a label, a title
 	// tag or an explicit number holds, never one with a write, an alarm or a
 	// want open); it comes back when its updatedAt or head moves.
+	// #71z: an entity an explicit rule asks for by number is demand too; it
+	// is admitted against the cap alone (the PR limit is for the searches).
 	back := 0
+	var freshExplicit []string
 	for _, k := range freshPRs {
-		if returning[k] {
+		if _, ok := explicit[k]; ok {
+			freshExplicit = append(freshExplicit, k)
+		} else if returning[k] {
 			back++
 		}
 	}
+	freshPRs = slices.DeleteFunc(freshPRs, func(k string) bool { _, ok := explicit[k]; return ok })
 	idled := 0
-	if over := len(withForm) + len(freshOurs) + waiting + back - limit; over > 0 && waiting+len(freshOurs)+back > 0 {
+	if over := len(withForm) + len(freshOurs) + waiting + back + len(freshExplicit) - limit; over > 0 && waiting+len(freshOurs)+back+len(freshExplicit) > 0 {
 		for _, k := range idleCandidates(p, ents, withForm, r.State.OurIssues, returning) {
 			if over <= 0 {
 				break
@@ -732,7 +738,18 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 		}
 		trimIdle(r.State.Idle)
 	}
-	room := min(limit-len(withForm)-len(freshOurs)-waiting, prLimit-prsHeld)
+	sort.Slice(freshExplicit, func(i, j int) bool { return freshExplicit[i] < freshExplicit[j] })
+	roomAll := limit - len(withForm) - len(freshOurs) - waiting
+	admitE := max(min(roomAll, len(freshExplicit)), 0)
+	explicitWaiting := freshExplicit[admitE:]
+	for _, k := range explicitWaiting {
+		delete(ents, k)
+	}
+	if len(explicitWaiting) > 0 {
+		logf("cap %d forms: %d explicit-rule entit(ies) wait for a slot (no author-only PR to retire): %s", limit,
+			len(explicitWaiting), strings.Join(explicitWaiting, ","))
+	}
+	room := min(roomAll-admitE, prLimit-prsHeld)
 	if cutAt := max(min(room, len(freshPRs)), 0); cutAt < len(freshPRs) {
 		// Admit a PR back from idle first (it moved), then the first rules,
 		// then the newest numbers.
@@ -978,6 +995,10 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 		}
 	}
 	cr := &creator{s: sy, st: &r.State, p: p, reg: map[string]any{}, planned: planned}
+	for _, k := range explicitWaiting {
+		cr.regAlarm(AlarmExplicitWaiting, k, map[string]any{"max": limit,
+			"detail": "asked by an explicit rule, but every form slot holds a live form no create may retire (label, title tag, explicit, ours, or with a write open): raise config.max (at most 90), narrow the rules, or close our issues"})
+	}
 	if crowded {
 		cr.regAlarm(AlarmIssuesCrowding, "prs", map[string]any{"prs": prsHeld, "our_issues": ourHeld, "max": limit,
 			"detail": fmt.Sprintf("issues crowding PRs (%d our issues open): only %d PRs tracked; close or merge our issues, or narrow the rules", ourHeld, prsHeld)})
@@ -1427,6 +1448,10 @@ const MinTrackedPRs = 30
 // AlarmIssuesCrowding is sync.alarm.issues-crowding.prs on the register.
 const AlarmIssuesCrowding = "issues-crowding"
 
+// AlarmExplicitWaiting is sync.alarm.explicit-waiting.<entity key> on the
+// register (#71z): an entity an explicit rule asks for found no slot.
+const AlarmExplicitWaiting = "explicit-waiting"
+
 // MaxIdle bounds State.Idle: past it the longest-idle entries are forgotten
 // (such a PR comes back as a new one at the next search).
 const MaxIdle = 200
@@ -1560,6 +1585,3 @@ func trimIdle(idle map[string]IdlePR) {
 		delete(idle, k)
 	}
 }
-
-// #71z RED stub: the name the tests use, no behaviour.
-const AlarmExplicitWaiting = "explicit-waiting"
