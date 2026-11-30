@@ -42,7 +42,8 @@ type State struct {
 	Creates map[string]*Create `json:"creates,omitempty"`
 	// OurIssues are the issues the cache created (child key -> ref): tracked
 	// like an explicit rule's, for as long as they live.
-	OurIssues map[string]Ref `json:"our_issues,omitempty"`
+	OurIssues map[string]Ref    `json:"our_issues,omitempty"`
+	Idle      map[string]IdlePR `json:"idle,omitempty"` // #71y RED stub: nothing sets it yet
 	// RegHash is the hash of the register's sync key as last written: it is
 	// written again only when it changes.
 	RegHash string `json:"reg_hash,omitempty"`
@@ -1335,4 +1336,16 @@ func dropThreadComments(g *GH, which func(CachedComment) bool, fits func() bool)
 			g.Threads[tid] = t
 		}
 	}
+}
+
+// #71y RED stubs: the names the tests use, no behaviour.
+const (
+	MinTrackedPRs       = 30
+	AlarmIssuesCrowding = "issues-crowding"
+)
+
+type IdlePR struct {
+	UpdatedAt string    `json:"updated_at,omitempty"`
+	Head      string    `json:"head,omitempty"`
+	At        time.Time `json:"at"`
 }
