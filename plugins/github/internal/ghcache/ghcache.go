@@ -42,8 +42,12 @@ type State struct {
 	Creates map[string]*Create `json:"creates,omitempty"`
 	// OurIssues are the issues the cache created (child key -> ref): tracked
 	// like an explicit rule's, for as long as they live.
-	OurIssues map[string]Ref    `json:"our_issues,omitempty"`
-	Idle      map[string]IdlePR `json:"idle,omitempty"` // #71y RED stub: nothing sets it yet
+	OurIssues map[string]Ref `json:"our_issues,omitempty"`
+	// Idle are the PRs retired to give a waiting create (or an issue of ours,
+	// or a PR back from idle) a slot (#71y): held only by an author search,
+	// idle the longest. Each stays out while its updatedAt and head are those
+	// it was retired at, and comes back as a new PR when either moves.
+	Idle map[string]IdlePR `json:"idle,omitempty"`
 	// RegHash is the hash of the register's sync key as last written: it is
 	// written again only when it changes.
 	RegHash string `json:"reg_hash,omitempty"`
@@ -64,6 +68,10 @@ type Entity struct {
 	DeepAt  time.Time `json:"deep_at,omitzero"`  // the last deep read whose form was written
 	Digest  string    `json:"digest,omitempty"`  // hash of the gh + parsed last written
 	EndedAt time.Time `json:"ended_at,omitzero"` // first seen closed, merged or untracked
+	// AuthorOnly: at the last complete search only author searches matched
+	// it (no label or title tag search, no explicit number): it may yield its
+	// slot to a waiting create (#71y).
+	AuthorOnly bool `json:"author_only,omitempty"`
 	// Unsettled: GitHub answered UNKNOWN mergeability at the last deep read.
 	// The marks carry mergeability, so its settling moves the mark; a PR
 	// GitHub keeps at UNKNOWN is still read deep every UnknownEvery, so a
@@ -330,6 +338,9 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 		r.State.Creates[id] = &cc
 	}
 	maps.Copy(r.State.OurIssues, prev.OurIssues)
+	if len(prev.Idle) > 0 { // #71y: the PRs retired for a create stay out until they move
+		r.State.Idle = maps.Clone(prev.Idle)
+	}
 	ents := r.State.Entities
 	now := p.Now.UTC()
 	wakeOnly := len(p.Wake) > 0
@@ -432,7 +443,8 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 	searches := Searches(p.Config)
 	doSearch := !wakeOnly && len(searches) > 0 && !now.Before(r.State.SearchAt.Add(fastest))
 	inSearch := map[string]bool{}
-	matched := map[string]int{} // the first rule that matched each PR this round
+	matched := map[string]int{}        // the first rule that matched each PR this round
+	by := map[string]map[string]bool{} // the selectors (ByAuthor, ...) that found each PR this round
 	explicit := map[string]int{}
 	for i, rl := range p.Config.Rules {
 		for _, n := range rl.PRs {
@@ -518,6 +530,10 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 				if r0, ok := matched[k]; !ok || s.Rule < r0 {
 					matched[k] = s.Rule
 				}
+				if by[k] == nil {
+					by[k] = map[string]bool{}
+				}
+				by[k][s.By] = true
 			}
 		}
 		if doSearch {
@@ -570,6 +586,18 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 			ents[k].Seen = now // ours: tracked without a rule
 		}
 	}
+	if doSearch && complete {
+		// #71y: what holds each PR, as of this complete search.
+		for k, e := range ents {
+			if e.Kind == KindIssue {
+				continue
+			}
+			_, isExplicit := explicit[k]
+			b := by[k]
+			e.AuthorOnly = b[ByAuthor] && !b[ByLabel] && !b[ByTitle] && !isExplicit
+		}
+	}
+	returning := idleBack(&r.State, ents, marks, by, explicit, doSearch && complete, now, logf)
 
 	// 3. Lifetimes: a PR that does not resolve (deleted, an issue number) is
 	// dropped now; an ended or no longer matching one keeps its form for
@@ -668,11 +696,51 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 	// The cap: the held forms, our issues to enrol, the waiting creates and
 	// the new PRs the PR limit admits.
 	evict(len(withForm)+len(freshOurs)+waiting+admit-limit, false)
+	// #71y: a cap still full of LIVE forms. A waiting create, an issue of
+	// ours to enrol or a PR back from idle takes the slot of the PR idle the
+	// longest that only an author search holds (never one a label, a title
+	// tag or an explicit number holds, never one with a write, an alarm or a
+	// want open); it comes back when its updatedAt or head moves.
+	back := 0
+	for _, k := range freshPRs {
+		if returning[k] {
+			back++
+		}
+	}
+	idled := 0
+	if over := len(withForm) + len(freshOurs) + waiting + back - limit; over > 0 && waiting+len(freshOurs)+back > 0 {
+		for _, k := range idleCandidates(p, ents, withForm, r.State.OurIssues, returning) {
+			if over <= 0 {
+				break
+			}
+			e := ents[k]
+			m, ok := marks[k]
+			if !ok {
+				m = e.Mark
+			}
+			if r.State.Idle == nil {
+				r.State.Idle = map[string]IdlePR{}
+			}
+			r.State.Idle[k] = IdlePR{UpdatedAt: m.UpdatedAt, Head: m.Head, At: now}
+			logf("%s: idle since %s, held only by an author rule: retired for a waiting create (back when it changes)", k, idleSince(e).UTC().Format(time.RFC3339))
+			retire[k] = true
+			delete(ents, k)
+			withForm = slices.DeleteFunc(withForm, func(x string) bool { return x == k })
+			prsHeld--
+			over--
+			idled++
+		}
+		trimIdle(r.State.Idle)
+	}
 	room := min(limit-len(withForm)-len(freshOurs)-waiting, prLimit-prsHeld)
 	if cutAt := max(min(room, len(freshPRs)), 0); cutAt < len(freshPRs) {
-		// Admit the first rules first, then the newest numbers.
+		// Admit a PR back from idle first (it moved), then the first rules,
+		// then the newest numbers.
 		sort.Slice(freshPRs, func(i, j int) bool {
 			a, b := ents[freshPRs[i]], ents[freshPRs[j]]
+			if returning[freshPRs[i]] != returning[freshPRs[j]] {
+				return returning[freshPRs[i]]
+			}
 			if a.Rule != b.Rule {
 				return a.Rule < b.Rule
 			}
@@ -684,6 +752,15 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 		logf("cap %d forms: %d PR(s) not tracked: %s (PRs at most %d, %d create(s) waiting)", limit,
 			len(freshPRs)-cutAt, strings.Join(freshPRs[cutAt:], ","), prLimit, waiting)
 	}
+	for k := range returning {
+		if ents[k] != nil {
+			delete(r.State.Idle, k) // back: tracked again (one not admitted stays idle, back next round)
+		}
+	}
+	// One alarm while our issues crowd the PRs out (wick-cymbal, #71y): PR
+	// tracking under MinTrackedPRs with the slots held by our issues.
+	ourHeld := len(withForm) - prsHeld
+	crowded := p.Ours != "" && prsHeld < MinTrackedPRs && (idled > 0 || ourHeld+len(freshOurs)+waiting > limit-MinTrackedPRs)
 
 	// 4b. The entity forms as the core read them: acked alarms clear; a form
 	// asking for a write, edited outside its write fields or unparseable is
@@ -901,6 +978,10 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 		}
 	}
 	cr := &creator{s: sy, st: &r.State, p: p, reg: map[string]any{}, planned: planned}
+	if crowded {
+		cr.regAlarm(AlarmIssuesCrowding, "prs", map[string]any{"prs": prsHeld, "our_issues": ourHeld, "max": limit,
+			"detail": fmt.Sprintf("issues crowding PRs (%d our issues open): only %d PRs tracked; close or merge our issues, or narrow the rules", ourHeld, prsHeld)})
+	}
 	for _, fw := range cr.issues(p.PraxisNew) {
 		// A mint of a form this round writes anyway is folded into that write
 		// (two writes of one new child would set praxis twice).
@@ -1338,14 +1419,144 @@ func dropThreadComments(g *GH, which func(CachedComment) bool, fits func() bool)
 	}
 }
 
-// #71y RED stubs: the names the tests use, no behaviour.
-const (
-	MinTrackedPRs       = 30
-	AlarmIssuesCrowding = "issues-crowding"
-)
+// MinTrackedPRs: under it, with the slots held by our issues, the register
+// carries the issues-crowding alarm (#71y): a create still takes an idle PR's
+// slot, but the sprawl of our open issues is seen.
+const MinTrackedPRs = 30
 
+// AlarmIssuesCrowding is sync.alarm.issues-crowding.prs on the register.
+const AlarmIssuesCrowding = "issues-crowding"
+
+// MaxIdle bounds State.Idle: past it the longest-idle entries are forgotten
+// (such a PR comes back as a new one at the next search).
+const MaxIdle = 200
+
+// IdlePR is one PR retired for a waiting create (#71y): the updatedAt and
+// head it was retired at; it comes back when either moves.
 type IdlePR struct {
 	UpdatedAt string    `json:"updated_at,omitempty"`
 	Head      string    `json:"head,omitempty"`
 	At        time.Time `json:"at"`
+}
+
+// idleSince is when a PR last changed as the cache saw it: its last deep read
+// whose form was written, else when it was first tracked.
+func idleSince(e *Entity) time.Time {
+	if e.DeepAt.After(e.Since) {
+		return e.DeepAt
+	}
+	return e.Since
+}
+
+// idleBack settles this round's search hits of the idle PRs: one that has not
+// moved stays out (its entity, made by the search, is dropped); one whose
+// updatedAt or head moved, or that a label, title tag or explicit number now
+// holds, is returning (a new PR this round, admitted first). A complete
+// search that no longer finds an idle PR forgets it.
+func idleBack(st *State, ents map[string]*Entity, marks map[string]Mark, by map[string]map[string]bool,
+	explicit map[string]int, complete bool, now time.Time, logf func(string, ...any)) map[string]bool {
+	returning := map[string]bool{}
+	for k, ip := range st.Idle {
+		m, seen := marks[k]
+		switch {
+		case !seen || ents[k] == nil:
+			if complete {
+				delete(st.Idle, k) // closed, merged or no longer matched: nothing to come back
+			}
+		case m.UpdatedAt != ip.UpdatedAt || m.Head != ip.Head:
+			returning[k] = true
+			logf("%s: idle PR moved (updated %s): back", k, m.UpdatedAt)
+		default:
+			_, isExplicit := explicit[k]
+			if by[k][ByLabel] || by[k][ByTitle] || isExplicit {
+				returning[k] = true
+				logf("%s: idle PR now held by a label, title tag or number: back", k)
+				continue
+			}
+			delete(ents, k) // unmoved: stays out
+		}
+	}
+	return returning
+}
+
+// idleCandidates are the held PRs a waiting create may retire, idle the
+// longest first: only an author search holds it, it is open, not ours, not
+// back from idle this round, and nothing is open on it (a pending write, a
+// redo, an alarm or conflict, a comment create, a want on its form).
+func idleCandidates(p Pass, ents map[string]*Entity, withForm []string, ours map[string]Ref, returning map[string]bool) []string {
+	var out []string
+	for _, k := range withForm {
+		e := ents[k]
+		if _, mine := ours[k]; mine || e == nil || e.Kind == KindIssue || !e.AuthorOnly || !e.EndedAt.IsZero() || e.ended() || returning[k] {
+			continue
+		}
+		if e.Pend != nil || e.Redo || len(e.Alarms) > 0 || len(e.Conflicts) > 0 || len(e.CommentNew) > 0 {
+			continue
+		}
+		if owned, ok := p.Owned[k]; ok {
+			fv := readForm(owned)
+			if len(fv.want.New) > 0 || openWant(fv.want.raw) || (fv.gh != nil && e.Base != nil && pending(fv.gh, e.Base)) {
+				continue
+			}
+		}
+		out = append(out, k)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		a, b := idleSince(ents[out[i]]), idleSince(ents[out[j]])
+		if !a.Equal(b) {
+			return a.Before(b)
+		}
+		return ents[out[i]].N < ents[out[j]].N
+	})
+	return out
+}
+
+// openWant: the form's want key asks for anything at all (any non-empty
+// leaf; an empty leftover object asks for nothing).
+func openWant(raw json.RawMessage) bool {
+	var v any
+	if len(raw) == 0 || json.Unmarshal(raw, &v) != nil {
+		return false
+	}
+	var asks func(any) bool
+	asks = func(x any) bool {
+		switch t := x.(type) {
+		case nil:
+			return false
+		case map[string]any:
+			for _, c := range t {
+				if asks(c) {
+					return true
+				}
+			}
+			return false
+		case []any:
+			for _, c := range t {
+				if asks(c) {
+					return true
+				}
+			}
+			return false
+		case string:
+			return t != ""
+		default:
+			return true
+		}
+	}
+	return asks(v)
+}
+
+// trimIdle keeps the MaxIdle most recently idled PRs.
+func trimIdle(idle map[string]IdlePR) {
+	if len(idle) <= MaxIdle {
+		return
+	}
+	keys := make([]string, 0, len(idle))
+	for k := range idle {
+		keys = append(keys, k)
+	}
+	sort.Slice(keys, func(i, j int) bool { return idle[keys[i]].At.Before(idle[keys[j]].At) })
+	for _, k := range keys[:len(keys)-MaxIdle] {
+		delete(idle, k)
+	}
 }

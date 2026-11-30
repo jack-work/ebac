@@ -1,0 +1,13 @@
+# #71y idle-yield mutants: id file line old new package test-regex
+Y1-no-idle-yield	plugins/github/internal/ghcache/ghcache.go	711	over > 0 && waiting+len(freshOurs)+back > 0	over > 0 && false	./plugins/github/internal/ghcache	TestIdleAWaitingCreateRetiresTheLongestIdleAuthorOnlyPR
+Y2-label-held-yields	plugins/github/internal/ghcache/ghcache.go	597	e.AuthorOnly = b[ByAuthor] && !b[ByLabel] && !b[ByTitle] && !isExplicit	e.AuthorOnly = b[ByAuthor] && !b[ByTitle] && !isExplicit	./plugins/github/internal/ghcache	TestIdleALabelMatchedPRIsNeverRetired
+Y3-any-pr-yields	plugins/github/internal/ghcache/ghcache.go	1490	|| !e.AuthorOnly ||	||	./plugins/github/internal/ghcache	TestIdleALabelMatchedPRIsNeverRetired
+Y4-alarm-pr-yields	plugins/github/internal/ghcache/ghcache.go	1493	e.Pend != nil || e.Redo || len(e.Alarms) > 0 || len(e.Conflicts) > 0	e.Pend != nil || e.Redo || len(e.Conflicts) > 0	./plugins/github/internal/ghcache	TestIdleAPRWithAPendingWriteOrAlarmIsNeverRetired
+Y5-pending-write-yields	plugins/github/internal/ghcache/ghcache.go	1498	|| (fv.gh != nil && e.Base != nil && pending(fv.gh, e.Base))	|| false	./plugins/github/internal/ghcache	TestIdleAPRWithAPendingWriteOrAlarmIsNeverRetired
+Y6-newest-idle-yields	plugins/github/internal/ghcache/ghcache.go	1507	return a.Before(b)	return b.Before(a)	./plugins/github/internal/ghcache	TestIdleAWaitingCreateRetiresTheLongestIdleAuthorOnlyPR
+Y7-moved-stays-out	plugins/github/internal/ghcache/ghcache.go	1466	case m.UpdatedAt != ip.UpdatedAt || m.Head != ip.Head:	case m.UpdatedAt == "never" && m.Head != ip.Head:	./plugins/github/internal/ghcache	TestIdleARetiredPRComesBackWhenItMoves
+Y8-unmoved-comes-back	plugins/github/internal/ghcache/ghcache.go	1476	delete(ents, k) // unmoved: stays out	_ = k // unmoved: stays out	./plugins/github/internal/ghcache	TestIdleAnUnmovedIdlePRStaysOutWithRoom
+Y9-returned-stays-idle	plugins/github/internal/ghcache/ghcache.go	757	delete(r.State.Idle, k) // back: tracked again (one not admitted stays idle, back next round)	_ = k	./plugins/github/internal/ghcache	TestIdleARetiredPRComesBackWhenItMoves
+Y10-no-crowding-alarm	plugins/github/internal/ghcache/ghcache.go	763	crowded := p.Ours != "" && prsHeld < MinTrackedPRs	crowded := false && prsHeld < MinTrackedPRs	./plugins/github/internal/ghcache	TestIdleIssuesCrowdingPRsAlarm
+Y11-crowding-always	plugins/github/internal/ghcache/ghcache.go	763	crowded := p.Ours != "" && prsHeld < MinTrackedPRs	crowded := p.Ours != "" && prsHeld < 1000	./plugins/github/internal/ghcache	TestIdleIssuesCrowdingPRsAlarm
+Y12-idle-not-carried	plugins/github/internal/ghcache/ghcache.go	342	r.State.Idle = maps.Clone(prev.Idle)	_ = prev.Idle	./plugins/github/internal/ghcache	TestIdleARetiredPRComesBackWhenItMoves
