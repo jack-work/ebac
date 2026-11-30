@@ -23,7 +23,7 @@ func idleWorld(t *testing.T, cc capCase) *capWorld {
 	w := newCapWorld(t, cc, idleNow)
 	// Our issues answer their marks (a full round after the first reads them).
 	iss := map[int]*Issue{}
-	for _, n := range append(append([]int{}, cc.ours...), seq(1000, 20)...) {
+	for _, n := range append(append(append([]int{}, cc.ours...), seq(1000, 20)...), cc.explicit...) {
 		iss[n] = synthIssue(n, "ours", "b")
 	}
 	w.gh.fakeGH.issues = map[string]map[int]*Issue{capRepo: iss}
@@ -166,5 +166,43 @@ func TestIdleAnUnmovedIdlePRStaysOutWithRoom(t *testing.T) {
 	w.run(t, idleNow.Add(HotEvery+time.Minute), false)
 	if held(w, 1) {
 		t.Fatal("an unmoved idle PR came back into a free slot")
+	}
+}
+
+// #71z (11-30 21:34Z): issues an explicit rule asks for by number at a full
+// cap never minted and raised nothing. An explicit-rule entity is demand: it
+// takes the slot of the longest-idle author-only PR and mints that round.
+func TestIdleAnExplicitRuleEntityTakesAnIdleSlot(t *testing.T) {
+	w := idleWorld(t, capCase{live: seq(1, 60), ours: seq(500, 30), explicit: []int{2000, 2001}, max: 90, reserve: 30, ttl: 6 * time.Hour})
+	r := w.run(t, idleNow, false)
+	got := strings.Join(retires(r), ",")
+	if got != ChildKey(capRepo, 1)+","+ChildKey(capRepo, 2) && got != ChildKey(capRepo, 2)+","+ChildKey(capRepo, 1) {
+		t.Fatalf("retires %q (want the two longest-idle author-only PRs 1 and 2)", got)
+	}
+	for _, n := range []int{2000, 2001} {
+		if _, ok := w.kids[IssueKey(capRepo, n)]; !ok {
+			t.Fatalf("explicit issue %d did not mint this round: log %s", n, strings.Join(r.Log, "\n"))
+		}
+	}
+	if al, _ := w.reg["alarm"].(map[string]any); al[AlarmExplicitWaiting] != nil {
+		t.Fatalf("explicit-waiting alarm with the entities minted: %v", al[AlarmExplicitWaiting])
+	}
+}
+
+// No author-only PR to retire (every live PR label-held): the explicit-rule
+// entity waits and the register carries one alarm naming it.
+func TestIdleAnExplicitRuleEntityWithNoIdleSlotAlarms(t *testing.T) {
+	w := idleWorld(t, capCase{live: seq(1, 60), labeled: seq(1, 60), ours: seq(500, 30), explicit: []int{2000}, max: 90, reserve: 30, ttl: 6 * time.Hour})
+	r := w.run(t, idleNow, false)
+	if len(retires(r)) != 0 {
+		t.Fatalf("retired %v: a label-held PR never yields", retires(r))
+	}
+	if _, ok := w.kids[IssueKey(capRepo, 2000)]; ok {
+		t.Fatal("the explicit issue minted past the cap")
+	}
+	al, _ := w.reg["alarm"].(map[string]any)
+	ew, _ := al[AlarmExplicitWaiting].(map[string]any)
+	if ew == nil || ew[IssueKey(capRepo, 2000)] == nil {
+		t.Fatalf("explicit-waiting alarm %v (want one naming %s)", al[AlarmExplicitWaiting], IssueKey(capRepo, 2000))
 	}
 }

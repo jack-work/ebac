@@ -1560,3 +1560,6 @@ func trimIdle(idle map[string]IdlePR) {
 		delete(idle, k)
 	}
 }
+
+// #71z RED stub: the name the tests use, no behaviour.
+const AlarmExplicitWaiting = "explicit-waiting"
