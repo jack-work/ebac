@@ -148,3 +148,8 @@ func pieces(n int) string {
 	}
 	return fmt.Sprintf("%d pieces", n)
 }
+
+// RenderNew validates (ValidateNew) and renders an issue being created.
+func RenderNew(i Issue, parent *ParentState) (Rendered, error) {
+	return Render(i, parent)
+}

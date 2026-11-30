@@ -136,7 +136,7 @@ func TestNewWritesOneRegisterRequestAndPrintsTheIssue(t *testing.T) {
 	f.answer = created(f)
 	app, out := testApp(f)
 	err := app.Dispatch(context.Background(), strings.Fields(
-		"issue new --topic Effort --k 0 --n 1 --summary S --delivers D"))
+		"issue new --topic Effort --k 0 --n 1 --summary S --delivers D --live-change no"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -160,11 +160,11 @@ func TestNewRequestCarriesThePraxisFieldsTheSyncReads(t *testing.T) {
 	seedIssue(f, 1476, map[string]any{"topic": "Effort", "k": 0, "n": 3, "summary": "P", "delivers": "PD", "status": "claimed"})
 	app, _ := testApp(f)
 	if err := app.Dispatch(context.Background(), strings.Fields(
-		"issue new --topic Effort --k 2 --n 3 --parent 1476 --summary S --delivers D --assignee ours")); err != nil {
+		"issue new --topic Effort --k 2 --n 3 --parent 1476 --summary S --delivers D --assignee ours --live-change no")); err != nil {
 		t.Fatal(err)
 	}
 	want := map[string]any{"topic": "Effort", "k": 2.0, "n": 3.0, "parent": 1476.0, "summary": "S", "delivers": "D",
-		"contract": "", "status": "claimed", "assignee": "ours", "id": "aaaaaaaaaaa1",
+		"contract": "", "status": "claimed", "assignee": "ours", "id": "aaaaaaaaaaa1", "live_change": "no",
 		"repo": "example/repo", "by": "@000000c1", "at": "2026-11-25T06:00:00Z"}
 	if b1, b2 := jsonOf(got), jsonOf(want); b1 != b2 {
 		t.Fatalf("request\n got %s\nwant %s", b1, b2)
@@ -178,7 +178,7 @@ func TestNewRefusedByTheValidatorWritesNothing(t *testing.T) {
 	seedIssue(f, 9, map[string]any{"topic": "Effort", "k": 0, "n": 2, "summary": "P", "delivers": "PD", "status": "claimed"})
 	app, _ := testApp(f)
 	err := app.Dispatch(context.Background(), strings.Fields(
-		"issue new --topic Effort --k 3 --n 2 --parent 9 --summary S --delivers D"))
+		"issue new --topic Effort --k 3 --n 2 --parent 9 --summary S --delivers D --live-change no"))
 	if err == nil {
 		t.Fatal("k > n accepted")
 	}
@@ -195,7 +195,7 @@ func TestNewLeavesTheRequestWhenTheSyncRefuses(t *testing.T) {
 	}
 	app, _ := testApp(f)
 	err := app.Dispatch(context.Background(), strings.Fields(
-		"issue new --topic Effort --k 0 --n 1 --summary S --delivers D"))
+		"issue new --topic Effort --k 0 --n 1 --summary S --delivers D --live-change no"))
 	if err == nil || !strings.Contains(err.Error(), "refused") {
 		t.Fatalf("err = %v, want the sync's refusal", err)
 	}
@@ -209,7 +209,7 @@ func TestNewTimesOutWithoutAnAnswer(t *testing.T) {
 	f.ensure(reg)
 	app, _ := testApp(f)
 	err := app.Dispatch(context.Background(), strings.Fields(
-		"issue new --topic Effort --k 0 --n 1 --summary S --delivers D"))
+		"issue new --topic Effort --k 0 --n 1 --summary S --delivers D --live-change no"))
 	if err == nil || !strings.Contains(err.Error(), "no answer") {
 		t.Fatalf("err = %v, want a timeout", err)
 	}
@@ -223,7 +223,7 @@ func TestNewChildOfAClosedParentIsRefused(t *testing.T) {
 	f.forms["@ebac-gh-cache-repo-issue-1476"]["gh.state"] = "closed"
 	app, _ := testApp(f)
 	err := app.Dispatch(context.Background(), strings.Fields(
-		"issue new --topic Effort --k 1 --n 1 --parent 1476 --summary S --delivers D"))
+		"issue new --topic Effort --k 1 --n 1 --parent 1476 --summary S --delivers D --live-change no"))
 	if err == nil {
 		t.Fatal("a child of a closed parent was accepted")
 	}
@@ -239,7 +239,7 @@ func TestSplitCreatesTheChildrenThenMarksTheParentSplit(t *testing.T) {
 	seedIssue(f, 1476, map[string]any{"topic": "Effort ledger live", "k": 0, "n": 1, "summary": "P", "delivers": "PD", "status": "claimed"})
 	app, out := testApp(f)
 	err := app.Dispatch(context.Background(), []string{"issue", "split", "1476",
-		"--child", "first|does one", "--child", "second|does two"})
+		"--live-change", "no", "--child", "first|does one", "--child", "second|does two"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -301,3 +301,60 @@ func TestAdoptRefusesUntilTheSyncMintedTheForm(t *testing.T) {
 }
 
 func jsonOf(v any) string { b, _ := json.Marshal(norm(v)); return string(b) }
+
+// #94: every quality key has a flag, and the request carries them as the sync reads them.
+func TestNewFlagsCarryEveryQualityKey(t *testing.T) {
+	f := newFake()
+	f.ensure(reg)
+	var got map[string]any
+	f.answer = func(id string, req map[string]any) map[string]any { got = req; return created(f)(id, req) }
+	dir := t.TempDir()
+	repro := filepath.Join(dir, "repro.md")
+	if err := os.WriteFile(repro, []byte("step 1\nstep 2\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	app, _ := testApp(f)
+	err := app.Dispatch(context.Background(), []string{"issue", "new", "--topic", "Effort", "--k", "0", "--n", "1",
+		"--summary", "S", "--delivers", "D", "--live-change", "yes", "--repro-file", repro,
+		"--evidence-query", "Q | count", "--evidence-window", "7 d", "--evidence-counts", "12 of 900",
+		"--file", "a.rs", "--file", "b.rs", "--verify", "cargo test -p a", "--must-not-break", "cached prefix",
+		"--size", "S", "--risk", "ledger total moves", "--assumption", "proven|only system differs|query above",
+		"--critical-path", "KV cache prefix reuse|none|replay"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]any{
+		"live_change": "yes", "repro": "step 1\nstep 2",
+		"evidence": map[string]any{"query": "Q | count", "window": "7 d", "counts": "12 of 900"},
+		"files":    []any{"a.rs", "b.rs"}, "verify": []any{"cargo test -p a"}, "must_not_break": []any{"cached prefix"},
+		"size": "S", "risks": []any{"ledger total moves"},
+		"assumptions":    []any{map[string]any{"text": "only system differs", "proof": "proven", "ref": "query above"}},
+		"critical_paths": []any{map[string]any{"path": "KV cache prefix reuse", "change": "none", "evidence": "replay"}},
+	}
+	for k, v := range want {
+		if jsonOf(got[k]) != jsonOf(v) {
+			t.Fatalf("request %s = %s, want %s", k, jsonOf(got[k]), jsonOf(v))
+		}
+	}
+}
+
+// #94: a live change without its verify is refused before anything is written; no live_change too.
+func TestNewLiveChangeIncompleteOrMissingWritesNothing(t *testing.T) {
+	for _, args := range [][]string{
+		{"--live-change", "yes", "--repro-file", "/dev/null", "--risk", "r"},
+		{},
+	} {
+		f := newFake()
+		f.ensure(reg)
+		f.answer = created(f)
+		app, _ := testApp(f)
+		cmd := append([]string{"issue", "new", "--topic", "Effort", "--k", "0", "--n", "1", "--summary", "S", "--delivers", "D"}, args...)
+		err := app.Dispatch(context.Background(), cmd)
+		if err == nil {
+			t.Fatalf("%v accepted", args)
+		}
+		if len(f.sets) != 0 {
+			t.Fatalf("%v: sets = %v, want none", args, f.sets)
+		}
+	}
+}

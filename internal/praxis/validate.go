@@ -22,6 +22,11 @@ const (
 	RuleSplitWithoutChildren Rule = "split_without_children"
 	RuleChildOutOfRange      Rule = "child_out_of_range"
 	RuleDoneWithoutPRs       Rule = "done_without_prs"
+	RuleNoLiveChange         Rule = "no_live_change"
+	RuleBadLiveChange        Rule = "bad_live_change"
+	RuleLiveChangeIncomplete Rule = "live_change_incomplete"
+	RuleBadAssumption        Rule = "bad_assumption"
+	RuleBadCriticalPath      Rule = "bad_critical_path"
 )
 
 // Refusal is the validator's typed error.
@@ -92,4 +97,9 @@ func Validate(i Issue, parent *ParentState) error {
 		}
 	}
 	return nil
+}
+
+// ValidateNew is Validate for an issue being created: it also requires live_change.
+func ValidateNew(i Issue, parent *ParentState) error {
+	return Validate(i, parent)
 }

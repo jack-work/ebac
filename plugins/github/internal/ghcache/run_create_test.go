@@ -46,7 +46,7 @@ func ghcCritic(kids map[string]string) *model.Critic {
 
 func askIn(repo, id string, over map[string]any) json.RawMessage {
 	m := map[string]any{"repo": repo, "topic": "Example topic", "k": 0, "n": 1, "summary": "One outcome", "delivers": "A checkable result",
-		"status": "claimed", "by": "@00000001", "at": "2026-11-25T06:00:00Z"}
+		"live_change": "no", "status": "claimed", "by": "@00000001", "at": "2026-11-25T06:00:00Z"}
 	for k, v := range over {
 		m[k] = v
 	}
