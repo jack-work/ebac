@@ -1,0 +1,22 @@
+# prbody mutants: id file line old new package test-regex
+R1-no-template-proof	sdk/prbody/prbody.go	171	got != s.TemplateSHA {	false && got != s.TemplateSHA {	./sdk/prbody	TestLoadRefusesASchemaThatIsNotItsTemplate
+R2-na-box-by-hand	sdk/prbody/prbody.go	274	case computed && present && got != want:	case false && computed && present && got != want:	./sdk/prbody	TestEachInvalidSlotIsRefusedByName
+R3-no-tick-if	sdk/prbody/prbody.go	280	ok && conds[c] && !got {	ok && false && conds[c] && !got {	./sdk/prbody	TestEachInvalidSlotIsRefusedByName
+R4-no-tick	sdk/prbody/prbody.go	283	if sl.Box == "tick" && !got {	if false && sl.Box == "tick" && !got {	./sdk/prbody	TestEachInvalidSlotIsRefusedByName
+R5-if-ignores-conditions	sdk/prbody/prbody.go	353	if !conds[c] {	if false && !conds[c] {	./sdk/prbody	TestConditionalSlotsAreNotAskedForWhenTheyDoNotApply
+R6-merge-rule-on-drafts	sdk/prbody/prbody.go	361	return in.ForMerge && t != "" && !isNone(t)	return t != "" && !isNone(t)	./sdk/prbody	TestConditionalSlotsAreNotAskedForWhenTheyDoNotApply
+R7-no-drift-refusal	sdk/prbody/prbody.go	259	if in.MainTemplateSHA != "" && in.MainTemplateSHA != s.TemplateSHA {	if false {	./sdk/prbody	TestEachInvalidSlotIsRefusedByName
+R8-no-disclose	sdk/prbody/prbody.go	243	if why := disclose.Disclosure(body); why != "" {	if why := disclose.Disclosure(body); false && why != "" {	./sdk/prbody	TestEachInvalidSlotIsRefusedByName
+R9-partial-body	sdk/prbody/prbody.go	233	if len(refs) > 0 {	if false && len(refs) > 0 {	./sdk/prbody	TestEachInvalidSlotIsRefusedByName|TestAllRefusalsAreListedTogether
+R10-seat-writes-evidence	sdk/prbody/prbody.go	207	if sl.Writer == WriterGenerator && writer != WriterGenerator {	if false && sl.Writer == WriterGenerator && writer != WriterGenerator {	./sdk/prbody	TestOnlyTheGeneratorWritesEvidenceSlots
+R11-no-max-bullets	sdk/prbody/prbody.go	318	if sl.Min > 0 && len(items) < sl.Min || sl.Max > 0 && len(items) > sl.Max {	if sl.Min > 0 && len(items) < sl.Min {	./sdk/prbody	TestEachInvalidSlotIsRefusedByName
+R12-comment-accepted	sdk/prbody/rules.go	98	if isComment(v) {	if false && isComment(v) {	./sdk/prbody	TestEachInvalidSlotIsRefusedByName
+R13-author-confirms	sdk/prbody/rules.go	109	if sl.NotAuthor && author != ""	if false && sl.NotAuthor && author != ""	./sdk/prbody	TestEachInvalidSlotIsRefusedByName
+R14-risk-any-text	sdk/prbody/rules.go	16	`^\S.*?\bBEFORE\b.+?\bAFTER\b\W*\S`	`^\S`	./sdk/prbody	TestEachInvalidSlotIsRefusedByName
+R15-proof-without-sha	sdk/prbody/rules.go	64	if !runRE.MatchString(v) || !shaRE.MatchString(runRE.ReplaceAllString(v, " ")) {	if !runRE.MatchString(v) {	./sdk/prbody	TestEachInvalidSlotIsRefusedByName
+R16-unfilled-is-a-value	sdk/prbody/parse.go	108	if raw == "" || raw == sl.Orig {	if raw == "" {	./sdk/prbody	TestTheBareTemplateParsesToNoValues
+R17-loose-keeps-comment	sdk/prbody/parse.go	156	rest = strings.TrimSpace(trailingComment.ReplaceAllString(rest, ""))	rest = strings.TrimSpace(rest)	./sdk/prbody	TestALooseBodyIsReadByLabelsAndSections
+R18-no-question-form	sdk/prbody/parse.go	209	if strings.HasPrefix(chunk, "**") {	if false && strings.HasPrefix(chunk, "**") {	./sdk/prbody	TestALooseAnswerIsTheParagraphAfterItsQuestion
+R19-unknown-key-dropped	sdk/prbody/prbody.go	336	if _, ok := s.Slots[k]; !ok {	if _, ok := s.Slots[k]; false && !ok {	./sdk/prbody	TestEachInvalidSlotIsRefusedByName
+R20-no-hint	sdk/prbody/rules.go	103	if sl.Hint != "" {	if false && sl.Hint != "" {	./sdk/prbody	TestEachInvalidSlotIsRefusedByName
+R21-pr-number-is-a-run	sdk/prbody/rules.go	18	\b(?:run|build|pipeline|ado)\s*#?\d{6,}\b	#?\d{6,}\b	./sdk/prbody	TestEachInvalidSlotIsRefusedByName
