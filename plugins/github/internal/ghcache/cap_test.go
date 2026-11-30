@@ -22,6 +22,7 @@ const capRepo = "acme/widget"
 
 type capCase struct {
 	live, ended, fresh []int // PRs: held and open, held and merged (in their grace), open and not yet tracked
+	labeled            []int // of the live PRs, those a label rule holds too (#71y)
 	ours               []int // our created issues, held and open
 	creates            int   // creates recorded "creating" (they post this round)
 	max, reserve       int
@@ -37,9 +38,10 @@ type capWorld struct {
 	asks  map[string]json.RawMessage
 	cfg   *Config
 	ttl   time.Duration
-	order []string       // the ended keys, longest-ended first
-	reg   map[string]any // the register's sync key as last written (a round writes it only when it changes)
-	regW  int            // rounds that wrote the register
+	order []string                              // the ended keys, longest-ended first
+	reg   map[string]any                        // the register's sync key as last written (a round writes it only when it changes)
+	regW  int                                   // rounds that wrote the register
+	owned map[string]map[string]json.RawMessage // the entity forms' keys as the core reads them (nil: none passed)
 }
 
 func newCapWorld(t *testing.T, cc capCase, now time.Time) *capWorld {
@@ -57,10 +59,15 @@ func newCapWorld(t *testing.T, cc capCase, now time.Time) *capWorld {
 	}
 	fg := &fakeGH{t: t, failLand: -1, children: map[string]string{}, prs: map[string]map[int]*PR{capRepo: prs},
 		search: map[string][]int{"repo:" + capRepo + " is:pr is:open author:our-author": open}}
+	rules := fmt.Sprintf(`{"repo":%q,"author":["our-author"]}`, capRepo)
+	if len(cc.labeled) > 0 {
+		fg.search["repo:"+capRepo+` is:pr is:open label:"keep"`] = cc.labeled
+		rules += fmt.Sprintf(`,{"repo":%q,"label":["keep"]}`, capRepo)
+	}
 	cg := &createGH{now: now}
 	w := &capWorld{gh: comboGH{fakeGH: fg, c: cg}, cg: cg, kids: map[string]string{}, asks: map[string]json.RawMessage{}, ttl: cc.ttl}
-	raw := fmt.Sprintf(`{"repos":[%q],"max":%d,"reserve_ours":%d,"rules":[{"repo":%q,"author":["our-author"]}],"ttl":{"closed":%q}}`,
-		capRepo, cc.max, cc.reserve, capRepo, cc.ttl.String())
+	raw := fmt.Sprintf(`{"repos":[%q],"max":%d,"reserve_ours":%d,"rules":[%s],"ttl":{"closed":%q}}`,
+		capRepo, cc.max, cc.reserve, rules, cc.ttl.String())
 	w.cfg, w.ttl = cfg(t, raw)
 	w.st = State{Entities: map[string]*Entity{}, Creates: map[string]*Create{}, OurIssues: map[string]Ref{}}
 	recent := now.Add(-time.Minute) // marks just read: nothing is due but what this round searches
@@ -98,7 +105,8 @@ func newCapWorld(t *testing.T, cc capCase, now time.Time) *capWorld {
 // run is one round as the core runs it: wake set is a write-only round.
 func (w *capWorld) run(t *testing.T, now time.Time, wake bool) Result {
 	t.Helper()
-	p := Pass{Config: w.cfg, ClosedTTL: w.ttl, Now: now, Auth: authFor(capRepo), Ours: "ours", Children: copyKids(w.kids), PraxisNew: w.asks}
+	p := Pass{Config: w.cfg, ClosedTTL: w.ttl, Now: now, Auth: authFor(capRepo), Ours: "ours", Children: copyKids(w.kids), PraxisNew: w.asks,
+		Owned: w.owned, Landed: len(w.st.Wrote)} // the core lands every write (below)
 	if wake {
 		p.Wake = map[string]bool{"@register": true}
 	}
