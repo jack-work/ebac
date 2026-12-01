@@ -117,8 +117,28 @@ const editSlack = 2 * time.Minute
 // set) before the full read pays: a full read of one PR also costs 1 point.
 const probeFrom = 3
 
-// frozenWake (#97 red stub): a frozen snapshot wakes nobody yet.
-func frozenWake(*model.Critic, string) string { return "" }
+// FrozenAfter is the run of failed rounds that wakes the seat once (#97).
+const FrozenAfter = 2
+
+// frozenWake is the one wake a run of failed rounds sends: at the
+// FrozenAfter-th failure in a row, never before or after (#97: a frozen
+// snapshot refuses replies to newer threads and sees nothing new; it must
+// not stay silent, nor page every round).
+func frozenWake(w *model.Critic, name string) string {
+	if w.Runtime.ConsecutiveFailures != FrozenAfter {
+		return ""
+	}
+	return fmt.Sprintf("%s: %d rounds in a row failed, the snapshot is frozen at %s (replies to threads opened since are refused): %s",
+		name, w.Runtime.ConsecutiveFailures, frozenAt(w), w.Runtime.LastError)
+}
+
+// frozenAt is when the critic last read its PRs, or "never".
+func frozenAt(w *model.Critic) string {
+	if w.Runtime.LastSuccess.IsZero() {
+		return "never"
+	}
+	return w.Runtime.LastSuccess.UTC().Format(time.RFC3339)
+}
 
 // read is the round's PR states, w.PRs order: one aliased probe of every PR,
 // the review-thread comments edited since the last round (REST, per PR),
@@ -129,6 +149,14 @@ func frozenWake(*model.Critic, string) string { return "" }
 // yet, a REST error) every PR is read in full.
 func read(ctx context.Context, gh *forge.GH, w *model.Critic, prev *model.Snapshot, rep *plugin.Reply) ([]*model.PRState, []error) {
 	now := clock().UTC()
+	before := gh.Spent()
+	defer func() {
+		// #97: a batch GitHub timed out was split; say so, so a growing
+		// critic's timeouts show before they freeze its snapshot.
+		if s := gh.Spent(); s.Splits > before.Splits {
+			rep.Logf("%s: %d GraphQL batch(es) split after a server timeout (depth %d)", w.Name, s.Splits-before.Splits, s.SplitDepth)
+		}
+	}()
 	if len(w.PRs) < probeFrom {
 		sts, errs := gh.FetchPRs(ctx, w.PRs)
 		w.Runtime.Probe, w.Runtime.EditsSince = nil, nil
@@ -320,6 +348,9 @@ func round(ctx context.Context, gh *forge.GH, req plugin.Request, me string, rep
 		w.Runtime.ConsecutiveFailures++
 		w.Runtime.LastError = fmt.Sprintf("all %d PR fetches failed: %s", len(w.PRs), fetchErrs[0])
 		rep.Error = w.Runtime.LastError
+		if msg := frozenWake(w, name); msg != "" {
+			rep.Wake = append(rep.Wake, msg)
+		}
 		return
 	}
 
