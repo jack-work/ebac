@@ -160,6 +160,7 @@ type formView struct {
 	// The PR body renderer's keys (prbody.go): body (the slots), the seat's
 	// prbody.enrolled (nil: not set) and the form's holder (the seat).
 	bodyRaw, prbodyRaw json.RawMessage
+	mergeRaw           json.RawMessage // merge (a seat's merge.main_red citations, merge.go)
 	enrolled           *bool
 	seat               string
 	ghRaw, syncRaw     json.RawMessage
@@ -184,7 +185,7 @@ func readForm(owned map[string]json.RawMessage) *formView {
 	var pb struct {
 		Enrolled *bool `json:"enrolled"`
 	}
-	fv.prbodyRaw = owned["prbody"]
+	fv.prbodyRaw, fv.mergeRaw = owned["prbody"], owned["merge"]
 	if json.Unmarshal(owned["prbody"], &pb) == nil {
 		fv.enrolled = pb.Enrolled
 	}

@@ -35,6 +35,7 @@ const deepSel = `id number url title body state isDraft mergeable mergeStateStat
  commits(last:1){nodes{commit{tree{oid} statusCheckRollup{state contexts(first:60){totalCount ` + countsSel + ` nodes{__typename ... on CheckRun{name conclusion status detailsUrl completedAt} ... on StatusContext{context state targetUrl}}}}}}}
  closingIssuesReferences(first:10){nodes{number}}
  reviews(last:30){totalCount nodes{author{login} state submittedAt body commit{oid tree{oid}}}}
+ latestOpinionatedReviews(first:20){totalCount nodes{author{login} state body commit{oid}}}
  comments(last:30){totalCount nodes{` + commentSel + `}}
  reviewThreads(first:50){totalCount nodes{id path isResolved comments(last:3){totalCount nodes{` + commentSel + `}}}}`
 
@@ -352,7 +353,13 @@ type Issue struct {
 	UpdatedAt string `json:"updatedAt"`
 	CreatedAt string `json:"createdAt"`
 	Author    *Login `json:"author"`
-	Labels    struct {
+	// Opinions are each reviewer's newest decisive review, however old
+	// (merge_ready: an old CHANGES_REQUESTED still blocks).
+	Opinions struct {
+		TotalCount int       `json:"totalCount"`
+		Nodes      []Opinion `json:"nodes"`
+	} `json:"latestOpinionatedReviews"`
+	Labels struct {
 		TotalCount int `json:"totalCount"`
 		Nodes      []struct {
 			Name string `json:"name"`
@@ -430,7 +437,13 @@ type PR struct {
 	UpdatedAt string `json:"updatedAt"`
 	CreatedAt string `json:"createdAt"`
 	Author    *Login `json:"author"`
-	Labels    struct {
+	// Opinions are each reviewer's newest decisive review, however old
+	// (merge_ready: an old CHANGES_REQUESTED still blocks).
+	Opinions struct {
+		TotalCount int       `json:"totalCount"`
+		Nodes      []Opinion `json:"nodes"`
+	} `json:"latestOpinionatedReviews"`
+	Labels struct {
 		TotalCount int `json:"totalCount"`
 		Nodes      []struct {
 			Name string `json:"name"`
@@ -500,4 +513,14 @@ func (p *PR) Mark() Mark {
 		d = p.Commits.Nodes[0].Commit.Rollup.Contexts.Counts.Digest()
 	}
 	return Mark{Head: p.Head, UpdatedAt: p.UpdatedAt, State: p.State, Draft: p.Draft, Rollup: r, Mergeable: p.Mergeable, MergeState: p.MergeSt, Checks: d}
+}
+
+// Opinion is one reviewer's newest decisive review.
+type Opinion struct {
+	Author *Login `json:"author"`
+	State  string `json:"state"`
+	Body   string `json:"body"`
+	Commit *struct {
+		Oid string `json:"oid"`
+	} `json:"commit"`
 }
