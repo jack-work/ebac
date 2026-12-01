@@ -1,5 +1,5 @@
 # #102 ebac ls/show from one census + ebacd's roster door: id file line old new package test-regex
-L1-children-unclaimed	internal/form/census.go	81	claimed[bareID(id)] = "ebac-" + w.Name + "-" + key	_, _ = key, id	./internal/form	TestACensusListsOnceAndNeverReadsAClaimedChild
+L1-children-unclaimed	internal/form/census.go	81	claimed[bareID(id)] = "ebac-" + w.Name + "-" + key	_, _, _ = w, key, id	./internal/form	TestACensusListsOnceAndNeverReadsAClaimedChild
 L2-at-prefix-kept	internal/form/census.go	160	return strings.TrimPrefix(id, "@")	return id	./internal/form	TestACensusListsOnceAndNeverReadsAClaimedChild
 L3-no-parent-wait	internal/form/census.go	111	if strings.HasPrefix(cands[i].Name, p.Name+"-") {	if false && strings.HasPrefix(cands[i].Name, p.Name+"-") {	./internal/form	TestACensusListsOnceAndNeverReadsAClaimedChild
 L4-claimed-read	internal/form/census.go	60	if isClaimed(r, claimed) {	if false && isClaimed(r, claimed) {	./internal/form	TestACensusListsOnceAndNeverReadsAClaimedChild
