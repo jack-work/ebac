@@ -35,7 +35,7 @@ const deepSel = `id number url title body state isDraft mergeable mergeStateStat
  commits(last:1){nodes{commit{tree{oid} statusCheckRollup{state contexts(first:60){totalCount ` + countsSel + ` nodes{__typename ... on CheckRun{name conclusion status detailsUrl completedAt} ... on StatusContext{context state targetUrl}}}}}}}
  closingIssuesReferences(first:10){nodes{number}}
  reviews(last:30){totalCount nodes{author{login} state submittedAt body commit{oid tree{oid}}}}
- latestOpinionatedReviews(first:20){totalCount nodes{author{login} state body commit{oid}}}
+ reviewDecision latestOpinionatedReviews(first:20){totalCount nodes{author{login} state body submittedAt commit{oid}}}
  comments(last:30){totalCount nodes{` + commentSel + `}}
  reviewThreads(first:50){totalCount nodes{id path isResolved comments(last:3){totalCount nodes{` + commentSel + `}}}}`
 
@@ -353,13 +353,7 @@ type Issue struct {
 	UpdatedAt string `json:"updatedAt"`
 	CreatedAt string `json:"createdAt"`
 	Author    *Login `json:"author"`
-	// Opinions are each reviewer's newest decisive review, however old
-	// (merge_ready: an old CHANGES_REQUESTED still blocks).
-	Opinions struct {
-		TotalCount int       `json:"totalCount"`
-		Nodes      []Opinion `json:"nodes"`
-	} `json:"latestOpinionatedReviews"`
-	Labels struct {
+	Labels    struct {
 		TotalCount int `json:"totalCount"`
 		Nodes      []struct {
 			Name string `json:"name"`
@@ -437,13 +431,15 @@ type PR struct {
 	UpdatedAt string `json:"updatedAt"`
 	CreatedAt string `json:"createdAt"`
 	Author    *Login `json:"author"`
-	// Opinions are each reviewer's newest decisive review, however old
-	// (merge_ready: an old CHANGES_REQUESTED still blocks).
+	// Opinions are each reviewer's newest decisive review, however old (#71ee:
+	// the newest 30 reviews dropped a standing CHANGES_REQUESTED);
+	// ReviewDecision is GitHub's own verdict over them.
 	Opinions struct {
 		TotalCount int       `json:"totalCount"`
 		Nodes      []Opinion `json:"nodes"`
 	} `json:"latestOpinionatedReviews"`
-	Labels struct {
+	ReviewDecision string `json:"reviewDecision"`
+	Labels         struct {
 		TotalCount int `json:"totalCount"`
 		Nodes      []struct {
 			Name string `json:"name"`
@@ -517,10 +513,11 @@ func (p *PR) Mark() Mark {
 
 // Opinion is one reviewer's newest decisive review.
 type Opinion struct {
-	Author *Login `json:"author"`
-	State  string `json:"state"`
-	Body   string `json:"body"`
-	Commit *struct {
+	Author      *Login `json:"author"`
+	State       string `json:"state"`
+	Body        string `json:"body"`
+	SubmittedAt string `json:"submittedAt"`
+	Commit      *struct {
 		Oid string `json:"oid"`
 	} `json:"commit"`
 }
