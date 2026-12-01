@@ -116,12 +116,16 @@ func (f *Figaro) dial(onNotify jkrpc.NotifyFunc) (*jkrpc.Client, error) {
 }
 
 // callConn hands out the call connections in turn, dialling an empty slot.
+// It dials under the lock: concurrent first calls (a listing reads 8 at once)
+// share one dial instead of each opening a connection and dropping the
+// losers (seen in the build sandbox: a show run dialled 3).
 func (f *Figaro) callConn() (*jkrpc.Client, error) {
 	n := f.CallConns
 	if n < 1 {
 		n = 1
 	}
 	f.mu.Lock()
+	defer f.mu.Unlock()
 	if len(f.calls) != n {
 		calls := make([]*jkrpc.Client, n)
 		copy(calls, f.calls)
@@ -135,26 +139,17 @@ func (f *Figaro) callConn() (*jkrpc.Client, error) {
 	i := int(f.next % uint64(n))
 	f.next++
 	if c := f.calls[i]; c != nil {
-		f.mu.Unlock()
 		return c, nil
 	}
-	f.mu.Unlock()
+	if f.dialing != nil {
+		f.dialing()
+	}
 	c, err := f.dial(nil)
 	if err != nil {
 		return nil, err
 	}
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	if i < len(f.calls) && f.calls[i] == nil {
-		f.calls[i] = c
-		return c, nil
-	}
-	// Another caller filled the slot while this one dialled: use theirs.
-	_ = c.Close()
-	if i < len(f.calls) && f.calls[i] != nil {
-		return f.calls[i], nil
-	}
-	return nil, fmt.Errorf("call connection %d: pool resized under the dial", i)
+	f.calls[i] = c
+	return c, nil
 }
 
 // dropIfDead empties the slot of a call connection that has closed, or whose
