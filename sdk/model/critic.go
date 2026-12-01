@@ -997,7 +997,7 @@ var ChildOwnerKeys = []string{"code_ready", "ready"}
 // GHCacheChildReadKeys are the entity-form keys the core reads for the
 // GitHub cache each round: gh (seats edit its write fields) and sync (seats
 // ack its alarms). The plugin writes both, guarded by FormWrite.Expect.
-var GHCacheChildReadKeys = []string{"gh", "sync", "want", "praxis", "body", "prbody"}
+var GHCacheChildReadKeys = []string{"gh", "sync", "want", "praxis", "body", "prbody", "merge"}
 
 // ChildMintOnly are child-form keys a plugin may set only in the write that
 // mints the form (praxis: an issue's praxis keys, the issue CLI's afterwards).

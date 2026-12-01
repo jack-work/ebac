@@ -94,6 +94,9 @@ type Schema struct {
 	Text         string              `json:"text"`
 	Conditions   map[string][]string `json:"conditions"`
 	Slots        map[string]Slot     `json:"slots"`
+	// Merge is the repo's merge rules (the github cache's merge_ready reads
+	// them); opaque here.
+	Merge json.RawMessage `json:"merge,omitempty"`
 
 	sha   string   // the schema's own identity: sha256 of the loaded bytes, 12 hex
 	order []string // slot keys in text order

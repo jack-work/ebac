@@ -20,6 +20,8 @@ var GHCacheWakePaths = []string{
 	"praxis",
 	// An enrolled PR's body slots and its enrollment (the PR body renderer).
 	"body", "prbody.enrolled",
+	// A seat's main-side red citation moves the PR's merge_ready (merge.go).
+	"merge.main_red",
 	// A create is recorded one round and POSTed the next (record before POST):
 	// the record ebac writes (sync.comment_new on the entity, sync.praxis_new
 	// on the register) wakes that next round, so a create lands in seconds too.

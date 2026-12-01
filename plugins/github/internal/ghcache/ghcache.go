@@ -124,8 +124,11 @@ type Entity struct {
 	// pings once.
 	Over map[string]*OverEpisode `json:"over,omitempty"`
 	// PB is an enrolled PR's body renderer state (prbody.go).
-	PB    *PBState `json:"pb,omitempty"`
-	shown *Base
+	PB *PBState `json:"pb,omitempty"`
+	// MergeIn is the hash of the form's merge key (a seat's main-side red
+	// citations) at the last merge_ready: another value asks for a deep read.
+	MergeIn string `json:"merge_in,omitempty"`
+	shown   *Base
 }
 
 // OverEpisode is one over-bound episode: since when, and the clean reads in
@@ -855,7 +858,7 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 			// entity back from its end): read it deep now, so a base is
 			// agreed within one round. An ended one has none (shed).
 			redoBecause(k, e, "no-base")
-		case fv.gh != nil && e.Base != nil && pending(fv.gh, e.Base), len(fv.want.New) > 0, pbPending(fv, e):
+		case fv.gh != nil && e.Base != nil && pending(fv.gh, e.Base), len(fv.want.New) > 0, pbPending(fv, e), len(fv.mergeRaw) > 0 && hash12(string(fv.mergeRaw)) != e.MergeIn:
 			redoBecause(k, e, "pending-write")
 		case fv.gh != nil && ((e.RO != "" && roHash(fv.gh) != e.RO) || len(fv.unknown) > 0):
 			redoBecause(k, e, "form-edit")
@@ -976,6 +979,13 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 			}
 			g, notes := sy.entity(k, e, pr, g, fv)
 			pb := sy.prbody(k, e, pr, fv)
+			mr := sy.mergeReady(k, e, pr, g, fv)
+			if fv != nil {
+				e.MergeIn = ""
+				if len(fv.mergeRaw) > 0 { // only a form with a merge key costs state (#71s bound)
+					e.MergeIn = hash12(string(fv.mergeRaw))
+				}
+			}
 			var wantSet json.RawMessage
 			var shown map[string]any
 			if fv != nil && (len(fv.want.New) > 0 || len(e.CommentNew) > 0) {
@@ -997,6 +1007,10 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 			if pb.body != nil {
 				fw.Set["body"] = pb.body
 				digest += "+body:" + hash12(string(pb.body))
+			}
+			if mr != nil {
+				fw.Set["merge_ready"] = mr
+				digest += "+merge:" + hash12(string(mr))
 			}
 			if pb.prbody != nil {
 				fw.Set["prbody"] = pb.prbody
