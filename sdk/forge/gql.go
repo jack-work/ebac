@@ -21,12 +21,17 @@ import (
 
 // Spend is what this process has spent on GraphQL reads.
 type Spend struct {
-	All       int // every gh call (REST, GraphQL, writes)
-	Calls     int // GraphQL reads
-	Points    int
-	Remaining int       // after the last call; -1 when no call has answered
-	ResetAt   time.Time // the account window's reset, from the last call (zero: none)
+	All        int // every gh call (REST, GraphQL, writes)
+	Calls      int // GraphQL reads
+	Points     int
+	Remaining  int       // after the last call; -1 when no call has answered
+	ResetAt    time.Time // the account window's reset, from the last call (zero: none)
+	Splits     int       // #97 red: not yet counted
+	SplitDepth int
 }
+
+// serverTimedOut (#97 red stub): no failure is told apart yet.
+func serverTimedOut(error) bool { return false }
 
 // Budget is the spend in the budget ledger's terms: GraphQL points (with the
 // account's remaining and reset when a call reported them) and REST calls.

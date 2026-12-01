@@ -117,6 +117,9 @@ const editSlack = 2 * time.Minute
 // set) before the full read pays: a full read of one PR also costs 1 point.
 const probeFrom = 3
 
+// frozenWake (#97 red stub): a frozen snapshot wakes nobody yet.
+func frozenWake(*model.Critic, string) string { return "" }
+
 // read is the round's PR states, w.PRs order: one aliased probe of every PR,
 // the review-thread comments edited since the last round (REST, per PR),
 // then one aliased full read of only the PRs whose fingerprint moved, that
