@@ -26,4 +26,4 @@ R2-landing-drops-resolved	plugins/github/internal/ghcache/sync.go	117	if a.SameR
 D3-gone-kept	plugins/github/internal/ghcache/sync.go	106	delete(c, id)	_ = id	./plugins/github/internal/ghcache	TestADeepRoundWithACommentDeletedDropsItsHash
 D4-delta-copies-all	plugins/github/internal/ghcache/sync.go	128	if oh, ok := old[id]; !ok || oh != h {	if true {	./plugins/github/internal/ghcache	TestADeepRoundWithOneCommentMovedStoresTheOthersOnce
 D5-moved-not-in-delta	plugins/github/internal/ghcache/sync.go	128	if oh, ok := old[id]; !ok || oh != h {	if _, ok := old[id]; !ok {	./plugins/github/internal/ghcache	TestADeepRoundWithOneCommentMovedStoresTheOthersOnce
-V1s-state-reraise-per-round	plugins/github/internal/ghcache/sync.go	320	if o := e.Over[field]; o != nil {	if o := e.Over[field]; o != nil && false {	./plugins/github/internal/ghcache	TestAStickyStateEpisodeRaisesOnceAndClearsOnce
+# V1s dropped: overEnter's in-episode return and alarm()'s standing-alarm return each stop a per-round re-raise alone (inert singly; 33657 not-caught); V1 covers the first via the ack rows
