@@ -193,7 +193,7 @@ func TestASheddedEntityEndsItsEpisodesQuietly(t *testing.T) {
 }
 
 // An over round keeps the episode of an entity read deep since its last cut and not cut again: an episode ends
-// only once the whole state is at or under MaxStateLeave (#71bb hysteresis; was #71v review r3's early leave).
+// only on a round the whole state fits (<= MaxState, #71bb2); was #71v review r3's early leave.
 func TestAnOverRoundKeepsTheEpisodeOfAnEntityReadAndNotCut(t *testing.T) {
 	sy := &syncer{now: t0, logf: func(string, ...any) {}, p: Pass{Maintainer: "@maint"}}
 	a := &Entity{DeepAt: t0, Base: &Base{Comments: map[string]string{"IC_A": "h"}}}
