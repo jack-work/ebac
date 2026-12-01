@@ -151,7 +151,7 @@ MUTANTS=(
   "X11|$G/sync.go|	s.boundBase(k, e, &next, &G)|	_ = next|./$G/"
   "X12|$G/sync.go|		s.boundBase(k, e, &b, &out)|		_ = b|./$G/"
   "X13|$G/sync.go|const MaxBaseOurs = 100 //|const MaxBaseOurs = 101 //|./$G/"
-  "X15|$G/ghcache.go|		if hashes(e) == 0 \|\| size() <= MaxStateLeave {|		if true {|./$G/"
+  "X15|$G/ghcache.go|		if size() <= MaxStateLeave {|		if true {|./$G/"
   "X16|$G/ghcache.go|const MaxState = 128 * 1024|const MaxState = 192 * 1024|./$G/"
   "X17|$G/ghcache.go|				sy.overLeave(k, e, \"state\", 1)|				_, _ = k, e|./$G/"
   "X18|$G/ghcache.go|			e.Pend.Base.Comments = nil|			_ = e|./$G/"
