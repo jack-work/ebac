@@ -18,7 +18,6 @@ import (
 	"github.com/gluck/ebac/sdk/model"
 	"github.com/gluck/ebac/sdk/trigger"
 	"github.com/jack-work/figaro/api/form"
-	"github.com/jack-work/figaro/api/rpc"
 )
 
 // A critic's role form IS its state. Config, runtime, and the observed pull
@@ -357,61 +356,13 @@ func (f *CriticForm) Snapshot() (*model.Snapshot, error) {
 	return &model.Snapshot{Critic: name, Round: e.Round, TakenAt: e.TakenAt, PRs: prs, Complete: e.Complete, Note: e.Note}, nil
 }
 
-// criticRows picks the list rows worth reading as critic forms, from the row
-// alone. Archived forms are never read: a read renews their keepalive.
-func criticRows(rows []rpc.FigaroInfoResponse) []string {
-	var ids []string
-	for _, r := range rows {
-		if r.Kind != "form" || !strings.HasPrefix(r.Name, "ebac-") || strings.HasPrefix(r.Name, model.ArchivedFormPrefix) {
-			continue
-		}
-		ids = append(ids, r.ID)
-	}
-	return ids
-}
-
-// criticForms reads every live form declaring kind ebac.critic.
+// criticForms reads every live form declaring kind ebac.critic: one census.
 func (s *Store) criticForms(ctx context.Context) ([]*CriticForm, error) {
-	ang, err := s.Fig.Angelus()
+	c, err := s.Census(ctx)
 	if err != nil {
 		return nil, err
 	}
-	resp, err := figaro.AuditAng(rpc.MethodList, "", ang).ListGlobal(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("list forms: %w", err)
-	}
-	// Read with bounded concurrency (#100): every candidate form is read
-	// (ls read 380-670), over the Figaro's fixed connections, in list order.
-	ids := criticRows(resp.Figaros)
-	forms := make([]*CriticForm, len(ids))
-	errs := make([]error, len(ids))
-	sem := make(chan struct{}, ReadConcurrency)
-	var wg sync.WaitGroup
-	for i, id := range ids {
-		wg.Add(1)
-		sem <- struct{}{}
-		go func(i int, id string) {
-			defer wg.Done()
-			defer func() { <-sem }()
-			forms[i], errs[i] = s.ReadForm(ctx, id)
-		}(i, id)
-	}
-	wg.Wait()
-	var out []*CriticForm
-	for i, f := range forms {
-		if errors.Is(errs[i], figaro.ErrFormGone) {
-			continue
-		}
-		if errs[i] != nil {
-			return nil, errs[i]
-		}
-		var kind string
-		_ = json.Unmarshal(f.Keys["kind"], &kind)
-		if kind == criticKind {
-			out = append(out, f)
-		}
-	}
-	return out, nil
+	return c.Critics(), nil
 }
 
 // ReadConcurrency bounds the form reads one listing has in flight (#100).
@@ -493,50 +444,19 @@ func (b Broken) Critic() string { return strings.TrimPrefix(b.FormName, "ebac-")
 
 // BrokenCritics lists the ebac critic forms whose critic key is unusable.
 func (s *Store) BrokenCritics(ctx context.Context) ([]Broken, error) {
-	forms, err := s.criticForms(ctx)
+	c, err := s.Census(ctx)
 	if err != nil {
 		return nil, err
 	}
-	var out []Broken
-	for _, f := range forms {
-		if _, err := f.Critic(); err == nil {
-			continue
-		} else {
-			b := Broken{FormID: f.ID, Err: err.Error()}
-			_ = json.Unmarshal(f.Keys["name"], &b.FormName)
-			_ = json.Unmarshal(f.Keys["target-aria"], &b.Holder)
-			_ = json.Unmarshal(f.Keys[model.CriticErrorKey], &b.Noted)
-			out = append(out, b)
-		}
-	}
-	sort.Slice(out, func(i, j int) bool { return out[i].FormName < out[j].FormName })
-	return out, nil
+	return BrokenOf(c), nil
 }
 
 func (s *Store) ListCritics(ctx context.Context) ([]*model.Critic, error) {
-	forms, err := s.criticForms(ctx)
+	c, err := s.Census(ctx)
 	if err != nil {
 		return nil, err
 	}
-	var out []*model.Critic
-	seen := map[string]string{}
-	for _, f := range forms {
-		w, err := f.Critic()
-		if err != nil {
-			fmt.Fprintf(os.Stderr, "ebac: unreadable critic form %s: %v\n", f.ID, err)
-			continue
-		}
-		if other, dup := seen[w.Name]; dup {
-			fmt.Fprintf(os.Stderr, "ebac: critic %s claimed by %s and %s\n", w.Name, other, f.ID)
-			continue
-		}
-		seen[w.Name] = f.ID
-		s.setForm(w.Name, f.ID)
-		s.remember(f.ID, f.Keys["critic"])
-		out = append(out, w)
-	}
-	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
-	return out, nil
+	return s.CriticsOf(c), nil
 }
 
 // SeedTrigger writes the source's default trigger rules onto a new critic's

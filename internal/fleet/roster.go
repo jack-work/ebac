@@ -75,15 +75,25 @@ func RosterForm(ctx context.Context, fig *figaro.Figaro) (string, error) {
 	return "", fmt.Errorf("%d forms claim kind ebac.roster (%s): remove the stale ones", len(found), strings.Join(found, ", "))
 }
 
+// BuildRoster is the roster from ONE census (#102): one figaro list and one
+// read per ebac form that is not a critic's child; snapshots, the heartbeat
+// and role forms' holders come from that census, never from another read.
 func BuildRoster(ctx context.Context, st *form.Store, fig *figaro.Figaro, me string) ([]RosterRow, RosterSummary, error) {
-	critics, err := st.ListCritics(ctx)
+	c, err := st.Census(ctx)
 	if err != nil {
 		return nil, RosterSummary{}, err
 	}
+	beat, beatErr := BeatOf(c) // nil, nil: no heartbeat form; an error: it could not be read
+	rows, sum := RosterOf(ctx, st.CriticsOf(c), form.BrokenOf(c), c, CensusSeats{C: c, Fig: fig}, beat, beatErr, me, time.Now())
+	return rows, sum, nil
+}
+
+// RosterOf is the roster of the critics and broken critic forms of census c,
+// judged at now against beat. ebacd builds it after every listing of its own
+// (sched.Scheduler.List) and serves it to ebac ls (RosterServer).
+func RosterOf(ctx context.Context, critics []*model.Critic, broken []form.Broken, c *form.Census, seats seatReader, beat *sched.Beat, beatErr error, me string, now time.Time) ([]RosterRow, RosterSummary) {
 	var rows []RosterRow
 	var sum RosterSummary
-	beat, beatErr := ReadBeat(ctx, fig) // nil, nil: no heartbeat form; an error: it could not be read
-	now := time.Now()
 	for _, w := range critics {
 		if w.Runtime.Archived {
 			// Shown until its purge: nothing lives indefinitely, and the date says when it goes.
@@ -106,7 +116,7 @@ func BuildRoster(ctx context.Context, st *form.Store, fig *figaro.Figaro, me str
 		// Seat health is asked the one way everything else asks it. Two instruments that disagree about one fact are worse
 		// than one instrument: the roster used to score an unreachable seat
 		// as "ok" because it only tested for emptiness.
-		seat, seatOK, _ := SeatOf(ctx, fig, w)
+		seat, seatOK, _ := SeatOf(ctx, seats, w)
 		row.Seat = seat
 		if row.Seat == "" {
 			row.Seat = "(empty)"
@@ -115,14 +125,16 @@ func BuildRoster(ctx context.Context, st *form.Store, fig *figaro.Figaro, me str
 			row.Seat += " (unreachable)"
 			sum.SeatsEmpty++
 		}
-		if snap, _ := st.LoadSnapshot(ctx, w.Name); snap != nil {
-			for _, pr := range snap.PRs {
-				if !pr.Closed() {
-					row.Open++
+		if f := c.Form(w.FormID); f != nil {
+			if snap, _ := f.Snapshot(); snap != nil {
+				for _, pr := range snap.PRs {
+					if !pr.Closed() {
+						row.Open++
+					}
+					n := pr.Counts(me)
+					row.Unresolved += n.Unresolved
+					row.Awaiting += n.AwaitingUs
 				}
-				c := pr.Counts(me)
-				row.Unresolved += c.Unresolved
-				row.Awaiting += c.AwaitingUs
 			}
 		}
 		row.Health = health(w, row, now, beat, beatErr)
@@ -137,18 +149,45 @@ func BuildRoster(ctx context.Context, st *form.Store, fig *figaro.Figaro, me str
 	}
 	// A form whose critic key is unusable cannot be listed by name: it is an
 	// ERROR row, never a silent drop (2026-11-10: four wiped critics vanished).
-	broken, err := st.BrokenCritics(ctx)
-	if err != nil {
-		return nil, RosterSummary{}, err
-	}
 	for _, b := range broken {
 		rows = append(rows, RosterRow{Critic: b.Critic(), Form: b.FormID, Mode: "?", Seat: b.Holder, Health: BrokenHealth(b)})
 		sum.Unhealthy++
 	}
 	sort.Slice(rows, func(i, j int) bool { return rows[i].Critic < rows[j].Critic })
 	sum.Critics = len(rows) - sum.Archived // live (and broken) critics; archived ones are listed until purged
-	sum.GeneratedAt = time.Now().UTC().Format(time.RFC3339)
-	return rows, sum, nil
+	sum.GeneratedAt = now.UTC().Format(time.RFC3339)
+	return rows, sum
+}
+
+// CensusSeats answers SeatOf from a census: a form the census read gives its
+// target-aria, a role form figaro listed gives the row's target_aria, an aria
+// figaro listed (not reaped, not expired) exists. Only what the census does
+// not hold goes to figaro, one call each, as SeatOf always asked.
+type CensusSeats struct {
+	C   *form.Census
+	Fig seatReader
+}
+
+func (s CensusSeats) Form(ctx context.Context, id string) (map[string]any, error) {
+	if f := s.C.Form(id); f != nil {
+		var t string
+		_ = json.Unmarshal(f.Keys["target-aria"], &t)
+		return map[string]any{"target-aria": t}, nil
+	}
+	if r, ok := s.C.Row(id); ok && r.Kind == "form" {
+		return map[string]any{"target-aria": r.TargetAria}, nil
+	}
+	return s.Fig.Form(ctx, id)
+}
+
+func (s CensusSeats) AriaExists(ctx context.Context, id string) bool {
+	if id == "" {
+		return false
+	}
+	if r, ok := s.C.Row(id); ok && r.Kind != "form" && r.ReapedAt == 0 && (r.ExpiresAt == 0 || r.ExpiresAt > time.Now().UnixMilli()) {
+		return true
+	}
+	return s.Fig.AriaExists(ctx, id)
 }
 
 // BrokenHealth is a broken critic form's health column.
@@ -332,16 +371,25 @@ func beatStale(b *sched.Beat, now time.Time) time.Duration {
 	return max(0, now.Sub(b.At)-2*every)
 }
 
-// ReadBeat is ebacd's heartbeat (the one form of kind sched.BeatKind): nil,
-// nil when there is no such form; an error when it cannot be read (a figaro
-// failure, two such forms, or a form without a beat), never folded into
-// "missing".
-func ReadBeat(ctx context.Context, fig *figaro.Figaro) (*sched.Beat, error) {
-	found, err := FindFormsByKind(ctx, fig, sched.BeatKind)
-	if err != nil {
-		return nil, fmt.Errorf("find the heartbeat form: %w", err)
+// BeatOf is ebacd's heartbeat from a census (the one ebac form of kind
+// sched.BeatKind, minted ebac-ebacd): nil, nil when there is no such form; an
+// error when it cannot be read (two such forms, or a form without a beat),
+// never folded into "missing".
+func BeatOf(c *form.Census) (*sched.Beat, error) {
+	var found []string
+	for _, f := range c.OfKind(sched.BeatKind) {
+		found = append(found, f.ID)
 	}
-	return beatFrom(found, func(id string) (map[string]any, error) { return fig.Form(ctx, id) })
+	return beatFrom(found, func(id string) (map[string]any, error) {
+		f := c.Form(id)
+		m := map[string]any{}
+		for k, v := range f.Keys {
+			var x any
+			_ = json.Unmarshal(v, &x)
+			m[k] = x
+		}
+		return m, nil
+	})
 }
 
 // beatFrom decodes the heartbeat from the forms of its kind.

@@ -20,11 +20,11 @@ func TestOneLsOrShowRunOpensAtMostTwoConnections(t *testing.T) {
 		run  func(context.Context, globals, []string) error
 		args []string
 	}{
-		{"ls", cmdLs, []string{"-j"}},
-		{"show", cmdShow, []string{"--critic", ids[17]}},
+		{"ls", cmdLs, []string{"-j", "--live"}},
+		{"show", cmdShow, []string{"--live", "--critic", ids[17]}},
 	} {
 		t.Run(c.verb, func(t *testing.T) {
-			t.Setenv("EBAC_STATE", t.TempDir())
+			t.Setenv("EBAC_STATE", t.TempDir()) // #102: --live, the paths that still talk to figaro
 			fa := figarotest.New(t)
 			for _, id := range ids {
 				fa.Rows = append(fa.Rows, rpc.FigaroInfoResponse{ID: id, Kind: "form", Name: "ebac-" + id[28:]})

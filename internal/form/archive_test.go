@@ -49,16 +49,24 @@ func TestCriticRowsSkipsArchivedFromTheRowAlone(t *testing.T) {
 		{ID: "aria", Kind: "aria", Name: "ebac-y"},
 		{ID: "other", Kind: "form", Name: "notes"},
 	}
-	got := strings.Join(criticRows(rows), ",")
+	got := rowIDs(candidateRows(rows))
 	if got != "live" {
 		t.Fatalf("rows read = %q; want only live", got)
 	}
 	// Negative control: the same retired form under its pre-archive name is
 	// read, so the name is the only thing keeping it out.
 	rows[1].Name = "ebac-x-old"
-	if got := strings.Join(criticRows(rows), ","); got != "live,arch" {
+	if got := rowIDs(candidateRows(rows)); got != "live,arch" {
 		t.Fatalf("unrenamed archived form: rows read = %q; want live,arch", got)
 	}
+}
+
+func rowIDs(rows []rpc.FigaroInfoResponse) string {
+	var ids []string
+	for _, r := range rows {
+		ids = append(ids, r.ID)
+	}
+	return strings.Join(ids, ",")
 }
 
 func TestValidNameRefusesTheArchivedPrefix(t *testing.T) {
