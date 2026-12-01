@@ -68,6 +68,10 @@ func Validate(i Issue, parent *ParentState) error {
 		if parent.Status == Done {
 			return refuse(RuleParentDone, "parent #%d is done", parent.Number)
 		}
+		// #71hh: a piece's k past its parent's n (a split that left n stale); 0 = n unknown
+		if parent.N > 0 && i.K > parent.N {
+			return refuse(RuleKOverParentN, "child #%d has k = %d, but its parent #%d has n = %d", i.Number, i.K, parent.Number, parent.N)
+		}
 	}
 	if strings.TrimSpace(i.Summary) == "" {
 		return refuse(RuleEmptySummary, "summary is empty")

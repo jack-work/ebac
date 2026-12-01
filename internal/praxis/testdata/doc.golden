@@ -120,6 +120,7 @@ The sync raises `sync.alarm.praxis.<rule>` on the issue's form and posts nothing
 | `self_parent` | an issue names itself as parent |
 | `parent_closed` | the parent is closed |
 | `parent_done` | the parent is done |
+| `k_over_parent_n` | a piece's k exceeds its parent's n (when the parent's n is known) |
 | `empty_summary` | the summary is empty |
 | `empty_delivers` | delivers is empty |
 | `bad_status` | the status is not one of `claimed`, `split`, `in-progress`, `pr-open`, `done` |
