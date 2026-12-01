@@ -27,6 +27,17 @@ const (
 	UnknownEvery = time.Hour
 )
 
+// DeepEpoch numbers what a deep read carries into a form: raise it when the
+// deep read gains a field a form needs (1: #71ee GitHub's review decision and
+// latest opinionated reviews). An entity last read deep at a lower epoch is
+// read deep once more (why "epoch"), so a PR whose marks never move still
+// gains the field.
+const DeepEpoch = 1
+
+// EpochPerRound bounds the epoch re-reads of one round (one deep batch), so a
+// raised epoch spreads its catch-up over rounds instead of one spike.
+var EpochPerRound = DeepBatch
+
 // DefaultClosedTTL is how long a closed, merged or no longer tracked PR keeps
 // its form before it is retired (config.ttl.closed). One day, not DESIGN 1a's
 // 7: one author closes ~200 PRs a week (bic/aether, 2026-11-20), and every
