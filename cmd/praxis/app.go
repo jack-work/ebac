@@ -344,6 +344,10 @@ func (a *App) cmdSplit(ctx context.Context, args []string) error {
 	if err != nil {
 		return fmt.Errorf("parent #%d: %w", parent, err)
 	}
+	if len(p.Children) > 0 {
+		// review B2: n counts every child; a second split would leave the first children past it
+		return fmt.Errorf("parent #%d already has %d children: split once, add a piece with praxis issue new", parent, len(p.Children))
+	}
 	for _, c := range kids {
 		if s, d, ok := strings.Cut(c, "|"); !ok || strings.TrimSpace(s) == "" || strings.TrimSpace(d) == "" {
 			return fmt.Errorf("child %q: want 'summary|delivers'", c)

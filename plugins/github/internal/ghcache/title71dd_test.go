@@ -130,3 +130,57 @@ func TestPraxisTitleNamingAnInternalTermIsNotWritten(t *testing.T) {
 		t.Fatalf("no write-refused alarm naming the internal term: %s", s)
 	}
 }
+
+// Review B1: a title conflict holds through later praxis changes until acked
+// (the last-read fallback follows GitHub once the person's title is read).
+func TestPraxisTitleConflictHoldsAcrossLaterPraxisChanges(t *testing.T) {
+	w, is := bodyWorld(t, "our-author")
+	is.Title, is.UpdatedAt = "A person's title", "2026-11-30T23:55:00Z"
+	w.adopt(praxisSpec)
+	w.next()
+	w.adopt(strings.Replace(praxisSpec, `"One outcome"`, `"One outcome, renamed"`, 1))
+	w.next()
+	w.adopt(strings.Replace(praxisSpec, `"One outcome"`, `"One outcome, renamed again"`, 1))
+	w.next()
+	if bodyEdits(w) != 0 || is.Title != "A person's title" {
+		t.Fatalf("an unacked title conflict was written over (%d updates, title %q)", bodyEdits(w), is.Title)
+	}
+	if s := string(w.forms[IssueKey("acme/widget", 41)]["sync"]); !strings.Contains(s, `"title"`) {
+		t.Fatalf("the title conflict alarm is gone: %s", s)
+	}
+}
+
+// Review B1/Q3: with a title and a body conflict pending, acking only the
+// body writes nothing; acking the title too renders both.
+func TestPraxisBodyAckAloneDoesNotWriteOverAPendingTitleConflict(t *testing.T) {
+	w, is := bodyWorld(t, "our-author")
+	is.Title, is.UpdatedAt = "A person's title", "2026-11-30T23:55:00Z"
+	w.adopt(praxisSpec)
+	w.next() // conflict.title
+	is.Body, is.UpdatedAt = "A person's body.\n", "2026-11-30T23:58:00Z"
+	moved := strings.Replace(praxisSpec, `"the ledger is live"`, `"the ledger is live and read back"`, 1)
+	w.adopt(moved)
+	w.next()
+	k := IssueKey("acme/widget", 41)
+	ack := func(field string) {
+		var sy map[string]any
+		_ = json.Unmarshal(w.forms[k]["sync"], &sy)
+		a, ok := sy["alarm"].(map[string]any)["conflict"].(map[string]any)[field].(map[string]any)
+		if !ok {
+			t.Fatalf("no sync.alarm.conflict.%s to ack: %s", field, w.forms[k]["sync"])
+		}
+		a["ack"] = true
+		w.forms[k]["sync"] = mustJSON(sy)
+	}
+	ack("body")
+	w.next()
+	w.next()
+	if bodyEdits(w) != 0 || is.Title != "A person's title" || is.Body != "A person's body.\n" {
+		t.Fatalf("acking the body alone wrote over the title conflict (%d updates, title %q, body %q)", bodyEdits(w), is.Title, is.Body)
+	}
+	ack("title")
+	w.next()
+	if bodyEdits(w) != 1 || is.Title != praxisTitle || is.Body != rendered(t, moved) {
+		t.Fatalf("after both acks: %d updates, title %q (want one update writing the render)", bodyEdits(w), is.Title)
+	}
+}
