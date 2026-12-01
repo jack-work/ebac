@@ -24,20 +24,37 @@ import (
 func cmdLs(ctx context.Context, g globals, args []string) error {
 	fs := newFlagSet("ls")
 	asJSON := fs.Bool("j", false, "JSON")
+	live := fs.Bool("live", false, "read every critic form now (one figaro list + one read per form) instead of ebacd's roster")
 	_ = fs.Parse(args)
-	st, err := form.NewStore(figaro.NewFigaro(g.figaro))
-	if err != nil {
-		return err
-	}
-	// Always from the forms (the planner, 11-19): the published index lagged
-	// a set and the rounds (keel-review-keelpost showed END none and a stuck
-	// round while its form held with_role), and a stale ls reads as a lost
-	// update. The index stays for the roster form's studiers.
-	rows, sum, err := fleet.BuildRoster(ctx, st, st.Fig, "")
+	// #102: ebacd's roster, over its door, rebuilt after each of its
+	// listings (every minute) and shown with its age: one ls listed figaro
+	// and read every ebac form twice (10-20 CPU-s of figarod, 12-01). --live
+	// reads the forms, as ls always did since the planner's 11-19 ruling
+	// (the published index lagged a set); ebacd down is an error naming it,
+	// never a silent fallback.
+	var rows []fleet.RosterRow
+	var sum fleet.RosterSummary
 	var age time.Duration
 	source := "live"
-	if err != nil {
-		return err
+	if *live {
+		st, err := form.NewStore(figaro.NewFigaro(g.figaro))
+		if err != nil {
+			return err
+		}
+		if rows, sum, err = fleet.BuildRoster(ctx, st, st.Fig, ""); err != nil {
+			return err
+		}
+	} else {
+		root, err := form.StateRoot()
+		if err != nil {
+			return err
+		}
+		rep, err := fleet.AskRoster(ctx, fleet.RosterSock(root))
+		if err != nil {
+			return fmt.Errorf("ebac ls: %w", err)
+		}
+		rows, sum, source = rep.Critics, rep.Summary, "ebacd"
+		age = max(0, time.Since(rep.BuiltAt))
 	}
 
 	if *asJSON {
@@ -57,16 +74,14 @@ func cmdLs(ctx context.Context, g globals, args []string) error {
 	tw.Flush()
 	fmt.Printf("\n%d critic(s), %d PRs (%d open), %d unresolved threads, %d awaiting a reply\n",
 		sum.Critics, sum.PRs, sum.OpenPRs, sum.Unresolved, sum.Awaiting)
-
 	switch {
-	case source != "index":
-		fmt.Printf("source: %s\n", source)
-	case age > 45*time.Minute:
-		// The reconciler runs every 30m. Past 45 the index is not merely
-		// old, something has stopped.
-		fmt.Printf("source: index, STALE by %s — is ebac-reconcile.timer running? (ebac ls --live)\n", age.Round(time.Minute))
+	case source == "live":
+		fmt.Println("source: live (every critic form read now)")
+	case age > rosterStale:
+		// ebacd rebuilds it every minute: past this, its listing has stopped.
+		fmt.Printf("source: ebacd, STALE by %s: is ebacd listing? (ebac ls --live reads the forms)\n", age.Round(time.Second))
 	default:
-		fmt.Printf("source: index, %s old\n", age.Round(time.Second))
+		fmt.Printf("source: ebacd, %s old (ebac ls --live reads the forms)\n", age.Round(time.Second))
 	}
 	if sum.Unhealthy > 0 {
 		fmt.Printf("%d unhealthy — ebac show --critic N\n", sum.Unhealthy)
@@ -74,27 +89,39 @@ func cmdLs(ctx context.Context, g globals, args []string) error {
 	return nil
 }
 
+// rosterStale: ebacd rebuilds its roster every sched.DefaultListEvery (1
+// min); three missed rebuilds say its listing has stopped.
+const rosterStale = 3 * time.Minute
+
 func cmdShow(ctx context.Context, g globals, args []string) error {
 	fs := flag.NewFlagSet("show", flag.ExitOnError)
 	name := fs.String("critic", "", "critic name")
 	asJSON := fs.Bool("j", false, "JSON")
+	live := fs.Bool("live", false, "find the critic's form by listing figaro instead of asking ebacd")
 	_ = fs.Parse(args)
 	st, err := form.NewStore(figaro.NewFigaro(g.figaro))
 	if err != nil {
 		return err
 	}
-	w, err := st.LoadCritic(ctx, *name)
+	f, err := showForm(ctx, st, *name, *live)
 	if err != nil {
 		return err
 	}
-	snap, _ := st.LoadSnapshot(ctx, *name)
+	// One read of the critic's form gives both the critic and its snapshot
+	// (#102: two FindCritic calls each listed figaro and read every form).
+	w, err := f.Critic()
+	if err != nil {
+		return err
+	}
+	snap, _ := f.Snapshot()
 	if *asJSON {
 		fleet.DumpJSON(map[string]any{"critic": w, "snapshot": snap})
 		return nil
 	}
 	fig := st.Fig
 	seat := "(empty)"
-	if t, ok, err := fleet.SeatOf(ctx, fig, w); err == nil && t != "" {
+	// The seat from the form just read when it is the alert target (no second read).
+	if t, ok, err := fleet.SeatOf(ctx, fleet.CensusSeats{C: &form.Census{Forms: []*form.CriticForm{f}}, Fig: fig}, w); err == nil && t != "" {
 		seat = t
 		if !ok {
 			seat += " (unreachable)"
@@ -173,6 +200,28 @@ func cmdShow(ctx context.Context, g globals, args []string) error {
 	}
 	tw.Flush()
 	return nil
+}
+
+// showForm is critic name's form, read now. ebacd's roster names the form
+// (one door request, then ONE figaro read); --live finds it by listing
+// figaro. A form the roster names that no longer carries the critic is an
+// error naming --live, never a silent second lookup.
+func showForm(ctx context.Context, st *form.Store, name string, live bool) (*form.CriticForm, error) {
+	if live {
+		return st.FindCritic(ctx, name)
+	}
+	id, err := fleet.AskForm(ctx, fleet.RosterSock(st.Root), name)
+	if err != nil {
+		return nil, fmt.Errorf("ebac show: %w (ebac show --live --critic %s lists figaro instead)", err, name)
+	}
+	f, err := st.ReadForm(ctx, id)
+	if err != nil {
+		return nil, fmt.Errorf("ebac show: ebacd names %s for critic %s: %w (ebac show --live --critic %s)", id, name, err, name)
+	}
+	if w, err := f.Critic(); err == nil && w.Name != name {
+		return nil, fmt.Errorf("ebac show: ebacd's roster names %s for critic %s, which now carries %s (ebac show --live --critic %s)", id, name, w.Name, name)
+	}
+	return f, nil
 }
 
 // prTableRow is one line of `ebac show`'s PR table. Split out from cmdShow

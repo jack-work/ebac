@@ -137,9 +137,13 @@ func cmdDaemon(ctx context.Context, g globals, args []string) error {
 	var fatal error
 	base := poll.Poller{Store: st, Fig: st.Fig, Plugins: pl, Out: os.Stdout, GH: g.gh, Host: g.host, BackoffDir: st.Root,
 		OTel: otel.New(os.Getenv("EBAC_OTLP_ENDPOINT"))} // the node's agent, e.g. http://127.0.0.1:4318; unset exports nothing
-	s := &sched.Scheduler{
+	// #102: every listing also rebuilds the roster ebac ls and ebac show
+	// answer from, over ebacd's door, instead of listing figaro themselves.
+	roster := &fleet.RosterServer{UID: os.Getuid()}
+	var s *sched.Scheduler
+	s = &sched.Scheduler{
 		List: func(ctx context.Context) ([]*model.Critic, error) {
-			ws, err := st.ListCritics(ctx)
+			ws, err := listAndRoster(ctx, st, roster, func() map[string]sched.Entry { return s.Snapshot() }, time.Now)
 			if f := guard.listed(err); f != nil {
 				fatal = f
 			}
@@ -183,6 +187,13 @@ func cmdDaemon(ctx context.Context, g globals, args []string) error {
 	defer watch.Close()
 	s.Watch = watch.Sync
 	fmt.Printf("ebacd: scheduling (pool %d, round deadline %s, budget %s)\n", *pool, *timeout, *cfgPath)
+	door := fleet.RosterSock(st.Root)
+	ln, err := roster.Listen(door)
+	if err != nil {
+		return fmt.Errorf("ebacd: roster door %s: %w", door, err)
+	}
+	go roster.Serve(ctx, ln)
+	fmt.Printf("ebacd: roster door %s\n", door)
 
 	beatID := ""
 	beat := func() {
@@ -218,6 +229,26 @@ func cmdDaemon(ctx context.Context, g globals, args []string) error {
 			beat()
 		}
 	}
+}
+
+// listAndRoster is ebacd's listing (#102): ONE census gives the critics the
+// scheduler runs and the roster the door answers, judged against ebacd's own
+// heartbeat (entries is the scheduler's, as the beat form carries them).
+func listAndRoster(ctx context.Context, st *form.Store, roster *fleet.RosterServer, entries func() map[string]sched.Entry, now func() time.Time) ([]*model.Critic, error) {
+	c, err := st.Census(ctx)
+	if err != nil {
+		return nil, err
+	}
+	ws := st.CriticsOf(c)
+	at := now()
+	beat := &sched.Beat{At: at.UTC(), EveryS: int(sched.BeatEvery.Seconds()), Critics: entries()}
+	rows, sum := fleet.RosterOf(ctx, ws, form.BrokenOf(c), c, fleet.CensusSeats{C: c, Fig: st.Fig}, beat, nil, "", at)
+	forms := make(map[string]string, len(ws))
+	for _, w := range ws {
+		forms[w.Name] = w.FormID
+	}
+	roster.Set(rows, sum, forms, at)
+	return ws, nil
 }
 
 // writeBeat writes the heartbeat to its form (kind ebac.daemon, minted once),
