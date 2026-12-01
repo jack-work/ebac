@@ -184,3 +184,34 @@ func TestPraxisBodyAckAloneDoesNotWriteOverAPendingTitleConflict(t *testing.T) {
 		t.Fatalf("after both acks: %d updates, title %q (want one update writing the render)", bodyEdits(w), is.Title)
 	}
 }
+
+// Review r2 B1: a title and a body edited in one read window raise both
+// conflicts; acking the body alone writes nothing, both acks render.
+func TestPraxisTitleAndBodyEditedTogetherNeedBothAcks(t *testing.T) {
+	w, is := bodyWorld(t, "our-author")
+	is.Title, is.Body, is.UpdatedAt = "A person's title", "A person's body.\n", "2026-11-30T23:55:00Z"
+	w.adopt(praxisSpec)
+	w.next()
+	k := IssueKey("acme/widget", 41)
+	ack := func(field string) {
+		var sy map[string]any
+		_ = json.Unmarshal(w.forms[k]["sync"], &sy)
+		a, ok := sy["alarm"].(map[string]any)["conflict"].(map[string]any)[field].(map[string]any)
+		if !ok {
+			t.Fatalf("no sync.alarm.conflict.%s: %s", field, w.forms[k]["sync"])
+		}
+		a["ack"] = true
+		w.forms[k]["sync"] = mustJSON(sy)
+	}
+	ack("body")
+	w.next()
+	w.next()
+	if bodyEdits(w) != 0 || is.Title != "A person's title" {
+		t.Fatalf("the body ack alone wrote over the person's title (%d updates, title %q)", bodyEdits(w), is.Title)
+	}
+	ack("title")
+	w.next()
+	if bodyEdits(w) != 1 || is.Title != praxisTitle || is.Body != rendered(t, praxisSpec) {
+		t.Fatalf("after both acks: %d updates, title %q", bodyEdits(w), is.Title)
+	}
+}

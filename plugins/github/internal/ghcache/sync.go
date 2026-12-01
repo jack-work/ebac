@@ -721,8 +721,9 @@ func (s *syncer) entity(k string, e *Entity, pr *PR, g GH, fv *formView) (GH, []
 	ent := model.GHEntity{Repo: e.Repo, Kind: model.FirstNonEmpty(e.Kind, KindPR), N: e.N, Author: g.Author}
 	auth := func(field string) string {
 		if e.Kind == KindIssue && field != model.FieldCommentEdit && field != model.FieldIssueBody {
-			// #45 reads issues; their other writes (title, body, labels)
-			// come with the issue write path (#71 A2).
+			// #45 reads issues; issue_body writes the praxis title and body
+			// (#71aa, #71dd); other issue writes (labels, free edits) are
+			// not built.
 			return "issue writes are not built yet: the form's edit is not written"
 		}
 		if s.p.Auth == nil {

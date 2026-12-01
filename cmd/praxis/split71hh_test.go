@@ -96,3 +96,22 @@ func TestSplitOfAParentWithChildrenIsRefusedBeforeAnyWrite(t *testing.T) {
 		t.Fatalf("sets = %v, want none", f.sets)
 	}
 }
+
+// Review r2 B2: a piece (k >= 1) is not split: its n is its parent's stack
+// size. Refused before any child is created.
+func TestSplitOfAPieceIsRefusedBeforeAnyCreate(t *testing.T) {
+	f := newFake()
+	f.ensure(reg)
+	f.answer = created(f)
+	seedIssue(f, 1476, map[string]any{"topic": "Effort ledger live", "k": 0, "n": 3, "summary": "P", "delivers": "PD", "status": "split"})
+	seedIssue(f, 5002, map[string]any{"topic": "Effort ledger live", "k": 2, "n": 3, "parent": 1476, "summary": "b", "delivers": "B", "status": "claimed"})
+	app, _ := testApp(f)
+	err := app.Dispatch(context.Background(), []string{"issue", "split", "5002", "--live-change", "no",
+		"--child", "x|does x", "--child", "y|does y"})
+	if err == nil || err.Error() != "#5002 is piece 2 of 3: only an issue 0 splits; add a piece under it with praxis issue new" {
+		t.Fatalf("err = %v", err)
+	}
+	if len(f.sets) != 0 {
+		t.Fatalf("sets = %v, want none", f.sets)
+	}
+}

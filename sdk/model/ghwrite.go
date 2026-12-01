@@ -51,9 +51,10 @@ const (
 	// comment or review comment the account itself wrote (GitHub's
 	// viewerDidAuthor, read right before the write).
 	FieldCommentEdit = "comment_edit"
-	// FieldIssueBody re-renders an issue's body from its praxis keys (#71aa,
-	// the issue-writes order, A2: edit its title/body), only an issue
-	// the ours login wrote and praxis holds.
+	// FieldIssueBody re-renders an issue's title and body from its praxis
+	// keys in one update (#71aa body, #71dd title; the issue-writes order,
+	// A2: edit its title/body), only an issue the ours login wrote and
+	// praxis holds.
 	FieldIssueBody = "issue_body"
 	// FieldPRBody writes the body of an ENROLLED pull request, rendered from
 	// its form's body.* slots (sdk/prbody); FieldPRCreate opens a pull

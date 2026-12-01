@@ -108,13 +108,18 @@ func (s *syncer) praxisBody(k string, e *Entity, pr *PR, G GH, F *GH, fv *formVi
 	if expectT == "" && F != nil && F.Title != "" {
 		expectT = hash12(F.Title) // before any title render: the title the cache last read
 	}
-	switch {
-	case expect == "" || G.Body.Hash != expect:
+	// Review r2 B1: both guards are judged every time (a title and a body
+	// edited in one read window raise both alarms; neither ack alone writes).
+	bodyMoved := expect == "" || G.Body.Hash != expect
+	titleMoved := expectT == "" || gotT != expectT
+	if bodyMoved {
 		s.alarm(k, e, AlarmConflict, FieldBodyAlarm, "the issue body changed on GitHub outside praxis since the cache read it: not re-rendered (ack sync.alarm.conflict.body to render over it)", expect, want, G.Body.Hash)
-		e.PraxisSeen = seen
-		return
-	case expectT == "" || gotT != expectT:
+	}
+	if titleMoved {
 		s.alarm(k, e, AlarmConflict, FieldTitleAlarm, "the issue title changed on GitHub outside praxis since the cache read it: not re-rendered (ack sync.alarm.conflict.title to render over it)", expectT, wantT, gotT)
+	}
+	switch {
+	case bodyMoved || titleMoved:
 		e.PraxisSeen = seen
 		return
 	case conflictPending(e):
