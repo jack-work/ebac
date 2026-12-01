@@ -6,6 +6,7 @@ import (
 	"sort"
 	"strings"
 	"testing"
+	"time"
 )
 
 // cutWorld is the cache as it stood at the 12-01 12:04Z cut (#71bb live check), production-shaped: entities in a
@@ -229,5 +230,60 @@ func TestADeepRoundWithACommentDeletedDropsItsHash(t *testing.T) {
 	}
 	if _, ok := e.Base.Comments["IC_kwSYNTH3000000005"]; ok {
 		t.Fatalf("the deleted comment's hash stays in the base")
+	}
+}
+
+// Ruling 12-01 (#71bb live check): a stuck state episode alarms once on entering and once on leaving, never per
+// round. A busy entity cut, read deep and cut again for two more rounds raises one over-bound.state in all; the
+// round it is read deep and fits clears it once.
+func TestAStickyStateEpisodeRaisesOnceAndClearsOnce(t *testing.T) {
+	r := &Result{State: State{Entities: map[string]*Entity{}}}
+	k := &Entity{Base: &Base{}, DeepAt: t0}
+	r.State.Entities["busy"] = k
+	restore := func() {
+		k.Base.Comments = map[string]string{}
+		for j := 0; j < 600; j++ {
+			k.Base.Comments[fmt.Sprintf("PRRC_kwSYNTHbusy%04d", j)] = "0123456789ab"
+		}
+	}
+	restore()
+	held := stateSize(r)
+	k.Base.Comments = nil
+	held -= stateSize(r)
+	for i := 0; stateSize(r) < MaxStateLeave-1000; i++ { // fits without busy's hashes, past MaxState with them
+		var res []string
+		for j := 0; j < 20; j++ {
+			res = append(res, fmt.Sprintf("PRRT_kwSYNTH%04d%04d", i, j))
+		}
+		r.State.Entities[fmt.Sprintf("pad-%04d", i)] = &Entity{Base: &Base{Resolved: res}, DeepAt: t0}
+	}
+	if n := stateSize(r) + held; n <= MaxState {
+		t.Fatalf("fixture: %d B with busy's hashes, want past %d", n, MaxState)
+	}
+	count := func(ss []string) (n int) {
+		for _, s := range ss {
+			if strings.Contains(s, "busy over-bound.state") {
+				n++
+			}
+		}
+		return n
+	}
+	for i, want := range []struct {
+		restore         bool
+		raised, cleared int
+	}{{true, 1, 0}, {true, 0, 0}, {true, 0, 0}, {false, 0, 1}} {
+		now := t0.Add(time.Duration(i) * HotEvery)
+		k.DeepAt = now
+		if want.restore {
+			restore()
+		}
+		sy := &syncer{now: now, logf: func(string, ...any) {}, p: Pass{Maintainer: "@maint"}}
+		boundState(r, sy)
+		if got, gotC := count(sy.raised), count(sy.cleared); got != want.raised || gotC != want.cleared {
+			t.Fatalf("round %d: %d raised, %d cleared; want %d, %d", i, got, gotC, want.raised, want.cleared)
+		}
+	}
+	if _, ok := k.Alarms["over-bound.state"]; ok || k.Over != nil {
+		t.Fatalf("after leaving the alarm stands: %v", k.Alarms)
 	}
 }
