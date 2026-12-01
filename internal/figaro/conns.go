@@ -3,6 +3,7 @@ package figaro
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"sync"
 	"sync/atomic"
@@ -162,6 +163,12 @@ func (f *Figaro) callConn() (*jkrpc.Client, error) {
 // The read loop may not have seen the close yet when a write already broke.
 func (f *Figaro) dropIfDead(ctx context.Context, c *jkrpc.Client, err error) {
 	wire := Unavailable(err) && ctx.Err() == nil
+	// An answer is never the wire failing, whatever its text says (a peer
+	// forward that timed out answers "context deadline exceeded"): review B2.
+	var answered *jkrpc.Error
+	if errors.As(err, &answered) {
+		wire = false
+	}
 	select {
 	case <-c.Done():
 	default:
@@ -179,9 +186,12 @@ func (f *Figaro) dropIfDead(ctx context.Context, c *jkrpc.Client, err error) {
 	f.mu.Unlock()
 }
 
-// follows is the one follow connection and who listens on it, by form id.
-type follows struct {
+// followConn is one follow connection and who listens on it, by form id.
+// Its subscriptions are its own: when it dies it ends exactly them, even if
+// a FollowForm has already dialled its successor (review B1).
+type followConn struct {
 	cli  *jkrpc.Client
+	mu   sync.Mutex
 	subs map[string]map[uint64]*sub
 }
 
@@ -195,48 +205,61 @@ func (s *sub) end() { s.once.Do(func() { close(s.done) }) }
 
 var subSeq atomic.Uint64
 
-// followConn returns the follow connection, dialling it if there is none.
-// When it dies every follow on it ends (done closes); the next FollowForm
-// dials a fresh one.
-func (f *Figaro) followConn() (*jkrpc.Client, error) {
+// followConn returns the live follow connection, dialling one if there is
+// none. When a connection dies every follow on it ends (done closes); the
+// next FollowForm dials a fresh one.
+func (f *Figaro) followConn() (*followConn, error) {
 	f.fmu.Lock()
 	defer f.fmu.Unlock()
-	if f.fol.cli != nil {
+	if fc := f.fol; fc != nil {
 		select {
-		case <-f.fol.cli.Done():
+		case <-fc.cli.Done():
 		default:
-			return f.fol.cli, nil
+			return fc, nil
 		}
 	}
-	cli, err := f.dial(f.routeDelta)
+	fc := &followConn{subs: map[string]map[uint64]*sub{}}
+	cli, err := f.dial(fc.route)
 	if err != nil {
 		return nil, err
 	}
-	f.fol.cli = cli
+	fc.cli = cli
+	f.fol = fc
 	go func() {
 		<-cli.Done()
+		if f.followDied != nil {
+			f.followDied()
+		}
 		f.fmu.Lock()
-		var ended []*sub
-		if f.fol.cli == cli {
-			for _, byID := range f.fol.subs {
-				for _, s := range byID {
-					ended = append(ended, s)
-				}
-			}
-			f.fol.subs = map[string]map[uint64]*sub{}
-			f.fol.cli = nil
+		if f.fol == fc {
+			f.fol = nil
 		}
 		f.fmu.Unlock()
-		for _, s := range ended {
-			s.end()
-		}
+		fc.endAll()
 	}()
-	return cli, nil
+	return fc, nil
 }
 
-// routeDelta hands a push to the follows of the form it names. It runs on the
-// connection's read loop: the handlers it calls must not block.
-func (f *Figaro) routeDelta(method string, params json.RawMessage) {
+// endAll ends every follow on the connection.
+func (fc *followConn) endAll() {
+	fc.mu.Lock()
+	var ended []*sub
+	for _, byID := range fc.subs {
+		for _, s := range byID {
+			ended = append(ended, s)
+		}
+	}
+	fc.subs = map[string]map[uint64]*sub{}
+	fc.mu.Unlock()
+	for _, s := range ended {
+		s.end()
+	}
+}
+
+// route hands a push to the follows of the form it names. It runs on the
+// connection's read loop: the handlers it calls must not block, close or
+// stop a follow.
+func (fc *followConn) route(method string, params json.RawMessage) {
 	switch method {
 	case rpc.MethodFormDelta:
 		id := rpc.AriaOf(params)
@@ -246,46 +269,43 @@ func (f *Figaro) routeDelta(method string, params json.RawMessage) {
 		if json.Unmarshal(params, &d) == nil && d.AriaID != "" {
 			id = d.AriaID
 		}
-		f.fmu.Lock()
+		fc.mu.Lock()
 		var ons []func(json.RawMessage)
-		for _, s := range f.fol.subs[id] {
+		for _, s := range fc.subs[id] {
 			ons = append(ons, s.on)
 		}
-		f.fmu.Unlock()
+		fc.mu.Unlock()
 		for _, on := range ons {
 			on(params)
 		}
 	case rpc.MethodAriaClosed:
 		id := rpc.AriaOf(params)
-		f.fmu.Lock()
-		byID := f.fol.subs[id]
-		delete(f.fol.subs, id)
-		f.fmu.Unlock()
+		fc.mu.Lock()
+		byID := fc.subs[id]
+		delete(fc.subs, id)
+		fc.mu.Unlock()
 		for _, s := range byID {
 			s.end()
 		}
 	}
 }
 
-func (f *Figaro) addSub(id string, s *sub) uint64 {
+func (fc *followConn) add(id string, s *sub) uint64 {
 	k := subSeq.Add(1)
-	f.fmu.Lock()
-	if f.fol.subs == nil {
-		f.fol.subs = map[string]map[uint64]*sub{}
+	fc.mu.Lock()
+	if fc.subs[id] == nil {
+		fc.subs[id] = map[uint64]*sub{}
 	}
-	if f.fol.subs[id] == nil {
-		f.fol.subs[id] = map[uint64]*sub{}
-	}
-	f.fol.subs[id][k] = s
-	f.fmu.Unlock()
+	fc.subs[id][k] = s
+	fc.mu.Unlock()
 	return k
 }
 
-// removeSub drops one follow; last reports whether none is left on id.
-func (f *Figaro) removeSub(id string, k uint64) (last bool) {
-	f.fmu.Lock()
-	defer f.fmu.Unlock()
-	byID, ok := f.fol.subs[id]
+// remove drops one follow; last reports whether none is left on id.
+func (fc *followConn) remove(id string, k uint64) (last bool) {
+	fc.mu.Lock()
+	defer fc.mu.Unlock()
+	byID, ok := fc.subs[id]
 	if !ok {
 		return false
 	}
@@ -294,7 +314,7 @@ func (f *Figaro) removeSub(id string, k uint64) (last bool) {
 	}
 	delete(byID, k)
 	if len(byID) == 0 {
-		delete(f.fol.subs, id)
+		delete(fc.subs, id)
 		return true
 	}
 	return false
@@ -311,9 +331,9 @@ func (f *Figaro) closeConns() {
 		}
 	}
 	f.fmu.Lock()
-	cli := f.fol.cli
+	fc := f.fol
 	f.fmu.Unlock()
-	if cli != nil {
-		_ = cli.Close() // its watcher ends every follow
+	if fc != nil {
+		_ = fc.cli.Close() // its watcher ends every follow
 	}
 }

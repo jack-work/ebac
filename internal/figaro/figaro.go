@@ -65,7 +65,10 @@ type Figaro struct {
 	attached map[string]bool
 
 	fmu sync.Mutex
-	fol follows
+	fol *followConn
+	// followDied, when set (tests), runs when a follow connection is seen
+	// dead, before its follows end.
+	followDied func()
 }
 
 // NewFigaro takes the daemon's endpoint spec (figclient.Endpoint): a socket
@@ -573,14 +576,15 @@ func (f *Figaro) FollowForm(ctx context.Context, id string, on func(json.RawMess
 	if err := rpc.ValidateAriaRef(id); err != nil {
 		return nil, nil, err
 	}
-	cli, err := f.followConn()
+	fc, err := f.followConn()
 	if err != nil {
 		return nil, nil, fmt.Errorf("follow %s: %w", id, err)
 	}
+	cli := fc.cli
 	s := &sub{on: on, done: make(chan struct{})}
-	k := f.addSub(id, s)
+	k := fc.add(id, s)
 	unfollow := func() {
-		if !f.removeSub(id, k) {
+		if !fc.remove(id, k) {
 			return
 		}
 		raw, err := rpc.WithAria(nil, id)
