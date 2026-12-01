@@ -52,3 +52,18 @@ func TestEbacdsListingRebuildsTheRosterItsDoorAnswers(t *testing.T) {
 		t.Fatalf("door form of %s: %q %v", ids[17], id, err)
 	}
 }
+
+// ebacd's roster can lag a minute: a form it names that now carries another
+// critic is an error naming --live, never the other critic's page.
+func TestShowRefusesAFormThatNoLongerCarriesTheCritic(t *testing.T) {
+	state := stateDir(t)
+	fa, ids := critics30(t)
+	fakeEbacd(t, state, ids[3])
+	_, err := stdoutOf(t, func() error {
+		return cmdShow(context.Background(), globals{figaro: fa.Sock}, []string{"--critic", "gone"})
+	})
+	want := "ebac show: ebacd's roster names " + ids[3] + " for critic gone, which now carries " + ids[3] + " (ebac show --live --critic gone)"
+	if err == nil || err.Error() != want {
+		t.Fatalf("stale roster: %v; want %q", err, want)
+	}
+}
