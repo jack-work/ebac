@@ -98,6 +98,49 @@ func TestASecondListenRefusesALiveDoor(t *testing.T) {
 	}
 }
 
+// The door answers the roster it was last given, with when it was built, and
+// a critic's form id.
+func TestTheDoorAnswersTheLastRosterAndAFormID(t *testing.T) {
+	r, path := door(t, os.Getuid())
+	at := time.Date(2026, 12, 1, 20, 0, 0, 0, time.UTC)
+	r.Set([]RosterRow{{Critic: "c1", Form: "@f1"}}, RosterSummary{Critics: 1}, map[string]string{"c1": "@f1"}, at)
+	rep, err := AskRoster(context.Background(), path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !rep.BuiltAt.Equal(at) || len(rep.Critics) != 1 || rep.Critics[0].Critic != "c1" || rep.Summary.Critics != 1 {
+		t.Fatalf("roster %+v; want c1 built %s", rep, at)
+	}
+	id, err := AskForm(context.Background(), path, "c1")
+	if err != nil || id != "@f1" {
+		t.Fatalf("form of c1: %q %v; want @f1", id, err)
+	}
+	if _, err := AskForm(context.Background(), path, "nope"); err == nil || err.Error() != `ebacd's roster (built 2026-12-01T20:00:00Z) has no critic "nope"` {
+		t.Fatalf("unknown critic: %v", err)
+	}
+}
+
+// Before its first listing ebacd has no roster: the door says so, never an
+// empty fleet (zero critics would read as every critic gone).
+func TestTheDoorAnswersNoRosterBeforeItsFirstBuild(t *testing.T) {
+	_, path := door(t, os.Getuid())
+	if _, err := AskRoster(context.Background(), path); err == nil || err.Error() != "ebacd has not built its roster yet (it does after its first listing)" {
+		t.Fatalf("before the first build: %v", err)
+	}
+}
+
+// The door answers ebacd's own uid only (SO_PEERCRED). Here the test process
+// stands for another uid: the server is told to answer uid+1.
+func TestTheDoorRefusesAnotherUID(t *testing.T) {
+	r, path := door(t, os.Getuid()+1)
+	r.Set(nil, RosterSummary{}, nil, time.Now())
+	_, err := AskRoster(context.Background(), path)
+	want := fmt.Sprintf("uid %d refused: ebacd's roster answers uid %d only (run ebac through its wrapper)", os.Getuid(), os.Getuid()+1)
+	if err == nil || err.Error() != want {
+		t.Fatalf("another uid: %v; want %q", err, want)
+	}
+}
+
 // No door (ebacd down): ErrNoRosterDoor, which the CLI turns into an error
 // naming --live.
 func TestNoDoorIsErrNoRosterDoor(t *testing.T) {
