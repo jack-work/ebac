@@ -26,6 +26,7 @@ type fakeWrites struct {
 	mutations   []string
 	beforeFresh func()
 	failMutate  func(q string) error
+	titleTaken  string // #71dd: when set, GitHub keeps this title instead of the one an updateIssue sends
 	replyState  string // "" is SUBMITTED
 	// staleDeep, by PR number, is what the deep read answers instead of GitHub's current PR (a lagging cache);
 	// the pre-write read always sees GitHub's current state.
@@ -160,6 +161,9 @@ func (f *fakeGH) Mutate(_ context.Context, q string, vars map[string]string) (js
 					is.Body, is.UpdatedAt = vars["b"], "2026-11-30T23:59:00Z"
 					if t, ok := vars["t"]; ok { // #71dd: the title rides the same update
 						is.Title = t
+						if f.wr.titleTaken != "" {
+							is.Title = f.wr.titleTaken
+						}
 					}
 					return mustJSON(map[string]any{"updateIssue": map[string]any{"issue": map[string]any{"title": is.Title, "body": is.Body}}}), nil
 				}
