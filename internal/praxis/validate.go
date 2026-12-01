@@ -21,6 +21,7 @@ const (
 	RuleBadStatus            Rule = "bad_status"
 	RuleSplitWithoutChildren Rule = "split_without_children"
 	RuleChildOutOfRange      Rule = "child_out_of_range"
+	RuleKOverParentN         Rule = "k_over_parent_n"
 	RuleDoneWithoutPRs       Rule = "done_without_prs"
 	RuleNoLiveChange         Rule = "no_live_change"
 	RuleBadLiveChange        Rule = "bad_live_change"

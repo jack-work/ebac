@@ -1,0 +1,101 @@
+package ghcache
+
+import (
+	"encoding/json"
+	"strings"
+	"testing"
+)
+
+// #71dd (12-01): #71aa re-rendered issue bodies from praxis but never the
+// title: split parents kept [0-1] while their n moved.
+
+const praxisTitle = "[Effort ledger][0-1] One outcome"
+
+const praxisSplitSpec = `{"topic":"Effort ledger","k":0,"n":3,"summary":"One outcome","delivers":"the ledger is live","status":"split",` +
+	`"children":[{"number":51,"k":1,"summary":"a","status":"claimed"},{"number":52,"k":2,"summary":"b","status":"claimed"},{"number":53,"k":3,"summary":"c","status":"claimed"}]}`
+
+func formTitle(t *testing.T, w *writeWorld) string {
+	t.Helper()
+	var g struct {
+		Title string `json:"title"`
+	}
+	_ = json.Unmarshal(w.forms[IssueKey("acme/widget", 41)]["gh"], &g)
+	return g.Title
+}
+
+// adopt -> the title and the body in one update, read back; nothing again
+// while the praxis keys stand.
+func TestPraxisAdoptWritesTheTitleWithTheBodyInOneUpdate(t *testing.T) {
+	w, is := bodyWorld(t, "our-author")
+	w.adopt(praxisSpec)
+	r := w.next()
+	if bodyEdits(w) != 1 || is.Title != praxisTitle || is.Body != rendered(t, praxisSpec) {
+		t.Fatalf("%d updates, title %q, body %q (want 1, %q and the rendered body): log %v", bodyEdits(w), is.Title, is.Body, praxisTitle, r.Log)
+	}
+	if got := formTitle(t, w); got != praxisTitle {
+		t.Fatalf("the form's gh.title is %q, want %q", got, praxisTitle)
+	}
+	w.next()
+	if bodyEdits(w) != 1 {
+		t.Fatalf("a round with the praxis keys unchanged updated the issue again (%d updates)", bodyEdits(w))
+	}
+}
+
+// #71hh acceptance: a split to n = 3 re-renders the parent's title [0-3].
+func TestPraxisSplitParentTitleRendersTheNewN(t *testing.T) {
+	w, is := bodyWorld(t, "our-author")
+	w.adopt(praxisSpec)
+	w.next()
+	w.adopt(praxisSplitSpec)
+	w.next()
+	if bodyEdits(w) != 2 || is.Title != "[Effort ledger][0-3] One outcome" {
+		t.Fatalf("%d updates, title %q (want 2 and [Effort ledger][0-3] One outcome)", bodyEdits(w), is.Title)
+	}
+}
+
+// Only the title is stale (the body already renders): the title is written.
+func TestPraxisTitleAloneStaleIsWritten(t *testing.T) {
+	w, is := bodyWorld(t, "our-author")
+	is.Body, is.UpdatedAt = rendered(t, praxisSpec), "2026-11-20T05:00:00Z"
+	w.next() // the cache reads the rendered body
+	w.adopt(praxisSpec)
+	w.next()
+	if bodyEdits(w) != 1 || is.Title != praxisTitle {
+		t.Fatalf("%d updates, title %q (want 1 and %q)", bodyEdits(w), is.Title, praxisTitle)
+	}
+}
+
+// A title edited on GitHub outside praxis since the cache read it: one
+// conflict alarm and no write (neither title nor body), also in later
+// rounds, until a seat acks it.
+func TestPraxisTitleMovedOutsidePraxisAlarmsUntilAcked(t *testing.T) {
+	w, is := bodyWorld(t, "our-author")
+	is.Title, is.UpdatedAt = "A person's title", "2026-11-30T23:55:00Z"
+	w.adopt(praxisSpec)
+	w.next()
+	w.next()
+	if bodyEdits(w) != 0 || is.Title != "A person's title" {
+		t.Fatalf("the issue was updated over a title edited outside praxis (%d updates, title %q)", bodyEdits(w), is.Title)
+	}
+	k := IssueKey("acme/widget", 41)
+	var sy map[string]any
+	_ = json.Unmarshal(w.forms[k]["sync"], &sy)
+	al, _ := sy["alarm"].(map[string]any)
+	cf, _ := al["conflict"].(map[string]any)
+	ta, ok := cf["title"].(map[string]any)
+	if !ok {
+		t.Fatalf("no sync.alarm.conflict.title on the form: %s", w.forms[k]["sync"])
+	}
+	if _, body := cf["body"]; body {
+		t.Fatalf("a title conflict also raised conflict.body: %s", w.forms[k]["sync"])
+	}
+	ta["ack"] = true
+	w.forms[k]["sync"] = mustJSON(sy)
+	w.next()
+	if bodyEdits(w) != 1 || is.Title != praxisTitle || is.Body != rendered(t, praxisSpec) {
+		t.Fatalf("after the ack: %d updates, title %q (want one update writing %q and the body)", bodyEdits(w), is.Title, praxisTitle)
+	}
+	if s := string(w.forms[k]["sync"]); strings.Contains(s, `"conflict"`) {
+		t.Fatalf("the conflict alarm stayed after the write: %s", s)
+	}
+}
