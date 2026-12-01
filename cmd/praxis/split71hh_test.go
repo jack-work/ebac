@@ -76,3 +76,23 @@ func TestNewChildWithKOverItsParentsNIsRefusedAndWritesNothing(t *testing.T) {
 		t.Fatalf("sets = %v, want none", f.sets)
 	}
 }
+
+// Review B2: a parent that already has children is not split again (n
+// would no longer count them all); nothing is created or written.
+func TestSplitOfAParentWithChildrenIsRefusedBeforeAnyWrite(t *testing.T) {
+	f := newFake()
+	f.ensure(reg)
+	f.answer = created(f)
+	seedIssue(f, 1476, map[string]any{"topic": "Effort ledger live", "k": 0, "n": 3, "summary": "P", "delivers": "PD", "status": "split",
+		"children": []map[string]any{{"number": 5001, "k": 1, "summary": "a", "status": "claimed"},
+			{"number": 5002, "k": 2, "summary": "b", "status": "claimed"}, {"number": 5003, "k": 3, "summary": "c", "status": "claimed"}}})
+	app, _ := testApp(f)
+	err := app.Dispatch(context.Background(), []string{"issue", "split", "1476", "--live-change", "no",
+		"--child", "x|does x", "--child", "y|does y"})
+	if err == nil || err.Error() != "parent #1476 already has 3 children: split once, add a piece with praxis issue new" {
+		t.Fatalf("err = %v", err)
+	}
+	if len(f.sets) != 0 {
+		t.Fatalf("sets = %v, want none", f.sets)
+	}
+}

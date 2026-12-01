@@ -36,6 +36,13 @@ const FieldTitleAlarm = "title"
 // UpdateIssueMutation sets an issue's title and body in one update.
 const UpdateIssueMutation = `mutation($c:ID!,$t:String!,$b:String!){updateIssue(input:{id:$c,title:$t,body:$b}){issue{title body}}}`
 
+// conflictPending: a body or title conflict alarm is raised and not acked.
+func conflictPending(e *Entity) bool {
+	_, body := e.Alarms[AlarmConflict+"."+FieldBodyAlarm]
+	_, title := e.Alarms[AlarmConflict+"."+FieldTitleAlarm]
+	return body || title
+}
+
 func hasPraxis(raw json.RawMessage) bool {
 	s := strings.TrimSpace(string(raw))
 	return s != "" && s != "null" && s != "{}"
@@ -108,6 +115,13 @@ func (s *syncer) praxisBody(k string, e *Entity, pr *PR, G GH, F *GH, fv *formVi
 		return
 	case expectT == "" || gotT != expectT:
 		s.alarm(k, e, AlarmConflict, FieldTitleAlarm, "the issue title changed on GitHub outside praxis since the cache read it: not re-rendered (ack sync.alarm.conflict.title to render over it)", expectT, wantT, gotT)
+		e.PraxisSeen = seen
+		return
+	case conflictPending(e):
+		// Review B1: the fallback expectations (the title or body last read)
+		// follow GitHub once a conflict is recorded, so an unacked conflict
+		// itself holds every re-render, whatever the praxis keys do.
+		s.logf("%s: title and body re-render held: a conflict alarm waits for its ack", k)
 		e.PraxisSeen = seen
 		return
 	case len(body) > MaxBodyBytes:
