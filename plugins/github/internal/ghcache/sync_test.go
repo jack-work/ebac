@@ -158,7 +158,10 @@ func (f *fakeGH) Mutate(_ context.Context, q string, vars map[string]string) (js
 			for _, is := range m {
 				if is.ID == vars["c"] {
 					is.Body, is.UpdatedAt = vars["b"], "2026-11-30T23:59:00Z"
-					return mustJSON(map[string]any{"updateIssue": map[string]any{"issue": map[string]any{"body": is.Body}}}), nil
+					if t, ok := vars["t"]; ok { // #71dd: the title rides the same update
+						is.Title = t
+					}
+					return mustJSON(map[string]any{"updateIssue": map[string]any{"issue": map[string]any{"title": is.Title, "body": is.Body}}}), nil
 				}
 			}
 		}

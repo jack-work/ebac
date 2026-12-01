@@ -1,0 +1,78 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"testing"
+
+	"github.com/gluck/ebac/internal/praxis"
+)
+
+// #71hh (12-01): praxis issue split left the parent's n at 1 while its
+// children carried k up to 3 (four live issues): the
+// parent's form did not validate, so the sync alarmed unparseable.praxis.
+
+func TestSplitIntoThreeSetsTheParentsNToThreeWithTheChildren(t *testing.T) {
+	f := newFake()
+	f.ensure(reg)
+	f.answer = created(f)
+	seedIssue(f, 1476, map[string]any{"topic": "Effort ledger live", "k": 0, "n": 1, "summary": "P", "delivers": "PD", "status": "claimed"})
+	app, _ := testApp(f)
+	err := app.Dispatch(context.Background(), []string{"issue", "split", "1476", "--live-change", "no",
+		"--child", "first|does one", "--child", "second|does two", "--child", "third|does three"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ref := "@ebac-gh-cache-repo-issue-1476"
+	p := f.forms[ref]
+	if p["praxis.n"] != float64(3) {
+		t.Fatalf("parent n = %v, want 3", p["praxis.n"])
+	}
+	// the same write: n is set with the children and the split status, after every child exists
+	var nAt, childrenAt, lastRegister = -1, -1, -1
+	for i, s := range f.sets {
+		switch {
+		case s == ref+" praxis.n":
+			if nAt != -1 {
+				t.Fatalf("parent n written twice: sets %v", f.sets)
+			}
+			nAt = i
+		case s == ref+" praxis.children":
+			childrenAt = i
+		case strings.HasPrefix(s, reg+" "):
+			lastRegister = i
+		}
+	}
+	if nAt < lastRegister || childrenAt < lastRegister {
+		t.Fatalf("parent n (set %d) or children (set %d) written before the last child was asked for (set %d): %v", nAt, childrenAt, lastRegister, f.sets)
+	}
+	is, err := praxis.FromForm(nested(p))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := praxis.Validate(is, nil); err != nil {
+		t.Fatalf("the split parent does not validate: %v", err)
+	}
+	if got := praxis.Title(is); got != "[Effort ledger live][0-3] P" {
+		t.Fatalf("parent title = %q", got)
+	}
+}
+
+func TestNewChildWithKOverItsParentsNIsRefusedAndWritesNothing(t *testing.T) {
+	f := newFake()
+	f.ensure(reg)
+	f.answer = created(f)
+	seedIssue(f, 1476, map[string]any{"topic": "Effort ledger live", "k": 0, "n": 3, "summary": "P", "delivers": "PD", "status": "split",
+		"children": []map[string]any{{"number": 5001, "k": 1, "summary": "a", "status": "claimed"}}})
+	app, _ := testApp(f)
+	err := app.Dispatch(context.Background(), strings.Fields(
+		"issue new --topic Effort --k 4 --n 4 --parent 1476 --summary S --delivers D --live-change no"))
+	var r *praxis.Refusal
+	if !errors.As(err, &r) || r.Rule != praxis.RuleKOverParentN {
+		t.Fatalf("err = %v, want a k_over_parent_n refusal", err)
+	}
+	if len(f.sets) != 0 {
+		t.Fatalf("sets = %v, want none", f.sets)
+	}
+}

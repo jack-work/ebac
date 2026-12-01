@@ -138,6 +138,8 @@ type ParentState struct {
 	Number int
 	Open   bool
 	Status Status
+	// N is the parent's n (its stack size); 0 when the caller does not know it.
+	N int
 }
 
 // FromForm reads the praxis keys of an entity form: either a nested {"praxis": {...}} object (as
