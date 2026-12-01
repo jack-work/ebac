@@ -38,7 +38,8 @@ type Telemetry struct {
 
 // DeepRec is one PR read in full and why: first (never read deep), head (a
 // head moved over ls-refs), mark (its mark moved: Moved names the fields),
-// unknown-backoff (the hourly re-read of UNKNOWN mergeability), or a redo
+// unknown-backoff (the hourly re-read of UNKNOWN mergeability), epoch (last
+// read deep by an older deep read, #71ee), or a redo
 // reason (retry, unlanded, unminted, ack, unparseable, no-base,
 // pending-write, form-edit).
 type DeepRec struct {

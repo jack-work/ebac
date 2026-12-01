@@ -897,6 +897,7 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 	// 5. Deep reads: new entities, moved marks (mergeability and the checks
 	// digest included), moved heads and redos (a pending write among them).
 	var deep []Ref
+	var epochDue []string // read deep last at a lower DeepEpoch, nothing else due (#71ee)
 	for k, e := range ents {
 		if wakeOnly && !(p.Wake[k] && seatAsked[why[k]]) {
 			continue // a write-only round reads only what a seat asked to write
@@ -906,7 +907,14 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 		if moved[k] || e.Redo || (ok && (e.DeepAt.IsZero() || m != e.Mark || stuck)) {
 			deep = append(deep, refOf(e))
 			r.Telemetry.Deep = append(r.Telemetry.Deep, deepWhy(k, e, moved[k], why[k], ok, m, stuck))
+		} else if !wakeOnly && !e.DeepAt.IsZero() && e.Epoch < DeepEpoch {
+			epochDue = append(epochDue, k)
 		}
+	}
+	sort.Strings(epochDue)
+	for _, k := range epochDue[:min(len(epochDue), EpochPerRound)] {
+		deep = append(deep, refOf(ents[k]))
+		r.Telemetry.Deep = append(r.Telemetry.Deep, DeepRec{PR: ents[k].N, Repo: ents[k].Repo, Why: "epoch"})
 	}
 	sort.Slice(deep, func(i, j int) bool {
 		if deep[i].Repo != deep[j].Repo {
@@ -996,6 +1004,7 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 			// A long thread left unread whole (the round's MaxFullThreads spent)
 			// reads the entity again next round.
 			e.Mark, e.DeepAt, e.MarkAt, e.State, e.Redo = mark, now, now, pr.State, it.again
+			e.Epoch = DeepEpoch
 			e.Unsettled = e.Kind != KindIssue && pr.State == "OPEN" && (pr.Mergeable == "UNKNOWN" || pr.MergeSt == "UNKNOWN")
 			_, held := p.Children[k]
 			fv := forms[k]
