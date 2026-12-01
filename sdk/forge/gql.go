@@ -21,17 +21,17 @@ import (
 
 // Spend is what this process has spent on GraphQL reads.
 type Spend struct {
-	All        int // every gh call (REST, GraphQL, writes)
-	Calls      int // GraphQL reads
-	Points     int
-	Remaining  int       // after the last call; -1 when no call has answered
-	ResetAt    time.Time // the account window's reset, from the last call (zero: none)
-	Splits     int       // #97 red: not yet counted
+	All       int // every gh call (REST, GraphQL, writes)
+	Calls     int // GraphQL reads
+	Points    int
+	Remaining int       // after the last call; -1 when no call has answered
+	ResetAt   time.Time // the account window's reset, from the last call (zero: none)
+	// Splits counts aliased queries split in two after a server-side failure
+	// (GHE "Something went wrong ... timeout"); SplitDepth is the deepest
+	// split (1: halves, 2: quarters, ...). Non-zero: batches are timing out (#97).
+	Splits     int
 	SplitDepth int
 }
-
-// serverTimedOut (#97 red stub): no failure is told apart yet.
-func serverTimedOut(error) bool { return false }
 
 // Budget is the spend in the budget ledger's terms: GraphQL points (with the
 // account's remaining and reset when a call reported them) and REST calls.
@@ -197,9 +197,38 @@ func aliasedPRs(refs []model.PRRef, sel func(i int) string) string {
 // pullRequest object, or its own error. A call that failed outright (rate
 // limit, timeout) is the error for every alias.
 func (g *GH) batch(ctx context.Context, refs []model.PRRef, sel func(i int) string) ([]json.RawMessage, []error) {
+	return g.batchAt(ctx, refs, sel, 0)
+}
+
+// serverTimedOut says whether a whole aliased query failed on GitHub's own
+// side: its "Something went wrong while executing your query" (a query-time
+// timeout) or a 502/504 from its edge. Those a smaller query avoids. A local
+// client timeout ("gh timed out after ...": GitHub hung) is NOT split: halves
+// would only hang as long again each, past the round's deadline; nor is a
+// rate limit or a client error, where splitting only spends more (#97).
+func serverTimedOut(err error) bool {
+	m := strings.ToLower(err.Error())
+	return strings.Contains(m, "something went wrong") || strings.Contains(m, "http 502") || strings.Contains(m, "http 504") ||
+		strings.Contains(m, "bad gateway") || strings.Contains(m, "gateway timeout")
+}
+
+// batchAt is batch at split depth d: a query of more than one PR that fails
+// on GitHub's side is asked again as two halves (each may split again, down
+// to one PR), so one heavy batch never fails every PR in it.
+func (g *GH) batchAt(ctx context.Context, refs []model.PRRef, sel func(i int) string, d int) ([]json.RawMessage, []error) {
 	prs := make([]json.RawMessage, len(refs))
 	errs := make([]error, len(refs))
 	data, gerrs, err := g.query(ctx, aliasedPRs(refs, sel))
+	if err != nil && len(refs) > 1 && serverTimedOut(err) {
+		g.spendMu.Lock()
+		g.spend.Splits++
+		g.spend.SplitDepth = max(g.spend.SplitDepth, d+1)
+		g.spendMu.Unlock()
+		mid := len(refs) / 2
+		lp, le := g.batchAt(ctx, refs[:mid], sel, d+1)
+		rp, re := g.batchAt(ctx, refs[mid:], func(i int) string { return sel(mid + i) }, d+1)
+		return append(lp, rp...), append(le, re...)
+	}
 	if err != nil {
 		for i := range errs {
 			errs[i] = err
