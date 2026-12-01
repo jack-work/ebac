@@ -9,7 +9,7 @@ V7-state-fits-clears-all	plugins/github/internal/ghcache/ghcache.go	195	if o := 
 V8-state-never-leaves	plugins/github/internal/ghcache/ghcache.go	195	if o := e.Over["state"]; o == nil || e.DeepAt.After(o.Last) {	if o := e.Over["state"]; o == nil {	./plugins/github/internal/ghcache	TestAFittingRoundKeepsOverBoundStateUntilTheHashesReturn
 V9-shed-keeps-alarm	plugins/github/internal/ghcache/ghcache.go	253	delete(e.Alarms, AlarmOverBound+"."+field)	_ = field	./plugins/github/internal/ghcache	TestASheddedEntityEndsItsEpisodesQuietly
 V10-reentry-keeps-last	plugins/github/internal/ghcache/sync.go	321	o.Clean, o.Last = 0, s.now	o.Clean = 0	./plugins/github/internal/ghcache	TestAStateEpisodeEndsOnlyAfterADeepReadPastItsLastCut
-U1-pend-stores-twice	plugins/github/internal/ghcache/sync.go	928	if e.Base != nil && len(next.Comments) > 0 {	if false {	./plugins/github/internal/ghcache	TestADeepRoundWithNoCommentMovedCutsNothing|TestADeepRoundWithOneCommentMovedStoresTheOthersOnce
+U1-pend-stores-twice	plugins/github/internal/ghcache/sync.go	929	if e.Base != nil && len(next.Comments) > 0 {	if false {	./plugins/github/internal/ghcache	TestADeepRoundWithNoCommentMovedCutsNothing|TestADeepRoundWithOneCommentMovedStoresTheOthersOnce
 U2-landing-drops-delta	plugins/github/internal/ghcache/sync.go	103	if a.CommentsDelta && old != nil {	if false {	./plugins/github/internal/ghcache	TestADeepRoundWithNoCommentMovedCutsNothing|TestADeepRoundWithOneCommentMovedStoresTheOthersOnce
 U4-minted-keeps-body	plugins/github/internal/ghcache/create.go	211	cr.Body, cr.Praxis = "", nil // minted	_ = 0 // minted	./plugins/github/internal/ghcache	TestACreatedAndMintedIssueDropsItsBody
 H1-leave-above-85	plugins/github/internal/ghcache/ghcache.go	191	if n > MaxStateLeave {	if false {	./plugins/github/internal/ghcache	TestAStateAtNinetyPercentAfterBeingOverDoesNotClear
@@ -21,7 +21,7 @@ B1-cut-ignores-episode	plugins/github/internal/ghcache/ghcache.go	209	if a, b :=
 B2-hashless-stops-cut	plugins/github/internal/ghcache/ghcache.go	224	if hashes(e) == 0 {\n\t\t\tcontinue	if hashes(e) == 0 {\n\t\t\tbreak	./plugins/github/internal/ghcache	TestACutPastTheEpisodeTakesTheLargestHolderOnly
 B3-raised-uncounted	plugins/github/internal/ghcache/ghcache.go	235	raised++	raised += 0	./plugins/github/internal/ghcache	TestACutLogsItsSizeAndCount
 B4-cut-unlogged	plugins/github/internal/ghcache/ghcache.go	240	sy.logf("state %d B past its bound %d B: comment	_ = fmt.Sprintf("state %d B past its bound %d B: comment	./plugins/github/internal/ghcache	TestACutLogsItsSizeAndCount
-R1-pend-copies-resolved	plugins/github/internal/ghcache/sync.go	933	e.Pend.Base.Resolved, e.Pend.SameResolved = nil, true	_ = e	./plugins/github/internal/ghcache	TestADeepRoundStoresEachResolvedThreadOnce
+R1-pend-copies-resolved	plugins/github/internal/ghcache/sync.go	934	e.Pend.Base.Resolved, e.Pend.SameResolved = nil, true	_ = e	./plugins/github/internal/ghcache	TestADeepRoundStoresEachResolvedThreadOnce
 R2-landing-drops-resolved	plugins/github/internal/ghcache/sync.go	117	if a.SameResolved && old != nil {	if false {	./plugins/github/internal/ghcache	TestADeepRoundStoresEachResolvedThreadOnce
 D3-gone-kept	plugins/github/internal/ghcache/sync.go	106	delete(c, id)	_ = id	./plugins/github/internal/ghcache	TestADeepRoundWithACommentDeletedDropsItsHash
 D4-delta-copies-all	plugins/github/internal/ghcache/sync.go	128	if oh, ok := old[id]; !ok || oh != h {	if true {	./plugins/github/internal/ghcache	TestADeepRoundWithOneCommentMovedStoresTheOthersOnce

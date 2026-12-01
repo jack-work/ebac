@@ -344,6 +344,10 @@ func (a *App) cmdSplit(ctx context.Context, args []string) error {
 	if err != nil {
 		return fmt.Errorf("parent #%d: %w", parent, err)
 	}
+	if p.K != 0 {
+		// review r2 B2: a piece's n is its parent's stack size, not its own children count
+		return fmt.Errorf("#%d is piece %d of %d: only an issue 0 splits; add a piece under it with praxis issue new", parent, p.K, p.N)
+	}
 	if len(p.Children) > 0 {
 		// review B2: n counts every child; a second split would leave the first children past it
 		return fmt.Errorf("parent #%d already has %d children: split once, add a piece with praxis issue new", parent, len(p.Children))
