@@ -1,0 +1,81 @@
+package ghcache
+
+import (
+	"fmt"
+	"strings"
+	"testing"
+)
+
+// #71bb: a busy PR whose comments are mostly another author's (60 threads of review, a handful of ours) keeps the
+// hashes of ours ONLY: another author's text is never edited, so it needs no edit base. RED on 8d4be373: the
+// newest 20 of the others are kept too.
+func TestABusyPRKeepsOnlyOurCommentHashes(t *testing.T) {
+	w, prs := busyWorld(t, 1, 30+180, 5) // 30 conversation comments + 60 threads of 3; the first 5 ours
+	w.round()
+	w.round()
+	for _, pr := range prs {
+		bump(pr)
+	}
+	w.round()
+	w.round()
+	for k, e := range w.st.Entities {
+		if e.Base == nil {
+			t.Fatalf("%s: no base", k)
+		}
+		if n := len(e.Base.Comments); n != 5 {
+			t.Fatalf("%s: base keeps %d comment hashes, want our 5 only", k, n)
+		}
+		for id := range e.Base.Comments {
+			if !strings.HasPrefix(id, "IC_kwSYNTH") {
+				t.Fatalf("%s: a hash of another author's comment %s", k, id)
+			}
+		}
+	}
+}
+
+// overWorld is a state of padding entities with comment hashes to the given share of MaxState, plus entity "a"
+// in a state episode since t0, read deep at t1.
+func overWorld(t *testing.T, share float64) (*Result, *Entity, *syncer) {
+	t.Helper()
+	sy := &syncer{now: t0, logf: func(string, ...any) {}, p: Pass{Maintainer: "@maint"}}
+	a := &Entity{DeepAt: t0}
+	sy.overEnter("a", a, "state", "cut") // cut at t0
+	t1 := t0.Add(HotEvery)
+	sy.now, a.DeepAt = t1, t1 // a read deep since its cut, hashes back
+	a.Base = &Base{Comments: map[string]string{"IC_A0000001": "0123456789ab"}}
+	r := &Result{State: State{Entities: map[string]*Entity{"a": a}}}
+	size := func() int { return len(mustJSON(r.State)) + len(mustJSON(r.Track)) }
+	for i := 0; size() < int(share*float64(MaxState)); i++ {
+		b := &Base{Comments: map[string]string{}}
+		for j := 0; j < 100; j++ {
+			b.Comments[fmt.Sprintf("IC_%04d%06d", i, j)] = "0123456789ab"
+		}
+		r.State.Entities[fmt.Sprintf("pad-%04d", i)] = &Entity{Base: b, DeepAt: t1}
+	}
+	return r, a, sy
+}
+
+// #71bb hysteresis: a state at 90% of the bound after being over does NOT end the episode (it would flap: over,
+// cleared, over within the hour on 12-01). RED on 8d4be373: it fits, so the episode ends.
+func TestAStateAtNinetyPercentAfterBeingOverDoesNotClear(t *testing.T) {
+	r, a, sy := overWorld(t, 0.90)
+	boundState(r, sy)
+	if _, ok := a.Alarms["over-bound.state"]; !ok || a.Over["state"] == nil {
+		t.Fatalf("at 90%% after being over the episode ended (alarms %v)", a.Alarms)
+	}
+	r2, a2, sy2 := overWorld(t, 0.80) // at or under 85%: it ends
+	boundState(r2, sy2)
+	if _, ok := a2.Alarms["over-bound.state"]; ok || a2.Over != nil {
+		t.Fatalf("at 80%% the episode stands (alarms %v)", a2.Alarms)
+	}
+}
+
+// #71bb hysteresis: a cut takes the state down to 85% of the bound, not just under it, so the next round's
+// returning hashes do not cut again at once. RED on 8d4be373: cut to just under 100%.
+func TestACutTakesTheStateDownToEightyFivePercent(t *testing.T) {
+	r, _, sy := overWorld(t, 1.10)
+	boundState(r, sy)
+	if n := len(mustJSON(r.State)) + len(mustJSON(r.Track)); n > MaxState*85/100 {
+		t.Fatalf("after the cut the state is %d B, want <= %d (85%% of MaxState)", n, MaxState*85/100)
+	}
+}
