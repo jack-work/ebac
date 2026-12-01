@@ -154,7 +154,8 @@ type Alarm struct {
 
 // formView is one entity form as the core read it this round.
 type formView struct {
-	want           *wantView // want.* (create.go); never nil
+	want           *wantView       // want.* (create.go); never nil
+	praxisRaw      json.RawMessage // praxis (an issue praxis holds, #71aa)
 	ghRaw, syncRaw json.RawMessage
 	gh             *GH   // nil when absent or unparseable
 	bad            error // gh did not parse
@@ -173,7 +174,7 @@ var ghKnown = func() map[string]bool {
 }()
 
 func readForm(owned map[string]json.RawMessage) *formView {
-	fv := &formView{ghRaw: owned["gh"], syncRaw: owned["sync"], want: readWant(owned["want"])}
+	fv := &formView{ghRaw: owned["gh"], syncRaw: owned["sync"], want: readWant(owned["want"]), praxisRaw: owned["praxis"]}
 	if len(fv.ghRaw) > 0 {
 		var g GH
 		var keys map[string]json.RawMessage
@@ -666,7 +667,7 @@ func (s *syncer) entity(k string, e *Entity, pr *PR, g GH, fv *formView) (GH, []
 	next := baseOf(&G)
 	ent := model.GHEntity{Repo: e.Repo, Kind: model.FirstNonEmpty(e.Kind, KindPR), N: e.N, Author: g.Author}
 	auth := func(field string) string {
-		if e.Kind == KindIssue && field != model.FieldCommentEdit {
+		if e.Kind == KindIssue && field != model.FieldCommentEdit && field != model.FieldIssueBody {
 			// #45 reads issues; their other writes (title, body, labels)
 			// come with the issue write path (#71 A2).
 			return "issue writes are not built yet: the form's edit is not written"
@@ -868,6 +869,7 @@ func (s *syncer) entity(k string, e *Entity, pr *PR, g GH, fv *formView) (GH, []
 		}
 	}
 	s.commentEdits(k, e, G, F, B, &out, &next, auth)
+	s.praxisBody(k, e, pr, G, F, fv, &out, auth)
 	s.boundBase(k, e, &next, &G)
 	e.Pend = &Agreed{Base: next, Pushed: e.pushing} // RO: the caller's, from the gh as written
 	if e.Base != nil && len(next.Comments) > 0 && maps.Equal(next.Comments, e.Base.Comments) {

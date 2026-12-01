@@ -72,6 +72,15 @@ type Entity struct {
 	// it (no label or title tag search, no explicit number): it may yield its
 	// slot to a waiting create (#71y).
 	AuthorOnly bool `json:"author_only,omitempty"`
+	// PraxisBody is the hash of the body the cache last rendered from the
+	// issue's praxis keys and GitHub took (#71aa): a praxis change renders a
+	// body with another hash, and it is written while GitHub still has this
+	// one (or, before any, the body the cache last read).
+	PraxisBody string `json:"praxis_body,omitempty"`
+	// PraxisSeen is the hash of the praxis keys the body was last rendered
+	// from (or, for an issue the cache created, first seen with: its body was
+	// rendered at create). Another hash is a praxis change.
+	PraxisSeen string `json:"praxis_seen,omitempty"`
 	// Unsettled: GitHub answered UNKNOWN mergeability at the last deep read.
 	// The marks carry mergeability, so its settling moves the mark; a PR
 	// GitHub keeps at UNKNOWN is still read deep every UnknownEvery, so a
@@ -795,12 +804,28 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 		for _, key := range fv.acks {
 			if _, had := e.Alarms[key]; had {
 				delete(e.Alarms, key)
+				if key == AlarmConflict+"."+FieldBodyAlarm {
+					// acked: the body as GitHub has it now is the one re-rendered over
+					e.PraxisBody, e.PraxisSeen = "", PraxisAcked
+				}
 				_, field, _ := strings.Cut(key, ".")
 				delete(e.Conflicts, field)
 				delete(e.Tries, field)
 				redoBecause(k, e, "ack")
 				forced[k] = true
 				logf("%s: sync.alarm.%s acked: cleared", k, key)
+			}
+		}
+		if e.Kind == KindIssue && hasPraxis(fv.praxisRaw) {
+			// #71aa: a praxis change (adopt, edit) re-renders the body: read it
+			// deep now, so the write runs on a fresh GitHub read.
+			switch _, created := r.State.OurIssues[k]; {
+			case created && e.PraxisSeen == "":
+				// Created by the cache: its body was rendered from these keys
+				// at create. Seeded here, not rewritten (no deploy catch-up).
+				e.PraxisSeen = hash12(string(fv.praxisRaw))
+			case hash12(string(fv.praxisRaw)) != e.PraxisSeen:
+				redoBecause(k, e, "praxis")
 			}
 		}
 		switch {
@@ -1080,7 +1105,7 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 // seatAsked are the deep-read reasons a seat's form change gives: the ones a
 // write-only round acts on (a stale redo or a missing base waits for the
 // cadence round).
-var seatAsked = map[string]bool{"pending-write": true, "ack": true, "form-edit": true, "unparseable": true}
+var seatAsked = map[string]bool{"pending-write": true, "ack": true, "form-edit": true, "unparseable": true, "praxis": true}
 
 func tierOr(t string) string {
 	if t == "" {

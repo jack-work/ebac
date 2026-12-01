@@ -45,6 +45,10 @@ const (
 	// comment or review comment the account itself wrote (GitHub's
 	// viewerDidAuthor, read right before the write).
 	FieldCommentEdit = "comment_edit"
+	// FieldIssueBody re-renders an issue's body from its praxis keys (#71aa,
+	// the issue-writes order, A2: edit its title/body), only an issue
+	// the ours login wrote and praxis holds.
+	FieldIssueBody = "issue_body"
 )
 
 // KindNewIssue is the GHEntity kind of an issue not created yet: its repo
@@ -52,7 +56,7 @@ const (
 const KindNewIssue = "new-issue"
 
 // GHWriteFields is the closed set of write fields.
-var GHWriteFields = []string{FieldThreadReply, FieldThreadResolve, FieldLabels, FieldDraft, FieldIssueCreate, FieldCommentCreate, FieldCommentEdit}
+var GHWriteFields = []string{FieldThreadReply, FieldThreadResolve, FieldLabels, FieldDraft, FieldIssueCreate, FieldCommentCreate, FieldCommentEdit, FieldIssueBody}
 
 // GHEntity is what a write's authorization looks at: the entity's repo,
 // kind (pr | issue), number and author, and for an issue the PRs that fix it
@@ -107,6 +111,13 @@ func AuthorizeGHWrite(w *Critic, e GHEntity, field string) string {
 		// wrote: viewerDidAuthor, checked by every caller).
 		if (field == FieldCommentCreate || field == FieldCommentEdit) && g.Ours != "" && strings.EqualFold(e.Author, g.Ours) {
 			return ""
+		}
+		// An issue body is rewritten only on an issue the ours login wrote.
+		if field == FieldIssueBody {
+			if g.Ours != "" && strings.EqualFold(e.Author, g.Ours) {
+				return ""
+			}
+			return fmt.Sprintf("issue %s#%d is %s's, not ours: its body is never rewritten", e.Repo, e.N, FirstNonEmpty(e.Author, "an unknown author"))
 		}
 		if !g.Scope.IssuesFixedByScope {
 			return fmt.Sprintf("issue %s#%d: issues are outside the trusted scope (issues_fixed_by_scope is off)", e.Repo, e.N)

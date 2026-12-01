@@ -1,0 +1,11 @@
+# #71aa praxis body re-render mutants: id file line old new package test-regex
+B1-created-rewritten	plugins/github/internal/ghcache/ghcache.go	823	case created && e.PraxisSeen == "":	case false && created && e.PraxisSeen == "":	./plugins/github/internal/ghcache	TestPraxisBodyOfACreatedIssueIsSeededNotRewritten
+B2-unchanged-rewritten	plugins/github/internal/ghcache/body_edit.go	81	if seen == e.PraxisSeen {	if false && seen == e.PraxisSeen {	./plugins/github/internal/ghcache	TestPraxisBodyEditedOnGitHubWithPraxisUnchangedIsLeftAlone
+B3-alarm-not-sticky	plugins/github/internal/ghcache/body_edit.go	90	expect, want, G.Body.Hash)\n\t\te.PraxisSeen = seen	expect, want, G.Body.Hash)	./plugins/github/internal/ghcache	TestPraxisBodyMovedOutsidePraxisAlarmsUntilAcked
+B4-no-moved-guard	plugins/github/internal/ghcache/body_edit.go	89	case expect == "" || G.Body.Hash != expect:	case expect == "":	./plugins/github/internal/ghcache	TestPraxisBodyMovedOutsidePraxisAlarmsUntilAcked
+B5-no-auth	plugins/github/internal/ghcache/body_edit.go	97	if why := auth(model.FieldIssueBody); why != "" {	if why := auth(model.FieldIssueBody); false && why != "" {	./plugins/github/internal/ghcache	TestPraxisBodyOfAnotherAuthorsIssueIsNeverWritten
+B7-ack-no-reset	plugins/github/internal/ghcache/ghcache.go	809	e.PraxisBody, e.PraxisSeen = "", PraxisAcked	_ = PraxisAcked	./plugins/github/internal/ghcache	TestPraxisBodyMovedOutsidePraxisAlarmsUntilAcked
+B8-no-praxis-redo	plugins/github/internal/ghcache/ghcache.go	828	redoBecause(k, e, "praxis")	_ = 0	./plugins/github/internal/ghcache	TestPraxisAdoptReRendersTheIssueBody
+B9-any-author	sdk/model/ghwrite.go	117	if g.Ours != "" && strings.EqualFold(e.Author, g.Ours) {	if g.Ours != "" {	./plugins/github/internal/ghcache	TestPraxisBodyOfAnotherAuthorsIssueIsNeverWritten
+B10-no-wake	sdk/model/ghwake.go	20	"praxis",	"praxis-off",	./plugins/github/internal/ghcache	TestPraxisKeysWake
+B11-refusal-resent	plugins/github/internal/ghcache/body_edit.go	71	s.alarm(k, e, kind, FieldBodyAlarm, detail, nil, form, gh)\n\t\te.PraxisSeen = seen	s.alarm(k, e, kind, FieldBodyAlarm, detail, nil, form, gh)	./plugins/github/internal/ghcache	TestPraxisBodyRefusedByGitHubIsNotResentEveryRound

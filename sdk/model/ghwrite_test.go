@@ -26,6 +26,8 @@ func TestAuthorizeGHWriteEveryClause(t *testing.T) {
 	fewer := scopedCritic()
 	fewer.GHWrite.Fields = []string{FieldThreadReply}
 	noIssues := scopedCritic()
+	bodyCritic := scopedCritic()
+	bodyCritic.GHWrite.Ours, bodyCritic.GHWrite.Fields = "our-author", append(bodyCritic.GHWrite.Fields, FieldIssueBody)
 	noIssues.GHWrite.Scope.IssuesFixedByScope = false
 	for _, tc := range []struct {
 		name  string
@@ -35,12 +37,14 @@ func TestAuthorizeGHWriteEveryClause(t *testing.T) {
 		want  string
 	}{
 		{"our PR", scopedCritic(), pr("acme/widget", 7, "our-author"), FieldLabels, ""},
+		{"issue_body on an issue the ours login wrote", bodyCritic, GHEntity{Repo: "acme/widget", Kind: "issue", N: 41, Author: "our-author"}, FieldIssueBody, ""},
+		{"issue_body on another author's issue", bodyCritic, GHEntity{Repo: "acme/widget", Kind: "issue", N: 42, Author: "stranger"}, FieldIssueBody, "issue acme/widget#42 is stranger's, not ours: its body is never rewritten"},
 		{"our PR, author in another case", scopedCritic(), pr("acme/widget", 7, "OUR-AUTHOR"), FieldDraft, ""},
 		{"a PR named in prs", scopedCritic(), pr("acme/widget", 40, "someone"), FieldLabels, ""},
 		{"an issue our PR fixes", scopedCritic(), GHEntity{Repo: "acme/widget", Kind: "issue", N: 9, FixedBy: map[string]string{"acme/widget#7": "our-author"}}, FieldLabels, ""},
 		{"read-only critic", readOnly, pr("acme/widget", 7, "our-author"), FieldLabels, "this critic is read-only: write comes from ebac's trusted config (authority.write), not from its form"},
 		{"no trusted scope", noScope, pr("acme/widget", 7, "our-author"), FieldLabels, "no trusted write scope (authority.scope): nothing is written"},
-		{"unknown field", scopedCritic(), pr("acme/widget", 7, "our-author"), "title", `field "title" is not a write field (thread_reply, thread_resolve, labels, draft, issue_create, comment_create, comment_edit)`},
+		{"unknown field", scopedCritic(), pr("acme/widget", 7, "our-author"), "title", `field "title" is not a write field (thread_reply, thread_resolve, labels, draft, issue_create, comment_create, comment_edit, issue_body)`},
 		{"field not in write_fields", fewer, pr("acme/widget", 7, "our-author"), FieldLabels, "field labels is not in the trusted write_fields"},
 		{"another repo", scopedCritic(), pr("acme/other", 7, "our-author"), FieldLabels, "repo acme/other is outside the trusted scope"},
 		{"another author", scopedCritic(), pr("acme/widget", 8, "stranger"), FieldLabels, "acme/widget#8 (author stranger) is outside the trusted scope"},
