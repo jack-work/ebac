@@ -410,3 +410,24 @@ func TestSandboxGHESocketAndRou2Key(t *testing.T) {
 		}
 	}
 }
+
+// #102 review B1: ebacd's roster door directory is hidden from every plugin (a plugin runs as ebac's uid, and a
+// read-only bind does not stop connect(2) on the socket). RED if the grant is ever needed by a plugin.
+func TestSandboxHidesTheRosterDoorFromEveryPlugin(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "ebac-door")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	sb := &Sandbox{Bwrap: "bwrap", Grants: Grants{GrantFigaro: {"/nonexistent/fig.sock"}, GrantRosterDoor: {dir}}}
+	for _, p := range []string{"keel", "gh", "tomb", "approve", "bandhub", "roster"} {
+		found := false
+		for _, d := range sb.Hide(p, &model.Critic{}) {
+			if d == dir {
+				found = true
+			}
+		}
+		if !found {
+			t.Errorf("plugin %s sees the roster door dir: hide %v", p, sb.Hide(p, &model.Critic{}))
+		}
+	}
+}

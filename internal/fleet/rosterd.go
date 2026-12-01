@@ -21,16 +21,25 @@ import (
 // critic form per run (each `ebac ls -j` cost figarod 10-20 CPU-s on 12-01).
 //
 // The door is read-only: it answers the roster and a critic's form id, and
-// nothing else. It answers only its own uid (SO_PEERCRED): every caller
+// nothing else. It answers ebacd's own uid only (SO_PEERCRED): every caller
 // reaches ebac through the `ebac` wrapper (sudo -u ebac), so the CLI is uid
-// ebac too; the socket is also 0600. Its path is fixed under the state root,
-// never a flag (the sudo door refuses arguments that pick a socket).
+// ebac too. A sandboxed plugin runs as the same uid, so the uid alone does
+// not keep it out (review B1): the door sits in its own directory (<state
+// root>-door, 0700), registered as the roster-door grant, which no plugin
+// needs, so the plugin sandbox hides it. (A user-namespace check cannot do
+// it: ebacd's unit already runs in a private user namespace, the implicit
+// PrivateUsers= of a hardened user-manager unit, so the CLI never shares
+// ebacd's.) The socket is 0600. Its path is fixed under the state
+// root, never a flag (the sudo door refuses arguments that pick a socket).
 
-// RosterSockName is the door's file in ebac's state root.
+// RosterSockName is the door's file in its directory.
 const RosterSockName = "ebacd.sock"
 
-// RosterSock is the door's path under state root root.
-func RosterSock(root string) string { return filepath.Join(root, RosterSockName) }
+// RosterDir is the door's own directory beside state root root.
+func RosterDir(root string) string { return filepath.Clean(root) + "-door" }
+
+// RosterSock is the door's path for state root root.
+func RosterSock(root string) string { return filepath.Join(RosterDir(root), RosterSockName) }
 
 // RosterReply is the door's answer to one request.
 type RosterReply struct {
@@ -85,9 +94,20 @@ func (r *RosterServer) answer(q rosterReq) RosterReply {
 	return RosterReply{Error: fmt.Sprintf("unknown op %q", q.Op)}
 }
 
-// Listen opens the door at path: a stale socket file is replaced, the new
-// one is 0600.
+// Listen opens the door at path in its 0700 directory: a door another
+// process still answers on is refused (never unlinked under it); a stale
+// socket file is replaced; the new one is 0600.
 func (r *RosterServer) Listen(path string) (net.Listener, error) {
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return nil, err
+	}
+	if err := os.Chmod(filepath.Dir(path), 0o700); err != nil {
+		return nil, err
+	}
+	if c, err := net.DialTimeout("unix", path, time.Second); err == nil {
+		c.Close()
+		return nil, fmt.Errorf("%s: another ebacd answers on this door", path)
+	}
 	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return nil, err
 	}
@@ -125,13 +145,13 @@ func (r *RosterServer) serveConn(c net.Conn) {
 	if err != nil && len(line) == 0 {
 		return
 	}
-	uid, err := peerUID(c)
+	cred, err := peerCred(c)
 	if err != nil {
 		_ = enc.Encode(RosterReply{Error: "peer credentials: " + err.Error()})
 		return
 	}
-	if uid != r.UID {
-		_ = enc.Encode(RosterReply{Error: fmt.Sprintf("uid %d refused: ebacd's roster answers uid %d only (run ebac through its wrapper)", uid, r.UID)})
+	if int(cred.Uid) != r.UID {
+		_ = enc.Encode(RosterReply{Error: fmt.Sprintf("uid %d refused: ebacd's roster answers uid %d only (run ebac through its wrapper)", cred.Uid, r.UID)})
 		return
 	}
 	var q rosterReq
@@ -142,27 +162,27 @@ func (r *RosterServer) serveConn(c net.Conn) {
 	_ = enc.Encode(r.answer(q))
 }
 
-// peerUID is the uid of the process at the other end of a unix connection.
-func peerUID(c net.Conn) (int, error) {
+// peerCred is the process at the other end of a unix connection.
+func peerCred(c net.Conn) (*syscall.Ucred, error) {
 	uc, ok := c.(*net.UnixConn)
 	if !ok {
-		return 0, fmt.Errorf("not a unix connection")
+		return nil, fmt.Errorf("not a unix connection")
 	}
 	raw, err := uc.SyscallConn()
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
 	var cred *syscall.Ucred
 	var credErr error
 	if err := raw.Control(func(fd uintptr) {
 		cred, credErr = syscall.GetsockoptUcred(int(fd), syscall.SOL_SOCKET, syscall.SO_PEERCRED)
 	}); err != nil {
-		return 0, err
+		return nil, err
 	}
 	if credErr != nil {
-		return 0, credErr
+		return nil, credErr
 	}
-	return int(cred.Uid), nil
+	return cred, nil
 }
 
 // ErrNoRosterDoor: ebacd's door could not be reached (ebacd down, or not yet

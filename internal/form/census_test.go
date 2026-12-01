@@ -97,3 +97,39 @@ func TestACensusReadsAnUnclaimedNameExtendingForm(t *testing.T) {
 		}
 	}
 }
+
+// review N1: a claim counts only on a form whose name extends the claimer's
+// (ebac-<critic>-<key>): a children map naming another critic's form (a hand
+// edit) never hides that critic. RED at 00b1457: c2 was never read.
+func TestAClaimOnAnotherCriticsFormHidesNothing(t *testing.T) {
+	t.Setenv("EBAC_STATE", t.TempDir())
+	ids := figarotest.FormIDs(3)
+	fa := figarotest.New(t)
+	fa.Rows = []rpc.FigaroInfoResponse{
+		{ID: ids[0], Kind: "form", Name: "ebac-c1"},
+		{ID: ids[1], Kind: "form", Name: "ebac-c1-k1"},
+		{ID: ids[2], Kind: "form", Name: "ebac-c2"},
+	}
+	fa.Forms = map[string]string{
+		ids[0]: fmt.Sprintf(`{"kind":"ebac.critic","critic":{"name":"c1"},"system":{"ebac":{"runtime":{"children":{"k1":%q,"steal":%q}}}}}`, ids[1], ids[2]),
+		ids[1]: `{"kind":"ebac.child"}`,
+		ids[2]: `{"kind":"ebac.critic","critic":{"name":"c2"}}`,
+	}
+	f := figaro.NewFigaro(fa.Sock)
+	defer f.Close()
+	st, err := NewStore(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	critics, err := st.criticForms(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, cf := range critics {
+		got = append(got, cf.ID)
+	}
+	if fmt.Sprint(got) != fmt.Sprint([]string{ids[0], ids[2]}) || fa.Reads(ids[1]) != 0 {
+		t.Fatalf("critics %v, child reads %d; want [c1 c2] and 0", got, fa.Reads(ids[1]))
+	}
+}

@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 
 	"github.com/gluck/ebac/internal/figaro"
+	"github.com/gluck/ebac/internal/fleet"
+	"github.com/gluck/ebac/internal/form"
 	"github.com/gluck/ebac/internal/identity"
 	keelcfg "github.com/gluck/ebac/sdk/cfg/keel"
 	"github.com/gluck/ebac/sdk/forge"
@@ -25,6 +27,10 @@ func pluginGrants(g globals) pluginrun.Grants {
 		pluginrun.GrantBandGrants: {grants.RequestSocket},
 		// Never in any plugin's Needs: hidden from every plugin.
 		pluginrun.GrantStampKey: {identity.KeyPath()},
+	}
+	// #102: ebacd's roster door, in its own directory; in no plugin's Needs.
+	if root, err := form.StateRoot(); err == nil {
+		gr[pluginrun.GrantRosterDoor] = []string{fleet.RosterDir(root)}
 	}
 	if g.figaro != "" {
 		gr[pluginrun.GrantFigaro] = append(gr[pluginrun.GrantFigaro], g.figaro)
