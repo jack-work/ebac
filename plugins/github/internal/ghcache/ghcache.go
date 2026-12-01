@@ -159,6 +159,12 @@ const OverLeaveReads = 2
 // dropping clears those alarms.
 const MaxState = 128 * 1024
 
+// MaxStateLeave is the hysteresis of the state bound (#71bb: busy PRs flapped
+// over, cleared, over within the hour, each flip dropping our hashes): a cut
+// takes the state down to it, and an episode ends only once the state is
+// at or under it.
+const MaxStateLeave = MaxState * 85 / 100
+
 func boundState(r *Result, sy *syncer) {
 	size := func() int { return len(mustJSON(r.State)) + len(mustJSON(r.Track)) }
 	hashes := func(e *Entity) int {
@@ -171,10 +177,14 @@ func boundState(r *Result, sy *syncer) {
 		}
 		return n
 	}
-	if size() <= MaxState {
-		// The state fits: an episode ends only for an entity read deep since
-		// it was last cut (its hashes agreed again and kept); one whose
-		// hashes are still dropped stays over (#71u item 6).
+	if n := size(); n <= MaxState {
+		// The state fits. An episode ends only at or under MaxStateLeave
+		// (hysteresis), and only for an entity read deep since it was last
+		// cut (its hashes agreed again and kept); one whose hashes are still
+		// dropped stays over (#71u item 6).
+		if n > MaxStateLeave {
+			return
+		}
 		for k, e := range r.State.Entities {
 			if o := e.Over["state"]; o == nil || e.DeepAt.After(o.Last) {
 				sy.overLeave(k, e, "state", 1)
@@ -192,8 +202,8 @@ func boundState(r *Result, sy *syncer) {
 	})
 	for _, k := range ks {
 		e := r.State.Entities[k]
-		if hashes(e) == 0 || size() <= MaxState {
-			break
+		if hashes(e) == 0 || size() <= MaxStateLeave {
+			break // cut down to MaxStateLeave: room before the next cut
 		}
 		if e.Base != nil {
 			e.Base.Comments = nil
@@ -202,14 +212,6 @@ func boundState(r *Result, sy *syncer) {
 			e.Pend.Base.Comments = nil
 		}
 		sy.overEnter(k, e, "state", fmt.Sprintf("the cache's state passed its bound (%d B): this entity's comment hashes were dropped, so an edit of a comment is not written until they are agreed again", MaxState))
-	}
-	// Read deep since its last cut and not cut this round: its hashes are
-	// back and kept, so its episode ends (the round is over the bound only
-	// for others).
-	for k, e := range r.State.Entities {
-		if o := e.Over["state"]; o != nil && e.DeepAt.After(o.Last) {
-			sy.overLeave(k, e, "state", 1)
-		}
 	}
 	if n := size(); n > MaxState {
 		sy.logf("state %d B is past its bound %d B with every comment hash dropped", n, MaxState)

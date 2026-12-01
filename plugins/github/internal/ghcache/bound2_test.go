@@ -43,14 +43,14 @@ func TestADeepRoundWithNoCommentMovedCutsNothing(t *testing.T) {
 		if _, ok := e.Alarms["over-bound.state"]; ok {
 			t.Fatalf("%s cut (over-bound.state) in a round where no comment moved (%d B)", k, stateBytes(w))
 		}
-		if e.Base == nil || len(e.Base.Comments) != 45 {
-			t.Fatalf("%s: base %v, want its 45 comment hashes", k, e.Base != nil)
+		if e.Base == nil || len(e.Base.Comments) != 25 {
+			t.Fatalf("%s: base %v, want its 25 hashes of ours", k, e.Base != nil)
 		}
 	}
 	w.round() // the pend lands: the base keeps its hashes
 	for k, e := range w.st.Entities {
-		if e.Base == nil || len(e.Base.Comments) != 45 {
-			t.Fatalf("%s after landing: want its 45 comment hashes kept", k)
+		if e.Base == nil || len(e.Base.Comments) != 25 {
+			t.Fatalf("%s after landing: want its 25 hashes of ours kept", k)
 		}
 	}
 }

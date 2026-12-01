@@ -192,9 +192,9 @@ func TestASheddedEntityEndsItsEpisodesQuietly(t *testing.T) {
 	}
 }
 
-// An over round ends the episode of an entity read deep since its last cut and not cut again (its hashes are back
-// and kept): the round is over the bound only for others (review r3; mutant V11).
-func TestAnOverRoundEndsTheEpisodeOfAnEntityReadAndNotCut(t *testing.T) {
+// An over round keeps the episode of an entity read deep since its last cut and not cut again: an episode ends
+// only once the whole state is at or under MaxStateLeave (#71bb hysteresis; was #71v review r3's early leave).
+func TestAnOverRoundKeepsTheEpisodeOfAnEntityReadAndNotCut(t *testing.T) {
 	sy := &syncer{now: t0, logf: func(string, ...any) {}, p: Pass{Maintainer: "@maint"}}
 	a := &Entity{DeepAt: t0, Base: &Base{Comments: map[string]string{"IC_A": "h"}}}
 	sy.overEnter("a", a, "state", "cut") // cut at t0
@@ -210,7 +210,7 @@ func TestAnOverRoundEndsTheEpisodeOfAnEntityReadAndNotCut(t *testing.T) {
 	if _, ok := b.Alarms["over-bound.state"]; !ok {
 		t.Fatalf("b holds past MaxState alone, yet not cut")
 	}
-	if _, ok := a.Alarms["over-bound.state"]; ok || a.Over != nil {
-		t.Fatalf("a was read deep since its cut and not cut again, yet still over (alarms %v)", a.Alarms)
+	if a.Over["state"] == nil {
+		t.Fatalf("the round is over the bound, yet a's episode ended (alarms %v)", a.Alarms)
 	}
 }
