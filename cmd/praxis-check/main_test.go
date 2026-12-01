@@ -47,3 +47,12 @@ func TestBadInputExitsTwo(t *testing.T) {
 		t.Fatalf("bad verb: exit %d", code)
 	}
 }
+
+// #71hh: the parent's n (when given) bounds a child's k.
+func TestValidateChildKOverTheParentsNExitsThree(t *testing.T) {
+	in := strings.Replace(strings.Replace(child, `"k":1,"n":1,`, `"k":4,"n":4,`, 1), `"status":"split"}`, `"status":"split","n":3}`, 1)
+	code, m := call(t, "validate", in)
+	if code != 3 || m["rule"] != "k_over_parent_n" || m["detail"] != "child #0 has k = 4, but its parent #1000 has n = 3" {
+		t.Fatalf("exit %d %v", code, m)
+	}
+}

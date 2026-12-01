@@ -99,3 +99,34 @@ func TestPraxisTitleMovedOutsidePraxisAlarmsUntilAcked(t *testing.T) {
 		t.Fatalf("the conflict alarm stayed after the write: %s", s)
 	}
 }
+
+// GitHub keeps another title than the one written: write-refused, judged
+// (not re-sent every round) until the praxis keys move.
+func TestPraxisTitleReadBackOtherThanWrittenIsRefused(t *testing.T) {
+	w, _ := bodyWorld(t, "our-author")
+	w.gh.wr.titleTaken = "A title GitHub kept"
+	w.adopt(praxisSpec)
+	w.next()
+	w.next()
+	if bodyEdits(w) != 1 {
+		t.Fatalf("%d updates over two rounds, want 1", bodyEdits(w))
+	}
+	if s := string(w.forms[IssueKey("acme/widget", 41)]["sync"]); !strings.Contains(s, "the title read back from GitHub is not the one written") {
+		t.Fatalf("no write-refused alarm for the title read back: %s", s)
+	}
+}
+
+// A rendered title that names an internal term is never sent (the body alone
+// is clean: the summary is only in the title).
+func TestPraxisTitleNamingAnInternalTermIsNotWritten(t *testing.T) {
+	w, is := bodyWorld(t, "our-author")
+	term := "band-" + "work" // an internal term the disclosure check refuses
+	w.adopt(strings.Replace(praxisSpec, `"One outcome"`, `"One outcome on `+term+`"`, 1))
+	w.next()
+	if bodyEdits(w) != 0 || strings.Contains(is.Title, term) {
+		t.Fatalf("a title naming an internal term was written (%d updates, title %q)", bodyEdits(w), is.Title)
+	}
+	if s := string(w.forms[IssueKey("acme/widget", 41)]["sync"]); !strings.Contains(s, "write-refused") || !strings.Contains(s, "internal term") {
+		t.Fatalf("no write-refused alarm naming the internal term: %s", s)
+	}
+}

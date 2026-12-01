@@ -1,12 +1,12 @@
 # #94 praxis quality-key mutants: id file line old new package test-regex
-Q1-no-live-change-required	internal/praxis/validate.go	108	if strings.TrimSpace(i.LiveChange) == "" {	if false {	./internal/praxis	TestNewWithoutLiveChangeIsRefused
-Q2-yes-needs-no-repro	internal/praxis/validate.go	121	if strings.TrimSpace(i.Repro) == "" {	if false {	./internal/praxis	TestNewLiveChangeWithoutVerifyIsRefusedNamingIt
-Q3-yes-needs-no-verify	internal/praxis/validate.go	124	if nonEmpty(i.Verify) == 0 {	if false {	./internal/praxis	TestNewLiveChangeWithoutVerifyIsRefusedNamingIt
-Q4-yes-needs-no-risks	internal/praxis/validate.go	127	if nonEmpty(i.Risks) == 0 {	if false {	./internal/praxis	TestNewLiveChangeWithoutVerifyIsRefusedNamingIt
-Q5-any-live-change	internal/praxis/validate.go	118	case "", LiveNo:	case "", LiveNo, "maybe":	./internal/praxis	TestNewWithoutLiveChangeIsRefused
-Q6-any-proof	internal/praxis/validate.go	140	if !a.Proof.valid() {	if false {	./internal/praxis	TestAssumptionsAndCriticalPathsAreChecked
-Q7-empty-path-ok	internal/praxis/validate.go	145	if strings.TrimSpace(c.Path) == "" {	if strings.TrimSpace(c.Path) == "never-a-path" {	./internal/praxis	TestAssumptionsAndCriticalPathsAreChecked
-Q8-quality-unchecked-on-edit	internal/praxis/validate.go	88	if err := validateQuality(i); err != nil {	if err := error(nil); err != nil {	./internal/praxis	TestAnOldPieceWithoutTheNewKeysStillValidates
+Q1-no-live-change-required	internal/praxis/validate.go	113	if strings.TrimSpace(i.LiveChange) == "" {	if false {	./internal/praxis	TestNewWithoutLiveChangeIsRefused
+Q2-yes-needs-no-repro	internal/praxis/validate.go	126	if strings.TrimSpace(i.Repro) == "" {	if false {	./internal/praxis	TestNewLiveChangeWithoutVerifyIsRefusedNamingIt
+Q3-yes-needs-no-verify	internal/praxis/validate.go	129	if nonEmpty(i.Verify) == 0 {	if false {	./internal/praxis	TestNewLiveChangeWithoutVerifyIsRefusedNamingIt
+Q4-yes-needs-no-risks	internal/praxis/validate.go	132	if nonEmpty(i.Risks) == 0 {	if false {	./internal/praxis	TestNewLiveChangeWithoutVerifyIsRefusedNamingIt
+Q5-any-live-change	internal/praxis/validate.go	123	case "", LiveNo:	case "", LiveNo, "maybe":	./internal/praxis	TestNewWithoutLiveChangeIsRefused
+Q6-any-proof	internal/praxis/validate.go	145	if !a.Proof.valid() {	if false {	./internal/praxis	TestAssumptionsAndCriticalPathsAreChecked
+Q7-empty-path-ok	internal/praxis/validate.go	150	if strings.TrimSpace(c.Path) == "" {	if strings.TrimSpace(c.Path) == "never-a-path" {	./internal/praxis	TestAssumptionsAndCriticalPathsAreChecked
+Q8-quality-unchecked-on-edit	internal/praxis/validate.go	93	if err := validateQuality(i); err != nil {	if err := error(nil); err != nil {	./internal/praxis	TestAnOldPieceWithoutTheNewKeysStillValidates
 Q9-no-sections	internal/praxis/render.go	70	quality(&b, i)	_ = i	./internal/praxis	TestAFullPieceRendersEachSectionOnceInOrder
 Q10-render-new-skips-create-rule	internal/praxis/render.go	160	if err := ValidateNew(i, parent); err != nil {	if err := Validate(i, parent); err != nil {	./internal/praxis	TestNewWithoutLiveChangeIsRefused
 Q11-no-live-line	internal/praxis/render.go	54	if i.LiveChange != "" {	if false {	./internal/praxis	TestAFullPieceRendersEachSectionOnceInOrder
