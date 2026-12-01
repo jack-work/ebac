@@ -96,6 +96,8 @@ type Entity struct {
 	// Redo: read and write it again this round (its last write did not land,
 	// or its deep read failed).
 	Redo bool `json:"redo,omitempty"`
+	// Epoch is the DeepEpoch of its last deep read (#71ee).
+	Epoch int `json:"epoch,omitempty"`
 
 	// The write path (sync.go). Base and RO are what the form showed when
 	// the sync last agreed with GitHub (Pend until its write lands); Alarms
