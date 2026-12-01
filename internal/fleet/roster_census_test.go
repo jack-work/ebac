@@ -61,8 +61,9 @@ func TestARosterListsOnceAndReadsEachFormOnce(t *testing.T) {
 			t.Errorf("reads of %s: %d; want %d", k, got, want)
 		}
 	}
-	if n := fa.Calls(rpc.MethodAttach); n != 0 {
-		t.Errorf("attaches: %d; want 0 (both seats are listed arias)", n)
+	// Seat arias only: a form read attaches its form id once (#100's call pool).
+	if n := fa.Attaches(aria1) + fa.Attaches(aria2); n != 0 {
+		t.Errorf("seat attaches: %d; want 0 (both seats are listed arias)", n)
 	}
 	seats := map[string]string{}
 	for _, r := range rows {
