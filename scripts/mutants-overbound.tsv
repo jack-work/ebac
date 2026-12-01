@@ -25,4 +25,4 @@ R1-pend-copies-resolved	plugins/github/internal/ghcache/sync.go	933	e.Pend.Base.
 R2-landing-drops-resolved	plugins/github/internal/ghcache/sync.go	117	if a.SameResolved && old != nil {	if false {	./plugins/github/internal/ghcache	TestADeepRoundStoresEachResolvedThreadOnce
 D3-gone-kept	plugins/github/internal/ghcache/sync.go	106	delete(c, id)	_ = id	./plugins/github/internal/ghcache	TestADeepRoundWithACommentDeletedDropsItsHash
 D4-delta-copies-all	plugins/github/internal/ghcache/sync.go	128	if oh, ok := old[id]; !ok || oh != h {	if true {	./plugins/github/internal/ghcache	TestADeepRoundWithOneCommentMovedStoresTheOthersOnce
-D5-moved-not-in-delta	plugins/github/internal/ghcache/sync.go	128	if oh, ok := old[id]; !ok || oh != h {	if oh, ok := old[id]; !ok {	./plugins/github/internal/ghcache	TestADeepRoundWithOneCommentMovedStoresTheOthersOnce
+D5-moved-not-in-delta	plugins/github/internal/ghcache/sync.go	128	if oh, ok := old[id]; !ok || oh != h {	if _, ok := old[id]; !ok {	./plugins/github/internal/ghcache	TestADeepRoundWithOneCommentMovedStoresTheOthersOnce
