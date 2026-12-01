@@ -31,7 +31,7 @@ func busyWorld(t *testing.T, n, comments, ours int) (*writeWorld, map[int]*PR) {
 // cutting the PRs holding the most. A pend whose hashes equal its base's stores none: nothing is cut, every entity
 // keeps its hashes. RED on 9229b93: entities cut (over-bound.state).
 func TestADeepRoundWithNoCommentMovedCutsNothing(t *testing.T) {
-	w, prs := busyWorld(t, 44, 45, 25)
+	w, prs := busyWorld(t, 44, 45, 45) // all ours: only ours keep hashes (#71bb), so the doubling needs them
 	w.round()
 	w.round()
 	for _, pr := range prs {
@@ -43,14 +43,14 @@ func TestADeepRoundWithNoCommentMovedCutsNothing(t *testing.T) {
 		if _, ok := e.Alarms["over-bound.state"]; ok {
 			t.Fatalf("%s cut (over-bound.state) in a round where no comment moved (%d B)", k, stateBytes(w))
 		}
-		if e.Base == nil || len(e.Base.Comments) != 25 {
-			t.Fatalf("%s: base %v, want its 25 hashes of ours", k, e.Base != nil)
+		if e.Base == nil || len(e.Base.Comments) != 45 {
+			t.Fatalf("%s: base %v, want its 45 hashes of ours", k, e.Base != nil)
 		}
 	}
 	w.round() // the pend lands: the base keeps its hashes
 	for k, e := range w.st.Entities {
-		if e.Base == nil || len(e.Base.Comments) != 25 {
-			t.Fatalf("%s after landing: want its 25 hashes of ours kept", k)
+		if e.Base == nil || len(e.Base.Comments) != 45 {
+			t.Fatalf("%s after landing: want its 45 hashes of ours kept", k)
 		}
 	}
 }
