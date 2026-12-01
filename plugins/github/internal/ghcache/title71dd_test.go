@@ -215,3 +215,24 @@ func TestPraxisTitleAndBodyEditedTogetherNeedBothAcks(t *testing.T) {
 		t.Fatalf("after both acks: %d updates, title %q", bodyEdits(w), is.Title)
 	}
 }
+
+// A held conflict is judged once: with the praxis keys unchanged, later
+// rounds force no deep read of the issue (review #71aa B1/N1, kept by the hold).
+func TestPraxisConflictHeldForcesNoDeepReadUntilThePraxisKeysMove(t *testing.T) {
+	w, is := bodyWorld(t, "our-author")
+	is.Body, is.UpdatedAt = "A person edited it on GitHub.\n", "2026-11-30T23:55:00Z"
+	w.adopt(praxisSpec)
+	w.next() // conflict.body, read deep for the praxis change
+	before := len(w.gh.calls)
+	w.next()
+	w.next()
+	deep := 0
+	for _, q := range w.gh.calls[before:] {
+		if strings.Contains(q, "issue(number:41){...I}") {
+			deep++
+		}
+	}
+	if deep != 0 {
+		t.Fatalf("%d deep read(s) of the held issue over two rounds with the praxis keys unchanged, want 0", deep)
+	}
+}
