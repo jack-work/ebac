@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"sync"
 	"testing"
 	"time"
 
@@ -183,22 +184,90 @@ func TestADeadCallConnectionIsRedialledOnTheNextCall(t *testing.T) {
 	}
 }
 
-// The daemon answering with an error is not a dead connection: the next
-// call reuses it.
+// The daemon answering with an error is not a dead connection, whatever the
+// answer's text: the next call reuses it (review B2: a peer forward that timed
+// out answers "context deadline exceeded").
 func TestAnAnsweredErrorKeepsTheCallConnection(t *testing.T) {
+	for _, msg := range []string{
+		"figaro.form: refused",
+		"resolve @x on peer: context deadline exceeded",
+		"forward: dial peer: connection refused",
+		"forward: connection closed",
+	} {
+		t.Run(msg, func(t *testing.T) {
+			fa := figarotest.New(t)
+			ids := figarotest.FormIDs(2)
+			fa.Refuse = map[string]string{ids[0]: msg}
+			f := NewFigaro(fa.Sock)
+			defer f.Close()
+			if _, _, err := f.FormRaw(context.Background(), ids[0]); err == nil {
+				t.Fatalf("read of refused %s: no error", ids[0])
+			}
+			if _, _, err := f.FormRaw(context.Background(), ids[1]); err != nil {
+				t.Fatalf("read %s after the answer %q: %v", ids[1], msg, err)
+			}
+			if n := fa.Dialled(); n != 2 {
+				t.Fatalf("dials after the answer %q and one read: %d; want 2 (angelus + the one call connection)", msg, n)
+			}
+		})
+	}
+}
+
+// The caller's own deadline is not a dead connection: the call it gave up
+// on finishes at the daemon, and the next call reuses the connection.
+func TestTheCallersDeadlineKeepsTheCallConnection(t *testing.T) {
 	fa := figarotest.New(t)
 	ids := figarotest.FormIDs(2)
-	fa.Refuse = map[string]bool{ids[0]: true}
+	release := make(chan struct{})
+	fa.OnForm = func(id string) {
+		if id == ids[0] {
+			<-release
+		}
+	}
 	f := NewFigaro(fa.Sock)
+	f.Timeout = 200 * time.Millisecond
 	defer f.Close()
 	if _, _, err := f.FormRaw(context.Background(), ids[0]); err == nil {
-		t.Fatalf("read of refused %s: no error", ids[0])
+		t.Fatalf("read of held %s: no error past the caller's deadline", ids[0])
 	}
+	close(release)
 	if _, _, err := f.FormRaw(context.Background(), ids[1]); err != nil {
-		t.Fatalf("read %s after a refusal: %v", ids[1], err)
+		t.Fatalf("read %s after a deadline: %v", ids[1], err)
 	}
 	if n := fa.Dialled(); n != 2 {
-		t.Fatalf("dials after one refusal and one read: %d; want 2 (angelus + the one call connection)", n)
+		t.Fatalf("dials after a caller's deadline and one read: %d; want 2", n)
+	}
+}
+
+// A follow connection that dies ends its own follows even when a FollowForm
+// has already dialled its successor before the death was handled (review B1).
+func TestADeadFollowConnectionEndsItsFollowsAfterASuccessorIsDialled(t *testing.T) {
+	fa := figarotest.New(t)
+	f := NewFigaro(fa.Sock)
+	defer f.Close()
+	ids := figarotest.FormIDs(2)
+	seen, gate := make(chan struct{}), make(chan struct{})
+	var first sync.Once
+	f.followDied = func() { first.Do(func() { close(seen); <-gate }) }
+	got := make(chan string, 10)
+	_, doneA := follower(t, f, ids[0], got)
+	fa.DropAll()
+	select {
+	case <-seen: // the first connection is dead; its follows not yet ended
+	case <-time.After(5 * time.Second):
+		t.Fatal("the dropped follow connection was never seen dead")
+	}
+	_, doneB := follower(t, f, ids[1], got) // dials the successor first
+	close(gate)
+	waitDone(t, doneA, "the dead connection's follow never ended once a successor was up")
+	fa.Push(ids[1], "pr.1")
+	if s := recv(t, got); s != ids[1]+"<-"+ids[1] {
+		t.Fatalf("the successor's follow got %q", s)
+	}
+	select {
+	case <-doneB:
+		t.Fatal("the successor's follow ended with the dead connection")
+	default:
 	}
 }
 

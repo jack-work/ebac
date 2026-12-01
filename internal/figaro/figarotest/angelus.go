@@ -26,9 +26,9 @@ type Angelus struct {
 	// figaro.form before it answers (on the serving connection's goroutine).
 	Rows   []rpc.FigaroInfoResponse
 	OnForm func(id string)
-	// Refuse answers figaro.form on these ids with an error (the daemon
-	// answering, not the wire failing).
-	Refuse map[string]bool
+	// Refuse answers figaro.form on these ids with an error of this text
+	// (the daemon answering, not the wire failing).
+	Refuse map[string]string
 
 	mu        sync.Mutex
 	dials     int
@@ -85,8 +85,8 @@ func (a *Angelus) serve(c net.Conn) {
 		},
 		rpc.MethodForm: func(_ context.Context, p json.RawMessage) (any, error) {
 			id := rpc.AriaOf(p)
-			if a.Refuse[id] {
-				return nil, &jkrpc.Error{Code: -32000, Message: "figaro.form: " + id + " refused"}
+			if msg, ok := a.Refuse[id]; ok {
+				return nil, &jkrpc.Error{Code: -32000, Message: msg}
 			}
 			if a.OnForm != nil {
 				a.OnForm(id)
