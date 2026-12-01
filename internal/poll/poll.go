@@ -54,6 +54,9 @@ type Poller struct {
 	// OnSpend, when set, receives what each plugin call spent (ebacd settles
 	// the budget ledger with it; a poll by hand leaves it nil).
 	OnSpend func(spent []model.Spend)
+	// Rewake, when set, schedules a write-only round of one child at a time
+	// the plugin asked for (Reply.Rewake; ebacd: the scheduler's WakeAt).
+	Rewake func(critic, key string, at time.Time)
 	// OTel, when set, receives each round's plugin record (Reply.Telemetry)
 	// and exports it over OTLP (ebacd; nil exports nothing).
 	OTel *otel.Exporter

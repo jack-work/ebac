@@ -18,6 +18,15 @@ type Parsed struct {
 	SchemaSHA, FormID string
 	// Enroll: the body carries a stamp or "<!-- prbody:enroll -->".
 	Enroll bool
+	// Ambiguous are the slots a loose read left empty because the body
+	// names them more than once (never guessed between), with why.
+	Ambiguous []Ambiguity
+}
+
+// Ambiguity is one slot a loose read could not place.
+type Ambiguity struct {
+	Key string `json:"key"`
+	Why string `json:"why"`
 }
 
 var (
@@ -75,7 +84,12 @@ func Parse(s *Schema, body string) Parsed {
 		return p
 	}
 	for _, key := range s.order {
-		if raw, ok := s.find(body, key); ok {
+		raw, ok, why := s.find(body, key)
+		if why != "" {
+			p.Ambiguous = append(p.Ambiguous, Ambiguity{Key: key, Why: why})
+			continue
+		}
+		if ok {
 			s.put(p.Values, key, raw)
 		}
 	}
@@ -112,55 +126,98 @@ func (s *Schema) put(vals Values, key, raw string) {
 	}
 }
 
-// find is the loose reader of one slot.
-func (s *Schema) find(body, key string) (string, bool) {
+// find is the loose reader of one slot: its text, whether it was found, and
+// why it is ambiguous ("" when it is not): a section heading, a label, a box
+// line or an answer number found more than once is never guessed between.
+func (s *Schema) find(body, key string) (string, bool, string) {
 	sl := s.Slots[key]
 	scope := body
 	if sl.Section != "" {
+		if n := headings(body, sl.Section); n > 1 {
+			return "", false, fmt.Sprintf("section %q occurs %d times", sl.Section, n)
+		}
 		sec, ok := section(body, sl.Section)
 		if !ok {
-			return "", false
+			return "", false, ""
 		}
 		scope = sec
 	}
 	switch {
 	case sl.Type == TypeBox:
+		var hits []string
 		for _, ln := range strings.Split(scope, "\n") {
 			t := strings.TrimSpace(ln)
 			if strings.Contains(t, sl.Match) && len(t) >= 5 && (strings.HasPrefix(t, "- [") || strings.HasPrefix(t, "* [")) && t[4] == ']' {
-				return t[3:4], true
+				hits = append(hits, t[3:4])
 			}
 		}
-		return "", false
+		if len(hits) > 1 {
+			return "", false, fmt.Sprintf("%d checkbox lines name %q", len(hits), sl.Match)
+		}
+		if len(hits) == 1 {
+			return hits[0], true, ""
+		}
+		return "", false, ""
 	case sl.Type == TypeBullets:
 		var items []string
 		for _, ln := range strings.Split(scope, "\n") {
 			if it, ok := strings.CutPrefix(ln, "- "); ok {
 				items = append(items, "- "+it)
+			} else if len(items) > 0 && strings.HasPrefix(ln, "  ") && strings.TrimSpace(ln) != "" {
+				return "", false, "a bullet list with nested or continued lines"
 			} else if len(items) > 0 {
 				break
 			}
 		}
 		if len(items) == 0 {
-			return "", false
+			return "", false, ""
 		}
-		return strings.Join(items, "\n"), true
+		return strings.Join(items, "\n"), true, ""
 	case sl.Num > 0:
-		return answer(scope, sl.Num)
+		if n := numberCount(scope, sl.Num); n > 1 {
+			return "", false, fmt.Sprintf("the number %d. occurs %d times", sl.Num, n)
+		}
+		a, ok := answer(scope, sl.Num)
+		return a, ok, ""
 	case sl.Label != "":
+		var vals []string
 		for _, ln := range strings.Split(scope, "\n") {
 			_, rest, ok := strings.Cut(ln, sl.Label)
 			if !ok {
 				continue
 			}
-			rest = strings.TrimSpace(trailingComment.ReplaceAllString(rest, ""))
-			if rest == "" {
-				return "", false
-			}
-			return rest, true
+			vals = append(vals, strings.TrimSpace(trailingComment.ReplaceAllString(rest, "")))
+		}
+		if len(vals) > 1 {
+			return "", false, fmt.Sprintf("the label %q occurs %d times", sl.Label, len(vals))
+		}
+		if len(vals) == 1 && vals[0] != "" {
+			return vals[0], true, ""
 		}
 	}
-	return "", false
+	return "", false, ""
+}
+
+// headings counts the lines that open heading.
+func headings(body, heading string) int {
+	n := 0
+	for _, ln := range strings.Split(body, "\n") {
+		if strings.HasPrefix(strings.TrimSpace(ln), heading) {
+			n++
+		}
+	}
+	return n
+}
+
+// numberCount counts the numbered points n. in scope.
+func numberCount(scope string, n int) int {
+	c := 0
+	for _, m := range numbered.FindAllStringSubmatch(scope, -1) {
+		if m[1] == fmt.Sprint(n) {
+			c++
+		}
+	}
+	return c
 }
 
 var trailingComment = regexp.MustCompile(`\s*<!--.*?-->\s*$`)

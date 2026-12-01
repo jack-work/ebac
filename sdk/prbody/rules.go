@@ -23,6 +23,8 @@ var (
 	nothingRE   = regexp.MustCompile(`(?i)^nothing\b`)
 	loginRE     = regexp.MustCompile(`^@?[A-Za-z0-9][A-Za-z0-9-]*$`)
 	commentOnly = regexp.MustCompile(`^\s*<!--`)
+	noneWord    = regexp.MustCompile(`(?i)^none\b`)
+	naRE        = regexp.MustCompile(`(?i)^n/a` + dash + `\S`)
 )
 
 func isComment(v string) bool { return commentOnly.MatchString(v) }
@@ -37,7 +39,7 @@ var rules = map[string]rule{
 		return ""
 	},
 	"allow_none": func(v string) string {
-		if strings.HasPrefix(strings.ToLower(v), "none") && !noneRE.MatchString(v) {
+		if noneWord.MatchString(v) && !noneRE.MatchString(v) {
 			return "none without its reason"
 		}
 		return ""
@@ -52,7 +54,7 @@ var rules = map[string]rule{
 		if noneRE.MatchString(v) || riskRE.MatchString(v) {
 			return ""
 		}
-		if strings.HasPrefix(strings.ToLower(v), "none") {
+		if noneWord.MatchString(v) {
 			return "none without its reason"
 		}
 		return "neither none with its reason nor an area with BEFORE and AFTER"
@@ -81,6 +83,12 @@ var rules = map[string]rule{
 	"nothing": func(v string) string {
 		if !nothingRE.MatchString(v) {
 			return `not "nothing"`
+		}
+		return ""
+	},
+	"na_reason": func(v string) string {
+		if !naRE.MatchString(v) {
+			return "not n/a with its reason"
 		}
 		return ""
 	},

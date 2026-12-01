@@ -1,7 +1,9 @@
 package model
 
 import (
+	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 )
@@ -16,6 +18,10 @@ type GHWrite struct {
 	Fields []string `json:"fields,omitempty"`
 	// Ours is the account login whose texts are ours (trusted ours_login).
 	Ours string `json:"ours_login,omitempty"`
+	// PRBodySchemas are the PR body schemas (sdk/prbody), by repo: an
+	// enrolled PR of that repo has its body rendered from its form. Trusted
+	// config only; stripped before the critic is saved on its form.
+	PRBodySchemas map[string]json.RawMessage `json:"prbody_schemas,omitempty"`
 }
 
 // GHScope is the trusted write scope: a PR is in it when its repo is one of
@@ -49,14 +55,24 @@ const (
 	// the issue-writes order, A2: edit its title/body), only an issue
 	// the ours login wrote and praxis holds.
 	FieldIssueBody = "issue_body"
+	// FieldPRBody writes the body of an ENROLLED pull request, rendered from
+	// its form's body.* slots (sdk/prbody); FieldPRCreate opens a pull
+	// request asked on the register (ours.pr_new), its body rendered.
+	FieldPRBody   = "pr_body"
+	FieldPRCreate = "pr_create"
 )
 
 // KindNewIssue is the GHEntity kind of an issue not created yet: its repo
 // must be in scope and the trusted config must name the ours login.
 const KindNewIssue = "new-issue"
 
+// KindNewPR is the GHEntity kind of a pull request not opened yet: its repo
+// must be in scope and the trusted config must name the ours login (it is
+// opened as ours).
+const KindNewPR = "new-pr"
+
 // GHWriteFields is the closed set of write fields.
-var GHWriteFields = []string{FieldThreadReply, FieldThreadResolve, FieldLabels, FieldDraft, FieldIssueCreate, FieldCommentCreate, FieldCommentEdit, FieldIssueBody}
+var GHWriteFields = []string{FieldThreadReply, FieldThreadResolve, FieldLabels, FieldDraft, FieldIssueCreate, FieldCommentCreate, FieldCommentEdit, FieldIssueBody, FieldPRBody, FieldPRCreate}
 
 // GHEntity is what a write's authorization looks at: the entity's repo,
 // kind (pr | issue), number and author, and for an issue the PRs that fix it
@@ -99,7 +115,21 @@ func AuthorizeGHWrite(w *Critic, e GHEntity, field string) string {
 			return "the trusted scope names no ours login: no issue is created"
 		}
 		return ""
+	case KindNewPR:
+		if field != FieldPRCreate {
+			return fmt.Sprintf("field %s does not apply to a pull request not opened yet", field)
+		}
+		if !slices.Contains(g.Scope.Repos, e.Repo) {
+			return fmt.Sprintf("repo %s is outside the trusted scope", e.Repo)
+		}
+		if g.Ours == "" {
+			return "the trusted scope names no ours login: no pull request is opened"
+		}
+		return ""
 	case "pr":
+		if field == FieldPRCreate {
+			return "field pr_create opens a pull request; it does not apply to one already open"
+		}
 		return g.Scope.prOut(e.Repo, e.N, e.Author)
 	case "issue":
 		if !slices.Contains(g.Scope.Repos, e.Repo) {
@@ -167,7 +197,7 @@ func (a Authority) ghWrite() *GHWrite {
 	if a.Scope == nil && len(a.WriteFields) == 0 && a.OursLogin == "" {
 		return nil
 	}
-	g := &GHWrite{Fields: slices.Clone(a.WriteFields), Ours: a.OursLogin}
+	g := &GHWrite{Fields: slices.Clone(a.WriteFields), Ours: a.OursLogin, PRBodySchemas: maps.Clone(a.PRBodySchemas)}
 	if a.Scope != nil {
 		g.Scope = GHScope{Repos: slices.Clone(a.Scope.Repos), Authors: slices.Clone(a.Scope.Authors), PRs: slices.Clone(a.Scope.PRs),
 			ReadOnlyAuthors: slices.Clone(a.Scope.ReadOnlyAuthors), IssuesFixedByScope: a.Scope.IssuesFixedByScope}

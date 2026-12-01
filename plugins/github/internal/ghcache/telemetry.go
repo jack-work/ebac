@@ -27,11 +27,13 @@ type Telemetry struct {
 	FormsWritten  int        `json:"forms_written"`
 	Retired       int        `json:"retired"`
 	Writes        []WriteRec `json:"writes,omitempty"`
-	Alarms        []string   `json:"alarms,omitempty"` // "<key> <kind>.<field>"
-	GraphQL       *Cost      `json:"graphql,omitempty"`
-	RESTCalls     int        `json:"rest_calls"`
-	Error         string     `json:"error,omitempty"` // the round failed
-	Metrics       []Metric   `json:"metrics,omitempty"`
+	// PRBodyEdits are the round's PR body writes by seat (the form's holder).
+	PRBodyEdits map[string]int `json:"prbody_edits,omitempty"`
+	Alarms      []string       `json:"alarms,omitempty"` // "<key> <kind>.<field>"
+	GraphQL     *Cost          `json:"graphql,omitempty"`
+	RESTCalls   int            `json:"rest_calls"`
+	Error       string         `json:"error,omitempty"` // the round failed
+	Metrics     []Metric       `json:"metrics,omitempty"`
 }
 
 // DeepRec is one PR read in full and why: first (never read deep), head (a
@@ -132,6 +134,9 @@ func (t *Telemetry) finish(now time.Time, tracked, due int, search bool, inSearc
 		}
 	}
 	t.Writes = s.log
+	if len(s.pbEdits) > 0 {
+		t.PRBodyEdits = s.pbEdits
+	}
 	for _, r := range s.raised {
 		k, rest, _ := strings.Cut(r, " ")
 		alarm, _, _ := strings.Cut(rest, ":")
@@ -209,15 +214,6 @@ func (t *Telemetry) metrics() {
 	add("ebac_ghcache_due", "gauge", float64(t.Due), nil)
 	sort.SliceStable(ms, func(i, j int) bool { return ms[i].Name+fmt.Sprint(ms[i].Attrs) < ms[j].Name+fmt.Sprint(ms[j].Attrs) })
 	t.Metrics = ms
-}
-
-func sortedKeys(m map[string]int) []string {
-	ks := make([]string, 0, len(m))
-	for k := range m {
-		ks = append(ks, k)
-	}
-	sort.Strings(ks)
-	return ks
 }
 
 // String is one summary line (for tests and logs).

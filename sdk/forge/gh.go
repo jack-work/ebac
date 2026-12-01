@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -411,3 +412,24 @@ func (g *GH) Mutate(ctx context.Context, mutation string, vars map[string]string
 	}
 	return r.Data, nil
 }
+
+// ComparePaths are the files changed from base to head (REST compare, no
+// GraphQL points). GitHub lists at most 300: more says the list may be cut.
+func (g *GH) ComparePaths(ctx context.Context, repo, base, head string) ([]string, bool, error) {
+	for _, ref := range []string{base, head} {
+		if !refName.MatchString(ref) || strings.Contains(ref, "..") {
+			return nil, false, fmt.Errorf("compare: %q is not a branch name", ref)
+		}
+	}
+	out, err := g.run(ctx, []string{"api", "repos/" + repo + "/compare/" + base + "..." + head, "--jq", "[.files[].filename]"}, nil)
+	if err != nil {
+		return nil, false, err
+	}
+	var paths []string
+	if err := json.Unmarshal(out, &paths); err != nil {
+		return nil, false, fmt.Errorf("compare: decode: %w", err)
+	}
+	return paths, len(paths) >= 300, nil
+}
+
+var refName = regexp.MustCompile(`^[A-Za-z0-9._/-]+$`)

@@ -40,8 +40,11 @@ type State struct {
 	Wrote []string `json:"wrote,omitempty"`
 	// Creates are the issues asked on the register (create.go), by praxis id.
 	Creates map[string]*Create `json:"creates,omitempty"`
-	// OurIssues are the issues the cache created (child key -> ref): tracked
-	// like an explicit rule's, for as long as they live.
+	// PRNews are the pull requests asked on the register (prnew.go), by id.
+	PRNews map[string]*PRCreate `json:"pr_news,omitempty"`
+	// OurIssues are the issues (and pull requests, prnew.go) the cache
+	// created (child key -> ref): tracked like an explicit rule's, for as
+	// long as they live.
 	OurIssues map[string]Ref `json:"our_issues,omitempty"`
 	// Idle are the PRs retired to give a waiting create (or an issue of ours,
 	// or a PR back from idle) a slot (#71y): held only by an author search,
@@ -119,7 +122,9 @@ type Entity struct {
 	// entering; a seat's ack clears the alarm but not the episode, so it is
 	// not raised again while the entity stays over; leaving clears both and
 	// pings once.
-	Over  map[string]*OverEpisode `json:"over,omitempty"`
+	Over map[string]*OverEpisode `json:"over,omitempty"`
+	// PB is an enrolled PR's body renderer state (prbody.go).
+	PB    *PBState `json:"pb,omitempty"`
 	shown *Base
 }
 
@@ -206,7 +211,7 @@ func boundState(r *Result, sy *syncer) {
 // agreement, retry counts, the long threads' ours cache); alarms, conflicts,
 // the reply hashes posted and the comment creates asked stay.
 func (e *Entity) shed() {
-	e.Base, e.RO, e.Pend, e.Tries, e.OursThreads, e.pushing = nil, "", nil, nil, nil, nil
+	e.Base, e.RO, e.Pend, e.Tries, e.OursThreads, e.pushing, e.PB = nil, "", nil, nil, nil, nil, nil
 	// Nothing of it is written any more: its over-bound episodes end, quietly.
 	for field := range e.Over {
 		delete(e.Alarms, AlarmOverBound+"."+field)
@@ -250,8 +255,12 @@ type Pass struct {
 	// compare): their bodies are trimmed last; the issues and comments the
 	// cache creates are made as it.
 	Ours string
-	// PraxisNew are the register's ours.praxis_new requests (create.go).
+	// PraxisNew are the register's ours.praxis_new requests (create.go),
+	// PRNew its ours.pr_new requests (prnew.go).
 	PraxisNew map[string]json.RawMessage
+	PRNew     map[string]json.RawMessage
+	// Schemas are the trusted PR body schemas by repo (prbody.go).
+	Schemas map[string]json.RawMessage
 	// Disclose replaces the disclose list's verdict (tests); nil is the list.
 	Disclose func(string) string
 	// Wake are the entities a seat changed (Request.Wake): a non-empty Wake
@@ -272,6 +281,9 @@ type Result struct {
 	Telemetry Telemetry
 	// Register is the register's sync key (create.go): written whole.
 	Register map[string]any
+	// Rewake are timed write-only rounds by child key (Reply.Rewake): the
+	// PR body renderer's settle.
+	Rewake map[string]time.Time
 }
 
 // Track is one line of the register's index (role form key track).
@@ -347,6 +359,13 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 		r.State.Creates[id] = &cc
 	}
 	maps.Copy(r.State.OurIssues, prev.OurIssues)
+	if len(prev.PRNews) > 0 {
+		r.State.PRNews = map[string]*PRCreate{}
+		for id, c := range prev.PRNews {
+			cc := *c
+			r.State.PRNews[id] = &cc
+		}
+	}
 	if len(prev.Idle) > 0 { // #71y: the PRs retired for a create stay out until they move
 		r.State.Idle = maps.Clone(prev.Idle)
 	}
@@ -791,7 +810,7 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 	// 4b. The entity forms as the core read them: acked alarms clear; a form
 	// asking for a write, edited outside its write fields or unparseable is
 	// read deep this round (the three-way runs on a fresh GitHub read).
-	sy := &syncer{ctx: ctx, gh: gh, p: p, now: now, logf: logf, children: p.Children, inflight: inFlight(&r.State)}
+	sy := &syncer{ctx: ctx, gh: gh, p: p, now: now, logf: logf, children: p.Children, inflight: inFlight(&r.State), pbEdits: map[string]int{}}
 	forms := map[string]*formView{}
 	forced := map[string]bool{}
 	for k, e := range ents {
@@ -836,7 +855,7 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 			// entity back from its end): read it deep now, so a base is
 			// agreed within one round. An ended one has none (shed).
 			redoBecause(k, e, "no-base")
-		case fv.gh != nil && e.Base != nil && pending(fv.gh, e.Base), len(fv.want.New) > 0:
+		case fv.gh != nil && e.Base != nil && pending(fv.gh, e.Base), len(fv.want.New) > 0, pbPending(fv, e):
 			redoBecause(k, e, "pending-write")
 		case fv.gh != nil && ((e.RO != "" && roHash(fv.gh) != e.RO) || len(fv.unknown) > 0):
 			redoBecause(k, e, "form-edit")
@@ -956,6 +975,7 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 				continue
 			}
 			g, notes := sy.entity(k, e, pr, g, fv)
+			pb := sy.prbody(k, e, pr, fv)
 			var wantSet json.RawMessage
 			var shown map[string]any
 			if fv != nil && (len(fv.want.New) > 0 || len(e.CommentNew) > 0) {
@@ -973,6 +993,14 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 			if wantSet != nil {
 				fw.Set["want"] = wantSet
 				digest += "+want"
+			}
+			if pb.body != nil {
+				fw.Set["body"] = pb.body
+				digest += "+body:" + hash12(string(pb.body))
+			}
+			if pb.prbody != nil {
+				fw.Set["prbody"] = pb.prbody
+				digest += "+prbody:" + hash12(string(pb.prbody))
 			}
 			e.Pend.RO = roHash(&final)
 			if digest != e.Digest || !held || forced[k] || (fv != nil && !sameJSON(fv.ghRaw, fw.Set["gh"])) {
@@ -993,6 +1021,16 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 					}
 					if _, ok := fw.Set["want"]; ok {
 						fw.Expect["want"] = fv.want.raw
+					}
+					for key, raw := range map[string]json.RawMessage{"body": fv.bodyRaw, "prbody": fv.prbodyRaw} {
+						if _, ok := fw.Set[key]; !ok {
+							continue
+						}
+						if len(raw) > 0 {
+							fw.Expect[key] = raw
+						} else {
+							fw.ExpectAbsent = append(fw.ExpectAbsent, key)
+						}
 					}
 				}
 				r.Forms = append(r.Forms, fw)
@@ -1047,6 +1085,25 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 			r.Forms = append(r.Forms, fw)
 		}
 	}
+	// Pull requests asked on the register (prnew.go): a mint of a form this
+	// round writes anyway is folded into that write.
+	for _, fw := range cr.prs(p.PRNew) {
+		merged := false
+		for i := range r.Forms {
+			if r.Forms[i].Key == fw.Key && !r.Forms[i].Retire {
+				for k, v := range fw.Set {
+					if _, has := r.Forms[i].Set[k]; !has {
+						r.Forms[i].Set[k] = v
+					}
+				}
+				r.Forms[i].ExpectAbsent = append(r.Forms[i].ExpectAbsent, fw.ExpectAbsent...)
+				merged = true
+			}
+		}
+		if !merged {
+			r.Forms = append(r.Forms, fw)
+		}
+	}
 	if h := hash12(string(mustJSON(cr.reg))); h != r.State.RegHash {
 		r.Register, r.State.RegHash = cr.reg, h
 	}
@@ -1092,6 +1149,7 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 		r.Track[fmt.Sprintf("%s#%d", e.Repo, e.N)] = Track{Form: k, Rule: e.Rule, Tier: e.Tier, Since: e.Since.Format(time.RFC3339), State: st}
 	}
 	boundState(&r, sy)
+	r.Rewake = sy.rewakes
 	r.Pings = sy.pings(p.Critic)
 	r.Telemetry.finish(now, len(ents), len(due), doSearch, inSearch, due, r.Forms, sy)
 	sort.Slice(r.Forms, func(i, j int) bool { return r.Forms[i].Key < r.Forms[j].Key })

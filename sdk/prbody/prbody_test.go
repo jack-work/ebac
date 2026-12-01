@@ -247,6 +247,10 @@ func TestEachInvalidSlotIsRefusedByName(t *testing.T) {
 			"risk.confirmed_by", "not a login"},
 		{"a value for no slot", Input{Values: with(full(), "code.mutnt", "M1"), ChangedPaths: codeAndTest},
 			"code.mutnt", "no slot of this schema"},
+		{"n/a without its reason", Input{Values: with(full(), "code.mechanism_na", "n/a"), ChangedPaths: codeAndTest},
+			"code.mechanism_na", "not n/a with its reason"},
+		{"a none reason that is empty", Input{Values: with(full(), "contract", "none - "), ChangedPaths: codeAndTest},
+			"contract", "none without its reason"},
 		{"a body naming an internal term", Input{Values: with(full(), "contract", "the keel thread"), ChangedPaths: codeAndTest},
 			"body", `body names an internal term "keel" (rule \bkeel\b): GHE text may name figaro and nothing else internal; rephrase in broadly known terms`},
 	} {
@@ -274,6 +278,8 @@ func TestConditionalSlotsAreNotAskedForWhenTheyDoNotApply(t *testing.T) {
 		{"possible user-facing", Input{Values: with(full(), "user_facing", "possible - a new field"), ChangedPaths: codeAndTest}},
 		{"no pipeline queues the paths", Input{Values: with(full(), "proof_of_build", "none - no pipeline queues docs/**"), ChangedPaths: codeAndTest}},
 		{"none needed", Input{Values: with(full(), "docs.record", "none needed (a test-only change)"), ChangedPaths: codeAndTest}},
+		{"an item that does not apply, with its reason", Input{Values: with(with(full(), "code.mechanism", false), "code.mechanism_na", "n/a - no mechanism added"), ChangedPaths: codeAndTest}},
+		{"a contract that starts with the word none", Input{Values: with(full(), "contract", "nonetheless the API doc v2"), ChangedPaths: codeAndTest}},
 		{"the template has not moved", Input{Values: full(), ChangedPaths: codeAndTest, MainTemplateSHA: "201ec2b43697814bc9a46ad0a1c9076ce4b34585"}},
 		{"a confirming owner other than the author", Input{Values: full(), ChangedPaths: codeAndTest, Author: "author-a", ForMerge: true}},
 	} {
@@ -405,5 +411,78 @@ func TestConditionsAreComputedFromPathGlobs(t *testing.T) {
 		if got := s.Conds(c.paths); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%v: got %v want %v", c.paths, got, c.want)
 		}
+	}
+}
+
+// An n/a reason renders under its item and parses back.
+func TestAnNAReasonRendersUnderItsItem(t *testing.T) {
+	s := load(t)
+	v := with(with(full(), "code.mechanism", false), "code.mechanism_na", "n/a - no mechanism added")
+	body, refs := Render(s, Input{Values: v, ChangedPaths: codeAndTest})
+	if refs != nil {
+		t.Fatalf("refused: %v", refs)
+	}
+	want := "- [ ] **Mechanism** tested by a mutant.\n  Mutant: M1 drop the bound: TestTheBoundAlarms died\n  n/a - no mechanism added\n\n## Gate"
+	if !strings.Contains(body, want) {
+		t.Fatalf("body:\n%s", body)
+	}
+	p := Parse(s, body)
+	if !p.Strict || p.Values["code.mechanism_na"] != "n/a - no mechanism added" || p.Values["code.mechanism"] != false {
+		t.Fatalf("parse: %#v", p.Values)
+	}
+}
+
+// A loose read never guesses between two places that name the same slot.
+func TestALooseReadLeavesAnAmbiguousSlotEmpty(t *testing.T) {
+	s := load(t)
+	for _, c := range []struct {
+		name, body, key, why string
+	}{
+		{"a label twice", "Contract: the API doc\nContract: none - internal\n", "contract", `the label "Contract:" occurs 2 times`},
+		{"a section twice", "## Risk\n\nRisk: none - a\n\n## Risk\n\nRisk: none - b\n", "risk", `section "## Risk" occurs 2 times`},
+		{"an answer number twice", "## Gate questions\n\n1. Yes, as of phase 1. of the plan. 2. Nothing.\n", "gate.q1", "the number 1. occurs 2 times"},
+		{"two checkbox lines", "## Docs\n\n- [x] One record holds the prose.\n- [ ] One record holds the prose. (old)\n", "docs.box", `2 checkbox lines name "One record holds the prose."`},
+		{"a nested bullet", "## Test plan\n\n- ran it\n  - on two nodes\n- read it back\n", "test_plan.items", "a bullet list with nested or continued lines"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			p := Parse(s, c.body)
+			if _, set := p.Values[c.key]; set {
+				t.Fatalf("%s was set: %#v", c.key, p.Values[c.key])
+			}
+			want := []Ambiguity{{Key: c.key, Why: c.why}}
+			var got []Ambiguity
+			for _, a := range p.Ambiguous {
+				if a.Key == c.key {
+					got = append(got, a)
+				}
+			}
+			if !reflect.DeepEqual(got, want) {
+				t.Fatalf("got %v want %v", p.Ambiguous, want)
+			}
+		})
+	}
+}
+
+// Evidence written after the PR opens is required before merge only: a draft renders its comment.
+func TestABeforeMergeSlotIsAskedForAtMergeOnly(t *testing.T) {
+	b, _ := os.ReadFile("testdata/schema.json")
+	raw := strings.Replace(string(b), `"required": "always",
+   "rule": "proof_of_build"`, `"required": "before_merge",
+   "rule": "proof_of_build"`, 1)
+	if raw == string(b) {
+		t.Fatal("fixture: the proof slot's required line not found")
+	}
+	s, err := Load([]byte(raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	v := without(full(), "proof_of_build")
+	body, refs := Render(s, Input{Values: v, ChangedPaths: codeAndTest})
+	if refs != nil || !strings.Contains(body, "Proof of build: <!-- the job and its commit -->\n") {
+		t.Fatalf("draft: refs %v", refs)
+	}
+	got := refusals(t, s, Input{Values: v, ChangedPaths: codeAndTest, ForMerge: true})
+	if !reflect.DeepEqual(got, []Refusal{{"proof_of_build", "required before merge"}}) {
+		t.Fatalf("merge: %v", got)
 	}
 }

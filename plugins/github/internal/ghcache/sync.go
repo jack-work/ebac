@@ -16,6 +16,7 @@ import (
 	"github.com/gluck/ebac/sdk/forge"
 	"github.com/gluck/ebac/sdk/model"
 	"github.com/gluck/ebac/sdk/plugin"
+	"github.com/gluck/ebac/sdk/prbody"
 )
 
 // The write path (slice 3, wave 1; DESIGN 2 and 8). A seat changes GitHub by
@@ -154,13 +155,18 @@ type Alarm struct {
 
 // formView is one entity form as the core read it this round.
 type formView struct {
-	want           *wantView       // want.* (create.go); never nil
-	praxisRaw      json.RawMessage // praxis (an issue praxis holds, #71aa)
-	ghRaw, syncRaw json.RawMessage
-	gh             *GH   // nil when absent or unparseable
-	bad            error // gh did not parse
-	unknown        []string
-	acks           []string // alarm keys (kind.field) the seat acked
+	want      *wantView       // want.* (create.go); never nil
+	praxisRaw json.RawMessage // praxis (an issue praxis holds, #71aa)
+	// The PR body renderer's keys (prbody.go): body (the slots), the seat's
+	// prbody.enrolled (nil: not set) and the form's holder (the seat).
+	bodyRaw, prbodyRaw json.RawMessage
+	enrolled           *bool
+	seat               string
+	ghRaw, syncRaw     json.RawMessage
+	gh                 *GH   // nil when absent or unparseable
+	bad                error // gh did not parse
+	unknown            []string
+	acks               []string // alarm keys (kind.field) the seat acked
 }
 
 var ghKnown = func() map[string]bool {
@@ -174,7 +180,15 @@ var ghKnown = func() map[string]bool {
 }()
 
 func readForm(owned map[string]json.RawMessage) *formView {
-	fv := &formView{ghRaw: owned["gh"], syncRaw: owned["sync"], want: readWant(owned["want"]), praxisRaw: owned["praxis"]}
+	fv := &formView{ghRaw: owned["gh"], syncRaw: owned["sync"], want: readWant(owned["want"]), bodyRaw: owned["body"], praxisRaw: owned["praxis"]}
+	var pb struct {
+		Enrolled *bool `json:"enrolled"`
+	}
+	fv.prbodyRaw = owned["prbody"]
+	if json.Unmarshal(owned["prbody"], &pb) == nil {
+		fv.enrolled = pb.Enrolled
+	}
+	_ = json.Unmarshal(owned["target-aria"], &fv.seat)
 	if len(fv.ghRaw) > 0 {
 		var g GH
 		var keys map[string]json.RawMessage
@@ -457,6 +471,11 @@ type syncer struct {
 	log       []WriteRec // this round's GitHub writes (telemetry)
 	wholeRead int        // long threads read whole this round (MaxFullThreads)
 	inflight  int        // bytes of creates recorded and not done (create.go: MaxInFlightBytes)
+	// The PR body renderer (prbody.go): the round's loaded schemas, its
+	// timed wakes (Reply.Rewake) and its body writes by seat.
+	schemas map[string]*prbody.Schema
+	rewakes map[string]time.Time
+	pbEdits map[string]int
 }
 
 func (s *syncer) alarm(k string, e *Entity, kind, field, detail string, base, form, gh any) {

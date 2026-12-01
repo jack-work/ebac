@@ -216,6 +216,10 @@ type Reply struct {
 	Forms []FormWrite `json:"forms,omitempty"`
 	// Wake are one-off messages for the alert target (blind, gone).
 	Wake []string `json:"wake,omitempty"`
+	// Rewake asks for a write-only round of one child at a time (child key ->
+	// RFC 3339): the github cache's PR body renderer waits for a seat's
+	// body edit to settle before it renders (a later edit moves it again).
+	Rewake map[string]string `json:"rewake,omitempty"`
 	// Me is the operator's upstream login, if the plugin resolved it.
 	Me string `json:"me,omitempty"`
 	// Done ends the round early: effects are applied, nothing is delivered.
