@@ -102,6 +102,9 @@ type Entity struct {
 	Redo bool `json:"redo,omitempty"`
 	// Epoch is the DeepEpoch of its last deep read (#71ee).
 	Epoch int `json:"epoch,omitempty"`
+	// Render is the RenderEpoch the issue's praxis title and body were last
+	// judged at (#71dd2): a lower one is read deep once and judged again.
+	Render int `json:"render,omitempty"`
 
 	// The write path (sync.go). Base and RO are what the form showed when
 	// the sync last agreed with GitHub (Pend until its write lands); Alarms
