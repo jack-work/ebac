@@ -74,3 +74,13 @@ func containsJSON(s, sub string) bool {
 	}
 	return false
 }
+
+// A PR branch protection still wants a review for (REVIEW_REQUIRED) is not ready either. RED if it reads ready.
+func TestMergeReadyRefusesWhileAReviewIsRequired(t *testing.T) {
+	pr := pr71ee(t, "REVIEW_REQUIRED")
+	pr.Opinions.Nodes, pr.Opinions.TotalCount = nil, 0
+	m := mergeCase{g: readyGH(), pr: pr}.run(t)
+	if m == nil || !reflect.DeepEqual(m.Missing, []string{"GitHub's review decision: a review is required"}) {
+		t.Fatalf("got %+v", m)
+	}
+}
