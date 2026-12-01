@@ -29,8 +29,13 @@ type Angelus struct {
 	// Refuse answers figaro.form on these ids with an error of this text
 	// (the daemon answering, not the wire failing).
 	Refuse map[string]string
+	// Forms answers figaro.form on these ids with this snapshot (a JSON
+	// object of the form's keys); any other id answers a critic named for it.
+	Forms map[string]string
 
 	mu        sync.Mutex
+	calls     map[string]int // method -> calls
+	reads     map[string]int // form id -> figaro.form calls
 	dials     int
 	attaches  map[string]int
 	conns     []net.Conn
@@ -47,7 +52,7 @@ func New(t *testing.T) *Angelus {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { os.RemoveAll(dir) })
-	a := &Angelus{Sock: filepath.Join(dir, "s"), attaches: map[string]int{}, followers: map[string][]*jkrpc.Server{}}
+	a := &Angelus{Sock: filepath.Join(dir, "s"), attaches: map[string]int{}, calls: map[string]int{}, reads: map[string]int{}, followers: map[string][]*jkrpc.Server{}}
 	ln, err := net.Listen("unix", a.Sock)
 	if err != nil {
 		t.Fatal(err)
@@ -72,7 +77,7 @@ func New(t *testing.T) *Angelus {
 
 func (a *Angelus) serve(c net.Conn) {
 	var srv *jkrpc.Server
-	srv = jkrpc.NewServer(jkrpc.NewConn(c), map[string]jkrpc.HandlerFunc{
+	srv = jkrpc.NewServer(jkrpc.NewConn(c), a.counted(map[string]jkrpc.HandlerFunc{
 		rpc.MethodList: func(context.Context, json.RawMessage) (any, error) {
 			return rpc.ListResponse{Figaros: a.Rows}, nil
 		},
@@ -90,6 +95,12 @@ func (a *Angelus) serve(c net.Conn) {
 			}
 			if a.OnForm != nil {
 				a.OnForm(id)
+			}
+			a.mu.Lock()
+			a.reads[id]++
+			a.mu.Unlock()
+			if snap, ok := a.Forms[id]; ok {
+				return json.RawMessage(fmt.Sprintf(`{"snapshot":%s,"version":7}`, snap)), nil
 			}
 			return json.RawMessage(fmt.Sprintf(`{"snapshot":{"name":%q,"kind":"ebac.critic","critic":{"name":%q}},"version":7}`, id, id)), nil
 		},
@@ -115,8 +126,36 @@ func (a *Angelus) serve(c net.Conn) {
 			a.mu.Unlock()
 			return map[string]any{"released": true}, nil
 		},
-	})
+	}))
 	_ = srv.Serve(context.Background())
+}
+
+// counted wraps every handler to count its calls by method.
+func (a *Angelus) counted(hs map[string]jkrpc.HandlerFunc) map[string]jkrpc.HandlerFunc {
+	out := make(map[string]jkrpc.HandlerFunc, len(hs))
+	for m, h := range hs {
+		out[m] = func(ctx context.Context, p json.RawMessage) (any, error) {
+			a.mu.Lock()
+			a.calls[m]++
+			a.mu.Unlock()
+			return h(ctx, p)
+		}
+	}
+	return out
+}
+
+// Calls is how many times method was called.
+func (a *Angelus) Calls(method string) int {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.calls[method]
+}
+
+// Reads is how many times form id was read (figaro.form).
+func (a *Angelus) Reads(id string) int {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.reads[id]
 }
 
 // Push commits a patch on form id: every connection following it gets a
