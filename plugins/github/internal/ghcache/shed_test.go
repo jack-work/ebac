@@ -170,16 +170,16 @@ func TestAReopenedEntityAgreesABaseAgain(t *testing.T) {
 	}
 }
 
-// The per-entity bound: past 20 comments a base keeps every one of ours (up to 50) and the 20 newest of the others;
-// someone's past the bound raise no alarm.
-func TestABaseKeepsOursAndTwentyOfTheOthers(t *testing.T) {
+// The per-entity bound: a base keeps every one of ours (up to MaxBaseOurs) and none of the others (#71bb);
+// someone's raise no alarm.
+func TestABaseKeepsOursAndNoneOfTheOthers(t *testing.T) {
 	r := newCommentRig(t)
 	for i := 10; i < 40; i++ { // 30 of someone's
 		r.gh.comments[fmt.Sprintf("IC_000000%02d", i)] = &fakeComment{body: "noted", author: "someone", number: 7}
 	}
 	r.round(func(*GH) {})
-	if n := len(r.e.Base.Comments); n != 22 {
-		t.Fatalf("base keeps %d comment hashes, want 22 (our 2 and 20 of someone's)", n)
+	if n := len(r.e.Base.Comments); n != 2 {
+		t.Fatalf("base keeps %d comment hashes, want our 2", n)
 	}
 	for _, id := range []string{"IC_00000001", "PRRC_00000003"} {
 		if _, ok := r.e.Base.Comments[id]; !ok {
@@ -200,8 +200,8 @@ func TestOursPastTheBoundRaiseOneOverBoundAlarm(t *testing.T) {
 		r.gh.comments[fmt.Sprintf("IC_9%07d", i)] = &fakeComment{body: "mine", author: "ours", number: 7}
 	}
 	r.round(func(*GH) {})
-	if n := len(r.e.Base.Comments); n != MaxBaseOurs+1 {
-		t.Fatalf("base keeps %d comment hashes, want %d (%d of ours and someone's one)", n, MaxBaseOurs+1, MaxBaseOurs)
+	if n := len(r.e.Base.Comments); n != MaxBaseOurs {
+		t.Fatalf("base keeps %d comment hashes, want %d of ours", n, MaxBaseOurs)
 	}
 	a := r.e.Alarms["over-bound.comments"]
 	if want := fmt.Sprintf("5 of our comments are past the base bound (the newest %d of ours are kept): an edit of those is not written", MaxBaseOurs); a.Detail != want {
@@ -217,9 +217,9 @@ func TestOursPastTheBoundRaiseOneOverBoundAlarm(t *testing.T) {
 	}
 }
 
-// boundBase alone: past the bound the newest 20 of the others stay (by created_at), ours whatever their age; a
-// standing over-bound alarm clears once none of ours is left out.
-func TestTheBoundKeepsTheNewestOfTheOthersAndClearsItsAlarm(t *testing.T) {
+// boundBase alone: none of the others stay, ours whatever their age; a standing over-bound alarm clears once none
+// of ours is left out.
+func TestTheBoundKeepsOnlyOursAndClearsItsAlarm(t *testing.T) {
 	g := GH{Comments: map[string]CachedComment{}}
 	b := Base{Comments: map[string]string{}}
 	for i := 0; i < 24; i++ { // someone's, created one minute apart: IC_00000000 the oldest
@@ -237,9 +237,7 @@ func TestTheBoundKeepsTheNewestOfTheOthersAndClearsItsAlarm(t *testing.T) {
 		kept = append(kept, id)
 	}
 	slices.Sort(kept)
-	want := []string{"IC_00000004", "IC_00000005", "IC_00000006", "IC_00000007", "IC_00000008", "IC_00000009", "IC_00000010", "IC_00000011",
-		"IC_00000012", "IC_00000013", "IC_00000014", "IC_00000015", "IC_00000016", "IC_00000017", "IC_00000018", "IC_00000019",
-		"IC_00000020", "IC_00000021", "IC_00000022", "IC_00000023", "IC_OURS0001"}
+	want := []string{"IC_OURS0001"}
 	if !slices.Equal(kept, want) {
 		t.Fatalf("kept %v, want %v", kept, want)
 	}
@@ -256,8 +254,8 @@ func TestAFirstBaseIsBoundedToo(t *testing.T) {
 	}
 	r.e.Base = nil
 	r.round(func(*GH) {})
-	if r.e.Base == nil || len(r.e.Base.Comments) != 22 {
-		t.Fatalf("first base: %+v, want 22 comment hashes (our 2 and 20 of someone's)", r.e.Base)
+	if r.e.Base == nil || len(r.e.Base.Comments) != 2 {
+		t.Fatalf("first base: %+v, want our 2 comment hashes", r.e.Base)
 	}
 }
 
@@ -308,12 +306,12 @@ func TestTheWorstCaseThePerEntityBoundsAdmitIsCutToTheStateBound(t *testing.T) {
 	}
 }
 
-// worstCaseWorld: 44 open PRs each with exactly MaxBaseOurs of ours and MaxBaseOthers others' comments (GPT review r1, #71s).
+// worstCaseWorld: 44 open PRs each with exactly MaxBaseOurs of ours and 20 others' comments (GPT review r1, #71s).
 func worstCaseWorld(t *testing.T) (*writeWorld, map[int]*PR) {
 	prs := map[int]*PR{}
 	var nums []string
 	for i := 0; i < 44; i++ {
-		prs[2000+i] = busyPRBy(t, 2000+i, MaxBaseOurs+MaxBaseOthers, func(j int) bool { return j < MaxBaseOurs })
+		prs[2000+i] = busyPRBy(t, 2000+i, MaxBaseOurs+20, func(j int) bool { return j < MaxBaseOurs })
 		nums = append(nums, fmt.Sprint(2000+i))
 	}
 	gh := &fakeGH{t: t, failLand: -1, children: map[string]string{}, search: map[string][]int{},

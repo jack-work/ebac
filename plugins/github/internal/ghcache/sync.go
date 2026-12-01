@@ -225,58 +225,47 @@ func readForm(owned map[string]json.RawMessage) *formView {
 	return fv
 }
 
-// MaxBaseOthers and MaxBaseOurs bound the comment hashes one entity's base
-// keeps (#71s, live 11-25: a hash for every comment of 44 open PRs, kept
-// twice once a write lands (base and pend), grew the critic form past
-// figaro's state budget and every write was refused). Ours are the only ones
-// ever edited; another author's hash only lets a seat's edit of that text be
-// named as such (past the bound the edit is reverted to GitHub's text
-// without the alarm). The newest of each are kept.
-const (
-	MaxBaseOthers = 20
-	MaxBaseOurs   = 100 // #71v: 62 of ours on one live PR (11-26); 38 B a hash
-)
+// MaxBaseOurs bounds the comment hashes one entity's base keeps (#71s, live
+// 11-25: a hash for every comment of 44 open PRs grew the critic form past
+// figaro's state budget). Only ours are kept (#71bb): ours are the only
+// comments ever edited, so another author's needs no edit base (a seat's
+// edit of that text is reverted to GitHub's, unsignalled). The newest of
+// ours are kept.
+const MaxBaseOurs = 100 // #71v: 62 of ours on one live PR (11-26); 38 B a hash
 
 // AlarmOverBound: more of our comments than MaxBaseOurs on one entity; the
 // ones past the bound have no base, so an edit of them is not written.
 const AlarmOverBound = "over-bound"
 
-// boundBase cuts b's comment hashes to the bounds (authors from g) and
-// raises, or clears, the over-bound alarm for our comments left out.
+// boundBase keeps only our comments' hashes in b (authors from g), the
+// newest MaxBaseOurs of them, and raises, or clears, the over-bound alarm
+// for ours left out.
 func (s *syncer) boundBase(k string, e *Entity, b *Base, g *GH) {
-	if len(b.Comments) <= MaxBaseOthers {
-		s.overLeave(k, e, "comments", OverLeaveReads) // under the bound
-		return
-	}
 	all := allComments(g)
-	var mine, others []string
+	var mine []string
 	for id := range b.Comments {
 		if s.p.Ours != "" && strings.EqualFold(all[id].Author, s.p.Ours) {
 			mine = append(mine, id)
 		} else {
-			others = append(others, id)
+			delete(b.Comments, id) // another author's: never edited, no base needed
 		}
 	}
-	newest := func(ids []string) {
-		sort.Slice(ids, func(i, j int) bool {
-			if ta, tc := all[ids[i]].CreatedAt, all[ids[j]].CreatedAt; ta != tc {
-				return ta > tc // newest first
-			}
-			return ids[i] < ids[j]
-		})
+	if len(b.Comments) == 0 {
+		b.Comments = nil
 	}
-	newest(mine)
-	newest(others)
-	for _, id := range others[min(len(others), MaxBaseOthers):] {
-		delete(b.Comments, id)
-	}
-	lost := mine[min(len(mine), MaxBaseOurs):]
-	for _, id := range lost {
-		delete(b.Comments, id)
-	}
-	if len(lost) == 0 {
+	if len(mine) <= MaxBaseOurs {
 		s.overLeave(k, e, "comments", OverLeaveReads) // none of ours left out
 		return
+	}
+	sort.Slice(mine, func(i, j int) bool {
+		if ta, tc := all[mine[i]].CreatedAt, all[mine[j]].CreatedAt; ta != tc {
+			return ta > tc // newest first
+		}
+		return mine[i] < mine[j]
+	})
+	lost := mine[MaxBaseOurs:]
+	for _, id := range lost {
+		delete(b.Comments, id)
 	}
 	s.overEnter(k, e, "comments", fmt.Sprintf("%d of our comments are past the base bound (the newest %d of ours are kept): an edit of those is not written", len(lost), MaxBaseOurs))
 }
