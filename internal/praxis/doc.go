@@ -84,6 +84,7 @@ func GenDoc() string {
 		{RuleSelfParent, "an issue names itself as parent"},
 		{RuleParentClosed, "the parent is closed"},
 		{RuleParentDone, "the parent is done"},
+		{RuleKOverParentN, "a piece's k exceeds its parent's n (when the parent's n is known)"},
 		{RuleEmptySummary, "the summary is empty"},
 		{RuleEmptyDelivers, "delivers is empty"},
 		{RuleBadStatus, "the status is not one of " + Rule(statusList())},

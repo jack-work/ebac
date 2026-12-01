@@ -18,6 +18,11 @@ import (
 // one the cache last rendered (or, before any, the one it last read);
 // otherwise one conflict alarm and no write, until a seat acks it.
 
+// #71dd (12-01): the title is rendered too (praxis.Render title) and written
+// with the body in the same updateIssue, read back, under the same write
+// field (issue_body); a title edited on GitHub outside praxis since the cache
+// read it is its own conflict alarm (sync.alarm.conflict.title), no write.
+
 // PraxisAcked is Entity.PraxisSeen after a seat acks the body conflict: no
 // hash of any praxis keys, so the next round renders (never seeds).
 const PraxisAcked = "acked"
@@ -25,8 +30,11 @@ const PraxisAcked = "acked"
 // FieldBodyAlarm is the alarm field of a body re-render (sync.alarm.<kind>.body).
 const FieldBodyAlarm = "body"
 
-// UpdateIssueBodyMutation sets an issue's body.
-const UpdateIssueBodyMutation = `mutation($c:ID!,$b:String!){updateIssue(input:{id:$c,body:$b}){issue{body}}}`
+// FieldTitleAlarm is the alarm field of a title edited outside praxis (sync.alarm.conflict.title).
+const FieldTitleAlarm = "title"
+
+// UpdateIssueMutation sets an issue's title and body in one update.
+const UpdateIssueMutation = `mutation($c:ID!,$t:String!,$b:String!){updateIssue(input:{id:$c,title:$t,body:$b}){issue{title body}}}`
 
 func hasPraxis(raw json.RawMessage) bool {
 	s := strings.TrimSpace(string(raw))
@@ -35,29 +43,32 @@ func hasPraxis(raw json.RawMessage) bool {
 
 // renderPraxisBody renders issue n's body from its form's praxis keys.
 func renderPraxisBody(raw json.RawMessage, n int) (string, error) {
+	r, err := renderPraxis(raw, n)
+	return r.Body, err
+}
+
+// renderPraxis renders issue n's title and body from its form's praxis keys.
+func renderPraxis(raw json.RawMessage, n int) (praxisstd.Rendered, error) {
 	var px map[string]any
 	if err := json.Unmarshal(raw, &px); err != nil {
-		return "", err
+		return praxisstd.Rendered{}, err
 	}
 	is, err := praxisstd.FromForm(map[string]any{"praxis": px})
 	if err != nil {
-		return "", err
+		return praxisstd.Rendered{}, err
 	}
 	is.Number = n
-	r, err := praxisstd.Render(is, nil)
-	if err != nil {
-		return "", err
-	}
-	return r.Body, nil
+	return praxisstd.Render(is, nil)
 }
 
-// praxisBody writes the body the issue's praxis keys render, when they moved.
+// praxisBody writes the title and body the issue's praxis keys render, when they moved.
 func (s *syncer) praxisBody(k string, e *Entity, pr *PR, G GH, F *GH, fv *formView, out *GH, auth func(string) string) {
 	if e.Kind != KindIssue || fv == nil || !hasPraxis(fv.praxisRaw) {
 		return
 	}
 	seen := hash12(string(fv.praxisRaw))
-	body, err := renderPraxisBody(fv.praxisRaw, e.N)
+	rd, err := renderPraxis(fv.praxisRaw, e.N)
+	body, title := rd.Body, rd.Title
 	if err != nil {
 		s.alarm(k, e, AlarmUnparseable, "praxis", "the praxis keys do not render: "+cut(err.Error(), 200), nil, nil, nil)
 		e.PraxisSeen = seen // judged: not tried again until the praxis keys move
@@ -72,22 +83,31 @@ func (s *syncer) praxisBody(k string, e *Entity, pr *PR, G GH, F *GH, fv *formVi
 		e.PraxisSeen = seen
 	}
 	// An issue the cache created is seeded in Run step 4b (never rewritten for that alone).
-	want := hash12(body)
-	if want == G.Body.Hash {
-		e.PraxisBody, e.PraxisSeen = want, seen // GitHub has the rendered body
+	want, wantT, gotT := hash12(body), hash12(title), hash12(G.Title)
+	if want == G.Body.Hash && wantT == gotT {
+		e.PraxisBody, e.PraxisTitle, e.PraxisSeen = want, wantT, seen // GitHub has the rendered title and body
 		settled(e, FieldBodyAlarm)
+		settled(e, FieldTitleAlarm)
 		return
 	}
 	if seen == e.PraxisSeen {
-		return // the praxis keys did not move since the body was rendered from them
+		return // the praxis keys did not move since the issue was rendered from them
 	}
 	expect := e.PraxisBody
 	if expect == "" && F != nil {
 		expect = F.Body.Hash // before any render: the body the cache last read
 	}
+	expectT := e.PraxisTitle
+	if expectT == "" && F != nil && F.Title != "" {
+		expectT = hash12(F.Title) // before any title render: the title the cache last read
+	}
 	switch {
 	case expect == "" || G.Body.Hash != expect:
 		s.alarm(k, e, AlarmConflict, FieldBodyAlarm, "the issue body changed on GitHub outside praxis since the cache read it: not re-rendered (ack sync.alarm.conflict.body to render over it)", expect, want, G.Body.Hash)
+		e.PraxisSeen = seen
+		return
+	case expectT == "" || gotT != expectT:
+		s.alarm(k, e, AlarmConflict, FieldTitleAlarm, "the issue title changed on GitHub outside praxis since the cache read it: not re-rendered (ack sync.alarm.conflict.title to render over it)", expectT, wantT, gotT)
 		e.PraxisSeen = seen
 		return
 	case len(body) > MaxBodyBytes:
@@ -98,7 +118,7 @@ func (s *syncer) praxisBody(k string, e *Entity, pr *PR, G GH, F *GH, fv *formVi
 		refuse(AlarmWriteRefused, why, nil, nil)
 		return
 	}
-	if why := disclose.Disclosure(body); why != "" {
+	if why := disclose.Disclosure(title + "\n" + body); why != "" {
 		refuse(AlarmWriteRefused, why, nil, nil)
 		return
 	}
@@ -110,7 +130,7 @@ func (s *syncer) praxisBody(k string, e *Entity, pr *PR, G GH, F *GH, fv *formVi
 		s.logf("%s: no node id read: body re-render waits", k)
 		return
 	}
-	data, err := s.mutate(UpdateIssueBodyMutation, map[string]string{"c": pr.ID, "b": body})
+	data, err := s.mutate(UpdateIssueMutation, map[string]string{"c": pr.ID, "t": title, "b": body})
 	if err != nil {
 		if refusedByGitHub(err) || retry(e, FieldBodyAlarm) {
 			refuse(AlarmWriteRefused, "GitHub refused the body edit: "+cut(err.Error(), 200), nil, nil)
@@ -122,7 +142,8 @@ func (s *syncer) praxisBody(k string, e *Entity, pr *PR, G GH, F *GH, fv *formVi
 	var ans struct {
 		UpdateIssue struct {
 			Issue struct {
-				Body string `json:"body"`
+				Title string `json:"title"`
+				Body  string `json:"body"`
 			} `json:"issue"`
 		} `json:"updateIssue"`
 	}
@@ -130,8 +151,14 @@ func (s *syncer) praxisBody(k string, e *Entity, pr *PR, G GH, F *GH, fv *formVi
 		refuse(AlarmWriteRefused, "the body read back from GitHub is not the one written", want, hash12(ans.UpdateIssue.Issue.Body))
 		return
 	}
+	if ans.UpdateIssue.Issue.Title != title {
+		refuse(AlarmWriteRefused, "the title read back from GitHub is not the one written", wantT, hash12(ans.UpdateIssue.Issue.Title))
+		return
+	}
 	out.Body = Sections(body)
-	e.PraxisBody, e.PraxisSeen = want, seen
+	out.Title = title
+	e.PraxisBody, e.PraxisTitle, e.PraxisSeen = want, wantT, seen
 	settled(e, FieldBodyAlarm)
-	s.logf("%s: body re-rendered from praxis (%d bytes)", k, len(body))
+	settled(e, FieldTitleAlarm)
+	s.logf("%s: title and body re-rendered from praxis (%d bytes)", k, len(body))
 }

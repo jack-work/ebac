@@ -86,7 +86,7 @@ func (a *App) parentState(ctx context.Context, parent int) (*praxis.ParentState,
 	if st, ok := lookup(m, "gh.state"); ok {
 		open = !strings.EqualFold(fmt.Sprint(st), "closed")
 	}
-	return &praxis.ParentState{Number: parent, Open: open, Status: p.Status}, nil
+	return &praxis.ParentState{Number: parent, Open: open, Status: p.Status, N: p.N}, nil
 }
 
 // writePraxis writes one praxis key per field (the keys praxis.FromForm reads).
@@ -245,7 +245,11 @@ func (a *App) cmdNew(ctx context.Context, args []string) error {
 	if err := f.q.apply(&is); err != nil {
 		return err
 	}
-	n, form, err := a.newIssue(ctx, is)
+	ps, err := a.parentState(ctx, is.Parent)
+	if err != nil {
+		return err
+	}
+	n, form, err := a.newIssue(ctx, is, ps)
 	if err != nil {
 		return err
 	}
@@ -253,13 +257,9 @@ func (a *App) cmdNew(ctx context.Context, args []string) error {
 	return nil
 }
 
-// newIssue validates, writes the register request, waits for the sync's answer
-// and returns the issue number and its form.
-func (a *App) newIssue(ctx context.Context, is praxis.Issue) (int, string, error) {
-	ps, err := a.parentState(ctx, is.Parent)
-	if err != nil {
-		return 0, "", err
-	}
+// newIssue validates is against its parent's state ps, writes the register request, waits for
+// the sync's answer and returns the issue number and its form.
+func (a *App) newIssue(ctx context.Context, is praxis.Issue, ps *praxis.ParentState) (int, string, error) {
 	if err := praxis.ValidateNew(is, ps); err != nil {
 		return 0, "", err
 	}
@@ -349,11 +349,19 @@ func (a *App) cmdSplit(ctx context.Context, args []string) error {
 			return fmt.Errorf("child %q: want 'summary|delivers'", c)
 		}
 	}
+	// #71hh: the parent's n is the children count, written with the children and the split
+	// status below (one write), and every child is validated against that n.
+	ps, err := a.parentState(ctx, parent)
+	if err != nil {
+		return err
+	}
+	ps.N = len(kids)
+	p.N = len(kids)
 	for i, c := range kids {
 		s, d, _ := strings.Cut(c, "|")
 		child := praxis.Issue{Topic: p.Topic, K: i + 1, N: len(kids), Parent: parent,
 			Summary: strings.TrimSpace(s), Delivers: strings.TrimSpace(d), Status: praxis.Claimed, LiveChange: strings.TrimSpace(live)}
-		n, form, err := a.newIssue(ctx, child)
+		n, form, err := a.newIssue(ctx, child, ps)
 		if err != nil {
 			return fmt.Errorf("child %d/%d: %w", i+1, len(kids), err)
 		}

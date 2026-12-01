@@ -88,6 +88,10 @@ type Entity struct {
 	// from (or, for an issue the cache created, first seen with: its body was
 	// rendered at create). Another hash is a praxis change.
 	PraxisSeen string `json:"praxis_seen,omitempty"`
+	// PraxisTitle is the hash of the title the cache last rendered from the
+	// praxis keys and GitHub took (#71dd): written while GitHub still has it
+	// (or, before any, the title the cache last read).
+	PraxisTitle string `json:"praxis_title,omitempty"`
 	// Unsettled: GitHub answered UNKNOWN mergeability at the last deep read.
 	// The marks carry mergeability, so its settling moves the mark; a PR
 	// GitHub keeps at UNKNOWN is still read deep every UnknownEvery, so a
@@ -874,9 +878,13 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 		for _, key := range fv.acks {
 			if _, had := e.Alarms[key]; had {
 				delete(e.Alarms, key)
-				if key == AlarmConflict+"."+FieldBodyAlarm {
+				switch key {
+				case AlarmConflict + "." + FieldBodyAlarm:
 					// acked: the body as GitHub has it now is the one re-rendered over
 					e.PraxisBody, e.PraxisSeen = "", PraxisAcked
+				case AlarmConflict + "." + FieldTitleAlarm:
+					// acked: the title as GitHub has it now is the one re-rendered over
+					e.PraxisTitle, e.PraxisSeen = "", PraxisAcked
 				}
 				_, field, _ := strings.Cut(key, ".")
 				delete(e.Conflicts, field)

@@ -21,6 +21,7 @@ type input struct {
 		Number int           `json:"number"`
 		Open   bool          `json:"open"`
 		Status praxis.Status `json:"status"`
+		N      int           `json:"n,omitempty"` // 0: unknown, k is not judged against it
 	} `json:"parent"`
 }
 
@@ -50,7 +51,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	}
 	var parent *praxis.ParentState
 	if in.Parent != nil {
-		parent = &praxis.ParentState{Number: in.Parent.Number, Open: in.Parent.Open, Status: in.Parent.Status}
+		parent = &praxis.ParentState{Number: in.Parent.Number, Open: in.Parent.Open, Status: in.Parent.Status, N: in.Parent.N}
 	}
 	if err := praxis.Validate(issue, parent); err != nil {
 		var r *praxis.Refusal
