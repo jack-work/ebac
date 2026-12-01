@@ -130,3 +130,23 @@ func TestAFirstRenderStoresRenderEpochOneAndAPRNone(t *testing.T) {
 		}
 	}
 }
+
+// RED if an ended issue (closed, its form kept for ClosedTTL, no base, so
+// never judged) is read deep every round for its older render epoch.
+func TestAnEndedIssueOfAnOlderRendererIsNotReadForIt(t *testing.T) {
+	w, is := bodyWorld(t, "our-author")
+	w.adopt(praxisSpec)
+	w.next()
+	is.State, is.UpdatedAt = "CLOSED", "2026-12-01T07:00:00Z"
+	w.next() // read closed: ended
+	k := IssueKey("acme/widget", 41)
+	if w.st.Entities[k] == nil || w.st.Entities[k].EndedAt.IsZero() {
+		t.Fatalf("setup: #41 not ended after its close: %+v", w.st.Entities[k])
+	}
+	w.st.Entities[k].Render = 0 // as the older ebac stored it
+	for i := 0; i < 2; i++ {
+		if r := w.next(); len(r.Telemetry.Deep) != 0 {
+			t.Fatalf("round %d: an ended issue was read deep: %v", i, whys(r))
+		}
+	}
+}

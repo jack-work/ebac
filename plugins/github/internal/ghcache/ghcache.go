@@ -869,6 +869,7 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 	sy.drift = r.State.Drift
 	forms := map[string]*formView{}
 	forced := map[string]bool{}
+	renderDue := map[string]bool{} // issues with praxis judged by an older renderer (#71dd2)
 	for k, e := range ents {
 		owned, ok := p.Owned[k]
 		if !ok || !inScope(k) {
@@ -902,10 +903,12 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 			case created && e.PraxisSeen == "":
 				// Created by the cache: its body was rendered from these keys
 				// at create. Seeded here, not rewritten (no deploy catch-up).
-				e.PraxisSeen = hash12(string(fv.praxisRaw))
+				e.PraxisSeen, e.Render = hash12(string(fv.praxisRaw)), RenderEpoch
 			case hash12(string(fv.praxisRaw)) != e.PraxisSeen:
 				redoBecause(k, e, "praxis")
 			}
+			// An ended issue keeps no base, so it is never judged: not due.
+			renderDue[k] = e.Render < RenderEpoch && e.EndedAt.IsZero()
 		}
 		switch {
 		case fv.bad != nil:
@@ -925,7 +928,7 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 	// 5. Deep reads: new entities, moved marks (mergeability and the checks
 	// digest included), moved heads and redos (a pending write among them).
 	var deep []Ref
-	var epochDue []string // read deep last at a lower DeepEpoch, nothing else due (#71ee)
+	var epochDue []string // read deep last at a lower DeepEpoch or judged by an older renderer, nothing else due (#71ee, #71dd2)
 	for k, e := range ents {
 		if wakeOnly && !(p.Wake[k] && seatAsked[why[k]]) {
 			continue // a write-only round reads only what a seat asked to write
@@ -935,14 +938,18 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 		if moved[k] || e.Redo || (ok && (e.DeepAt.IsZero() || m != e.Mark || stuck)) {
 			deep = append(deep, refOf(e))
 			r.Telemetry.Deep = append(r.Telemetry.Deep, deepWhy(k, e, moved[k], why[k], ok, m, stuck))
-		} else if !wakeOnly && !e.DeepAt.IsZero() && e.Epoch < DeepEpoch {
+		} else if !wakeOnly && !e.DeepAt.IsZero() && (e.Epoch < DeepEpoch || renderDue[k]) {
 			epochDue = append(epochDue, k)
 		}
 	}
 	sort.Strings(epochDue)
 	for _, k := range epochDue[:min(len(epochDue), EpochPerRound)] {
+		why := "epoch"
+		if ents[k].Epoch >= DeepEpoch {
+			why = "render" // only its praxis render is older (#71dd2)
+		}
 		deep = append(deep, refOf(ents[k]))
-		r.Telemetry.Deep = append(r.Telemetry.Deep, DeepRec{PR: ents[k].N, Repo: ents[k].Repo, Why: "epoch"})
+		r.Telemetry.Deep = append(r.Telemetry.Deep, DeepRec{PR: ents[k].N, Repo: ents[k].Repo, Why: why})
 	}
 	sort.Slice(deep, func(i, j int) bool {
 		if deep[i].Repo != deep[j].Repo {
