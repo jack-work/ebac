@@ -41,6 +41,9 @@ type GH struct {
 	Comments      map[string]CachedComment `json:"comments,omitempty"`
 	CommentsTotal int                      `json:"comments_total"`
 	Body          Body                     `json:"body"`
+	// ReviewDecision is GitHub's verdict on the reviews (APPROVED,
+	// CHANGES_REQUESTED, REVIEW_REQUIRED, or none).
+	ReviewDecision string `json:"review_decision,omitempty"`
 }
 
 // CachedComment is one conversation or review-thread comment as read. Cut:
@@ -284,6 +287,29 @@ func GHOf(pr *PR) GH {
 		}
 		g.Reviews[who] = RevAt{State: r.State, Sha: sha, At: r.SubmittedAt}
 	}
+	// #71ee: each reviewer's newest decisive review, however old (the newest
+	// 30 above dropped a standing CHANGES_REQUESTED on a live PR).
+	for _, o := range pr.Opinions.Nodes {
+		if o.State != "APPROVED" && o.State != "CHANGES_REQUESTED" && o.State != "DISMISSED" {
+			continue
+		}
+		who := strings.ToLower(login(o.Author))
+		if who == "" {
+			who = "ghost"
+		}
+		if prev, ok := g.Reviews[who]; ok && prev.At > o.SubmittedAt {
+			continue
+		}
+		if g.Reviews == nil {
+			g.Reviews = map[string]RevAt{}
+		}
+		sha := ""
+		if o.Commit != nil {
+			sha = o.Commit.Oid
+		}
+		g.Reviews[who] = RevAt{State: o.State, Sha: sha, At: o.SubmittedAt}
+	}
+	g.ReviewDecision = pr.ReviewDecision
 	for _, t := range pr.Threads.Nodes {
 		if g.Threads == nil {
 			g.Threads = map[string]Thread{}
