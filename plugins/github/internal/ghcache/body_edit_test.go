@@ -2,6 +2,7 @@ package ghcache
 
 import (
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -84,8 +85,8 @@ func TestPraxisAdoptReRendersTheIssueBody(t *testing.T) {
 	if bodyEdits(w) != 1 {
 		t.Fatalf("a round with the praxis keys unchanged wrote the body again (%d edits)", bodyEdits(w))
 	}
-	// A praxis edit (status moves) renders again.
-	moved := strings.Replace(praxisSpec, `"in-progress"`, `"pr-open"`, 1)
+	// A praxis edit (what it delivers moves) renders again.
+	moved := strings.Replace(praxisSpec, `"the ledger is live"`, `"the ledger is live and read back"`, 1)
 	w.adopt(moved)
 	w.next()
 	if bodyEdits(w) != 2 || is.Body != rendered(t, moved) {
@@ -142,7 +143,7 @@ func TestPraxisBodyOfACreatedIssueIsSeededNotRewritten(t *testing.T) {
 	if bodyEdits(w) != 0 {
 		t.Fatalf("a created issue was rewritten at first sight (%d edits)", bodyEdits(w))
 	}
-	moved := strings.Replace(praxisSpec, `"in-progress"`, `"pr-open"`, 1)
+	moved := strings.Replace(praxisSpec, `"the ledger is live"`, `"the ledger is live and read back"`, 1)
 	w.adopt(moved)
 	w.next()
 	if bodyEdits(w) != 1 || is.Body != rendered(t, moved) {
@@ -156,5 +157,51 @@ func TestPraxisKeysWake(t *testing.T) {
 		if !model.GHCacheWakes(p) {
 			t.Fatalf("%s does not wake a write round", p)
 		}
+	}
+}
+
+// Review B1: a body edit GitHub refuses is tried once, not re-sent every
+// round (nor read deep again) until the praxis keys move.
+func TestPraxisBodyRefusedByGitHubIsNotResentEveryRound(t *testing.T) {
+	w, _ := bodyWorld(t, "our-author")
+	w.gh.wr.failMutate = func(q string) error {
+		if strings.Contains(q, "updateIssue(input") {
+			return fmt.Errorf("mutation: updateIssue: FORBIDDEN")
+		}
+		return nil
+	}
+	w.adopt(praxisSpec)
+	w.next()
+	w.next()
+	w.next()
+	if bodyEdits(w) != 1 {
+		t.Fatalf("a refused body edit was sent %d times over three rounds (want once)", bodyEdits(w))
+	}
+	if s := string(w.forms[IssueKey("acme/widget", 41)]["sync"]); !strings.Contains(s, "write-refused") {
+		t.Fatalf("no write-refused alarm: %s", s)
+	}
+	moved := strings.Replace(praxisSpec, `"the ledger is live"`, `"the ledger is live and read back"`, 1)
+	w.gh.wr.failMutate = nil
+	w.adopt(moved)
+	w.next()
+	if bodyEdits(w) != 2 {
+		t.Fatalf("a praxis edit after the refusal was not tried (%d edits)", bodyEdits(w))
+	}
+}
+
+// With the praxis keys unchanged, a later edit of the body on GitHub is
+// left alone: no write, no alarm (only a praxis change renders).
+func TestPraxisBodyEditedOnGitHubWithPraxisUnchangedIsLeftAlone(t *testing.T) {
+	w, is := bodyWorld(t, "our-author")
+	w.adopt(praxisSpec)
+	w.next()
+	is.Body, is.UpdatedAt = "A person's later text.\n", "2026-12-01T00:30:00Z"
+	w.next()
+	w.next()
+	if bodyEdits(w) != 1 || is.Body != "A person's later text.\n" {
+		t.Fatalf("%d edits, body %q (want the one render, then the person's text left alone)", bodyEdits(w), is.Body)
+	}
+	if s := string(w.forms[IssueKey("acme/widget", 41)]["sync"]); strings.Contains(s, `"conflict"`) || strings.Contains(s, "write-refused") {
+		t.Fatalf("an alarm with the praxis keys unchanged: %s", s)
 	}
 }
