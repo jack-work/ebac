@@ -19,15 +19,16 @@ type Plugin struct {
 }
 
 // oursAsks reads ours.praxis_new and ours.pr_new from the register's ours key.
-func oursAsks(ours json.RawMessage) (praxisNew, prNew map[string]json.RawMessage) {
+func oursAsks(ours json.RawMessage) (praxisNew, prNew, imports map[string]json.RawMessage) {
 	var o struct {
 		PraxisNew map[string]json.RawMessage `json:"praxis_new"`
 		PRNew     map[string]json.RawMessage `json:"pr_new"`
+		Import    map[string]json.RawMessage `json:"prbody_import"`
 	}
 	if len(ours) > 0 {
 		_ = json.Unmarshal(ours, &o)
 	}
-	return o.PraxisNew, o.PRNew
+	return o.PraxisNew, o.PRNew, o.Import
 }
 
 func (pl Plugin) Handle(ctx context.Context, req plugin.Request) (*plugin.Reply, error) {
@@ -64,13 +65,13 @@ func (pl Plugin) Handle(ctx context.Context, req plugin.Request) (*plugin.Reply,
 			prev = State{}
 		}
 	}
-	praxisAsks, prAsks := oursAsks(req.Keys[model.GHCacheOursKey])
+	praxisAsks, prAsks, importAsks := oursAsks(req.Keys[model.GHCacheOursKey])
 	pass := Pass{Config: cfg, ClosedTTL: ttl, Now: now(), Children: w.Runtime.Children, Landed: w.Runtime.FormsLanded,
 		Owned: req.Owned, Critic: w.Name,
 		// Every write is authorized against the trusted scope the core
 		// applied to this critic (model.GHWrite), never the form's config.
 		Auth:       func(e model.GHEntity, field string) string { return model.AuthorizeGHWrite(w, e, field) },
-		Maintainer: w.Maintainer, PraxisNew: praxisAsks, PRNew: prAsks, Wake: wakeSet(req.Wake)}
+		Maintainer: w.Maintainer, PraxisNew: praxisAsks, PRNew: prAsks, Import: importAsks, Wake: wakeSet(req.Wake)}
 	if w.GHWrite != nil {
 		pass.Ours = w.GHWrite.Ours
 		pass.Schemas = w.GHWrite.PRBodySchemas

@@ -132,7 +132,7 @@ func (c *creator) renderPR(id string, cr *PRCreate, sc *prbody.Schema, vals prbo
 	if more {
 		return "", "prbody", "more than 300 changed files: the sections they decide cannot be computed", false
 	}
-	body, refs := prbody.Render(sc, prbody.Input{Values: vals, ChangedPaths: paths, Author: c.p.Ours, FormID: prNewStamp(id)})
+	body, refs := prbody.Render(sc, prbody.Input{Values: vals, ChangedPaths: paths, Author: c.p.Ours, FormID: prNewStamp(id), MainTemplateSHA: c.s.mainSHA(cr.Repo)})
 	if refs != nil {
 		var parts []string
 		for _, r := range refs {
