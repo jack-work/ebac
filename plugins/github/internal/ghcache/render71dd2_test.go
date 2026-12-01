@@ -53,9 +53,14 @@ func TestAnIssueJudgedByAnOlderRendererIsReRenderedOnce(t *testing.T) {
 	if b, _ := json.Marshal(e); !strings.Contains(string(b), `"render":1`) { // literal oracle: the stored render epoch
 		t.Fatalf("after the re-render the entity stores %s, want render 1", b)
 	}
+	// The write moved GitHub's mark: the round after reads it for that (why
+	// "mark"), never "render", and writes nothing; then nothing is read.
 	r = w.next()
-	if len(r.Telemetry.Deep) != 0 || bodyEdits(w) != 2 {
-		t.Fatalf("the round after: deep %v, %d updates (want none and 2)", whys(r), bodyEdits(w))
+	if got := whys(r); got[41] == "render" || bodyEdits(w) != 2 {
+		t.Fatalf("the round after: deep %v, %d updates (want no render read and 2)", got, bodyEdits(w))
+	}
+	if r = w.next(); len(r.Telemetry.Deep) != 0 || bodyEdits(w) != 2 {
+		t.Fatalf("two rounds after: deep %v, %d updates (want none and 2)", whys(r), bodyEdits(w))
 	}
 }
 
