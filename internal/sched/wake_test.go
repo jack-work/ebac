@@ -247,3 +247,25 @@ func TestAFailedCadenceRoundRequeuesTheKeysItTook(t *testing.T) {
 		t.Fatalf("after a failed cadence round: wake %v at %s, want [e] at +gap (%s)", e.Wake, e.WakeAt, c.now().Add(DefaultWakeGap))
 	}
 }
+
+// A plugin's timed wake (Reply.Rewake) runs a write-only round of the key when it is due; an earlier
+// pending wake of the key stands. RED if WakeAt runs early, or a later time moves an earlier wake.
+func TestAWakeAtRunsTheKeyWhenDue(t *testing.T) {
+	c := newClock()
+	k := &keysRun{}
+	s := wakeSched(c, t, k, critic("cache", 30*time.Minute))
+	tickWait(s)
+	s.WakeAt("cache", "e", c.now().Add(30*time.Second))
+	s.WakeAt("cache", "e", c.now().Add(40*time.Second)) // later: the earlier stands
+	c.add(29 * time.Second)
+	tickWait(s)
+	if n := len(k.got()); n != 0 {
+		t.Fatalf("ran before it was due: %d round(s)", n)
+	}
+	c.add(time.Second)
+	tickWait(s)
+	if got := k.got(); len(got) != 1 || !slices.Equal(got[0], []string{"e"}) {
+		t.Fatalf("rounds %q, want one of e", got)
+	}
+	s.WakeAt("nobody", "e", c.now()) // an unknown critic: ignored, no panic
+}

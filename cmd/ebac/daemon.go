@@ -171,6 +171,7 @@ func cmdDaemon(ctx context.Context, g globals, args []string) error {
 	// A3 write-on-change: every github-cache entity form is followed; a
 	// seat's change to a write field runs that entity's write within 2 s.
 	watch := &wake.Watcher{Follow: st.Fig.FollowForm, Wake: s.Wake, Out: os.Stdout}
+	base.Rewake = s.WakeAt // the PR body renderer's settle (Reply.Rewake); Run copies base per round
 	defer watch.Close()
 	s.Watch = watch.Sync
 	fmt.Printf("ebacd: scheduling (pool %d, round deadline %s, budget %s)\n", *pool, *timeout, *cfgPath)

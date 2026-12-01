@@ -162,4 +162,7 @@ func Strip(w *Critic) {
 		r.API = ""
 	}
 	w.Worktree, w.Notes, w.FigaroSock = nil, "", ""
+	if g := w.GHWrite; g != nil {
+		g.PRBodySchemas = nil // trusted, and large: never on the seat-readable form
+	}
 }

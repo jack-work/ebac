@@ -1,7 +1,9 @@
 package model
 
 import (
+	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
 )
 
@@ -43,10 +45,13 @@ type Authority struct {
 	WriteFields []string `json:"write_fields,omitempty"`
 	// OursLogin is the account whose texts are ours (a github-cache critic
 	// reads every review-thread comment of it, and may edit only those).
-	OursLogin        string   `json:"ours_login,omitempty"`
-	Maintainer       string   `json:"maintainer,omitempty"`
-	ApprovePRs       []string `json:"approve_prs,omitempty"`
-	AutomatedMarkers []string `json:"automated_markers,omitempty"`
+	OursLogin string `json:"ours_login,omitempty"`
+	// PRBodySchemas are a github-cache critic's PR body schemas by repo
+	// (model.GHWrite.PRBodySchemas).
+	PRBodySchemas    map[string]json.RawMessage `json:"prbody_schemas,omitempty"`
+	Maintainer       string                     `json:"maintainer,omitempty"`
+	ApprovePRs       []string                   `json:"approve_prs,omitempty"`
+	AutomatedMarkers []string                   `json:"automated_markers,omitempty"`
 }
 
 // AuthorityOf reads a critic's authority fields.
@@ -64,7 +69,7 @@ func AuthorityOf(w *Critic) Authority {
 	}
 	if g := w.GHWrite; g != nil {
 		sc := g.Scope
-		a.Scope, a.WriteFields, a.OursLogin = &sc, slices.Clone(g.Fields), g.Ours
+		a.Scope, a.WriteFields, a.OursLogin, a.PRBodySchemas = &sc, slices.Clone(g.Fields), g.Ours, maps.Clone(g.PRBodySchemas)
 	}
 	a.Maintainer = w.Maintainer
 	a.ApprovePRs, a.AutomatedMarkers = slices.Clone(w.ApprovePRs), slices.Clone(w.AutomatedMarkers)
@@ -119,7 +124,7 @@ func (a Authority) Apply(w *Critic) []string {
 		set("chat.id", c.ID, a.TeamsChat, &c.ID)
 	}
 	g := a.ghWrite()
-	if string(MustJSON(w.GHWrite)) != string(MustJSON(g)) {
+	if string(MustJSON(noSchemas(w.GHWrite))) != string(MustJSON(noSchemas(g))) {
 		ignored = append(ignored, "gh_write")
 	}
 	w.GHWrite = g
@@ -160,4 +165,15 @@ func CreationAuthority(w *Critic) Authority {
 		a.Logins, a.KnownBreaks = slices.Clone(o.Logins), slices.Clone(o.KnownBreaks)
 	}
 	return a
+}
+
+// noSchemas is g without its PR body schemas: the form never carries them
+// (Strip), so their absence there is no ignored form value.
+func noSchemas(g *GHWrite) *GHWrite {
+	if g == nil {
+		return nil
+	}
+	c := *g
+	c.PRBodySchemas = nil
+	return &c
 }

@@ -368,6 +368,26 @@ func (s *Scheduler) Wake(critic, key string) {
 	e.mirror()
 }
 
+// WakeAt asks for a write-only round of key at a given time (a plugin's
+// Reply.Rewake): an earlier pending wake of the key stands.
+func (s *Scheduler) WakeAt(critic, key string, at time.Time) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.defaults()
+	e := s.entries[critic]
+	if e == nil {
+		return
+	}
+	if e.pend == nil {
+		e.pend, e.wrote = map[string]time.Time{}, map[string]time.Time{}
+	}
+	if old, ok := e.pend[key]; ok && !old.After(at) {
+		return
+	}
+	e.pend[key] = at
+	e.mirror()
+}
+
 // take removes the keys a round starting now takes: every pending key for a
 // cadence round (a full pass writes them all), only the due ones for a
 // write-only round. Each taken key's last write is now.

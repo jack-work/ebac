@@ -1,0 +1,490 @@
+package ghcache
+
+import (
+	"encoding/json"
+	"fmt"
+	"maps"
+	"slices"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/gluck/ebac/sdk/model"
+	"github.com/gluck/ebac/sdk/prbody"
+)
+
+// The PR body renderer. A pull request whose repo has a trusted body schema
+// (model.GHWrite.PRBodySchemas) and that is ENROLLED has its body rendered
+// from its entity form's body key (the schema's slots, sdk/prbody):
+//   - enrolled: the form's prbody.enrolled when a seat set it, else the body
+//     on GitHub carries the stamp or the enroll line. Unenrolled: its body is
+//     never read into the form, rendered or written.
+//   - on enrolling, the body on GitHub is parsed into the form (strict, else
+//     loose; an ambiguous slot is left empty with an alarm) unless the form
+//     already carries body (a create, or a seat who filled it first).
+//   - a seat's edit of body waits PBSettle for the next edit (one render per
+//     burst, a timed wake asks for it), then is rendered with the PR's
+//     changed paths and author, and written in ONE edit, only while GitHub's
+//     body is still the one last agreed (an edit made on GitHub meanwhile is
+//     a conflict alarm, never overwritten). A refusal names each slot.
+//   - an edit made on GitHub while the form is at its base is read back into
+//     the form (GitHub's stands).
+//   - generator-only slots (evidence) refuse a seat's write: it is reverted.
+//   - more than PBLoopMax writes of one PR in an hour is a render loop: an
+//     alarm, and no write until a seat acks it.
+
+// PBSettle is how long a seat's body edit must rest before it is rendered.
+const PBSettle = 30 * time.Second
+
+// PBLoopMax is the body writes of one PR an hour past which the renderer
+// stops (a render loop).
+const PBLoopMax = 6
+
+// PB alarm kinds and fields.
+const (
+	AlarmRenderLoop = "render-loop"
+	AlarmAmbiguous  = "ambiguous"
+	pbField         = "prbody"
+)
+
+// PBState is one enrolled PR's renderer bookkeeping.
+type PBState struct {
+	// Base is the body slots last agreed: rendered and written, or read from
+	// the body on GitHub. The form at its base asks for nothing.
+	Base json.RawMessage `json:"base,omitempty"`
+	// Body is the hash of the body on GitHub as last agreed (written by the
+	// renderer, or read): another value there is an edit made on GitHub.
+	Body string `json:"body,omitempty"`
+	// Seen and SeenAt are the form's slots as first seen moved, and when: a
+	// render waits until they rest PBSettle.
+	Seen   string    `json:"seen,omitempty"`
+	SeenAt time.Time `json:"seen_at,omitzero"`
+	// Edits are this PR's body writes in the last hour; Loop is set by the
+	// render-loop alarm (cleared by its ack).
+	Edits []time.Time `json:"edits,omitempty"`
+	Loop  bool        `json:"loop,omitempty"`
+	// Pull and PullBody are a read of GitHub's body into the form not yet
+	// seen landed: the base moves to them only once the form shows them.
+	Pull     json.RawMessage `json:"pull,omitempty"`
+	PullBody string          `json:"pull_body,omitempty"`
+	// Ours: the body agreed carries the renderer's stamp (its own write, or
+	// a stamped body read): a body on GitHub without it was unstamped.
+	Ours bool `json:"ours,omitempty"`
+}
+
+func pbAlarmField(key string) string { return pbField + "-" + key }
+
+// schemaFor is repo's body schema, loaded once a round (nil: none, or it
+// does not load: logged).
+func (s *syncer) schemaFor(repo string) *prbody.Schema {
+	if s.schemas == nil {
+		s.schemas = map[string]*prbody.Schema{}
+	}
+	if sc, ok := s.schemas[repo]; ok {
+		return sc
+	}
+	var sc *prbody.Schema
+	if raw, ok := s.p.Schemas[repo]; ok {
+		var err error
+		if sc, err = prbody.Load(raw); err != nil {
+			s.logf("prbody: the %s schema does not load: %v (no body is rendered)", repo, err)
+			sc = nil
+		}
+	}
+	s.schemas[repo] = sc
+	return sc
+}
+
+// enrolled says whether the PR's body is the renderer's, and whether it was
+// just unenrolled by removing the stamp on GitHub (the form's
+// prbody.enrolled is then set false, so it stays unenrolled).
+func enrolled(fv *formView, e *Entity, body string, sc *prbody.Schema) (in, unstamped bool) {
+	stamped := prbody.Parse(sc, body).Enroll
+	if fv != nil && fv.enrolled != nil {
+		if !*fv.enrolled {
+			return false, false
+		}
+		if e.PB != nil && e.PB.Ours && !stamped && hash12(body) != e.PB.Body {
+			return false, true // the stamp the renderer wrote was removed on GitHub
+		}
+		return true, false
+	}
+	return stamped, false
+}
+
+func pbValues(raw json.RawMessage) (prbody.Values, error) {
+	v := prbody.Values{}
+	if len(raw) == 0 || string(raw) == "null" {
+		return v, nil
+	}
+	err := json.Unmarshal(raw, &v)
+	return v, err
+}
+
+// pbHash is a stable hash of slot values (JSON: map keys sorted).
+func pbHash(v prbody.Values) string { return hash12(string(mustJSON(v))) }
+
+// pbPending says whether an enrolled entity's form asks for a body write
+// (Run's 4b: such a form is read deep this round).
+func pbPending(fv *formView, e *Entity) bool {
+	if fv == nil || e.Kind == KindIssue {
+		return false
+	}
+	if e.PB == nil {
+		return fv.enrolled != nil && *fv.enrolled
+	}
+	if fv.enrolled != nil && !*fv.enrolled {
+		return true
+	}
+	if len(fv.bodyRaw) == 0 {
+		return false
+	}
+	f, err := pbValues(fv.bodyRaw)
+	if err != nil {
+		return true
+	}
+	b, _ := pbValues(e.PB.Base)
+	return pbHash(f) != pbHash(b)
+}
+
+// prFresh is a PR as read right before a body write.
+type prFresh struct {
+	ID     string
+	Body   string
+	Author string
+	Paths  []string
+	More   bool // more changed files than read: the conditions are unknown
+}
+
+// MaxPRFiles bounds the changed paths read for a render.
+const MaxPRFiles = 100
+
+func prFreshQuery(repo string, n int) string {
+	owner, name := splitRepo(repo)
+	return fmt.Sprintf(`{ r: repository(owner:%q,name:%q){ pullRequest(number:%d){ id body author{ login } files(first:%d){ totalCount nodes{ path } } } } }`,
+		owner, name, n, MaxPRFiles)
+}
+
+func (s *syncer) readPR(repo string, n int) (*prFresh, error) {
+	data, errs, err := s.gh.GraphQLPartial(s.ctx, prFreshQuery(repo, n))
+	if err != nil {
+		return nil, err
+	}
+	if len(errs) > 0 {
+		return nil, fmt.Errorf("%s %s", errs[0].Type, errs[0].Message)
+	}
+	var ans struct {
+		R *struct {
+			PR *struct {
+				ID     string `json:"id"`
+				Body   string `json:"body"`
+				Author *Login `json:"author"`
+				Files  struct {
+					TotalCount int `json:"totalCount"`
+					Nodes      []struct {
+						Path string `json:"path"`
+					} `json:"nodes"`
+				} `json:"files"`
+			} `json:"pullRequest"`
+		} `json:"r"`
+	}
+	if err := json.Unmarshal(data, &ans); err != nil {
+		return nil, err
+	}
+	if ans.R == nil || ans.R.PR == nil {
+		return nil, fmt.Errorf("%s#%d is not on GitHub", repo, n)
+	}
+	p := ans.R.PR
+	f := &prFresh{ID: p.ID, Body: p.Body, More: p.Files.TotalCount > len(p.Files.Nodes)}
+	if p.Author != nil {
+		f.Author = p.Author.Login
+	}
+	for _, x := range p.Files.Nodes {
+		f.Paths = append(f.Paths, x.Path)
+	}
+	return f, nil
+}
+
+const updatePRBodyMutation = `mutation($p:ID!,$b:String!){ updatePullRequest(input:{pullRequestId:$p,body:$b}){ pullRequest{ body } } }`
+
+// clearPB drops the renderer's alarms of e (all, or all but keep).
+func clearPB(e *Entity, keep ...string) {
+	for key := range e.Alarms {
+		_, field, _ := strings.Cut(key, ".")
+		if field == pbField || strings.HasPrefix(field, pbField+"-") {
+			if !slices.Contains(keep, key) {
+				delete(e.Alarms, key)
+			}
+		}
+	}
+}
+
+// pbSets are the renderer's form keys to set this round (nil: unchanged).
+type pbSets struct {
+	body, prbody json.RawMessage
+}
+
+// prbody runs the renderer for one PR entity read this round (pr: the deep
+// read). It returns the form keys to set, and asks for a timed wake while an
+// edit settles.
+func (s *syncer) prbody(k string, e *Entity, pr *PR, fv *formView) pbSets {
+	if e.Kind == KindIssue || pr == nil {
+		return pbSets{}
+	}
+	sc := s.schemaFor(e.Repo)
+	if sc == nil {
+		return pbSets{}
+	}
+	in, unstamped := enrolled(fv, e, pr.Body, sc)
+	if !in {
+		if e.PB != nil {
+			e.PB = nil
+			clearPB(e)
+			s.logf("%s: unenrolled: its body is no longer the renderer's", k)
+		}
+		if unstamped {
+			return pbSets{prbody: mustJSON(map[string]bool{"enrolled": false})}
+		}
+		return pbSets{}
+	}
+	return pbSets{body: s.render(k, e, pr, fv, sc)}
+}
+
+// render is prbody's work on an enrolled PR: the body key to set (nil: none).
+func (s *syncer) render(k string, e *Entity, pr *PR, fv *formView, sc *prbody.Schema) json.RawMessage {
+	ghHash := hash12(pr.Body)
+	var formRaw json.RawMessage
+	if fv != nil {
+		formRaw = fv.bodyRaw
+	}
+	if e.PB == nil {
+		e.PB = &PBState{}
+		if len(formRaw) == 0 {
+			return s.pbPull(k, e, sc, pr.Body, ghHash, "enrolled: the body on GitHub read into the form")
+		}
+		// The form already holds slots (a create, or a seat first): they render.
+		e.PB.Body = ghHash
+	}
+	F, err := pbValues(formRaw)
+	if err != nil {
+		s.alarm(k, e, AlarmUnparseable, pbField, "body on the form is not a map of slots ("+err.Error()+"): not rendered", nil, string(formRaw), nil)
+		return nil
+	}
+	delete(e.Alarms, AlarmUnparseable+"."+pbField)
+	if e.PB.Pull != nil {
+		// A read into the form moves the base once the form shows it (landed);
+		// one that did not land is dropped (read again below if still due).
+		if P, _ := pbValues(e.PB.Pull); len(formRaw) > 0 && pbHash(F) == pbHash(P) {
+			e.PB.Base, e.PB.Body = e.PB.Pull, e.PB.PullBody
+			e.PB.Ours = prbody.Parse(sc, pr.Body).Enroll && hash12(pr.Body) == e.PB.PullBody
+		}
+		e.PB.Pull, e.PB.PullBody = nil, ""
+	}
+	B, _ := pbValues(e.PB.Base)
+	hF, hB := pbHash(F), pbHash(B)
+	if ghHash != e.PB.Body {
+		if hF == hB && len(e.PB.Base) > 0 || len(e.PB.Base) == 0 && len(formRaw) == 0 {
+			return s.pbPull(k, e, sc, pr.Body, ghHash, "the body was edited on GitHub: read into the form")
+		}
+		s.alarm(k, e, AlarmConflict, pbField, "the body was edited on GitHub and its slots on the form since the last render: GitHub's stands until the form is set back (or the body edit is reverted on GitHub)", nil, nil, nil)
+		return nil
+	}
+	// A body stamped with another form (a create's first stamp) is stamped
+	// again with this one: a render, with no settle (no seat is editing).
+	restamp := false
+	if fid := s.children[k]; fid != "" && hF == hB && len(e.PB.Base) > 0 {
+		if st := prbody.Parse(sc, pr.Body); st.FormID != "" && st.FormID != fid {
+			restamp = true
+		}
+	}
+	if hF == hB && len(e.PB.Base) > 0 && !restamp {
+		e.PB.Seen, e.PB.SeenAt = "", time.Time{}
+		return nil
+	}
+	now := s.now
+	if !restamp {
+		if e.PB.Seen != hF {
+			e.PB.Seen, e.PB.SeenAt = hF, now
+			s.rewake(k, now.Add(PBSettle))
+			return nil
+		}
+		if at := e.PB.SeenAt.Add(PBSettle); now.Before(at) {
+			s.rewake(k, at)
+			return nil
+		}
+	}
+	var edits []time.Time
+	for _, t := range e.PB.Edits {
+		if now.Sub(t) < time.Hour {
+			edits = append(edits, t)
+		}
+	}
+	e.PB.Edits = edits
+	if e.PB.Loop {
+		if _, up := e.Alarms[AlarmRenderLoop+"."+pbField]; up {
+			return nil // stopped until a seat acks it
+		}
+		e.PB.Loop = false
+	}
+	if len(edits) >= PBLoopMax {
+		e.PB.Loop = true
+		s.alarm(k, e, AlarmRenderLoop, pbField, fmt.Sprintf("%d body writes in the last hour: a render loop? nothing is rendered until this alarm is acked", len(edits)), nil, nil, nil)
+		return nil
+	}
+	// Evidence slots are the generator's: a seat's write is set back.
+	var set json.RawMessage
+	reverted := false
+	var evidence []string // the evidence alarms this round raised: a render after them keeps them
+	for _, key := range sortedKeys(sc.Slots) {
+		if sc.Slots[key].Writer != prbody.WriterGenerator {
+			continue
+		}
+		if string(mustJSON(F[key])) == string(mustJSON(B[key])) {
+			continue
+		}
+		if b, ok := B[key]; ok {
+			F[key] = b
+		} else {
+			delete(F, key)
+		}
+		reverted = true
+		evidence = append(evidence, AlarmWriteRefused+"."+pbAlarmField(key))
+		s.alarm(k, e, AlarmWriteRefused, pbAlarmField(key), "written by the evidence generator only: a seat's value is set back", nil, nil, nil)
+	}
+	if reverted {
+		set = mustJSON(F)
+	}
+	ent := model.GHEntity{Repo: e.Repo, Kind: KindPR, N: e.N}
+	if pr.Author != nil {
+		ent.Author = pr.Author.Login
+	}
+	if s.p.Auth == nil {
+		s.alarm(k, e, AlarmWriteRefused, pbField, "no write authority", nil, nil, nil)
+		return set
+	}
+	if why := s.p.Auth(ent, model.FieldPRBody); why != "" {
+		s.alarm(k, e, AlarmWriteRefused, pbField, why, nil, nil, nil)
+		return set
+	}
+	if s.writes >= MaxWrites {
+		s.rewake(k, now.Add(PBSettle))
+		return set
+	}
+	fr, err := s.readPR(e.Repo, e.N)
+	if err != nil {
+		s.logf("%s: read before the body write failed: %v (rendered next round)", k, err)
+		return set
+	}
+	if hash12(fr.Body) != e.PB.Body {
+		s.logf("%s: the body moved on GitHub since the read: rendered next round", k)
+		s.rewake(k, now.Add(PBSettle))
+		return set
+	}
+	if fr.More {
+		s.alarm(k, e, AlarmWriteRefused, pbField, fmt.Sprintf("more than %d changed files: the sections they decide cannot be computed; not rendered", MaxPRFiles), nil, nil, nil)
+		return set
+	}
+	formID := s.children[k]
+	body, refs := prbody.Render(sc, prbody.Input{Values: F, ChangedPaths: fr.Paths, Author: fr.Author, FormID: formID})
+	if refs != nil {
+		keep := slices.Clone(evidence)
+		for _, r := range refs {
+			key := AlarmWriteRefused + "." + pbAlarmField(r.Key)
+			keep = append(keep, key)
+			if _, up := e.Alarms[key]; !up {
+				s.alarm(k, e, AlarmWriteRefused, pbAlarmField(r.Key), r.Rule, nil, nil, nil)
+			}
+		}
+		clearPB(e, keep...)
+		return set
+	}
+	clearPB(e, evidence...)
+	agree := func() {
+		e.PB.Base, e.PB.Body, e.PB.Seen, e.PB.SeenAt, e.PB.Ours = mustJSON(F), hash12(body), "", time.Time{}, true
+	}
+	if fr.Body == body {
+		agree()
+		return set
+	}
+	s.cur = k
+	resp, err := s.mutate(updatePRBodyMutation, map[string]string{"p": fr.ID, "b": body})
+	if err != nil {
+		if refusedByGitHub(err) || retry(e, pbField) {
+			s.alarm(k, e, AlarmWriteRefused, pbField, "GitHub refused the body edit: "+cut(err.Error(), 200), nil, nil, nil)
+		} else {
+			s.logf("%s: body edit failed: %v (retried next round)", k, err)
+			s.rewake(k, now.Add(PBSettle))
+		}
+		return set
+	}
+	var back struct {
+		UpdatePullRequest struct {
+			PullRequest struct {
+				Body string `json:"body"`
+			} `json:"pullRequest"`
+		} `json:"updatePullRequest"`
+	}
+	if json.Unmarshal(resp, &back) != nil || strings.ReplaceAll(back.UpdatePullRequest.PullRequest.Body, "\r\n", "\n") != body {
+		s.alarm(k, e, AlarmWriteRefused, pbField, "the body read back after the edit is not the one written", nil, nil, nil)
+		e.PB.Body = hash12(back.UpdatePullRequest.PullRequest.Body)
+		e.PB.Edits = append(e.PB.Edits, now) // a write GitHub took: it counts toward the loop bound
+		s.pbEdits[seatOf(fv)]++
+		return set
+	}
+	settled(e, pbField)
+	agree()
+	e.PB.Edits = append(e.PB.Edits, now)
+	s.pbEdits[seatOf(fv)]++
+	s.logf("%s: body rendered and written (%d bytes)", k, len(body))
+	return set
+}
+
+// pbPull reads GitHub's body into the form: the new base.
+func (s *syncer) pbPull(k string, e *Entity, sc *prbody.Schema, body, ghHash, why string) json.RawMessage {
+	p := prbody.Parse(sc, body)
+	keep := []string{}
+	for _, a := range p.Ambiguous {
+		key := AlarmAmbiguous + "." + pbAlarmField(a.Key)
+		keep = append(keep, key)
+		s.alarm(k, e, AlarmAmbiguous, pbAlarmField(a.Key), a.Why+": left empty; fill it on the form", nil, nil, nil)
+	}
+	clearPB(e, keep...)
+	e.PB.Pull, e.PB.PullBody, e.PB.Seen, e.PB.SeenAt = mustJSON(p.Values), ghHash, "", time.Time{}
+	s.logf("%s: %s (the base moves when the form shows it)", k, why)
+	return mustJSON(p.Values)
+}
+
+// rewake asks for a write-only round of k at t (Reply.Rewake).
+func (s *syncer) rewake(k string, t time.Time) {
+	if s.rewakes == nil {
+		s.rewakes = map[string]time.Time{}
+	}
+	if old, ok := s.rewakes[k]; !ok || t.Before(old) {
+		s.rewakes[k] = t
+	}
+}
+
+func sortedKeys[V any](m map[string]V) []string {
+	out := slices.Collect(maps.Keys(m))
+	sort.Strings(out)
+	return out
+}
+
+// pbRewake renders the round's timed wakes for the reply.
+func pbRewake(m map[string]time.Time) map[string]string {
+	if len(m) == 0 {
+		return nil
+	}
+	out := map[string]string{}
+	for k, t := range m {
+		out[k] = t.UTC().Format(time.RFC3339Nano)
+	}
+	return out
+}
+
+func seatOf(fv *formView) string {
+	if fv == nil {
+		return ""
+	}
+	return fv.seat
+}

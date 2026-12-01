@@ -15,13 +15,15 @@ var GHCacheWakePaths = []string{
 	"gh.threads.*.resolved", "gh.threads.*.replies", "gh.threads.*.comments.*.body",
 	"gh.comments.*.body",
 	"want.comments.new.*",
-	"ours.praxis_new.*",
+	"ours.praxis_new.*", "ours.pr_new.*",
 	// #71aa: an issue's praxis keys (praxis adopt, praxis edit) re-render its body.
 	"praxis",
+	// An enrolled PR's body slots and its enrollment (the PR body renderer).
+	"body", "prbody.enrolled",
 	// A create is recorded one round and POSTed the next (record before POST):
 	// the record ebac writes (sync.comment_new on the entity, sync.praxis_new
 	// on the register) wakes that next round, so a create lands in seconds too.
-	"sync.comment_new.*", "sync.praxis_new.*",
+	"sync.comment_new.*", "sync.praxis_new.*", "sync.pr_new.*",
 }
 
 // GHCacheRegisterWake is the wake key of a github-cache critic's own role form

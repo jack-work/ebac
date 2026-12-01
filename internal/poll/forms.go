@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+	"time"
 
 	"github.com/gluck/ebac/internal/figaro"
 	"github.com/gluck/ebac/internal/form"
@@ -155,6 +156,7 @@ func (p *Poller) commitOutbox(ctx context.Context, id string, set map[string]jso
 // write: what landed stays recorded in runtime.children, so nothing is
 // orphaned. Its error fails the round after the critic is saved.
 func (p *Poller) landForms(ctx context.Context, w *model.Critic, rep *plugin.Reply) error {
+	p.rewake(w, rep)
 	src := w.SourceName()
 	if src != model.SourceScout && !writesChildren(src) && src != model.SourceApprove && src != model.SourceOrgApprove {
 		return nil
@@ -623,4 +625,26 @@ func mergeAsks(curQ json.RawMessage, add map[string]map[string]json.RawMessage) 
 		return nil, nil
 	}
 	return map[string]json.RawMessage{"q": model.MustJSON(q)}, nil
+}
+
+// MaxRewake bounds how far ahead a plugin may ask for a write-only round.
+const MaxRewake = 10 * time.Minute
+
+// rewake hands the plugin's timed wakes (Reply.Rewake: child key -> RFC 3339
+// time) to the scheduler: the github cache's PR body renderer asks for one
+// when a seat's body edit has not settled yet. A time unreadable, past or
+// further than MaxRewake is dropped (the cadence round still comes).
+func (p *Poller) rewake(w *model.Critic, rep *plugin.Reply) {
+	if p.Rewake == nil || len(rep.Rewake) == 0 {
+		return
+	}
+	now := time.Now()
+	for key, at := range rep.Rewake {
+		t, err := time.Parse(time.RFC3339Nano, at)
+		if err != nil || t.After(now.Add(MaxRewake)) {
+			fmt.Fprintf(p.Out, "%s: rewake %s at %q: dropped\n", w.Name, key, at)
+			continue
+		}
+		p.Rewake(w.Name, key, t)
+	}
 }

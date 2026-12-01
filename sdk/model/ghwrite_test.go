@@ -1,7 +1,9 @@
 package model
 
 import (
+	"encoding/json"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -44,7 +46,7 @@ func TestAuthorizeGHWriteEveryClause(t *testing.T) {
 		{"an issue our PR fixes", scopedCritic(), GHEntity{Repo: "acme/widget", Kind: "issue", N: 9, FixedBy: map[string]string{"acme/widget#7": "our-author"}}, FieldLabels, ""},
 		{"read-only critic", readOnly, pr("acme/widget", 7, "our-author"), FieldLabels, "this critic is read-only: write comes from ebac's trusted config (authority.write), not from its form"},
 		{"no trusted scope", noScope, pr("acme/widget", 7, "our-author"), FieldLabels, "no trusted write scope (authority.scope): nothing is written"},
-		{"unknown field", scopedCritic(), pr("acme/widget", 7, "our-author"), "title", `field "title" is not a write field (thread_reply, thread_resolve, labels, draft, issue_create, comment_create, comment_edit, issue_body)`},
+		{"unknown field", scopedCritic(), pr("acme/widget", 7, "our-author"), "title", `field "title" is not a write field (thread_reply, thread_resolve, labels, draft, issue_create, comment_create, comment_edit, issue_body, pr_body, pr_create)`},
 		{"field not in write_fields", fewer, pr("acme/widget", 7, "our-author"), FieldLabels, "field labels is not in the trusted write_fields"},
 		{"another repo", scopedCritic(), pr("acme/other", 7, "our-author"), FieldLabels, "repo acme/other is outside the trusted scope"},
 		{"another author", scopedCritic(), pr("acme/widget", 8, "stranger"), FieldLabels, "acme/widget#8 (author stranger) is outside the trusted scope"},
@@ -178,5 +180,57 @@ func TestACommentOnOurOwnIssueIsInScopeAndOnlyThat(t *testing.T) {
 	noOurs := &Critic{Write: true, GHWrite: &GHWrite{Scope: GHScope{Repos: []string{"example/repo"}}, Fields: []string{FieldCommentCreate}}}
 	if why := AuthorizeGHWrite(noOurs, GHEntity{Repo: "example/repo", Kind: "issue", N: 5, Author: ""}, FieldCommentCreate); why == "" {
 		t.Fatal("an empty ours login matched an empty author")
+	}
+}
+
+// The PR body renderer's fields (#92 P2): pr_create opens a pull request in a scope repo as ours; pr_body is a
+// write on an open PR like any other. RED if a clause goes: its row is allowed instead of refused.
+func TestAuthorizeThePRBodyFields(t *testing.T) {
+	prCritic := func(ours string) *Critic {
+		w := scopedCritic()
+		w.GHWrite.Fields = append(w.GHWrite.Fields, FieldPRBody, FieldPRCreate)
+		w.GHWrite.Ours = ours
+		return w
+	}
+	newPR := func(repo string) GHEntity { return GHEntity{Repo: repo, Kind: KindNewPR} }
+	pr := func(repo string, n int, author string) GHEntity {
+		return GHEntity{Repo: repo, Kind: "pr", N: n, Author: author}
+	}
+	for _, tc := range []struct {
+		name  string
+		w     *Critic
+		e     GHEntity
+		field string
+		want  string
+	}{
+		{"a new PR in a scope repo", prCritic("ours"), newPR("acme/widget"), FieldPRCreate, ""},
+		{"a new PR in another repo", prCritic("ours"), newPR("acme/other"), FieldPRCreate, "repo acme/other is outside the trusted scope"},
+		{"a new PR with no ours login", prCritic(""), newPR("acme/widget"), FieldPRCreate, "the trusted scope names no ours login: no pull request is opened"},
+		{"another field on a new PR", prCritic("ours"), newPR("acme/widget"), FieldPRBody, "field pr_body does not apply to a pull request not opened yet"},
+		{"pr_create not granted", scopedCritic(), newPR("acme/widget"), FieldPRCreate, "field pr_create is not in the trusted write_fields"},
+		{"pr_create on an open PR", prCritic("ours"), pr("acme/widget", 7, "our-author"), FieldPRCreate, "field pr_create opens a pull request; it does not apply to one already open"},
+		{"pr_body on our PR", prCritic("ours"), pr("acme/widget", 7, "our-author"), FieldPRBody, ""},
+		{"pr_body on a read-only author's PR", prCritic("ours"), pr("acme/widget", 7, "their-author"), FieldPRBody, "acme/widget#7: author their-author is read-only in the trusted scope"},
+	} {
+		if got := AuthorizeGHWrite(tc.w, tc.e, tc.field); got != tc.want {
+			t.Errorf("%s: got %q, want %q", tc.name, got, tc.want)
+		}
+	}
+}
+
+// The schemas are trusted and large: Strip drops them from the form, and their absence there is no ignored value.
+func TestThePRBodySchemasNeverReachTheForm(t *testing.T) {
+	a := Authority{Source: SourceGHCache, Write: true, Scope: &GHScope{Repos: []string{"acme/widget"}}, WriteFields: []string{FieldPRBody},
+		PRBodySchemas: map[string]json.RawMessage{"acme/widget": json.RawMessage(`{"repo":"acme/widget"}`)}}
+	w := &Critic{Source: SourceGHCache, Write: true, GHWrite: &GHWrite{Scope: GHScope{Repos: []string{"acme/widget"}}, Fields: []string{FieldPRBody}}}
+	if ignored := a.Apply(w); slices.Contains(ignored, "gh_write") {
+		t.Fatalf("a form without the schemas was flagged: %v", ignored)
+	}
+	if string(w.GHWrite.PRBodySchemas["acme/widget"]) != `{"repo":"acme/widget"}` {
+		t.Fatalf("not applied: %v", w.GHWrite.PRBodySchemas)
+	}
+	Strip(w)
+	if w.GHWrite.PRBodySchemas != nil {
+		t.Fatal("Strip left the schemas on the critic")
 	}
 }

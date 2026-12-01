@@ -51,6 +51,8 @@ type Slot struct {
 	// Prefix is rendered before a present value of a slot whose Orig is "".
 	Prefix string `json:"prefix,omitempty"`
 	// Required: "" (optional), "always", "if:<cond>[&&<cond>...]",
+	// "before_merge" (required for a merge only: evidence written after the
+	// PR opens),
 	// "before_merge_unless_none:<slot>" (required for a merge when <slot> is
 	// not a "none - <why>" value).
 	Required string `json:"required,omitempty"`
@@ -66,6 +68,10 @@ type Slot struct {
 	// Hint is the schema's wording of what the slot takes, appended to a
 	// rule's refusal (the template's own words live in the schema, not here).
 	Hint string `json:"hint,omitempty"`
+	// Reason (box only) names a line slot (rule na_reason) whose
+	// "n/a - <why>" answers a tick_if box left unticked: the item does not
+	// apply, and the reason says why.
+	Reason string `json:"reason,omitempty"`
 	// Writer: "" (any) or "generator".
 	Writer string `json:"writer,omitempty"`
 	// NotAuthor: the value must differ from the PR author (a confirming owner).
@@ -154,6 +160,11 @@ func Load(data []byte) (*Schema, error) {
 		for _, c := range append(condsOf(sl.Required), condsOf(sl.Box)...) {
 			if _, ok := s.Conditions[c]; !ok {
 				return nil, fmt.Errorf("prbody schema: slot %s: unknown condition %q", key, c)
+			}
+		}
+		if sl.Reason != "" {
+			if r, ok := s.Slots[sl.Reason]; !ok || r.Type != TypeLine || r.Rule != "na_reason" {
+				return nil, fmt.Errorf("prbody schema: slot %s: reason %q is no line slot with rule na_reason", key, sl.Reason)
 			}
 		}
 		if src, ok := strings.CutPrefix(sl.Required, "before_merge_unless_none:"); ok {
@@ -277,7 +288,7 @@ func (s *Schema) Check(in Input) (Values, []Refusal) {
 			case computed:
 				got = want
 			}
-			if c, ok := strings.CutPrefix(sl.Box, "tick_if:"); ok && conds[c] && !got {
+			if c, ok := strings.CutPrefix(sl.Box, "tick_if:"); ok && conds[c] && !got && !naGiven(sl, in.Values) {
 				refuse(key, "must be ticked: the PR "+c)
 			}
 			if sl.Box == "tick" && !got {
@@ -344,6 +355,15 @@ func (s *Schema) Check(in Input) (Values, []Refusal) {
 	return vals, refs
 }
 
+// naGiven: the box's reason slot holds a valid "n/a - <why>".
+func naGiven(sl Slot, vals Values) bool {
+	if sl.Reason == "" {
+		return false
+	}
+	t, _ := vals[sl.Reason].(string)
+	return naRE.MatchString(strings.TrimSpace(t))
+}
+
 func (s *Schema) required(sl Slot, conds map[string]bool, in Input) bool {
 	switch r := sl.Required; {
 	case r == "always":
@@ -355,6 +375,8 @@ func (s *Schema) required(sl Slot, conds map[string]bool, in Input) bool {
 			}
 		}
 		return true
+	case r == "before_merge":
+		return in.ForMerge
 	case strings.HasPrefix(r, "before_merge_unless_none:"):
 		src := strings.TrimPrefix(r, "before_merge_unless_none:")
 		t, _ := in.Values[src].(string)
@@ -367,6 +389,8 @@ func reqWhy(r string) string {
 	switch {
 	case strings.HasPrefix(r, "if:"):
 		return " (the PR " + strings.ReplaceAll(strings.TrimPrefix(r, "if:"), "&&", " and ") + ")"
+	case r == "before_merge":
+		return " before merge"
 	case strings.HasPrefix(r, "before_merge_unless_none:"):
 		return " before merge (" + strings.TrimPrefix(r, "before_merge_unless_none:") + " is not none)"
 	}

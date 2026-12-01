@@ -18,15 +18,16 @@ type Plugin struct {
 	Now func() time.Time
 }
 
-// praxisNew reads ours.praxis_new from the register's ours key.
-func praxisNew(ours json.RawMessage) map[string]json.RawMessage {
+// oursAsks reads ours.praxis_new and ours.pr_new from the register's ours key.
+func oursAsks(ours json.RawMessage) (praxisNew, prNew map[string]json.RawMessage) {
 	var o struct {
 		PraxisNew map[string]json.RawMessage `json:"praxis_new"`
+		PRNew     map[string]json.RawMessage `json:"pr_new"`
 	}
 	if len(ours) > 0 {
 		_ = json.Unmarshal(ours, &o)
 	}
-	return o.PraxisNew
+	return o.PraxisNew, o.PRNew
 }
 
 func (pl Plugin) Handle(ctx context.Context, req plugin.Request) (*plugin.Reply, error) {
@@ -63,14 +64,16 @@ func (pl Plugin) Handle(ctx context.Context, req plugin.Request) (*plugin.Reply,
 			prev = State{}
 		}
 	}
+	praxisAsks, prAsks := oursAsks(req.Keys[model.GHCacheOursKey])
 	pass := Pass{Config: cfg, ClosedTTL: ttl, Now: now(), Children: w.Runtime.Children, Landed: w.Runtime.FormsLanded,
 		Owned: req.Owned, Critic: w.Name,
 		// Every write is authorized against the trusted scope the core
 		// applied to this critic (model.GHWrite), never the form's config.
 		Auth:       func(e model.GHEntity, field string) string { return model.AuthorizeGHWrite(w, e, field) },
-		Maintainer: w.Maintainer, PraxisNew: praxisNew(req.Keys[model.GHCacheOursKey]), Wake: wakeSet(req.Wake)}
+		Maintainer: w.Maintainer, PraxisNew: praxisAsks, PRNew: prAsks, Wake: wakeSet(req.Wake)}
 	if w.GHWrite != nil {
 		pass.Ours = w.GHWrite.Ours
+		pass.Schemas = w.GHWrite.PRBodySchemas
 	}
 	r, err := Run(ctx, gh, prev, pass)
 	for _, l := range r.Log {
@@ -98,6 +101,7 @@ func (pl Plugin) Handle(ctx context.Context, req plugin.Request) (*plugin.Reply,
 	w.Runtime.LastSuccess = now().UTC()
 	w.Runtime.GHCache = model.MustJSON(r.State)
 	rep.Forms = r.Forms
+	rep.Rewake = pbRewake(r.Rewake)
 	rep.Pings = r.Pings
 	rep.SetKey("track", r.Track)
 	if r.Register != nil {
