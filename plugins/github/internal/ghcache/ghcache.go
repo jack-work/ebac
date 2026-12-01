@@ -194,18 +194,31 @@ func boundState(r *Result, sy *syncer) {
 		}
 		return
 	}
+	// The entities already in a state episode are cut first: they are
+	// alarmed already, so cutting them again raises nothing, and their
+	// hashes are the ones a deep read just brought back (#71bb: 12-01 12:04Z,
+	// 9 new alarms, 5 of them on entities not even read that round). Then
+	// the others, the largest holders first.
 	ks := slices.Collect(maps.Keys(r.State.Entities))
+	in := func(k string) bool { return r.State.Entities[k].Over["state"] != nil }
 	sort.Slice(ks, func(i, j int) bool {
+		if a, b := in(ks[i]), in(ks[j]); a != b {
+			return a
+		}
 		a, b := hashes(r.State.Entities[ks[i]]), hashes(r.State.Entities[ks[j]])
 		if a != b {
 			return a > b
 		}
 		return ks[i] < ks[j]
 	})
+	n0, cut, raised := size(), 0, 0
 	for _, k := range ks {
 		e := r.State.Entities[k]
-		if hashes(e) == 0 || size() <= MaxStateLeave {
+		if size() <= MaxStateLeave {
 			break // cut down to MaxStateLeave: room before the next cut
+		}
+		if hashes(e) == 0 {
+			continue
 		}
 		if e.Base != nil {
 			e.Base.Comments = nil
@@ -213,9 +226,15 @@ func boundState(r *Result, sy *syncer) {
 		if e.Pend != nil {
 			e.Pend.Base.Comments = nil
 		}
+		cut++
+		if !in(k) {
+			raised++
+		}
 		sy.overEnter(k, e, "state", fmt.Sprintf("the cache's state passed its bound (%d B): this entity's comment hashes were dropped, so an edit of a comment is not written until they are agreed again", MaxState))
 	}
-	if n := size(); n > MaxState {
+	n := size()
+	sy.logf("state %d B past its bound %d B: comment hashes of %d entit(y/ies) dropped (%d newly alarmed), %d B after", n0, MaxState, cut, raised, n)
+	if n > MaxState {
 		sy.logf("state %d B is past its bound %d B with every comment hash dropped", n, MaxState)
 	}
 }

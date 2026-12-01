@@ -84,19 +84,62 @@ type Agreed struct {
 	Base   Base    `json:"base"`
 	RO     string  `json:"ro"`
 	Pushed *Pushed `json:"pushed,omitempty"`
-	// SameComments: the comment hashes are the base's, unchanged, and not
+	// CommentsDelta: Base.Comments holds only the hashes that differ from
+	// the base's (none when nothing moved) and Gone the base's ids this
+	// agreement drops; landing applies both to the base's, so no hash is
 	// stored twice (#71v: a deep round of every entity doubled them past
-	// MaxState); landing keeps the base's.
-	SameComments bool `json:"same_comments,omitempty"`
+	// MaxState; #71bb: one moved comment still copied all of them).
+	CommentsDelta bool     `json:"comments_delta,omitempty"`
+	Gone          []string `json:"gone,omitempty"`
+	// SameResolved: the resolved threads are the base's, unchanged, and not
+	// stored twice (#71bb: every deep round copied each entity's resolved
+	// thread ids into its pend, at the round's peak); landing keeps the base's.
+	SameResolved bool `json:"same_resolved,omitempty"`
 }
 
 // landed is the base a landed pend makes, old the base it was agreed on.
 func (a *Agreed) landed(old *Base) Base {
 	b := a.Base
-	if a.SameComments && old != nil {
-		b.Comments = old.Comments
+	if a.CommentsDelta && old != nil {
+		c := maps.Clone(old.Comments)
+		for _, id := range a.Gone {
+			delete(c, id)
+		}
+		if len(a.Base.Comments) > 0 && c == nil {
+			c = map[string]string{}
+		}
+		maps.Copy(c, a.Base.Comments)
+		if len(c) == 0 {
+			c = nil
+		}
+		b.Comments = c
+	}
+	if a.SameResolved && old != nil {
+		b.Resolved = old.Resolved
 	}
 	return b
+}
+
+// commentsDelta is next's hashes that are not old's (nil if none) and old's
+// ids next drops, sorted.
+func commentsDelta(old, next map[string]string) (map[string]string, []string) {
+	var d map[string]string
+	for id, h := range next {
+		if oh, ok := old[id]; !ok || oh != h {
+			if d == nil {
+				d = map[string]string{}
+			}
+			d[id] = h
+		}
+	}
+	var gone []string
+	for id := range old {
+		if _, ok := next[id]; !ok {
+			gone = append(gone, id)
+		}
+	}
+	sort.Strings(gone)
+	return d, gone
 }
 
 // Pushed are the write fields a round's GitHub writes set.
@@ -882,8 +925,12 @@ func (s *syncer) entity(k string, e *Entity, pr *PR, g GH, fv *formView) (GH, []
 	s.praxisBody(k, e, pr, G, F, fv, &out, auth)
 	s.boundBase(k, e, &next, &G)
 	e.Pend = &Agreed{Base: next, Pushed: e.pushing} // RO: the caller's, from the gh as written
-	if e.Base != nil && len(next.Comments) > 0 && maps.Equal(next.Comments, e.Base.Comments) {
-		e.Pend.Base.Comments, e.Pend.SameComments = nil, true // stored once, in the base
+	if e.Base != nil && len(next.Comments) > 0 {
+		e.Pend.Base.Comments, e.Pend.Gone = commentsDelta(e.Base.Comments, next.Comments)
+		e.Pend.CommentsDelta = true // each hash stored once: the base's, or the delta's
+	}
+	if e.Base != nil && len(next.Resolved) > 0 && slices.Equal(next.Resolved, e.Base.Resolved) {
+		e.Pend.Base.Resolved, e.Pend.SameResolved = nil, true // stored once, in the base
 	}
 	e.pushing = nil
 	e.shown = mirrorOf(&out)
