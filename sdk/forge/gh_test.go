@@ -182,6 +182,18 @@ func TestHelperProcess(t *testing.T) {
 	case "post-fail":
 		os.Stderr.WriteString("HTTP 502\n")
 		os.Exit(1)
+	case "timeout-wide", "ratelimit-wide":
+		// #97: GHE fails a query of more than 2 PRs on its side (or, for
+		// ratelimit-wide, refuses it on rate); 1-2 PRs answer.
+		if n := len(regexp.MustCompile(`p\d+: repository\(`).FindAllString(q, -1)); n > 2 {
+			if scenario == "ratelimit-wide" {
+				os.Stderr.WriteString("gh: API rate limit exceeded (HTTP 403)\n")
+			} else {
+				os.Stderr.WriteString("gh: Something went wrong while executing your query. This may be the result of a timeout, or it could be a GitHub bug.\n")
+			}
+			os.Exit(1)
+		}
+		os.Stdout.WriteString(fakegql.PRs(q, func(_, _ string) string { return page2JSON }))
 	default:
 		os.Exit(2)
 	}
