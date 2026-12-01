@@ -69,6 +69,8 @@ type Figaro struct {
 	// followDied, when set (tests), runs when a follow connection is seen
 	// dead, before its follows end.
 	followDied func()
+	// dialing, when set (tests), runs before a call connection is dialled.
+	dialing func()
 }
 
 // NewFigaro takes the daemon's endpoint spec (figclient.Endpoint): a socket

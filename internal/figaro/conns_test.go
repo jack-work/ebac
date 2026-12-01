@@ -54,6 +54,50 @@ func TestConnectionsStayFixedWhateverTheNumberOfFormsRead(t *testing.T) {
 	}
 }
 
+// Concurrent first calls share one dial: a listing reads 8 forms at once and
+// no call opens a connection only to drop it (the build sandbox saw a show
+// run dial 3). The hook holds a dial until a second one starts or 500 ms pass.
+func TestConcurrentFirstCallsShareOneDial(t *testing.T) {
+	fa := figarotest.New(t)
+	f := NewFigaro(fa.Sock)
+	defer f.Close()
+	var mu sync.Mutex
+	inside := 0
+	second := make(chan struct{})
+	var once sync.Once
+	f.dialing = func() {
+		mu.Lock()
+		inside++
+		if inside == 2 {
+			once.Do(func() { close(second) })
+		}
+		mu.Unlock()
+		select {
+		case <-second:
+		case <-time.After(500 * time.Millisecond):
+		}
+	}
+	ids := figarotest.FormIDs(8)
+	var wg sync.WaitGroup
+	errs := make([]error, len(ids))
+	for i, id := range ids {
+		wg.Add(1)
+		go func(i int, id string) {
+			defer wg.Done()
+			_, _, errs[i] = f.FormRaw(context.Background(), id)
+		}(i, id)
+	}
+	wg.Wait()
+	for i, err := range errs {
+		if err != nil {
+			t.Fatalf("read %s: %v", ids[i], err)
+		}
+	}
+	if n := fa.Dialled(); n != 2 {
+		t.Fatalf("8 concurrent first reads dialled %d connections; want 2 (angelus + one call connection)", n)
+	}
+}
+
 func follower(t *testing.T, f *Figaro, id string, got chan string) (func(), <-chan struct{}) {
 	t.Helper()
 	stop, done, err := f.FollowForm(context.Background(), id, func(p json.RawMessage) {
