@@ -167,8 +167,9 @@ const MaxState = 128 * 1024
 
 // MaxStateLeave is the hysteresis of the state bound (#71bb: busy PRs flapped
 // over, cleared, over within the hour, each flip dropping our hashes): a cut
-// takes the state down to it, and an episode ends only once the state is
-// at or under it.
+// takes the state down to it, leaving room before the next cut. An episode
+// does not wait for it (#71bb2): an entity read deep since its cut has its
+// hashes back, so its alarm is no longer true once the state fits.
 const MaxStateLeave = MaxState * 85 / 100
 
 func boundState(r *Result, sy *syncer) {
@@ -183,14 +184,11 @@ func boundState(r *Result, sy *syncer) {
 		}
 		return n
 	}
-	if n := size(); n <= MaxState {
-		// The state fits. An episode ends only at or under MaxStateLeave
-		// (hysteresis), and only for an entity read deep since it was last
-		// cut (its hashes agreed again and kept); one whose hashes are still
-		// dropped stays over (#71u item 6).
-		if n > MaxStateLeave {
-			return
-		}
+	if size() <= MaxState {
+		// The state fits. An episode ends for an entity read deep since it
+		// was last cut (its hashes agreed again and kept), the 85% band
+		// included (#71bb2: 17 stale alarms held at ~118.6 KB); one whose
+		// hashes are still dropped stays over (#71u item 6).
 		for k, e := range r.State.Entities {
 			if o := e.Over["state"]; o == nil || e.DeepAt.After(o.Last) {
 				sy.overLeave(k, e, "state", 1)
