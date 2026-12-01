@@ -50,7 +50,7 @@ func (s *Store) Census(ctx context.Context) (*Census, error) {
 	cands := candidateRows(resp.Figaros)
 	read := make([]*CriticForm, len(cands))
 	done := make([]bool, len(cands))
-	claimed := map[string]string{} // child id -> the claiming form's name
+	claimed := map[string]string{} // child id -> the name the core gave it (ebac-<critic>-<key>)
 	for {
 		var ready []int
 		for i, r := range cands {
@@ -76,8 +76,10 @@ func (s *Store) Census(ctx context.Context) (*Census, error) {
 			done[i] = true
 			read[i] = forms[k]
 			if f := forms[k]; f != nil {
-				for _, id := range f.ebac().Runtime.Children {
-					claimed[bareID(id)] = cands[i].Name
+				if w, err := f.Critic(); err == nil {
+					for key, id := range f.ebac().Runtime.Children {
+						claimed[bareID(id)] = "ebac-" + w.Name + "-" + key
+					}
 				}
 			}
 		}
@@ -90,12 +92,13 @@ func (s *Store) Census(ctx context.Context) (*Census, error) {
 	return c, nil
 }
 
-// isClaimed: a read critic named r in its runtime.children AND r's name
-// extends that critic's form name (ebac-<critic>-<key>). A claim on any other
-// form is ignored, so a hand-edited children map can never hide a critic.
+// isClaimed: a read critic names r in its runtime.children under key, AND
+// r carries exactly the name the core gives that child (ebac-<critic>-<key>,
+// poll.childName). A claim on any other form is ignored, so a mistaken
+// children entry cannot hide another critic's form.
 func isClaimed(r rpc.FigaroInfoResponse, claimed map[string]string) bool {
-	by, ok := claimed[bareID(r.ID)]
-	return ok && strings.HasPrefix(r.Name, by+"-")
+	name, ok := claimed[bareID(r.ID)]
+	return ok && r.Name == name
 }
 
 // waitsOnParent: candidate i's name extends (name + "-") another candidate
