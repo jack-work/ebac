@@ -119,13 +119,10 @@ func (s *syncer) praxisBody(k string, e *Entity, pr *PR, G GH, F *GH, fv *formVi
 		s.alarm(k, e, AlarmConflict, FieldTitleAlarm, "the issue title changed on GitHub outside praxis since the cache read it: not re-rendered (ack sync.alarm.conflict.title to render over it)", expectT, wantT, gotT)
 	}
 	switch {
-	case bodyMoved || titleMoved:
-		e.PraxisSeen = seen
-		return
 	case conflictPending(e):
-		// Review B1: the fallback expectations (the title or body last read)
-		// follow GitHub once a conflict is recorded, so an unacked conflict
-		// itself holds every re-render, whatever the praxis keys do.
+		// Review B1: a conflict raised now or earlier and not acked holds
+		// every re-render (the last-read fallbacks follow GitHub once a
+		// conflict is read), whatever the praxis keys do.
 		s.logf("%s: title and body re-render held: a conflict alarm waits for its ack", k)
 		e.PraxisSeen = seen
 		return
