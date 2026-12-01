@@ -55,18 +55,37 @@ func overWorld(t *testing.T, share float64) (*Result, *Entity, *syncer) {
 	return r, a, sy
 }
 
-// #71bb hysteresis: a state at 90% of the bound after being over does NOT end the episode (it would flap: over,
-// cleared, over within the hour on 12-01). RED on 8d4be373: it fits, so the episode ends.
-func TestAStateAtNinetyPercentAfterBeingOverDoesNotClear(t *testing.T) {
-	r, a, sy := overWorld(t, 0.90)
-	boundState(r, sy)
-	if _, ok := a.Alarms["over-bound.state"]; !ok || a.Over["state"] == nil {
-		t.Fatalf("at 90%% after being over the episode ended (alarms %v)", a.Alarms)
+// #71bb2 (ruling C, 12-01): an entity read deep since its last cut has its hashes back, so its over-bound.state
+// episode ends on any round the state is <= MaxState, the 85% band included (live 12-01 19Z: state ~118.6 KB,
+// 17 such entities held a stale alarm). One cleared ping each. RED on d083476: in the band nothing ends.
+func TestAStateInTheBandEndsTheEpisodeOfAnEntityReadDeepSinceItsCut(t *testing.T) {
+	for _, share := range []float64{0.905, 0.80, 0.97} {
+		r, a, sy := overWorld(t, share)
+		if n := len(mustJSON(r.State)) + len(mustJSON(r.Track)); n > MaxState {
+			t.Fatalf("fixture %.3f: %d B, want <= %d", share, n, MaxState)
+		}
+		boundState(r, sy)
+		if _, ok := a.Alarms["over-bound.state"]; ok || a.Over != nil {
+			t.Fatalf("at %.3f of the bound, read deep since its cut: the episode stands (alarms %v)", share, a.Alarms)
+		}
+		if len(sy.cleared) != 1 || !strings.HasPrefix(sy.cleared[0], "a over-bound.state: cleared") {
+			t.Fatalf("at %.3f: cleared %q, want one for a", share, sy.cleared)
+		}
 	}
-	r2, a2, sy2 := overWorld(t, 0.80) // at or under 85%: it ends
-	boundState(r2, sy2)
-	if _, ok := a2.Alarms["over-bound.state"]; ok || a2.Over != nil {
-		t.Fatalf("at 80%% the episode stands (alarms %v)", a2.Alarms)
+}
+
+// #71bb2 (ruling C): an entity NOT read deep since its last cut still has its hashes dropped, so its alarm is true
+// and stays on a fitting round, in the band or under it (live 12-01 19Z: 25 such). Control arm of the row above.
+func TestAFittingStateKeepsTheEpisodeOfAnEntityNotReadSinceItsCut(t *testing.T) {
+	for _, share := range []float64{0.905, 0.80} {
+		r, _, sy := overWorld(t, share)
+		b := &Entity{DeepAt: t0}
+		sy.overEnter("b", b, "state", "cut") // cut at t1 (sy.now), read deep last at t0: hashes still dropped
+		r.State.Entities["b"] = b
+		boundState(r, sy)
+		if _, ok := b.Alarms["over-bound.state"]; !ok || b.Over["state"] == nil {
+			t.Fatalf("at %.3f, b unread since its cut: the episode ended (alarms %v)", share, b.Alarms)
+		}
 	}
 }
 
