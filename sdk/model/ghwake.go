@@ -15,7 +15,7 @@ var GHCacheWakePaths = []string{
 	"gh.threads.*.resolved", "gh.threads.*.replies", "gh.threads.*.comments.*.body",
 	"gh.comments.*.body",
 	"want.comments.new.*",
-	"ours.praxis_new.*", "ours.pr_new.*",
+	"ours.praxis_new.*", "ours.pr_new.*", "ours.prbody_import.*",
 	// #71aa: an issue's praxis keys (praxis adopt, praxis edit) re-render its body.
 	"praxis",
 	// An enrolled PR's body slots and its enrollment (the PR body renderer).

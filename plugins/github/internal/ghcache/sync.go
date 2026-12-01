@@ -475,6 +475,7 @@ type syncer struct {
 	// The PR body renderer (prbody.go): the round's loaded schemas, its
 	// timed wakes (Reply.Rewake) and its body writes by seat.
 	schemas map[string]*prbody.Schema
+	drift   map[string]*Drift // the templates' blobs as last read (drift.go)
 	rewakes map[string]time.Time
 	pbEdits map[string]int
 }

@@ -18,7 +18,7 @@ func TestGHCacheWakesOnWriteFieldsAndTheirAncestorsOnly(t *testing.T) {
 		"ours.other": false, "track": false, "": false, "gh.titles": false,
 		// the PR body renderer (#92 P2): the slots, the enrollment, the PR create asks and their records
 		"body": true, "body.summary": true, "prbody": true, "prbody.enrolled": true, "prbody.other": false,
-		"ours.pr_new.p1": true, "sync.pr_new.p1": true, "bodyx": false,
+		"ours.pr_new.p1": true, "ours.prbody_import.i1": true, "sync.pr_new.p1": true, "bodyx": false,
 	} {
 		if got := GHCacheWakes(path); got != want {
 			t.Errorf("GHCacheWakes(%q) = %v, want %v", path, got, want)

@@ -433,3 +433,22 @@ func (g *GH) ComparePaths(ctx context.Context, repo, base, head string) ([]strin
 }
 
 var refName = regexp.MustCompile(`^[A-Za-z0-9._/-]+$`)
+
+// TemplateBlob is the blob sha of path on repo's default branch (REST
+// contents, no GraphQL points).
+func (g *GH) TemplateBlob(ctx context.Context, repo, path string) (string, error) {
+	out, err := g.run(ctx, []string{"api", "repos/" + repo + "/contents/" + path, "--jq", ".sha"}, nil)
+	if err != nil {
+		return "", err
+	}
+	sha := strings.TrimSpace(string(out))
+	if !blobSHA.MatchString(sha) {
+		if len(sha) > 60 {
+			sha = sha[:60]
+		}
+		return "", fmt.Errorf("contents of %s: %q is no blob sha", path, sha)
+	}
+	return sha, nil
+}
+
+var blobSHA = regexp.MustCompile(`^[0-9a-f]{40}$`)

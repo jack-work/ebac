@@ -42,6 +42,10 @@ type State struct {
 	Creates map[string]*Create `json:"creates,omitempty"`
 	// PRNews are the pull requests asked on the register (prnew.go), by id.
 	PRNews map[string]*PRCreate `json:"pr_news,omitempty"`
+	// Drift are the repos' PR templates' blobs as last read, Imports the
+	// body import requests (drift.go).
+	Drift   map[string]*Drift  `json:"drift,omitempty"`
+	Imports map[string]*Import `json:"imports,omitempty"`
 	// OurIssues are the issues (and pull requests, prnew.go) the cache
 	// created (child key -> ref): tracked like an explicit rule's, for as
 	// long as they live.
@@ -128,7 +132,9 @@ type Entity struct {
 	// MergeIn is the hash of the form's merge key (a seat's main-side red
 	// citations) at the last merge_ready: another value asks for a deep read.
 	MergeIn string `json:"merge_in,omitempty"`
-	shown   *Base
+	// Imported: a body import read this PR into its form (drift.go).
+	Imported bool `json:"imported,omitempty"`
+	shown    *Base
 }
 
 // OverEpisode is one over-bound episode: since when, and the clean reads in
@@ -262,6 +268,8 @@ type Pass struct {
 	// PRNew its ours.pr_new requests (prnew.go).
 	PraxisNew map[string]json.RawMessage
 	PRNew     map[string]json.RawMessage
+	// Import are the register's ours.prbody_import requests (drift.go).
+	Import map[string]json.RawMessage
 	// Schemas are the trusted PR body schemas by repo (prbody.go).
 	Schemas map[string]json.RawMessage
 	// Disclose replaces the disclose list's verdict (tests); nil is the list.
@@ -362,6 +370,21 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 		r.State.Creates[id] = &cc
 	}
 	maps.Copy(r.State.OurIssues, prev.OurIssues)
+	if len(prev.Drift) > 0 {
+		r.State.Drift = map[string]*Drift{}
+		for repo, d := range prev.Drift {
+			dd := *d
+			r.State.Drift[repo] = &dd
+		}
+	}
+	if len(prev.Imports) > 0 {
+		r.State.Imports = map[string]*Import{}
+		for id, im := range prev.Imports {
+			c := *im
+			c.Missing = maps.Clone(im.Missing)
+			r.State.Imports[id] = &c
+		}
+	}
 	if len(prev.PRNews) > 0 {
 		r.State.PRNews = map[string]*PRCreate{}
 		for id, c := range prev.PRNews {
@@ -814,6 +837,8 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 	// asking for a write, edited outside its write fields or unparseable is
 	// read deep this round (the three-way runs on a fresh GitHub read).
 	sy := &syncer{ctx: ctx, gh: gh, p: p, now: now, logf: logf, children: p.Children, inflight: inFlight(&r.State), pbEdits: map[string]int{}}
+	sy.driftCheck(&r.State, wakeOnly)
+	sy.drift = r.State.Drift
 	forms := map[string]*formView{}
 	forced := map[string]bool{}
 	for k, e := range ents {
@@ -1101,7 +1126,8 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 	}
 	// Pull requests asked on the register (prnew.go): a mint of a form this
 	// round writes anyway is folded into that write.
-	for _, fw := range cr.prs(p.PRNew) {
+	cr.driftAlarms()
+	for _, fw := range append(cr.prs(p.PRNew), cr.imports(p.Import, ents, forms)...) {
 		merged := false
 		for i := range r.Forms {
 			if r.Forms[i].Key == fw.Key && !r.Forms[i].Retire {

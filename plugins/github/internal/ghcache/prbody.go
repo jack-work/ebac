@@ -385,7 +385,7 @@ func (s *syncer) render(k string, e *Entity, pr *PR, fv *formView, sc *prbody.Sc
 		return set
 	}
 	formID := s.children[k]
-	body, refs := prbody.Render(sc, prbody.Input{Values: F, ChangedPaths: fr.Paths, Author: fr.Author, FormID: formID})
+	body, refs := prbody.Render(sc, prbody.Input{Values: F, ChangedPaths: fr.Paths, Author: fr.Author, FormID: formID, MainTemplateSHA: s.mainSHA(e.Repo)})
 	if refs != nil {
 		keep := slices.Clone(evidence)
 		for _, r := range refs {

@@ -1,0 +1,15 @@
+# drift + import mutants (#92 P4): id file line old new package test-regex
+D1-read-every-round	plugins/github/internal/ghcache/drift.go	54	if d := st.Drift[repo]; d != nil && s.now.Sub(d.At) < DriftEvery {	if d := st.Drift[repo]; false && d != nil && s.now.Sub(d.At) < DriftEvery {	./plugins/github/internal/ghcache	TestDriftReadsTheTemplateOnceADay
+D2-write-only-reads	plugins/github/internal/ghcache/drift.go	42	if wakeOnly || len(s.p.Schemas) == 0 {	if len(s.p.Schemas) == 0 {	./plugins/github/internal/ghcache	TestDriftReadsTheTemplateOnceADay
+D3-failure-overwrites	plugins/github/internal/ghcache/drift.go	58	if err != nil || sha == "" {	if false && (err != nil || sha == "") {	./plugins/github/internal/ghcache	TestDriftReadsTheTemplateOnceADay
+D4-render-ignores-drift	plugins/github/internal/ghcache/prbody.go	388	MainTemplateSHA: s.mainSHA(e.Repo)	MainTemplateSHA: ""	./plugins/github/internal/ghcache	TestDriftAMovedTemplateRefusesTheRender
+D5-create-ignores-drift	plugins/github/internal/ghcache/prnew.go	135	MainTemplateSHA: c.s.mainSHA(cr.Repo)	MainTemplateSHA: ""	./plugins/github/internal/ghcache	TestDriftAMovedTemplateRefusesACreate
+D6-no-register-alarm	plugins/github/internal/ghcache/drift.go	87	if sc == nil || main == "" || main == sc.TemplateSHA {	if true {	./plugins/github/internal/ghcache	TestDriftTheRegisterNamesAMovedTemplate
+I1-enrolled-imported	plugins/github/internal/ghcache/drift.go	159	e.State != "OPEN" || e.PB != nil || e.Imported ||	e.State != "OPEN" || e.Imported ||	./plugins/github/internal/ghcache	TestImportReadsOurPRsBodiesIntoTheirForms
+I2-others-imported	plugins/github/internal/ghcache/drift.go	162	if ours == "" || strings.ToLower(fv.gh.Author) != ours || len(fv.bodyRaw) > 0 ||	if ours == "" || len(fv.bodyRaw) > 0 ||	./plugins/github/internal/ghcache	TestImportReadsOurPRsBodiesIntoTheirForms
+I3-slots-overwritten	plugins/github/internal/ghcache/drift.go	162	strings.ToLower(fv.gh.Author) != ours || len(fv.bodyRaw) > 0 || (fv.enrolled	strings.ToLower(fv.gh.Author) != ours || (fv.enrolled	./plugins/github/internal/ghcache	TestImportReadsOurPRsBodiesIntoTheirForms
+I4-flagged-imported	plugins/github/internal/ghcache/drift.go	162	(fv.enrolled != nil && *fv.enrolled)	false	./plugins/github/internal/ghcache	TestImportReadsOurPRsBodiesIntoTheirForms
+I5-read-again	plugins/github/internal/ghcache/drift.go	159	e.PB != nil || e.Imported ||	e.PB != nil ||	./plugins/github/internal/ghcache	TestImportReadsOurPRsBodiesIntoTheirForms
+I6-no-round-bound	plugins/github/internal/ghcache/drift.go	170	if i >= MaxImportPerRound {	if false && i >= MaxImportPerRound {	./plugins/github/internal/ghcache	TestImportIsBoundedPerRound
+I7-missing-unlisted	plugins/github/internal/ghcache/drift.go	186	missing = append(missing, r.String())	_ = r	./plugins/github/internal/ghcache	TestImportReadsOurPRsBodiesIntoTheirForms
+I8-closed-imported	plugins/github/internal/ghcache/drift.go	159	e.Kind == KindIssue || e.State != "OPEN" ||	e.Kind == KindIssue ||	./plugins/github/internal/ghcache	TestImportReadsOurPRsBodiesIntoTheirForms

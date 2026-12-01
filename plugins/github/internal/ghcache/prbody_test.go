@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"reflect"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -64,6 +65,18 @@ type pbGH struct {
 	cmpErr   error
 	created  int
 	createOK bool
+	// drift and import (drift_test.go)
+	bodies    map[string]string // body by PR number (default body)
+	blob      string
+	blobErr   error
+	blobReads int
+}
+
+var prNumberRe = regexp.MustCompile(`pullRequest\(number:(\d+)\)`)
+
+func (f *pbGH) TemplateBlob(_ context.Context, repo, path string) (string, error) {
+	f.blobReads++
+	return f.blob, f.blobErr
 }
 
 func (f *pbGH) GraphQLPartial(_ context.Context, q string) (json.RawMessage, []forge.GQLError, error) {
@@ -79,8 +92,13 @@ func (f *pbGH) GraphQLPartial(_ context.Context, q string) (json.RawMessage, []f
 		}
 		return mustJSON(map[string]any{"r": map[string]any{"id": "R_1", "pullRequests": map[string]any{"nodes": nodes}}}), nil, nil
 	}
-	if !strings.Contains(q, "pullRequest(number:7)") {
+	m := prNumberRe.FindStringSubmatch(q)
+	if m == nil {
 		f.t.Fatalf("an unexpected read: %s", q)
+	}
+	body := f.body
+	if b, ok := f.bodies[m[1]]; ok {
+		body = b
 	}
 	var files []any
 	for _, p := range f.paths {
@@ -90,7 +108,7 @@ func (f *pbGH) GraphQLPartial(_ context.Context, q string) (json.RawMessage, []f
 	if f.more {
 		total += MaxPRFiles
 	}
-	return mustJSON(map[string]any{"r": map[string]any{"pullRequest": map[string]any{"id": "PR_7", "body": f.body, "author": map[string]any{"login": f.author},
+	return mustJSON(map[string]any{"r": map[string]any{"pullRequest": map[string]any{"id": "PR_7", "body": body, "author": map[string]any{"login": f.author},
 		"files": map[string]any{"totalCount": total, "nodes": files}}}}), nil, nil
 }
 
