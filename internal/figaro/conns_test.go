@@ -15,16 +15,19 @@ import (
 // stay fixed whatever the number of forms; each form is attached once.
 func TestConnectionsStayFixedWhateverTheNumberOfFormsRead(t *testing.T) {
 	for _, c := range []struct {
-		name  string
-		forms int
-		want  int // the angelus connection + the call connection
+		name      string
+		callConns int
+		forms     int
+		want      int // the angelus connection + the call pool
 	}{
-		{"a CLI reading 60 forms twice dials two", 60, 2},
-		{"one form read twice dials two", 1, 2},
+		{"a CLI reading 60 forms twice dials two", 1, 60, 2},
+		{"ebacd reading 60 forms twice with a pool of two dials three", 2, 60, 3},
+		{"one form read twice dials two", 1, 1, 2},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			fa := figarotest.New(t)
 			f := NewFigaro(fa.Sock)
+			f.CallConns = c.callConns
 			defer f.Close()
 			ids := figarotest.FormIDs(c.forms)
 			for pass := 0; pass < 2; pass++ {
@@ -177,6 +180,25 @@ func TestADeadCallConnectionIsRedialledOnTheNextCall(t *testing.T) {
 	// ... and the next one succeeds over a fresh one.
 	if _, _, err := f.FormRaw(context.Background(), id); err != nil {
 		t.Fatalf("read after the drop and one failed call: %v", err)
+	}
+}
+
+// The daemon answering with an error is not a dead connection: the next
+// call reuses it.
+func TestAnAnsweredErrorKeepsTheCallConnection(t *testing.T) {
+	fa := figarotest.New(t)
+	ids := figarotest.FormIDs(2)
+	fa.Refuse = map[string]bool{ids[0]: true}
+	f := NewFigaro(fa.Sock)
+	defer f.Close()
+	if _, _, err := f.FormRaw(context.Background(), ids[0]); err == nil {
+		t.Fatalf("read of refused %s: no error", ids[0])
+	}
+	if _, _, err := f.FormRaw(context.Background(), ids[1]); err != nil {
+		t.Fatalf("read %s after a refusal: %v", ids[1], err)
+	}
+	if n := fa.Dialled(); n != 2 {
+		t.Fatalf("dials after one refusal and one read: %d; want 2 (angelus + the one call connection)", n)
 	}
 }
 

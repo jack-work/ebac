@@ -1,0 +1,14 @@
+# one-connection mutants (#100): id file line old new package test-regex
+K1-dial-per-call	internal/figaro/conns.go	46	cli, err := n.f.callConn()	cli, err := n.f.dial(nil)	./internal/figaro	TestConnections|TestFollows|TestAClosed|TestADropped|TestADeadCall|TestAnAnswered
+K2-dead-kept	internal/figaro/conns.go	58	n.f.dropIfDead(ctx, cli, err)	_, _ = ctx, err	./internal/figaro	TestConnections|TestFollows|TestAClosed|TestADropped|TestADeadCall|TestAnAnswered
+K3-one-call-conn	internal/figaro/conns.go	135	f.next++	_ = f.next	./internal/figaro	TestConnections|TestFollows|TestAClosed|TestADropped|TestADeadCall|TestAnAnswered
+K4-drop-keeps-follows	internal/figaro/conns.go	223	ended = append(ended, s)	_ = s	./internal/figaro	TestConnections|TestFollows|TestAClosed|TestADropped|TestADeadCall|TestAnAnswered
+K5-route-by-wrong-key	internal/figaro/conns.go	247	id = d.AriaID	_ = d.AriaID	./internal/figaro	TestConnections|TestFollows|TestAClosed|TestADropped|TestADeadCall|TestAnAnswered
+K6-broadcast	internal/figaro/conns.go	251	for _, s := range f.fol.subs[id] {\n\t\t\tons = append(ons, s.on)\n\t\t}	_ = id\n\t\tfor _, byID := range f.fol.subs {\n\t\t\tfor _, s := range byID {\n\t\t\t\tons = append(ons, s.on)\n\t\t\t}\n\t\t}	./internal/figaro	TestConnections|TestFollows|TestAClosed|TestADropped|TestADeadCall|TestAnAnswered
+K7-closed-ignored	internal/figaro/conns.go	258	case rpc.MethodAriaClosed:	case "figaro.never":	./internal/figaro	TestConnections|TestFollows|TestAClosed|TestADropped|TestADeadCall|TestAnAnswered
+K8-follow-per-dial	internal/figaro/figaro.go	576	cli, err := f.followConn()	cli, err := f.dial(f.routeDelta)	./internal/figaro	TestConnections|TestFollows|TestAClosed|TestADropped|TestADeadCall|TestAnAnswered
+K9-stop-no-unfollow	internal/figaro/figaro.go	592	_ = cli.Call(uctx, rpc.MethodUnfollow, raw, nil)	_, _ = uctx, raw	./internal/figaro	TestConnections|TestFollows|TestAClosed|TestADropped|TestADeadCall|TestAnAnswered
+K10-attach-every-call	internal/figaro/figaro.go	115	if f.attached[id] {	if false && f.attached[id] {	./internal/figaro	TestConnections|TestFollows|TestAClosed|TestADropped|TestADeadCall|TestAnAnswered
+K11-read-one-at-a-time	internal/form/formstate.go	418	const ReadConcurrency = 8	const ReadConcurrency = 1	./internal/form	TestListingReads
+K12-read-bound-too-wide	internal/form/formstate.go	418	const ReadConcurrency = 8	const ReadConcurrency = 16	./internal/form	TestListingReads
+K13-answer-drops-conn	internal/figaro/conns.go	164	wire := Unavailable(err) && ctx.Err() == nil	wire := err != nil	./internal/figaro	TestConnections|TestFollows|TestAClosed|TestADropped|TestADeadCall|TestAnAnswered
