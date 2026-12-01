@@ -1,0 +1,201 @@
+package figaro
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"testing"
+	"time"
+
+	"github.com/gluck/ebac/internal/figaro/figarotest"
+)
+
+// The saturating shape (#100, 12-01): a CLI reading every candidate form (ebac ls
+// read 380-670, one connection each) and ebacd keeping its pool. Connections
+// stay fixed whatever the number of forms; each form is attached once.
+func TestConnectionsStayFixedWhateverTheNumberOfFormsRead(t *testing.T) {
+	for _, c := range []struct {
+		name  string
+		forms int
+		want  int // the angelus connection + the call connection
+	}{
+		{"a CLI reading 60 forms twice dials two", 60, 2},
+		{"one form read twice dials two", 1, 2},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			fa := figarotest.New(t)
+			f := NewFigaro(fa.Sock)
+			defer f.Close()
+			ids := figarotest.FormIDs(c.forms)
+			for pass := 0; pass < 2; pass++ {
+				for _, id := range ids {
+					m, v, err := f.FormRaw(context.Background(), id)
+					if err != nil {
+						t.Fatalf("read %s: %v", id, err)
+					}
+					if string(m["name"]) != fmt.Sprintf("%q", id) || v != 7 {
+						t.Fatalf("read %s answered %s at %d; want its own name at 7", id, m["name"], v)
+					}
+				}
+			}
+			if got := fa.Dialled(); got != c.want {
+				t.Fatalf("%d forms read twice dialled %d connections; want %d", c.forms, got, c.want)
+			}
+			for _, id := range ids {
+				if n := fa.Attaches(id); n != 1 {
+					t.Fatalf("form %s attached %d times over two reads; want 1", id, n)
+				}
+			}
+		})
+	}
+}
+
+func follower(t *testing.T, f *Figaro, id string, got chan string) (func(), <-chan struct{}) {
+	t.Helper()
+	stop, done, err := f.FollowForm(context.Background(), id, func(p json.RawMessage) {
+		var d struct {
+			AriaID string `json:"aria_id"`
+		}
+		_ = json.Unmarshal(p, &d)
+		got <- id + "<-" + d.AriaID
+	})
+	if err != nil {
+		t.Fatalf("follow %s: %v", id, err)
+	}
+	return stop, done
+}
+
+// Every follow shares one connection, and each form's pushes reach only the
+// follow of that form.
+func TestFollowsShareOneConnectionAndPushesReachOnlyTheirForm(t *testing.T) {
+	fa := figarotest.New(t)
+	f := NewFigaro(fa.Sock)
+	defer f.Close()
+	ids := figarotest.FormIDs(41)
+	got := make(chan string, 100)
+	stops := map[string]func(){}
+	dones := map[string]<-chan struct{}{}
+	for _, id := range ids[:40] {
+		stops[id], dones[id] = follower(t, f, id, got)
+	}
+	if n := fa.Dialled(); n != 1 {
+		t.Fatalf("40 follows dialled %d connections; want 1", n)
+	}
+
+	fa.Push(ids[3], "pr.1")
+	if s := recv(t, got); s != ids[3]+"<-"+ids[3] {
+		t.Fatalf("push on %s reached %s; want only its own follow", ids[3], s)
+	}
+	// Rejecting arm: a push naming a form nobody follows, on the connection
+	// that carries the follows, reaches no handler.
+	fa.PushStray(ids[40], "pr.1")
+	fa.Push(ids[5], "pr.2")
+	if s := recv(t, got); s != ids[5]+"<-"+ids[5] {
+		t.Fatalf("after an unfollowed push, next delivery %s; want %s<-%s", s, ids[5], ids[5])
+	}
+
+	// stop unfollows that form only: its done closes, the daemon is told, the
+	// others still hear.
+	stops[ids[3]]()
+	waitDone(t, dones[ids[3]], "stop did not close its follow's done")
+	if unf := fa.Unfollows(); len(unf) != 1 || unf[0] != ids[3] {
+		t.Fatalf("daemon saw unfollows %v; want exactly [%s]", unf, ids[3])
+	}
+	fa.Push(ids[3], "pr.3")
+	fa.Push(ids[7], "pr.3")
+	if s := recv(t, got); s != ids[7]+"<-"+ids[7] {
+		t.Fatalf("after stop, delivery %s; want %s<-%s (the stopped form silent)", s, ids[7], ids[7])
+	}
+	select {
+	case <-dones[ids[7]]:
+		t.Fatal("stopping one follow ended another")
+	default:
+	}
+}
+
+// figaro closing a form ends that form's follow only.
+func TestAClosedFormEndsItsFollowOnly(t *testing.T) {
+	fa := figarotest.New(t)
+	f := NewFigaro(fa.Sock)
+	defer f.Close()
+	ids := figarotest.FormIDs(2)
+	got := make(chan string, 10)
+	_, doneA := follower(t, f, ids[0], got)
+	_, doneB := follower(t, f, ids[1], got)
+	fa.Closed(ids[0])
+	waitDone(t, doneA, "a closed form's follow still up")
+	fa.Push(ids[1], "pr.1")
+	if s := recv(t, got); s != ids[1]+"<-"+ids[1] {
+		t.Fatalf("after closing %s, delivery %s; want %s<-%s", ids[0], s, ids[1], ids[1])
+	}
+	select {
+	case <-doneB:
+		t.Fatal("closing one form ended the other's follow")
+	default:
+	}
+}
+
+// A daemon restart drops the shared follow connection: every follow ends
+// (done closes) and the next follow dials a fresh connection.
+func TestADroppedFollowConnectionEndsEveryFollowAndTheNextRedials(t *testing.T) {
+	fa := figarotest.New(t)
+	f := NewFigaro(fa.Sock)
+	defer f.Close()
+	ids := figarotest.FormIDs(3)
+	got := make(chan string, 10)
+	var dones []<-chan struct{}
+	for _, id := range ids {
+		_, done := follower(t, f, id, got)
+		dones = append(dones, done)
+	}
+	fa.DropAll()
+	for i, d := range dones {
+		waitDone(t, d, fmt.Sprintf("follow %d still up after its connection dropped", i))
+	}
+	follower(t, f, ids[0], got)
+	if n := fa.Dialled(); n != 2 {
+		t.Fatalf("dials after one drop and a re-follow: %d; want 2", n)
+	}
+	fa.Push(ids[0], "pr.1")
+	if s := recv(t, got); s != ids[0]+"<-"+ids[0] {
+		t.Fatalf("re-follow got %q", s)
+	}
+}
+
+// A call connection that dies is redialled on the next call, not used dead.
+func TestADeadCallConnectionIsRedialledOnTheNextCall(t *testing.T) {
+	fa := figarotest.New(t)
+	f := NewFigaro(fa.Sock)
+	defer f.Close()
+	id := figarotest.FormIDs(1)[0]
+	if _, _, err := f.FormRaw(context.Background(), id); err != nil {
+		t.Fatal(err)
+	}
+	fa.DropAll()
+	// The first call after a drop may fail on the dead connection ...
+	_, _, _ = f.FormRaw(context.Background(), id)
+	// ... and the next one succeeds over a fresh one.
+	if _, _, err := f.FormRaw(context.Background(), id); err != nil {
+		t.Fatalf("read after the drop and one failed call: %v", err)
+	}
+}
+
+func waitDone(t *testing.T, d <-chan struct{}, msg string) {
+	t.Helper()
+	select {
+	case <-d:
+	case <-time.After(5 * time.Second):
+		t.Fatal(msg)
+	}
+}
+
+func recv(t *testing.T, ch chan string) string {
+	t.Helper()
+	select {
+	case s := <-ch:
+		return s
+	case <-time.After(5 * time.Second):
+		t.Fatal("no delivery within 5 s")
+		return ""
+	}
+}
