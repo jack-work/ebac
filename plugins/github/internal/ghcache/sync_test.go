@@ -153,6 +153,16 @@ func (f *fakeGH) Mutate(_ context.Context, q string, vars map[string]string) (js
 		return out
 	}
 	switch {
+	case strings.Contains(q, "updateIssue(input"): // #71aa: an issue body re-rendered from praxis
+		for _, m := range f.issues {
+			for _, is := range m {
+				if is.ID == vars["c"] {
+					is.Body, is.UpdatedAt = vars["b"], "2026-11-30T23:59:00Z"
+					return mustJSON(map[string]any{"updateIssue": map[string]any{"issue": map[string]any{"body": is.Body}}}), nil
+				}
+			}
+		}
+		f.t.Fatalf("updateIssue of an unknown issue %s", vars["c"])
 	case strings.Contains(q, "convertPullRequestToDraft"), strings.Contains(q, "markPullRequestReadyForReview"):
 		pr := f.findPR(mutPRRe.FindStringSubmatch(q)[1])
 		pr.Draft = strings.Contains(q, "convertPullRequestToDraft")
