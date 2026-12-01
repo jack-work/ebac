@@ -1,6 +1,6 @@
 # deep-read epoch mutants (#71ee): id file line old new package test-regex
-E1-no-epoch-stored	plugins/github/internal/ghcache/ghcache.go	1034	e.Epoch = DeepEpoch	_ = DeepEpoch	./plugins/github/internal/ghcache	TestAnOlderDeepReadIsRedoneOncePerPR
-E2-no-cap	plugins/github/internal/ghcache/ghcache.go	942	epochDue[:min(len(epochDue), EpochPerRound)]	epochDue	./plugins/github/internal/ghcache	TestAnOlderDeepReadIsRedoneOncePerPR
-E3-no-trigger	plugins/github/internal/ghcache/ghcache.go	937	!e.DeepAt.IsZero() && e.Epoch < DeepEpoch	false && e.Epoch < DeepEpoch	./plugins/github/internal/ghcache	TestAnOlderDeepReadIsRedoneOncePerPR
+E1-no-epoch-stored	plugins/github/internal/ghcache/ghcache.go	1042	e.Epoch = DeepEpoch	_ = DeepEpoch	./plugins/github/internal/ghcache	TestAnOlderDeepReadIsRedoneOncePerPR
+E2-no-cap	plugins/github/internal/ghcache/ghcache.go	946	epochDue[:min(len(epochDue), EpochPerRound)]	epochDue	./plugins/github/internal/ghcache	TestAnOlderDeepReadIsRedoneOncePerPR
+E3-no-trigger	plugins/github/internal/ghcache/ghcache.go	941	!e.DeepAt.IsZero() && (e.Epoch < DeepEpoch || renderDue[k])	!e.DeepAt.IsZero() && (false || renderDue[k])	./plugins/github/internal/ghcache	TestAnOlderDeepReadIsRedoneOncePerPR
 E4-epoch-bumped	plugins/github/internal/ghcache/config.go	35	const DeepEpoch = 1	const DeepEpoch = 2	./plugins/github/internal/ghcache	TestAnOlderDeepReadIsRedoneOncePerPR
-E5-wrong-why	plugins/github/internal/ghcache/ghcache.go	944	Why: "epoch"}	Why: "mark"}	./plugins/github/internal/ghcache	TestAnOlderDeepReadIsRedoneOncePerPR
+E5-wrong-why	plugins/github/internal/ghcache/ghcache.go	947	why := "epoch"	why := "mark"	./plugins/github/internal/ghcache	TestAnOlderDeepReadIsRedoneOncePerPR

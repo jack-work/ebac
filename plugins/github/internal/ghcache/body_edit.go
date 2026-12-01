@@ -78,7 +78,7 @@ func (s *syncer) praxisBody(k string, e *Entity, pr *PR, G GH, F *GH, fv *formVi
 	body, title := rd.Body, rd.Title
 	if err != nil {
 		s.alarm(k, e, AlarmUnparseable, "praxis", "the praxis keys do not render: "+cut(err.Error(), 200), nil, nil, nil)
-		e.PraxisSeen = seen // judged: not tried again until the praxis keys move
+		e.PraxisSeen, e.Render = seen, RenderEpoch // judged: not tried again until the praxis keys move
 		return
 	}
 	delete(e.Alarms, AlarmUnparseable+".praxis")
@@ -87,18 +87,18 @@ func (s *syncer) praxisBody(k string, e *Entity, pr *PR, G GH, F *GH, fv *formVi
 	// seat acks the conflict alarm.
 	refuse := func(kind, detail string, form, gh any) {
 		s.alarm(k, e, kind, FieldBodyAlarm, detail, nil, form, gh)
-		e.PraxisSeen = seen
+		e.PraxisSeen, e.Render = seen, RenderEpoch
 	}
 	// An issue the cache created is seeded in Run step 4b (never rewritten for that alone).
 	want, wantT, gotT := hash12(body), hash12(title), hash12(G.Title)
 	if want == G.Body.Hash && wantT == gotT {
-		e.PraxisBody, e.PraxisTitle, e.PraxisSeen = want, wantT, seen // GitHub has the rendered title and body
+		e.PraxisBody, e.PraxisTitle, e.PraxisSeen, e.Render = want, wantT, seen, RenderEpoch // GitHub has the rendered title and body
 		settled(e, FieldBodyAlarm)
 		settled(e, FieldTitleAlarm)
 		return
 	}
-	if seen == e.PraxisSeen {
-		return // the praxis keys did not move since the issue was rendered from them
+	if seen == e.PraxisSeen && e.Render >= RenderEpoch {
+		return // the praxis keys did not move since this renderer judged the issue (#71dd2: an older one judges again)
 	}
 	expect := e.PraxisBody
 	if expect == "" && F != nil {
@@ -124,7 +124,7 @@ func (s *syncer) praxisBody(k string, e *Entity, pr *PR, G GH, F *GH, fv *formVi
 		// every re-render (the last-read fallbacks follow GitHub once a
 		// conflict is read), whatever the praxis keys do.
 		s.logf("%s: title and body re-render held: a conflict alarm waits for its ack", k)
-		e.PraxisSeen = seen
+		e.PraxisSeen, e.Render = seen, RenderEpoch
 		return
 	case len(body) > MaxBodyBytes:
 		refuse(AlarmWriteRefused, fmt.Sprintf("rendered body of %d bytes: GitHub takes at most %d", len(body), MaxBodyBytes), nil, nil)
@@ -173,7 +173,7 @@ func (s *syncer) praxisBody(k string, e *Entity, pr *PR, G GH, F *GH, fv *formVi
 	}
 	out.Body = Sections(body)
 	out.Title = title
-	e.PraxisBody, e.PraxisTitle, e.PraxisSeen = want, wantT, seen
+	e.PraxisBody, e.PraxisTitle, e.PraxisSeen, e.Render = want, wantT, seen, RenderEpoch
 	settled(e, FieldBodyAlarm)
 	settled(e, FieldTitleAlarm)
 	s.logf("%s: title and body re-rendered from praxis (%d bytes)", k, len(body))
