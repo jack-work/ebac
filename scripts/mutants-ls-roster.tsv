@@ -2,7 +2,7 @@
 L1-children-unclaimed	internal/form/census.go	80	claimed[bareID(id)] = true	_ = id	./internal/form	TestACensusListsOnceAndNeverReadsAClaimedChild
 L2-at-prefix-kept	internal/form/census.go	149	return strings.TrimPrefix(id, "@")	return id	./internal/form	TestACensusListsOnceAndNeverReadsAClaimedChild
 L3-no-parent-wait	internal/form/census.go	100	if strings.HasPrefix(cands[i].Name, p.Name+"-") {	if false && strings.HasPrefix(cands[i].Name, p.Name+"-") {	./internal/form	TestACensusListsOnceAndNeverReadsAClaimedChild
-L4-claimed-read	internal/form/census.go	60	if claimed[bareID(r.ID)] {	if false {	./internal/form	TestACensusListsOnceAndNeverReadsAClaimedChild
+L4-claimed-read	internal/form/census.go	60	if claimed[bareID(r.ID)] {	if false && claimed[bareID(r.ID)] {	./internal/form	TestACensusListsOnceAndNeverReadsAClaimedChild
 L5-role-row-ignored	internal/fleet/roster.go	177	ok && r.Kind == "form" {	ok && false {	./internal/fleet	TestARosterListsOnceAndReadsEachFormOnce
 L6-listed-aria-attached	internal/fleet/roster.go	187	ok && r.Kind != "form" &&	ok && false &&	./internal/fleet	TestARosterListsOnceAndReadsEachFormOnce
 L7-unlisted-aria-dead	internal/fleet/roster.go	190	return s.Fig.AriaExists(ctx, id)	return false	./internal/fleet	TestARosterAttachesASeatFigaroDidNotList
