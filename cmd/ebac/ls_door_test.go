@@ -18,11 +18,15 @@ import (
 )
 
 // fakeEbacd answers ebacd's roster door protocol (one JSON request line, one
-// JSON reply line) at <state>/ebacd.sock, as ebacd does (#102): the roster
-// built 42 s ago, and form for any critic.
+// JSON reply line) at <state>-door/ebacd.sock, as ebacd does (#102): the
+// roster built 42 s ago, and form for any critic.
 func fakeEbacd(t *testing.T, state, form string) {
 	t.Helper()
-	ln, err := net.Listen("unix", filepath.Join(state, "ebacd.sock"))
+	if err := os.MkdirAll(state+"-door", 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.RemoveAll(state + "-door") })
+	ln, err := net.Listen("unix", filepath.Join(state+"-door", "ebacd.sock"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,7 +64,7 @@ func stateDir(t *testing.T) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { os.RemoveAll(d) })
+	t.Cleanup(func() { os.RemoveAll(d); os.RemoveAll(d + "-door") })
 	t.Setenv("EBAC_STATE", d)
 	return d
 }
@@ -120,7 +124,7 @@ func TestLsWithEbacdDownIsAnErrorNamingLive(t *testing.T) {
 	state := stateDir(t)
 	fa, _ := critics30(t)
 	_, err := stdoutOf(t, func() error { return cmdLs(context.Background(), globals{figaro: fa.Sock}, []string{"-j"}) })
-	want := fmt.Sprintf("ebac ls: ebacd's roster door is not answering (is ebacd running? --live reads the forms instead): dial unix %s: connect: no such file or directory", filepath.Join(state, "ebacd.sock"))
+	want := fmt.Sprintf("ebac ls: ebacd's roster door is not answering (is ebacd running? --live reads the forms instead): dial unix %s: connect: no such file or directory", filepath.Join(state+"-door", "ebacd.sock"))
 	if err == nil || err.Error() != want {
 		t.Fatalf("ls with ebacd down: %v; want %q", err, want)
 	}

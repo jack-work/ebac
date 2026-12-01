@@ -54,6 +54,10 @@ const (
 	// GrantRelayKey is ebac's relay caller key (#80). No plugin ever sees it:
 	// only the adapter, a separate unit, reads it.
 	GrantRelayKey Grant = "relay-key"
+	// GrantRosterDoor is ebacd's roster door (#102): the whole fleet's
+	// roster. No plugin ever sees it (a plugin runs as ebac's uid, and a
+	// read-only bind does not stop connect(2) on a socket).
+	GrantRosterDoor Grant = "roster-door"
 )
 
 // Needs is what one plugin may use for one critic. The network is shared by

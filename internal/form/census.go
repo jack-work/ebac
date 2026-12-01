@@ -34,8 +34,8 @@ type Census struct {
 // Census lists figaro once and reads the ebac forms worth reading. A
 // critic's child forms (ebac-<critic>-<key>, the github cache's entities:
 // hundreds) are skipped without a read: the forms are read shortest name
-// first, and a form a critic already read names in its runtime.children is
-// never read. A form whose name extends another candidate's waits until that
+// first, and a form a critic already read names in its runtime.children
+// (and whose name extends that critic's form name) is never read. A form whose name extends another candidate's waits until that
 // candidate is read, so a child is only read when no live critic claims it.
 func (s *Store) Census(ctx context.Context) (*Census, error) {
 	ang, err := s.Fig.Angelus()
@@ -50,14 +50,14 @@ func (s *Store) Census(ctx context.Context) (*Census, error) {
 	cands := candidateRows(resp.Figaros)
 	read := make([]*CriticForm, len(cands))
 	done := make([]bool, len(cands))
-	claimed := map[string]bool{}
+	claimed := map[string]string{} // child id -> the claiming form's name
 	for {
 		var ready []int
 		for i, r := range cands {
 			if done[i] {
 				continue
 			}
-			if claimed[bareID(r.ID)] {
+			if isClaimed(r, claimed) {
 				done[i] = true // a live critic's child: never read
 				continue
 			}
@@ -77,7 +77,7 @@ func (s *Store) Census(ctx context.Context) (*Census, error) {
 			read[i] = forms[k]
 			if f := forms[k]; f != nil {
 				for _, id := range f.ebac().Runtime.Children {
-					claimed[bareID(id)] = true
+					claimed[bareID(id)] = cands[i].Name
 				}
 			}
 		}
@@ -90,11 +90,19 @@ func (s *Store) Census(ctx context.Context) (*Census, error) {
 	return c, nil
 }
 
+// isClaimed: a read critic named r in its runtime.children AND r's name
+// extends that critic's form name (ebac-<critic>-<key>). A claim on any other
+// form is ignored, so a hand-edited children map can never hide a critic.
+func isClaimed(r rpc.FigaroInfoResponse, claimed map[string]string) bool {
+	by, ok := claimed[bareID(r.ID)]
+	return ok && strings.HasPrefix(r.Name, by+"-")
+}
+
 // waitsOnParent: candidate i's name extends (name + "-") another candidate
 // not yet read and not claimed, which may be the critic whose child it is.
-func waitsOnParent(i int, cands []rpc.FigaroInfoResponse, done []bool, claimed map[string]bool) bool {
+func waitsOnParent(i int, cands []rpc.FigaroInfoResponse, done []bool, claimed map[string]string) bool {
 	for j, p := range cands {
-		if j == i || done[j] || claimed[bareID(p.ID)] {
+		if j == i || done[j] || isClaimed(p, claimed) {
 			continue
 		}
 		if strings.HasPrefix(cands[i].Name, p.Name+"-") {
