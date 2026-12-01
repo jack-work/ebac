@@ -187,8 +187,11 @@ func (s *syncer) mergeReady(k string, e *Entity, pr *PR, g GH, fv *formView) jso
 			approvers = append(approvers, o.who)
 		}
 	}
-	if pr.ReviewDecision == "CHANGES_REQUESTED" {
+	switch pr.ReviewDecision {
+	case "CHANGES_REQUESTED":
 		miss("GitHub's review decision: changes requested")
+	case "REVIEW_REQUIRED":
+		miss("GitHub's review decision: a review is required")
 	}
 	sort.Strings(blockers)
 	for _, who := range blockers {
