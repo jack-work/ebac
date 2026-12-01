@@ -380,14 +380,30 @@ func (s *Store) criticForms(ctx context.Context) ([]*CriticForm, error) {
 	if err != nil {
 		return nil, fmt.Errorf("list forms: %w", err)
 	}
+	// Read with bounded concurrency (#100): every candidate form is read
+	// (ls read 380-670), over the Figaro's fixed connections, in list order.
+	ids := criticRows(resp.Figaros)
+	forms := make([]*CriticForm, len(ids))
+	errs := make([]error, len(ids))
+	sem := make(chan struct{}, ReadConcurrency)
+	var wg sync.WaitGroup
+	for i, id := range ids {
+		wg.Add(1)
+		sem <- struct{}{}
+		go func(i int, id string) {
+			defer wg.Done()
+			defer func() { <-sem }()
+			forms[i], errs[i] = s.ReadForm(ctx, id)
+		}(i, id)
+	}
+	wg.Wait()
 	var out []*CriticForm
-	for _, id := range criticRows(resp.Figaros) {
-		f, err := s.ReadForm(ctx, id)
-		if errors.Is(err, figaro.ErrFormGone) {
+	for i, f := range forms {
+		if errors.Is(errs[i], figaro.ErrFormGone) {
 			continue
 		}
-		if err != nil {
-			return nil, err
+		if errs[i] != nil {
+			return nil, errs[i]
 		}
 		var kind string
 		_ = json.Unmarshal(f.Keys["kind"], &kind)
@@ -397,6 +413,9 @@ func (s *Store) criticForms(ctx context.Context) ([]*CriticForm, error) {
 	}
 	return out, nil
 }
+
+// ReadConcurrency bounds the form reads one listing has in flight (#100).
+const ReadConcurrency = 8
 
 // findCritic locates a critic's form by the name its critic key carries.
 // ErrNoCritic: no live form carries the critic (its form is gone, or it never was).

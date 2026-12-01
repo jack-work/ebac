@@ -17,6 +17,7 @@ import (
 	"github.com/gluck/ebac/sdk/model"
 	"github.com/jack-work/figaro/api/transport"
 	"github.com/jack-work/figaro/sdk"
+	"github.com/jack-work/jkrpc"
 )
 
 // onePatch builds a patch that sets a single top-level key to raw, the
@@ -53,9 +54,18 @@ type Figaro struct {
 	epErr   error
 	Timeout time.Duration
 
-	mu    sync.Mutex
-	ang   *sdk.Angelus
-	nodes map[string]*sdk.Aria
+	// CallConns is how many call connections carry aria and form calls
+	// (conns.go); set before the first call. ebacd uses more than a CLI.
+	CallConns int
+
+	mu       sync.Mutex
+	ang      *sdk.Angelus
+	calls    []*jkrpc.Client
+	next     uint64
+	attached map[string]bool
+
+	fmu sync.Mutex
+	fol follows
 }
 
 // NewFigaro takes the daemon's endpoint spec (figclient.Endpoint): a socket
@@ -63,7 +73,7 @@ type Figaro struct {
 // the first call.
 func NewFigaro(spec string) *Figaro {
 	ep, err := figclient.Endpoint(spec)
-	return &Figaro{ep: ep, epErr: err, Timeout: CallTimeout, nodes: map[string]*sdk.Aria{}}
+	return &Figaro{ep: ep, epErr: err, Timeout: CallTimeout, CallConns: DefaultCallConns, attached: map[string]bool{}}
 }
 
 // AngelusSocket is the local daemon's socket (figclient.LocalSocket).
@@ -93,14 +103,18 @@ func (f *Figaro) Addr(id string) sdk.Addr {
 	return sdk.Addr{Door: f.ep, ID: id}
 }
 
-// node dials one aria or form, caching the connection for the process.
-func (f *Figaro) Node(ctx context.Context, id string) (*sdk.Aria, error) {
+// Node addresses one aria or form over the shared call connections
+// (conns.go), attaching it once per process.
+func (f *Figaro) Node(ctx context.Context, id string) (*Node, error) {
 	ctx, cancel := f.bound(ctx)
 	defer cancel()
+	if err := rpc.ValidateAriaRef(id); err != nil {
+		return nil, err
+	}
 	f.mu.Lock()
-	if c, ok := f.nodes[id]; ok {
+	if f.attached[id] {
 		f.mu.Unlock()
-		return c, nil
+		return &Node{f: f, id: id}, nil
 	}
 	f.mu.Unlock()
 
@@ -113,23 +127,21 @@ func (f *Figaro) Node(ctx context.Context, id string) (*sdk.Aria, error) {
 	if _, err := AuditAng(rpc.MethodAttach, id, ang).Attach(ctx, id); err != nil {
 		return nil, fmt.Errorf("attach %s: %w", id, Gone(err))
 	}
-	c, err := sdk.DialAriaWith(f.Addr(id), nil, auditTap)
-	if err != nil {
-		return nil, fmt.Errorf("dial %s: %w", id, err)
-	}
+	f.markAttached(id)
+	return &Node{f: f, id: id}, nil
+}
+
+func (f *Figaro) markAttached(id string) {
 	f.mu.Lock()
-	f.nodes[id] = c
+	f.attached[id] = true
 	f.mu.Unlock()
-	return c, nil
 }
 
 func (f *Figaro) Close() error {
+	f.closeConns()
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	for _, c := range f.nodes {
-		_ = c.Close()
-	}
-	f.nodes = map[string]*sdk.Aria{}
+	f.attached = map[string]bool{}
 	if f.ang != nil {
 		err := f.ang.Close()
 		f.ang = nil
@@ -159,13 +171,8 @@ func (f *Figaro) formCreate(ctx context.Context, name string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("form create: %w", err)
 	}
-	// A fresh form is live, so seed the cache and skip an Attach on the
-	// writes that always follow.
-	if c, derr := sdk.DialAriaWith(f.Addr(resp.FormID), nil, auditTap); derr == nil {
-		f.mu.Lock()
-		f.nodes[resp.FormID] = c
-		f.mu.Unlock()
-	}
+	// A fresh form is live: skip an Attach on the writes that always follow.
+	f.markAttached(resp.FormID)
 	return resp.FormID, nil
 }
 
@@ -339,10 +346,7 @@ func (f *Figaro) FormRemove(ctx context.Context, id string) error {
 		return err
 	}
 	f.mu.Lock()
-	if c, ok := f.nodes[id]; ok {
-		_ = c.Close()
-		delete(f.nodes, id)
-	}
+	delete(f.attached, id)
 	f.mu.Unlock()
 	_, err = AuditAng(rpc.MethodKill, id, ang).Kill(ctx, rpc.KillRequest{FigaroID: id})
 	return err
@@ -365,11 +369,7 @@ func (f *Figaro) NewAria(ctx context.Context, outfits string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("create aria: %w", err)
 	}
-	if c, derr := sdk.DialAriaWith(f.Addr(resp.FigaroID), nil, auditTap); derr == nil {
-		f.mu.Lock()
-		f.nodes[resp.FigaroID] = c
-		f.mu.Unlock()
-	}
+	f.markAttached(resp.FigaroID)
 	return resp.FigaroID, nil
 }
 
@@ -564,40 +564,50 @@ func (f *Figaro) ListArias(ctx context.Context) ([]model.Aria, error) {
 }
 
 // FollowForm follows one form's hub (figaro.follow): on receives every
-// committed patch of it, as figaro pushes it (form.delta). done closes when
-// the connection drops; stop closes it. Its own connection, never the cached
-// one the calls share. It returns when ctx ends even if the dial has not
-// (the SDK's dial waits up to its own timeout): a dial that lands after
-// that is closed at once (review B2, N3).
+// committed patch of it, as figaro pushes it (form.delta). Every follow of a
+// Figaro shares ONE connection (conns.go, #100); on runs on its read loop and
+// must not block. done closes when that connection drops or figaro closes the
+// form; stop unfollows. It returns when ctx ends even if the daemon has not
+// answered (review B2, N3).
 func (f *Figaro) FollowForm(ctx context.Context, id string, on func(json.RawMessage)) (stop func(), done <-chan struct{}, err error) {
-	if f.epErr != nil {
-		return nil, nil, f.epErr
+	if err := rpc.ValidateAriaRef(id); err != nil {
+		return nil, nil, err
 	}
-	type dialed struct {
-		a   *sdk.Aria
-		err error
+	cli, err := f.followConn()
+	if err != nil {
+		return nil, nil, fmt.Errorf("follow %s: %w", id, err)
 	}
-	ch := make(chan dialed, 1)
-	go func() {
-		a, err := sdk.DialAria(f.Addr(id), func(method string, params json.RawMessage) {
-			if method == rpc.MethodFormDelta {
-				on(params)
-			}
-		})
-		ch <- dialed{a, err}
-	}()
-	select {
-	case d := <-ch:
-		if d.err != nil {
-			return nil, nil, fmt.Errorf("follow %s: %w", id, d.err)
+	s := &sub{on: on, done: make(chan struct{})}
+	k := f.addSub(id, s)
+	unfollow := func() {
+		if !f.removeSub(id, k) {
+			return
 		}
-		return func() { _ = d.a.Close() }, d.a.Done(), nil
-	case <-ctx.Done():
-		go func() {
-			if d := <-ch; d.err == nil {
-				_ = d.a.Close()
-			}
-		}()
-		return nil, nil, fmt.Errorf("follow %s: %w", id, ctx.Err())
+		raw, err := rpc.WithAria(nil, id)
+		if err != nil {
+			return
+		}
+		uctx, cancel := context.WithTimeout(context.Background(), followTimeout)
+		defer cancel()
+		_ = cli.Call(uctx, rpc.MethodUnfollow, raw, nil)
 	}
+	fctx, cancel := context.WithTimeout(ctx, followTimeout)
+	defer cancel()
+	raw, err := rpc.WithCaller(nil, rpc.CallerFromEnv(), rpc.CallerRefFromEnv())
+	if err == nil {
+		raw, err = rpc.WithAria(raw, id)
+	}
+	if err == nil {
+		err = cli.Call(fctx, rpc.MethodFollow, raw, nil)
+	}
+	if err != nil {
+		// A follow the daemon took after ctx ended is released at once.
+		go unfollow()
+		s.end()
+		return nil, nil, fmt.Errorf("follow %s: %w", id, err)
+	}
+	return func() { unfollow(); s.end() }, s.done, nil
 }
+
+// followTimeout bounds a follow or unfollow call (the SDK's own bound).
+const followTimeout = 10 * time.Second

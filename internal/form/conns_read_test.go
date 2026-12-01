@@ -46,6 +46,7 @@ func TestListingReadsAtMostEightFormsAtOnceInListOrder(t *testing.T) {
 		mu.Unlock()
 	}
 	f := figaro.NewFigaro(fa.Sock)
+	f.CallConns = 12 // more connections than the bound: the bound is what limits
 	defer f.Close()
 	st, err := NewStore(f)
 	if err != nil {

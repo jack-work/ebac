@@ -93,6 +93,9 @@ func (g *figaroGuard) listed(err error) error {
 	return nil
 }
 
+// DaemonCallConns is ebacd's call pool (#100).
+const DaemonCallConns = 2
+
 func cmdDaemon(ctx context.Context, g globals, args []string) error {
 	fs := flag.NewFlagSet("daemon", flag.ExitOnError)
 	cfgPath := fs.String("config", "/etc/ebac/config.json", "ebacd configuration (budgets); absent = the built-in defaults")
@@ -104,7 +107,12 @@ func cmdDaemon(ctx context.Context, g globals, args []string) error {
 	if err != nil {
 		return err
 	}
-	st, err := form.NewStore(figaro.NewFigaro(g.figaro))
+	fig := figaro.NewFigaro(g.figaro)
+	// ebacd's rounds run in parallel: two call connections, so one slow call
+	// does not queue the rest (#100: with the angelus and follow connections,
+	// four in all, whatever the number of forms).
+	fig.CallConns = DaemonCallConns
+	st, err := form.NewStore(fig)
 	if err != nil {
 		return err
 	}
