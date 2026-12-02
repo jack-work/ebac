@@ -1,7 +1,7 @@
 # #107 cache-driven review critics: id file line old new package test-regex
-C1-not-driven	sdk/model/critic.go	391	return w.Cache != "" && w.SourceName() == "github-pr"	return false	./internal/sched	TestACacheDrivenCriticHasNoCadenceOnlyWakes
-C2-takes-any-author	sdk/model/critic.go	404	strings.EqualFold(w.DiscoverRepo, owner+"/"+repo) && strings.EqualFold(w.DiscoverAuthor, author)	strings.EqualFold(w.DiscoverRepo, owner+"/"+repo)	./cmd/ebac	TestAMovedEntityWakesTheCriticsItsCacheDrivesThatTakeThePR
-C3-listed-not-taken	sdk/model/critic.go	399	if p.Key() == k {	if p.Key() == k+"x" {	./cmd/ebac	TestAMovedEntityWakesTheCriticsItsCacheDrivesThatTakeThePR
+C1-not-driven	sdk/model/critic.go	394	return w.Cache != "" && w.SourceName() == "github-pr"	return false	./internal/sched	TestACacheDrivenCriticHasNoCadenceOnlyWakes
+C2-takes-any-author	sdk/model/critic.go	407	strings.EqualFold(w.DiscoverRepo, owner+"/"+repo) && strings.EqualFold(w.DiscoverAuthor, author)	strings.EqualFold(w.DiscoverRepo, owner+"/"+repo)	./cmd/ebac	TestAMovedEntityWakesTheCriticsItsCacheDrivesThatTakeThePR
+C3-listed-not-taken	sdk/model/critic.go	402	if p.Key() == k {	if p.Key() == k+"x" {	./cmd/ebac	TestAMovedEntityWakesTheCriticsItsCacheDrivesThatTakeThePR
 C4-moved-only-gh	sdk/model/ghwake.go	65	return top == "gh" || top == "parsed"	return top == "gh"	./internal/wake	TestAReadKeyChangeReportsTheEntityMoved
 C5-moved-any-key	sdk/model/ghwake.go	65	return top == "gh" || top == "parsed"	return top != ""	./internal/wake	TestAReadKeyChangeReportsTheEntityMoved
 C6-switch-keeps-cadence	internal/sched/sched.go	300	e.Next = Never // its catch-up is done	e.Next = now // its catch-up is done	./internal/sched	TestCacheDrivenSwitchesCadenceOffAndOn
@@ -17,7 +17,9 @@ C15-never-cached	cmd/ebac/cachewake.go	109	c.refs[formID] = ref	_ = ref	./cmd/eb
 C16-cache-driven-late	internal/fleet/roster.go	359	 || w.CacheDriven() {	 {	./internal/fleet	TestACacheDrivenCriticIsNeverLate
 C17-new-child-ignored	cmd/ebac/cachewake.go	63	if id == "" || c.seen[w.Name+"\x00"+key] {	if id == "" || true {	./cmd/ebac	TestANewCacheChildWakesItsCriticsOnce
 C18-every-listing-wakes	cmd/ebac/cachewake.go	66	c.seen[w.Name+"\x00"+key] = true	_ = key	./cmd/ebac	TestANewCacheChildWakesItsCriticsOnce
-C19-failed-woken-dropped	plugins/github/internal/github/cache_driven.go	75	if gerrs[j] != nil && !prGone.MatchString(gerrs[j].Error()) {	if false && !prGone.MatchString(gerrs[j].Error()) {	./plugins/github/internal/github	TestAFailedWokenReadIsWokenAgain
-C20-rewake-gone	plugins/github/internal/github/cache_driven.go	75	if gerrs[j] != nil && !prGone.MatchString(gerrs[j].Error()) {	if gerrs[j] != nil {	./plugins/github/internal/github	TestAGoneWokenPRRetiresOnceAndNeverComesBack
-C21-retired-taken-back	plugins/github/internal/github/cache_driven.go	32	if slices.Contains(w.Runtime.GoneRetired, string(ref.Key())) {	if slices.Contains(w.Runtime.GoneRetired, string(ref.Key())) && false {	./plugins/github/internal/github	TestAGoneWokenPRRetiresOnceAndNeverComesBack
-C22-retired-not-recorded	plugins/github/internal/github/source_github.go	97	w.Runtime.GoneRetired = append(w.Runtime.GoneRetired, string(k))	_ = k	./plugins/github/internal/github	TestAGoneWokenPRRetiresOnceAndNeverComesBack
+C19-failed-woken-dropped	plugins/github/internal/github/cache_driven.go	75	if gerrs[j] != nil && (!prGone.MatchString(gerrs[j].Error()) || w.Runtime.GoneStreak[string(ask[j].Key())]+1 < prGoneAfter) {	if false && (!prGone.MatchString(gerrs[j].Error()) || w.Runtime.GoneStreak[string(ask[j].Key())]+1 < prGoneAfter) {	./plugins/github/internal/github	TestAFailedWokenReadIsWokenAgain
+C20-rewake-gone	plugins/github/internal/github/cache_driven.go	75	if gerrs[j] != nil && (!prGone.MatchString(gerrs[j].Error()) || w.Runtime.GoneStreak[string(ask[j].Key())]+1 < prGoneAfter) {	if gerrs[j] != nil {	./plugins/github/internal/github	TestGonePRStates
+C21-retired-taken-back	plugins/github/internal/github/cache_driven.go	32	if slices.Contains(w.Runtime.GoneRetired, string(ref.Key())) {	if slices.Contains(w.Runtime.GoneRetired, string(ref.Key())) && false {	./plugins/github/internal/github	TestGonePRStates
+C22-retired-not-recorded	plugins/github/internal/github/source_github.go	97	w.Runtime.GoneRetired = append(w.Runtime.GoneRetired, string(k))	_ = k	./plugins/github/internal/github	TestGonePRStates
+C23-gone-never-rewoken	plugins/github/internal/github/cache_driven.go	75	if gerrs[j] != nil && (!prGone.MatchString(gerrs[j].Error()) || w.Runtime.GoneStreak[string(ask[j].Key())]+1 < prGoneAfter) {	if gerrs[j] != nil && !prGone.MatchString(gerrs[j].Error()) {	./plugins/github/internal/github	TestGonePRStates
+C24-addpr-takes-retired	sdk/model/critic.go	317	if slices.Contains(w.Runtime.GoneRetired, string(r.Key())) {	if false && slices.Contains(w.Runtime.GoneRetired, string(r.Key())) {	./plugins/github/internal/github	TestGonePRStates

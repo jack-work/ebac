@@ -320,6 +320,9 @@ func (w *Critic) AddPR(r PRRef) bool {
 	if _, ok := w.prRefs()[r.Key()]; ok {
 		return false
 	}
+	if slices.Contains(w.Runtime.GoneRetired, string(r.Key())) {
+		return false // retired as gone: never added back (#107 gone-PR states)
+	}
 	w.PRs = append(w.PRs, r)
 	sort.Slice(w.PRs, func(i, j int) bool { return w.PRs[i].Key() < w.PRs[j].Key() })
 	return true
