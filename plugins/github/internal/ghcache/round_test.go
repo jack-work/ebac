@@ -42,6 +42,7 @@ var (
 	repoAliasRe   = regexp.MustCompile(`(r\d+): repository\(owner:"([^"]+)",name:"([^"]+)"\)\{`)
 	prAliasRe     = regexp.MustCompile(`p(\d+): pullRequest\(number:(\d+)\)\{(\.\.\.D|number updatedAt)`)
 	wholeAliasRe  = regexp.MustCompile(`(t\d+): node\(id:"([^"]+)"\)`)
+	threadPageRe  = regexp.MustCompile(`(rt\d+): node\(id:"([^"]+)"\)\{\.\.\. on PullRequest\{reviewThreads\(first:\d+,after:"(\d+)"\)`)
 	issueAliasRe  = regexp.MustCompile(`i(\d+): issue\(number:(\d+)\)\{(\.\.\.I|number updatedAt)`)
 )
 
@@ -56,6 +57,23 @@ func (f *fakeGH) GraphQLPartial(_ context.Context, q string) (json.RawMessage, [
 	}
 	if strings.HasPrefix(q, "{ pre: node(") {
 		return f.preWrite(q)
+	}
+	if strings.HasPrefix(q, "{ rt0: node(") { // review-thread pages by cursor (#116)
+		out := map[string]any{}
+		for _, m := range threadPageRe.FindAllStringSubmatch(q, -1) {
+			pr := f.prByID(m[2])
+			after, _ := strconv.Atoi(m[3])
+			if pr == nil || after > len(pr.Threads.Nodes) {
+				out[m[1]] = nil
+				continue
+			}
+			end := min(after+ThreadPage, len(pr.Threads.Nodes))
+			out[m[1]] = map[string]any{"reviewThreads": map[string]any{"totalCount": len(pr.Threads.Nodes),
+				"pageInfo": map[string]any{"hasNextPage": end < len(pr.Threads.Nodes), "endCursor": strconv.Itoa(end)},
+				"nodes":    pr.Threads.Nodes[after:end]}}
+		}
+		data, err := json.Marshal(out)
+		return data, nil, err
 	}
 	if strings.HasPrefix(q, "{ t0: node(") {
 		out := map[string]any{}
@@ -103,7 +121,7 @@ func (f *fakeGH) GraphQLPartial(_ context.Context, q string) (json.RawMessage, [
 				continue
 			}
 			if m[3] == "...D" {
-				prs["p"+m[1]] = pr
+				prs["p"+m[1]] = firstThreadPage(pr) // GitHub answers reviewThreads(first:50) (#116)
 				if f.wr != nil && f.wr.staleDeep[n] != nil {
 					prs["p"+m[1]] = f.wr.staleDeep[n] // the cache's answer lags GitHub (sync_test.go)
 				}
@@ -639,4 +657,28 @@ func TestSearches(t *testing.T) {
 	if strings.Join(got, "|") != want {
 		t.Fatalf("searches:\n got  %s\n want %s", strings.Join(got, "|"), want)
 	}
+}
+
+// firstThreadPage is pr as the deep read's reviewThreads(first:50) returns it: the oldest 50 threads, the true total,
+// and a cursor when more remain (#116). The fake's cursor is the index of the next thread.
+func firstThreadPage(pr *PR) *PR {
+	if len(pr.Threads.Nodes) <= ThreadPage {
+		return pr
+	}
+	c := *pr
+	c.Threads.TotalCount = len(pr.Threads.Nodes)
+	c.Threads.Nodes = pr.Threads.Nodes[:ThreadPage]
+	c.Threads.PageInfo = threadPaging{HasNext: true, End: strconv.Itoa(ThreadPage)}
+	return &c
+}
+
+func (f *fakeGH) prByID(id string) *PR {
+	for _, prs := range f.prs {
+		for _, pr := range prs {
+			if pr.ID == id {
+				return pr
+			}
+		}
+	}
+	return nil
 }

@@ -37,7 +37,13 @@ const deepSel = `id number url title body state isDraft mergeable mergeStateStat
  reviews(last:30){totalCount nodes{author{login} state submittedAt body commit{oid tree{oid}}}}
  reviewDecision latestOpinionatedReviews(first:20){totalCount nodes{author{login} state body submittedAt commit{oid}}}
  comments(last:30){totalCount nodes{` + commentSel + `}}
- reviewThreads(first:50){totalCount nodes{id path isResolved comments(last:3){totalCount nodes{` + commentSel + `}}}}`
+ reviewThreads(first:50){totalCount pageInfo{hasNextPage endCursor} nodes{` + threadSel + `}}`
+
+// threadSel is one review thread as the deep read and its later pages carry it (#116).
+const threadSel = `id path isResolved comments(last:3){totalCount nodes{` + commentSel + `}}`
+
+// ThreadPage is how many review threads one read asks for: the deep read's first page, then each later page (#116).
+const ThreadPage = 50
 
 // commentSel is one conversation or review-thread comment (#45: the bodies
 // the in-place edits diff against).
@@ -483,18 +489,30 @@ type PR struct {
 		TotalCount int       `json:"totalCount"`
 		Nodes      []Comment `json:"nodes"`
 	} `json:"comments"`
-	Threads struct {
-		TotalCount int `json:"totalCount"`
-		Nodes      []struct {
-			ID       string `json:"id"`
-			Path     string `json:"path"`
-			Resolved bool   `json:"isResolved"`
-			Comments struct {
-				TotalCount int       `json:"totalCount"`
-				Nodes      []Comment `json:"nodes"`
-			} `json:"comments"`
-		} `json:"nodes"`
-	} `json:"reviewThreads"`
+	Threads Threads `json:"reviewThreads"`
+}
+
+// Threads is a PR's reviewThreads connection: the threads read so far and how many there are (#116).
+type Threads struct {
+	TotalCount int          `json:"totalCount"`
+	PageInfo   threadPaging `json:"pageInfo"`
+	Nodes      []ThreadNode `json:"nodes"`
+}
+
+type threadPaging struct {
+	HasNext bool   `json:"hasNextPage"`
+	End     string `json:"endCursor"`
+}
+
+// ThreadNode is one review thread as read.
+type ThreadNode struct {
+	ID       string `json:"id"`
+	Path     string `json:"path"`
+	Resolved bool   `json:"isResolved"`
+	Comments struct {
+		TotalCount int       `json:"totalCount"`
+		Nodes      []Comment `json:"nodes"`
+	} `json:"comments"`
 }
 
 func login(l *Login) string {
