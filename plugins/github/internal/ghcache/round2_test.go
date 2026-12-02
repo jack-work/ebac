@@ -80,7 +80,7 @@ func TestTheFormCap(t *testing.T) {
 	if !strings.Contains(keys(r), "aether-pr-300006") || !strings.Contains(keys(r), "retire:aether-pr-300005") || len(gh.children) != 3 {
 		t.Fatalf("evict ended: writes %q, children %v", keys(r), gh.children)
 	}
-	if DefaultMax != 80 || MaxMax != 90 {
+	if DefaultMax != 80 || MaxMax != 100 {
 		t.Fatalf("DefaultMax %d MaxMax %d", DefaultMax, MaxMax)
 	}
 }
