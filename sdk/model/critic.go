@@ -391,13 +391,20 @@ func (w *Critic) SourceName() string {
 // CacheDriven: a github-pr critic driven by a GitHub-cache critic's entity
 // forms (#107): no cadence, no discovery; woken per moved PR.
 func (w *Critic) CacheDriven() bool {
-	return false // RED: not yet
+	return w.Cache != "" && w.SourceName() == "github-pr"
 }
 
 // CacheTakes says whether a cache-driven critic takes the PR of a moved
 // entity: listed, or matching its discover_repo + discover_author.
 func (w *Critic) CacheTakes(owner, repo string, number int, author string) bool {
-	return false // RED: not yet
+	k := MakePRKey(owner, repo, number)
+	for _, p := range w.PRs {
+		if p.Key() == k {
+			return true
+		}
+	}
+	return w.DiscoverRepo != "" && w.DiscoverAuthor != "" &&
+		strings.EqualFold(w.DiscoverRepo, owner+"/"+repo) && strings.EqualFold(w.DiscoverAuthor, author)
 }
 
 // alertTarget is who an author or keel watch wakes: the configured role, else
