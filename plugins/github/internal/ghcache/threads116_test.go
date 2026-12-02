@@ -222,3 +222,42 @@ func TestTheDeepEpochIsRaisedForThreadPaging(t *testing.T) {
 		t.Fatalf("DeepEpoch %d (want 2: #116 thread paging)", DeepEpoch)
 	}
 }
+
+// Review r1 B2, the refresh alone: a thread born while paging (the first page said 100, 101 exist) and paging read to
+// the end: the total is the page's 101, not the stale 100.
+func TestAPagesTotalRefreshesTheCount(t *testing.T) {
+	gh, pr := threadWorld(t, 4008, 101)
+	pr.Threads.TotalCount = 100
+	c, ttl := cfg(t, `{"repos":["acme/widget"],"rules":[{"repo":"acme/widget","prs":[4008]}]}`)
+	r, _ := round(t, gh, State{}, c, ttl, t0)
+	if g := ghWritten(t, r, "widget-pr-4008"); len(g.Threads) != 101 || g.ThreadsTotal != 101 {
+		t.Fatalf("threads %d of %d (want 101 of 101)", len(g.Threads), g.ThreadsTotal)
+	}
+}
+
+// Review r1 B2, the stop alone: GitHub's counts stay stale (100) while a next page remains: the stop still leaves
+// the total above the 100 read.
+func TestAStopWithStaleCountsStillLeavesTheTotalAbove(t *testing.T) {
+	old := MaxThreadPages
+	MaxThreadPages = 1
+	defer func() { MaxThreadPages = old }()
+	gh, pr := threadWorld(t, 4009, 101)
+	pr.Threads.TotalCount = 100
+	gh.pageStale = true
+	c, ttl := cfg(t, `{"repos":["acme/widget"],"rules":[{"repo":"acme/widget","prs":[4009]}]}`)
+	r, _ := round(t, gh, State{}, c, ttl, t0)
+	if g := ghWritten(t, r, "widget-pr-4009"); len(g.Threads) != 100 || g.ThreadsTotal <= 100 {
+		t.Fatalf("threads %d of %d (want 100 read, the total above it)", len(g.Threads), g.ThreadsTotal)
+	}
+}
+
+// Review r1 B3, an alias error: the query answers but the PR's page alias fails: read deep again next round.
+func TestAFailedPageAliasIsReadAgainNextRound(t *testing.T) {
+	gh, _ := threadWorld(t, 4010, 72)
+	gh.pageAliasFail = 1
+	c, ttl := cfg(t, `{"repos":["acme/widget"],"rules":[{"repo":"acme/widget","prs":[4010]}]}`)
+	r, _ := round(t, gh, State{}, c, ttl, t0)
+	if e := r.State.Entities["widget-pr-4010"]; e == nil || !e.Redo {
+		t.Fatalf("a failed page alias did not ask for a read next round: %+v", e)
+	}
+}

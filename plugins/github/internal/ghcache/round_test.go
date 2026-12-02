@@ -20,12 +20,16 @@ type fakeGH struct {
 	prs    map[string]map[int]*PR    // repo -> n -> PR
 	issues map[string]map[int]*Issue // repo -> n -> issue (#45)
 	// whole are long review threads' every comment (#45 ours read), by thread id.
-	whole    map[string][]Comment
-	search   map[string][]int // search query -> numbers (looked up in the search's repo)
-	calls    []string         // every GraphQL query
-	lsrefs   int
-	failGQL  func(q string) error
-	failRefs error
+	whole   map[string][]Comment
+	search  map[string][]int // search query -> numbers (looked up in the search's repo)
+	calls   []string         // every GraphQL query
+	lsrefs  int
+	failGQL func(q string) error
+	// #116 thread pages: pageStale answers a page with the fixture's (older) totalCount; pageAliasFail fails that
+	// many page aliases with an alias error (the query itself succeeds).
+	pageStale     bool
+	pageAliasFail int
+	failRefs      error
 	// The core's side: the children it holds and how many of the last reply's writes landed; failLand is the index
 	// of the write that fails to land (-1: none).
 	children map[string]string
@@ -60,6 +64,7 @@ func (f *fakeGH) GraphQLPartial(_ context.Context, q string) (json.RawMessage, [
 	}
 	if strings.HasPrefix(q, "{ rt0: node(") { // review-thread pages by cursor (#116)
 		out := map[string]any{}
+		var errs []forge.GQLError
 		for _, m := range threadPageRe.FindAllStringSubmatch(q, -1) {
 			pr := f.prByID(m[2])
 			after, _ := strconv.Atoi(m[3])
@@ -67,13 +72,23 @@ func (f *fakeGH) GraphQLPartial(_ context.Context, q string) (json.RawMessage, [
 				out[m[1]] = nil
 				continue
 			}
+			if f.pageAliasFail > 0 {
+				f.pageAliasFail--
+				out[m[1]] = nil
+				errs = append(errs, forge.GQLError{Type: "INTERNAL", Path: []string{m[1]}, Message: "Something went wrong"})
+				continue
+			}
+			total := len(pr.Threads.Nodes)
+			if f.pageStale && pr.Threads.TotalCount > 0 {
+				total = pr.Threads.TotalCount
+			}
 			end := min(after+ThreadPage, len(pr.Threads.Nodes))
-			out[m[1]] = map[string]any{"reviewThreads": map[string]any{"totalCount": len(pr.Threads.Nodes),
+			out[m[1]] = map[string]any{"reviewThreads": map[string]any{"totalCount": total,
 				"pageInfo": map[string]any{"hasNextPage": end < len(pr.Threads.Nodes), "endCursor": strconv.Itoa(end)},
 				"nodes":    pr.Threads.Nodes[after:end]}}
 		}
 		data, err := json.Marshal(out)
-		return data, nil, err
+		return data, errs, err
 	}
 	if strings.HasPrefix(q, "{ t0: node(") {
 		out := map[string]any{}
