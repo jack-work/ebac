@@ -15,6 +15,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/gluck/ebac/sdk/model"
 )
 
 // Tier cadences: how often a tracked PR's marks are read (DESIGN 4).
@@ -51,12 +53,15 @@ var EpochPerRound = DeepBatch
 // kept form counts against the core's MaxChildren.
 const DefaultClosedTTL = 24 * time.Hour
 
-// DefaultMax and MaxMax bound the forms the cache keeps (config.max): well
-// under the core's MaxChildren (100), so a burst of new PRs plus this round's
-// retires never takes a reply past it (the core refuses the whole reply).
+// DefaultMax and MaxMax bound the forms the cache keeps (config.max). MaxMax
+// is the core's MaxChildren: the core counts a reply's children AFTER its
+// retires (internal/poll/forms.go), and the cache admits no more than max
+// forms after a round, so max 100 never takes a reply past it. At 90 the live
+// cache held 57 open issues of ours + 33 PRs and left 6 open PRs of ours
+// untracked (#93r B3, 12-02).
 const (
 	DefaultMax = 80
-	MaxMax     = 90
+	MaxMax     = model.MaxChildren
 	// DefaultReserveOurs is config.reserve_ours unset (#71w): our created
 	// issues (~400 B each) grew ~11 a day and stalled creates at the cap.
 	DefaultReserveOurs = 30
