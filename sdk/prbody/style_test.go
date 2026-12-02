@@ -158,3 +158,44 @@ func TestStyleFieldsAreForLineSlotsAndSplitNeedsBlock(t *testing.T) {
 		}
 	}
 }
+
+// #92g review 1: a styled body edited out of its layout (a line added) is not read strictly; its Block slots are
+// Ambiguous (left empty with why), never read line by line, so no part is silently dropped.
+func TestAStyledBodyEditedOutOfItsLayoutLeavesItsBlockSlotsAmbiguous(t *testing.T) {
+	s := loadStyle(t)
+	v := full()
+	v["observed"] = []string{"observed - the form grew to 212 KB", "Red first: the new test failed at abc1234"}
+	v["risk"] = "cache size. BEFORE: ended entries kept 24 h. AFTER: they leave at the round."
+	body := strings.Replace(renderPR(t, s, v, 7), "## Risk\n", "## Risk\n\nAn added line.\n", 1)
+	p := Parse(s, body)
+	if p.Strict {
+		t.Fatal("an edited body must not read strictly")
+	}
+	amb := map[string]bool{}
+	for _, a := range p.Ambiguous {
+		amb[a.Key] = true
+	}
+	for _, k := range []string{"observed", "contract", "user_facing", "risk", "proof_of_build"} {
+		if !amb[k] {
+			t.Errorf("%s must be Ambiguous, got values %#v ambiguous %v", k, p.Values[k], p.Ambiguous)
+		}
+		if _, ok := p.Values[k]; ok {
+			t.Errorf("%s must not be read loosely: %#v", k, p.Values[k])
+		}
+	}
+	if items, _ := asItems(p.Values["test_plan.items"]); len(items) != 2 {
+		t.Errorf("a non-Block slot is still read loosely: %#v", p.Values["test_plan.items"])
+	}
+}
+
+// #92g review 4: a style naming PRs with no footer version does not load (once, fail closed), not refused every round.
+func TestAStyleWithoutAFigaroVersionDoesNotLoad(t *testing.T) {
+	b, _ := os.ReadFile("testdata/schema-style.json")
+	bad := strings.Replace(string(b), `"figaro_version": "0.100.0"`, `"figaro_version": ""`, 1)
+	if bad == string(b) {
+		t.Fatal("fixture lacks the figaro_version")
+	}
+	if _, err := Load([]byte(bad)); err == nil || !strings.Contains(err.Error(), "figaro_version") {
+		t.Fatalf("want a Load refusal naming figaro_version, got %v", err)
+	}
+}
