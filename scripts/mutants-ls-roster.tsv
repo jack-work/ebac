@@ -16,8 +16,8 @@ L14-ls-silent-when-down	cmd/ebac/show.go	54	return fmt.Errorf("ebac ls: %w", err
 L15-show-seat-rereads	cmd/ebac/show.go	124	fleet.CensusSeats{C: &form.Census{Forms: []*form.CriticForm{f}}, Fig: fig}	fig	./cmd/ebac	TestShowReadsOnlyTheFormEbacdNames
 L16-ls-age-dropped	cmd/ebac/show.go	57	age = max(0, time.Since(rep.BuiltAt))	age = 0	./cmd/ebac	TestLsAnswersFromEbacdsDoorWithoutCallingFigaro
 L17-show-other-critic	cmd/ebac/show.go	221	err == nil && w.Name != name	err == nil && false && w.Name != name	./cmd/ebac	TestShowRefusesAFormThatNoLongerCarriesTheCritic
-L18-built-at-now	cmd/ebac/daemon.go	250	roster.Set(rows, sum, forms, at)	roster.Set(rows, sum, forms, time.Now())	./cmd/ebac	TestEbacdsListingRebuildsTheRosterItsDoorAnswers
-L19-no-form-ids	cmd/ebac/daemon.go	248	forms[w.Name] = w.FormID	_ = w	./cmd/ebac	TestEbacdsListingRebuildsTheRosterItsDoorAnswers
+L18-built-at-now	cmd/ebac/daemon.go	262	roster.Set(rows, sum, forms, at)	roster.Set(rows, sum, forms, time.Now())	./cmd/ebac	TestEbacdsListingRebuildsTheRosterItsDoorAnswers
+L19-no-form-ids	cmd/ebac/daemon.go	260	forms[w.Name] = w.FormID	_ = w	./cmd/ebac	TestEbacdsListingRebuildsTheRosterItsDoorAnswers
 L20-door-grant-unregistered	cmd/ebac/plugins.go	33	gr[pluginrun.GrantRosterDoor] = []string{fleet.RosterDir(root)}	_ = fleet.RosterDir(root)	./cmd/ebac	TestGrantsRegisterTheRosterDoor
 L21-claim-any-form	internal/form/census.go	101	return ok && r.Name == name	return ok && (name != "x" || r.Name == name)	./internal/form	TestAClaimOnAnotherCriticsFormHidesNothing
 L22-live-door-unlinked	internal/fleet/rosterd.go	107	time.Second); err == nil {	time.Second); false && err == nil {	./internal/fleet	TestASecondListenRefusesALiveDoor

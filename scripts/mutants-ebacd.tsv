@@ -59,9 +59,9 @@ E8-sched-end	internal/sched/sched.go	202	\t\t\tif reason := w.EndReason(now); re
 E9-sched-purge	internal/sched/sched.go	171	\t\t\tif at, due := w.PurgeDue(); due && !now.Before(at) {	\t\t\tif at, due := w.PurgeDue(); due && false && !now.Before(at) {	./internal/sched	TestEndsAreEnforced
 E10-sched-retry	internal/sched/sched.go	166	\t\tcase w.Runtime.EndedAt != nil:\n\t\t\tif err := s.End(ctx, w, ""); err != nil {	\t\tcase w.Runtime.EndedAt != nil:\n\t\t\tif err := error(nil); err != nil {	./internal/sched	TestEndsAreEnforced
 E11-kill-order	internal/poll/poll.go	799	\tif len(failed) > 0 {\n\t\treturn fmt.Errorf("end %s: %d child	\tif false {\n\t\treturn fmt.Errorf("end %s: %d child	./internal/poll	TestEndKills
-E12-none-refused	cmd/ebac/critic.go	593	\t\t\treturn fmt.Errorf("--end none: refused: no critic lives forever; give it an end (expires=30d is renewable with --renew)")	\t\t\tcontinue	./cmd/ebac	TestApplyEnd
+E12-none-refused	cmd/ebac/critic.go	607	\t\t\treturn fmt.Errorf("--end none: refused: no critic lives forever; give it an end (expires=30d is renewable with --renew)")	\t\t\tcontinue	./cmd/ebac	TestApplyEnd
 R3-default-7d	sdk/model/critic.go	52	\t\tExpiresAfterSec:        7 * 86400,	\t\tExpiresAfterSec:        8 * 86400,	./sdk/model	TestDefaultStopIsTransient
-R8-withrole-alone	cmd/ebac/critic.go	582	\t\t\t\treturn fmt.Errorf("--end with-role stands alone: a standing critic has no calendar end")	\t\t\t\t_ = 0	./cmd/ebac	TestApplyEndWithRole
+R8-withrole-alone	cmd/ebac/critic.go	596	\t\t\t\treturn fmt.Errorf("--end with-role stands alone: a standing critic has no calendar end")	\t\t\t\t_ = 0	./cmd/ebac	TestApplyEndWithRole
 R6-needs-target-aria	internal/fleet/role.go	69	\tif f["target-aria"] == nil {	\tif f["target-aria"] == "never" {	./internal/fleet	TestIsRosterRole
 R4-unreadable-not-retired	internal/fleet/role.go	42	\t\t\treturn "", false, "", fmt.Errorf("role %s unreadable: %w", cur, err)	\t\t\treturn cur, true, "unreadable", nil	./internal/fleet	TestFollowRole
 R5-follow-moved-to	internal/fleet/role.go	45	\t\tif to == "" {\n\t\t\treturn cur, false, "", nil\n\t\t}\n\t\tcur = to	\t\tif to == "" || true {\n\t\t\treturn cur, false, "", nil\n\t\t}\n\t\tcur = to	./internal/fleet	TestFollowRole|TestIsRosterRole

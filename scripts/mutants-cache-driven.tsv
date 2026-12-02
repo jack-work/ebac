@@ -8,7 +8,7 @@ C6-switch-keeps-cadence	internal/sched/sched.go	300	e.Next = Never // its catch-
 C7-cadence-after-round	internal/sched/sched.go	542	e.Next = Never // #107	e.Next = now.Add(e.interval) // #107	./internal/sched	TestACacheDrivenCriticHasNoCadenceOnlyWakes
 C8-register-moves	internal/wake/wake.go	234	key != model.GHCacheRegisterWake && model.GHCacheMoved(p)	model.GHCacheMoved(p)	./internal/wake	TestAReadKeyChangeReportsTheEntityMoved
 C9-wake-keys-dropped	internal/poll/poll.go	901	if w.SourceName() != model.SourceGHCache && !w.CacheDriven() {	if w.SourceName() != model.SourceGHCache {	./internal/poll	TestACacheDrivenRoundCarriesItsWakeKeys
-C10-discovers	plugins/github/internal/github/source_github.go	267	if w.DiscoverRepo != "" && !w.CacheDriven() {	if w.DiscoverRepo != "" {	./plugins/github/internal/github	TestACacheDrivenCatchUpReadsAllButNeverDiscovers
+C10-discovers	plugins/github/internal/github/source_github.go	312	if w.DiscoverRepo != "" && !w.CacheDriven() {	if w.DiscoverRepo != "" {	./plugins/github/internal/github	TestACacheDrivenCatchUpReadsAllButNeverDiscovers
 C11-reads-all	plugins/github/internal/github/cache_driven.go	58	if woken[ref.Key()] || old == nil {	if true {	./plugins/github/internal/github	TestAWokenCacheDrivenRoundReadsOnlyTheWokenPRs
 C12-woken-not-joined	plugins/github/internal/github/cache_driven.go	31	if w.AddPR(ref) {	if false {	./plugins/github/internal/github	TestAWokenCacheDrivenRoundReadsOnlyTheWokenPRs
 C13-issue-wakes	cmd/ebac/cachewake.go	112	if ref.kind != "pr" {	if false {	./cmd/ebac	TestAnIssueOrUnknownEntityWakesNothing

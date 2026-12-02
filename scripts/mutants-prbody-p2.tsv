@@ -20,7 +20,7 @@ A1-strip-keeps-schemas	sdk/model/trusted.go	166	g.PRBodySchemas = nil	_ = g	./sd
 A2-new-pr-without-ours	sdk/model/ghwrite.go	127	return "the trusted scope names no ours login: no pull request is opened"	return ""	./sdk/model	TestAuthorizeThePRBodyFields
 A3-create-on-open-pr	sdk/model/ghwrite.go	131	if field == FieldPRCreate {	if false && field == FieldPRCreate {	./sdk/model	TestAuthorizeThePRBodyFields
 A4-schemas-flagged-ignored	sdk/model/authority.go	127	string(MustJSON(noSchemas(w.GHWrite))) != string(MustJSON(noSchemas(g)))	string(MustJSON(w.GHWrite)) != string(MustJSON(g))	./sdk/model	TestThePRBodySchemasNeverReachTheForm
-W1-later-wake-moves	internal/sched/sched.go	384	if old, ok := e.pend[key]; ok && !old.After(at) {	if old, ok := e.pend[key]; false && ok && !old.After(at) {	./internal/sched	TestAWakeAtRunsTheKeyWhenDue
+W1-later-wake-moves	internal/sched/sched.go	399	if old, ok := e.pend[key]; ok && !old.After(at) {	if old, ok := e.pend[key]; false && ok && !old.After(at) {	./internal/sched	TestAWakeAtRunsTheKeyWhenDue
 W2-no-rewake-bound	internal/poll/forms.go	644	if err != nil || t.After(now.Add(MaxRewake)) {	if err != nil || false && t.After(now.Add(MaxRewake)) {	./internal/poll	TestRewakeHandsDueTimesToTheScheduler
 B1-label-guessed	sdk/prbody/parse.go	192	if len(vals) > 1 {	if false && len(vals) > 1 {	./sdk/prbody	TestALooseReadLeavesAnAmbiguousSlotEmpty
 B2-section-guessed	sdk/prbody/parse.go	137	if n := headings(body, sl.Section); n > 1 {	if n := headings(body, sl.Section); false && n > 1 {	./sdk/prbody	TestALooseReadLeavesAnAmbiguousSlotEmpty
