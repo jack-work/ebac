@@ -15,6 +15,6 @@ C13-issue-wakes	cmd/ebac/cachewake.go	112	if ref.kind != "pr" {	if false {	./cmd
 C14-other-cache-driven	cmd/ebac/cachewake.go	86	if w.CacheDriven() && w.Cache == cache &&	if w.CacheDriven() &&	./cmd/ebac	TestAMovedEntityWakesTheCriticsItsCacheDrivesThatTakeThePR
 C15-never-cached	cmd/ebac/cachewake.go	109	c.refs[formID] = ref	_ = ref	./cmd/ebac	TestAMovedEntityWakesTheCriticsItsCacheDrivesThatTakeThePR
 C16-cache-driven-late	internal/fleet/roster.go	359	 || w.CacheDriven() {	 {	./internal/fleet	TestACacheDrivenCriticIsNeverLate
-C17-new-child-ignored	cmd/ebac/cachewake.go	63	if id == "" || c.seen[w.Name+"\x00"+key] {	if true {	./cmd/ebac	TestANewCacheChildWakesItsCriticsOnce
+C17-new-child-ignored	cmd/ebac/cachewake.go	63	if id == "" || c.seen[w.Name+"\x00"+key] {	if id == "" || true {	./cmd/ebac	TestANewCacheChildWakesItsCriticsOnce
 C18-every-listing-wakes	cmd/ebac/cachewake.go	66	c.seen[w.Name+"\x00"+key] = true	_ = key	./cmd/ebac	TestANewCacheChildWakesItsCriticsOnce
 C19-failed-woken-dropped	plugins/github/internal/github/cache_driven.go	71	if gerrs[j] != nil {	if false {	./plugins/github/internal/github	TestAFailedWokenReadIsWokenAgain
