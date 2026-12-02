@@ -70,7 +70,12 @@ type PBState struct {
 	// Ours: the body agreed carries the renderer's stamp (its own write, or
 	// a stamped body read): a body on GitHub without it was unstamped.
 	Ours bool `json:"ours,omitempty"`
+	// Style: RED stub (#92g), not yet set or read.
+	Style int `json:"style,omitempty"`
 }
+
+// StyleEpoch: RED stub (#92g).
+const StyleEpoch = 1
 
 func pbAlarmField(key string) string { return pbField + "-" + key }
 
