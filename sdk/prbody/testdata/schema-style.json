@@ -89,6 +89,12 @@
       "section": "## Gate questions",
       "type": "line"
     },
+    "links.fixes": {
+      "orig": "",
+      "prefix": "\n\n",
+      "section": "## Summary",
+      "type": "refs"
+    },
     "observed": {
       "block": true,
       "label": "Observed:",
@@ -158,5 +164,5 @@
   },
   "template_path": ".github/PULL_REQUEST_TEMPLATE.md",
   "template_sha": "201ec2b43697814bc9a46ad0a1c9076ce4b34585",
-  "text": "# Demo PR template\n\n## Summary\n\n{{slot:summary.bullets}}\n\nObserved: {{slot:observed}}\nContract: {{slot:contract}}\nUser-facing: {{slot:user_facing}}\n\n## Risk\n\nRisk: {{slot:risk}}{{slot:risk.confirmed_by}}\n\n## Test plan\n\n{{slot:test_plan.items}}\n\n## Proof of build\n\nProof of build: {{slot:proof_of_build}}\n\n## Docs\n\n- {{box:docs.box}} One record holds the prose. Record: {{slot:docs.record}}\n\n## Code tier\n\n- {{box:code.na}} N/A \u2014 this PR does not touch `src/`\n- {{box:code.exact}} **Exact values** asserted\n- {{box:code.mechanism}} **Mechanism** tested by a mutant.{{slot:code.mutant}}{{slot:code.mechanism_na}}\n\n## Gate questions\n\n1. **Is the new state stronger?** must be yes{{slot:gate.q1}}\n2. **What does the old state catch that the new does not?** must be \"nothing\"{{slot:gate.q2}}\n"
+  "text": "# Demo PR template\n\n## Summary\n\n{{slot:summary.bullets}}{{slot:links.fixes}}\n\nObserved: {{slot:observed}}\nContract: {{slot:contract}}\nUser-facing: {{slot:user_facing}}\n\n## Risk\n\nRisk: {{slot:risk}}{{slot:risk.confirmed_by}}\n\n## Test plan\n\n{{slot:test_plan.items}}\n\n## Proof of build\n\nProof of build: {{slot:proof_of_build}}\n\n## Docs\n\n- {{box:docs.box}} One record holds the prose. Record: {{slot:docs.record}}\n\n## Code tier\n\n- {{box:code.na}} N/A \u2014 this PR does not touch `src/`\n- {{box:code.exact}} **Exact values** asserted\n- {{box:code.mechanism}} **Mechanism** tested by a mutant.{{slot:code.mutant}}{{slot:code.mechanism_na}}\n\n## Gate questions\n\n1. **Is the new state stronger?** must be yes{{slot:gate.q1}}\n2. **What does the old state catch that the new does not?** must be \"nothing\"{{slot:gate.q2}}\n"
 }
