@@ -367,9 +367,21 @@ func round(ctx context.Context, gh *forge.GH, req plugin.Request, me string, rep
 	}
 	var fetchErrs []string
 	var gone []model.PRRef
-	sts, errs := readSome(ctx, gh, w, prev, woken, rep)
+	sts, errs, carried := readSome(ctx, gh, w, prev, woken, rep)
 	for i, ref := range w.PRs {
 		st, ferr := sts[i], errs[i]
+		if carried != nil && carried[i] {
+			// Not read this round (a sibling's wake): its gone streak neither
+			// advances nor resets (#107 ruling b); a PR never read yet waits
+			// for its own wake or the cadence round.
+			if st != nil {
+				if !st.Complete {
+					next.Complete = false
+				}
+				next.PRs[st.Key] = st
+			}
+			continue
+		}
 		if ferr != nil && prGone.MatchString(ferr.Error()) {
 			if w.Runtime.GoneStreak == nil {
 				w.Runtime.GoneStreak = map[string]int{}

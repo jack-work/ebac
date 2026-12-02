@@ -240,7 +240,7 @@ func cmdSet(ctx context.Context, g globals, args []string) error {
 	end := fs.String("end", "", "the critic's end, replacing it: until=2026-12-01 | all-closed[:6h] | expires=30d (comma-joined: the earliest wins) | with-role[=@role] (standing, alone); no critic lives forever")
 	renew := fs.Bool("renew", false, "restart an expires_after end from now")
 	purgeAt := fs.String("purge-at", "", "an archived critic: when its forms are killed (2026-11-26 or RFC3339)")
-	cache := fs.String("cache", "", "a github review critic: the GitHub-cache critic whose entity forms drive it (#107; no cadence, no discovery of its own); \"\" clears")
+	cache := fs.String("cache", "", "a github review critic: the GitHub-cache critic whose entity forms drive it (#107: woken per moved PR, its own cadence a slow backstop, no discovery); \"\" clears")
 	_ = fs.Parse(args)
 	given := map[string]bool{}
 	fs.Visit(func(f *flag.Flag) { given[f.Name] = true })
@@ -329,7 +329,7 @@ func cmdSet(ctx context.Context, g globals, args []string) error {
 		if w.Cache == "" {
 			fmt.Printf("%s: polls GitHub itself again, every %s (ebacd)\n", w.Name, w.Interval())
 		} else {
-			fmt.Printf("%s: driven by %s's entity forms: no cadence, no discovery; ebacd wakes it per moved PR\n", w.Name, w.Cache)
+			fmt.Printf("%s: driven by %s's entity forms: woken per moved PR, no discovery; its every_sec is the backstop (keep it slow, e.g. 30m)\n", w.Name, w.Cache)
 		}
 	}
 	if given["ask-name"] {
@@ -643,7 +643,7 @@ func parseWhen(s string) (time.Time, error) {
 }
 
 // setCache points a github review critic at a GitHub-cache critic (#107):
-// from then on it has no cadence and no discovery of its own; "" clears it.
+// from then on it is woken per moved PR and runs no discovery; "" clears it.
 func setCache(ctx context.Context, st *form.Store, w *model.Critic, cache string) error {
 	if cache == "" {
 		w.Cache = ""

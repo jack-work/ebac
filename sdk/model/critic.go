@@ -198,12 +198,13 @@ type Critic struct {
 	DiscoverAuthor string `json:"discover_author,omitempty"`
 
 	// Cache names the GitHub-cache critic whose entity forms drive this
-	// review critic (#107): it never polls on a cadence and never runs
-	// discovery itself. When an entity form of that cache moves (its read
-	// keys gh or parsed change), ebacd wakes this critic for that PR, and the
-	// round reads only the woken PRs. A PR joins the critic when its entity
-	// moves and it matches discover_repo + discover_author (or is listed).
-	// ebacd runs one full catch-up round when it starts, nothing else.
+	// review critic (#107): it never runs discovery itself. When an entity
+	// form of that cache moves (its read keys gh or parsed change), ebacd
+	// wakes this critic for that PR, and that round reads only the woken PRs.
+	// A PR joins the critic when its entity moves and it matches
+	// discover_repo + discover_author (or is listed). Its own cadence
+	// (every_sec, slow) stays the backstop: a full read that also retires a
+	// gone PR (404 x prGoneAfter) and catches a lost wake.
 	Cache string `json:"cache,omitempty"`
 
 	// IssueRepo is where a develop-mode seat files harness defects.
@@ -395,7 +396,7 @@ func (w *Critic) SourceName() string {
 }
 
 // CacheDriven: a github-pr critic driven by a GitHub-cache critic's entity
-// forms (#107): no cadence, no discovery; woken per moved PR.
+// forms (#107): woken per moved PR, no discovery; its cadence is the backstop.
 func (w *Critic) CacheDriven() bool {
 	return w.Cache != "" && w.SourceName() == "github-pr"
 }
