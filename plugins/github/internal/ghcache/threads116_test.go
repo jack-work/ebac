@@ -261,3 +261,28 @@ func TestAFailedPageAliasIsReadAgainNextRound(t *testing.T) {
 		t.Fatalf("a failed page alias did not ask for a read next round: %+v", e)
 	}
 }
+
+// Review r2 B1: at the REAL bound (no test override), a PR with 100 threads past the first page, each carrying three
+// ~1 KB comment bodies (~300 KB of later pages), is read whole: no permanent 'threads truncated'.
+func TestAHundredThreadsPastPageOneWithRealBodiesAreReadWhole(t *testing.T) {
+	gh, pr := threadWorld(t, 4011, 150)
+	body := strings.Repeat("a review note with a long body ", 34) // ~1 KB
+	for i := range pr.Threads.Nodes {
+		pr.Threads.Nodes[i].Comments.TotalCount = 3
+		pr.Threads.Nodes[i].Comments.Nodes = nil
+		for j := 0; j < 3; j++ {
+			pr.Threads.Nodes[i].Comments.Nodes = append(pr.Threads.Nodes[i].Comments.Nodes, Comment{
+				ID: fmt.Sprintf("PRRC_%d_%d_%d", 4011, i, j), Author: &Login{Login: "reviewer"}, Body: body,
+				CreatedAt: "2026-11-20T04:00:00Z", UpdatedAt: "2026-11-20T04:00:00Z"})
+		}
+	}
+	c, ttl := cfg(t, `{"repos":["acme/widget"],"rules":[{"repo":"acme/widget","prs":[4011]}]}`)
+	r, _ := round(t, gh, State{}, c, ttl, t0)
+	g := ghWritten(t, r, "widget-pr-4011")
+	if len(g.Threads)+g.ThreadsResolvedCut != 150 || g.ThreadsTotal != 150 {
+		t.Fatalf("threads %d + cut %d of %d (want all 150 at the real bound)", len(g.Threads), g.ThreadsResolvedCut, g.ThreadsTotal)
+	}
+	if strings.Contains(strings.Join(r.Log, "\n"), "review threads truncated") {
+		t.Fatalf("named truncated at the real bound: %v", r.Log)
+	}
+}
