@@ -3,7 +3,7 @@ T1-decode-not-truncation	sdk/forge/gql.go	117	return nil, nil, fmt.Errorf("%w (%
 T2-eof-not-truncation	sdk/forge/gql.go	105	if strings.Contains(err.Error(), "unexpected EOF") {	if false {	./sdk/forge	TestATruncatedReplyIsSplitInHalves
 T3-truncation-not-split	sdk/forge/gql.go	225	if errors.Is(err, ErrTruncated) {	if false {	./sdk/forge	TestATruncatedReplyIsSplitInHalves|TestAOnePRTruncatedAlone
 T4-cache-truncation-not-split	plugins/github/internal/ghcache/ghcache.go	1097	if len(part) > 1 {	if false {	./plugins/github/internal/ghcache	TestATruncatedDeepReadIsSplit
-T5-cache-truncation-a-plain-failure	plugins/github/internal/ghcache/ghcache.go	1093	if err != nil && errors.Is(err, forge.ErrTruncated) {	if false {	./plugins/github/internal/ghcache	TestATruncatedDeepReadIsSplit|TestOneEntityTruncatedAlone
+T5-cache-truncation-a-plain-failure	plugins/github/internal/ghcache/ghcache.go	1093	if err != nil && errors.Is(err, forge.ErrTruncated) {	if err != nil && errors.Is(err, nil) {	./plugins/github/internal/ghcache	TestATruncatedDeepReadIsSplit|TestOneEntityTruncatedAlone
 T6-cache-first-half-dropped	plugins/github/internal/ghcache/ghcache.go	1100	parts = append([][]Ref{part[:mid], part[mid:]}, parts...)	parts = append([][]Ref{part[mid:]}, parts...)	./plugins/github/internal/ghcache	TestATruncatedDeepReadIsSplit
 B1-slow-not-halved	sdk/forge/batch.go	49	return max(1, n/2)	return min(PRBatch, n+1)	./sdk/forge	TestTheNextBatchHalves
 B2-never-grows	sdk/forge/batch.go	51	return min(PRBatch, n+1)	return n	./sdk/forge	TestTheNextBatchHalves
