@@ -19,6 +19,9 @@ K1-refs-not-rendered	sdk/prbody/prbody.go	501	return sl.Prefix + refsText(refs)	
 K2-loose-refs-dropped	sdk/prbody/parse.go	173	raw, ok := findRefs(body)	raw, ok := "", false && body != ""	./sdk/prbody	TestALooseReadKeepsEveryClosingRef
 K3-ref-unchecked	sdk/prbody/prbody.go	405	if !refRE.MatchString(r) {	if false && !refRE.MatchString(r) {	./sdk/prbody	TestARefThatIsNotAnIssueNumberIsRefused
 K4-strict-refs-unread	sdk/prbody/parse.go	137	if refs, ok := refsOf(raw); ok {	if refs, ok := refsOf(raw); false && ok {	./sdk/prbody	TestClosingRefsRenderAsFixesLinesAndReadBack
-K5-loose-refs-doubled	sdk/prbody/refs.go	49	if !seen[m[1]] {	if true || !seen[m[1]] {	./sdk/prbody	TestALooseReadKeepsEveryClosingRef
+K5-loose-refs-doubled	sdk/prbody/refs.go	59	if !seen[m[1]] {	if true || !seen[m[1]] {	./sdk/prbody	TestALooseReadKeepsEveryClosingRef
 K6-readback-restyled	plugins/github/internal/ghcache/prbody.go	448	e.PB.Style = StyleEpoch // one write	e.PB.Style = 0 // one write	./plugins/github/internal/ghcache	TestPBAStyledWriteThatReadsBackDifferentIsNotRetried
 K7-styled-refs-lost	sdk/prbody/style.go	132	case TypeRefs:\n\t\treturn s.renderSlot(key, v)	case TypeRefs:\n\t\treturn ""	./sdk/prbody	TestClosingRefsRenderAsFixesLinesAndReadBack
+K8-fences-read	sdk/prbody/refs.go	56	body = f.ReplaceAllString(body, "")	_ = f.ReplaceAllString(body, "")	./sdk/prbody	TestALooseReadTakesEveryClosingKeywordOutsideCode
+K9-no-colon-form	sdk/prbody/refs.go	21	:?[ 	[ 	./sdk/prbody	TestALooseReadTakesEveryClosingKeywordOutsideCode
+K10-line-start-only	sdk/prbody/refs.go	21	`(?i)\b(?:fix	`(?im)^(?:fix	./sdk/prbody	TestALooseReadTakesEveryClosingKeywordOutsideCode
