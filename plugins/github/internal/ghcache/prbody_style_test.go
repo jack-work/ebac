@@ -60,3 +60,30 @@ func TestPBAPRTheStyleDoesNotNameIsNotRewritten(t *testing.T) {
 		t.Fatalf("a PR outside the style was written: %v %+v", r.gh.mutations, r.e.PB)
 	}
 }
+
+// #92g review 1: a fresh PBState pulls a styled body edited on GitHub out of its layout (read loosely): the restyle
+// does not fire on it (a loose read may have lost parts, and a restyle writes with no seat edit).
+func TestPBALooselyReadStyledBodyIsNotRestyled(t *testing.T) {
+	r := newPBRig(t, ghOld)
+	r.schema = styledSchema(t, 7)
+	sc, err := prbody.Load(r.schema)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, refs := prbody.Render(sc, prbody.Input{Values: oldValues, ChangedPaths: []string{"src/a.go"}, PR: 7})
+	if refs != nil {
+		t.Fatal(refs)
+	}
+	r.gh.body = strings.Replace(body, "## Proof\n", "## Proof\n\nAn added line.\n", 1) + "\n<!-- prbody:enroll -->\n"
+	pulled := r.round(nil, nil) // enrolled by the line: GitHub's body read into the form
+	var vals prbody.Values
+	if err := json.Unmarshal(pulled, &vals); err != nil || vals == nil {
+		t.Fatalf("pulled %s: %v", pulled, err)
+	}
+	r.round(vals, nil) // the pull lands: base = the form
+	r.now = pbT0.Add(PBSettle)
+	r.round(vals, nil)
+	if len(r.gh.mutations) != 0 {
+		t.Fatalf("a loosely read body was restyled with no seat edit: %v\n%s", r.gh.mutations, r.gh.body)
+	}
+}
