@@ -2,5 +2,5 @@
 E1-no-epoch-stored	plugins/github/internal/ghcache/ghcache.go	1045	e.Epoch = DeepEpoch	_ = DeepEpoch	./plugins/github/internal/ghcache	TestAnOlderDeepReadIsRedoneOncePerPR
 E2-no-cap	plugins/github/internal/ghcache/ghcache.go	949	epochDue[:min(len(epochDue), EpochPerRound)]	epochDue	./plugins/github/internal/ghcache	TestAnOlderDeepReadIsRedoneOncePerPR
 E3-no-trigger	plugins/github/internal/ghcache/ghcache.go	944	!e.DeepAt.IsZero() && (e.Epoch < DeepEpoch || renderDue[k])	!e.DeepAt.IsZero() && (false || renderDue[k])	./plugins/github/internal/ghcache	TestAnOlderDeepReadIsRedoneOncePerPR
-E4-epoch-bumped	plugins/github/internal/ghcache/config.go	37	const DeepEpoch = 1	const DeepEpoch = 2	./plugins/github/internal/ghcache	TestAnOlderDeepReadIsRedoneOncePerPR
+E4-epoch-bumped	plugins/github/internal/ghcache/config.go	39	const DeepEpoch = 1	const DeepEpoch = 2	./plugins/github/internal/ghcache	TestAnOlderDeepReadIsRedoneOncePerPR
 E5-wrong-why	plugins/github/internal/ghcache/ghcache.go	950	why := "epoch"	why := "mark"	./plugins/github/internal/ghcache	TestAnOlderDeepReadIsRedoneOncePerPR
