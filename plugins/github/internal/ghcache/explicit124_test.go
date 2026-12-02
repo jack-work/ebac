@@ -3,6 +3,7 @@ package ghcache
 import (
 	"strings"
 	"testing"
+	"time"
 )
 
 // regAlarms is the round's register sync.alarm.<kind> map, or nil.
@@ -35,10 +36,16 @@ func TestAPRNumberListedAmongARulesIssuesIsTrackedAsAPR(t *testing.T) {
 	if want := "repo-issue-41: rules[0] lists #41 as the other kind"; !strings.Contains(log, want) {
 		t.Fatalf("log lacks %q:\n%s", want, log)
 	}
-	// The next round asks it as a PR it already is: no churn back to an issue.
-	r2, _ := round(t, gh, r.State, c, ttl, t0.Add(ColdEvery))
+	// The next round keeps it the PR it is: the rule's number maps to the PR
+	// entity, so nothing is new and nothing is due a minute later (no marks
+	// call, no second resolve). RED if the rule makes a fresh issue entity
+	// again each round (one marks call a round to resolve it back).
+	r2, calls := round(t, gh, r.State, c, ttl, t0.Add(time.Minute))
 	if _, ok := r2.State.Entities["repo-issue-41"]; ok || r2.State.Entities["repo-pr-41"] == nil {
 		t.Fatalf("round 2 entities: %v", entKeys(r2.State))
+	}
+	if calls != 0 || strings.Contains(strings.Join(r2.Log, "\n"), "as the other kind") {
+		t.Fatalf("round 2: %d GraphQL call(s) (want 0), log %q", calls, r2.Log)
 	}
 }
 
