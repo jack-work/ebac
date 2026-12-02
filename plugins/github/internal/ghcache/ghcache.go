@@ -1102,6 +1102,8 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 				items = append(items, deepItem{k: k, e: e, pr: pr, g: g, mark: mark, issue: isIssue})
 			}
 		}
+		// Review threads past the first page (#116): read by cursor, bounded.
+		pageThreads(ctx, gh, items, logf)
 		// Our comments deeper in a long thread than its newest ThreadLast: read
 		// whole once per count, so a seat can edit ours wherever it sits.
 		if p.Ours != "" {
@@ -2017,4 +2019,15 @@ func restoreIdleIssues(p Pass, st *State, forms []plugin.FormWrite) []plugin.For
 		}
 	}
 	return forms
+}
+
+// MaxThreadBytes bounds the review threads one PR's later pages add in a round (#116).
+var MaxThreadBytes = 64 * 1024
+
+// MaxThreadPages bounds the paging queries of one deep batch (#116).
+const MaxThreadPages = 8
+
+// pageThreads reads, for each PR whose deep read left review threads unread, the later pages by cursor (#116).
+func pageThreads(ctx context.Context, gh GitHub, items []deepItem, logf func(string, ...any)) {
+	// RED stub: no paging
 }
