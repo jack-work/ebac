@@ -115,7 +115,7 @@ func (g *GH) query(ctx context.Context, q string) (json.RawMessage, []gqlError, 
 	// The call is charged once dispatched, whatever comes back: a timeout,
 	// a gh failure or an unreadable answer may still have cost a point.
 	g.chargeGraphQL()
-	if err != nil {
+	if err != nil && !answeredWithErrors(out) {
 		if truncatedRun(err) {
 			return nil, nil, fmt.Errorf("%w: %v", ErrTruncated, err)
 		}
