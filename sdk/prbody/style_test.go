@@ -1,0 +1,160 @@
+package prbody
+
+import (
+	"os"
+	"reflect"
+	"strings"
+	"testing"
+)
+
+// test-data: testdata/schema-style.json (testdata/schema.json + block/split/link + style {prs [7], figaro 0.100.0})
+
+func loadStyle(t *testing.T) *Schema {
+	t.Helper()
+	b, err := os.ReadFile("testdata/schema-style.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := Load(b)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	return s
+}
+
+func renderPR(t *testing.T, s *Schema, v Values, pr int) string {
+	t.Helper()
+	body, refs := Render(s, Input{Values: v, ChangedPaths: codeAndTest, PR: pr})
+	if refs != nil {
+		t.Fatalf("Render refused: %v", refs)
+	}
+	return body
+}
+
+func roundTrip(t *testing.T, s *Schema, body string, want Values) {
+	t.Helper()
+	p := Parse(s, body)
+	if !p.Strict || !p.Styled {
+		t.Fatalf("a styled body must read back strictly and styled: strict=%v styled=%v\n%s", p.Strict, p.Styled, body)
+	}
+	want = norm(want)
+	if _, ok := want["code.na"]; !ok {
+		want["code.na"] = false // a box always reads back
+	}
+	if !reflect.DeepEqual(norm(p.Values), want) {
+		t.Fatalf("round trip:\n got %#v\nwant %#v", p.Values, want)
+	}
+	again, refs := Render(s, Input{Values: p.Values, ChangedPaths: codeAndTest, PR: 7})
+	if refs != nil || again != body {
+		t.Fatalf("Render(Parse(body)) != body (refs %v):\n%s\n---\n%s", refs, again, body)
+	}
+}
+
+// norm compares []any from JSON-ish values and []string alike.
+func norm(v Values) Values {
+	out := Values{}
+	for k, x := range v {
+		if items, ok := asItems(x); ok {
+			out[k] = items
+		} else {
+			out[k] = x
+		}
+	}
+	return out
+}
+
+func TestAStyledPRRendersBoldLabelsALinkAndTheFooter(t *testing.T) {
+	s := loadStyle(t)
+	body := renderPR(t, s, full(), 7)
+	for _, want := range []string{
+		"**Observed:** observed - the form grew to 212 KB in the 13:16 round\n**Contract:** none - the cache's own state\n**User-facing:** none - an internal cache\n",
+		"**Risk:** cache size: BEFORE ended entries kept 24 h -> AFTER they leave at the round\n**Confirmed by:** owner-b\n",
+		"**Proof of build:** run 1234567 at abc1234: succeeded\n",
+		"One record holds the prose. **Record:** [`docs/design/cache.md`](../docs/design/cache.md)\n",
+		"\n  **Mutant:** M1 drop the bound: TestTheBoundAlarms died\n",
+		"\n\n---\n<sub>Agent-authored on behalf of John Kelliher by [figaro](https://github.com/jack-work/figaro) 0.100.0.</sub>\n",
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("styled body lacks %q:\n%s", want, body)
+		}
+	}
+	if !strings.HasSuffix(body, "0.100.0.</sub>\n") {
+		t.Errorf("the footer must end the body:\n%s", body)
+	}
+	roundTrip(t, s, body, full())
+}
+
+func TestAPROutsideTheStyleRendersExactlyAsBefore(t *testing.T) {
+	plain, styled := load(t), loadStyle(t)
+	a, _ := Render(plain, Input{Values: full(), ChangedPaths: codeAndTest})
+	b := renderPR(t, styled, full(), 8)
+	if a != b || b != fullBody {
+		t.Fatalf("a PR the style does not name must render byte-equal to today's:\n%s\n---\n%s", a, b)
+	}
+}
+
+func TestARiskWithBeforeAndAfterRendersTwoBullets(t *testing.T) {
+	s := loadStyle(t)
+	v := full()
+	v["risk"] = "cache size. BEFORE: ended entries kept 24 h. AFTER: they leave at the round."
+	body := renderPR(t, s, v, 7)
+	want := "**Risk:** cache size.\n- **BEFORE:** ended entries kept 24 h.\n- **AFTER:** they leave at the round.\n**Confirmed by:** owner-b\n"
+	if !strings.Contains(body, want) {
+		t.Fatalf("lacks %q:\n%s", want, body)
+	}
+	roundTrip(t, s, body, v)
+}
+
+func TestABlockListRendersBulletsUnderItsLabel(t *testing.T) {
+	s := loadStyle(t)
+	v := full()
+	v["observed"] = []string{"observed - the form grew to 212 KB", "Red first: the new test failed at abc1234"}
+	v["test_plan.items"] = []string{"Arm tests: red first at abc1234", "green at def5678"}
+	body := renderPR(t, s, v, 7)
+	for _, want := range []string{
+		"**Observed:**\n- observed - the form grew to 212 KB\n- **Red first:** the new test failed at abc1234\n**Contract:**",
+		"## Test plan\n\n- **Arm tests:** red first at abc1234\n- green at def5678\n",
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("lacks %q:\n%s", want, body)
+		}
+	}
+	roundTrip(t, s, body, v)
+}
+
+func TestAListOfPartsIsRefusedOutsideTheStyle(t *testing.T) {
+	s := loadStyle(t)
+	v := full()
+	v["observed"] = []string{"observed - a", "b"}
+	if _, refs := Render(s, Input{Values: v, ChangedPaths: codeAndTest, PR: 8}); len(refs) != 1 || refs[0].Key != "observed" {
+		t.Fatalf("want one observed refusal, got %v", refs)
+	}
+	v["observed"] = []string{"the form grew", "b"}
+	if _, refs := Render(s, Input{Values: v, ChangedPaths: codeAndTest, PR: 7}); len(refs) != 1 || refs[0].Key != "observed" {
+		t.Fatalf("a list keeps its rule (observed first): want one refusal, got %v", refs)
+	}
+}
+
+func TestAStyledRenderWithoutAFigaroVersionIsRefused(t *testing.T) {
+	s := loadStyle(t)
+	s.Style.FigaroVersion = ""
+	if _, refs := Render(s, Input{Values: full(), ChangedPaths: codeAndTest, PR: 7}); len(refs) != 1 || refs[0].Key != "footer" {
+		t.Fatalf("want the footer refusal, got %v", refs)
+	}
+}
+
+func TestStyleFieldsAreForLineSlotsAndSplitNeedsBlock(t *testing.T) {
+	b, _ := os.ReadFile("testdata/schema-style.json")
+	for _, bad := range []struct{ from, to string }{
+		{`"block": true,
+      "label": "Risk:"`, `"label": "Risk:"`},
+		{`"link": "repo_path"`, `"link": "url"`},
+	} {
+		if !strings.Contains(string(b), bad.from) {
+			t.Fatalf("fixture lacks %q", bad.from)
+		}
+		if _, err := Load([]byte(strings.Replace(string(b), bad.from, bad.to, 1))); err == nil {
+			t.Errorf("Load must refuse %q -> %q", bad.from, bad.to)
+		}
+	}
+}

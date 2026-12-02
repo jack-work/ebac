@@ -1,0 +1,162 @@
+{
+  "conditions": {
+    "touches_code": [
+      "src/**"
+    ],
+    "touches_gate": [
+      "**/tests/**",
+      "**/*_test.go"
+    ]
+  },
+  "repo": "demo/repo",
+  "slots": {
+    "code.exact": {
+      "box": "tick_if:touches_code",
+      "match": "**Exact values**",
+      "orig": "[ ]",
+      "section": "## Code tier",
+      "type": "box"
+    },
+    "code.mechanism": {
+      "box": "tick_if:touches_code",
+      "match": "**Mechanism**",
+      "orig": "[ ]",
+      "reason": "code.mechanism_na",
+      "section": "## Code tier",
+      "type": "box"
+    },
+    "code.mechanism_na": {
+      "orig": "",
+      "prefix": "\n  ",
+      "rule": "na_reason",
+      "section": "## Code tier",
+      "type": "line"
+    },
+    "code.mutant": {
+      "label": "Mutant:",
+      "orig": "",
+      "prefix": "\n  Mutant: ",
+      "section": "## Code tier",
+      "type": "line",
+      "writer": "generator"
+    },
+    "code.na": {
+      "box": "computed_not:touches_code",
+      "match": "N/A",
+      "orig": "[ ]",
+      "section": "## Code tier",
+      "type": "box"
+    },
+    "contract": {
+      "block": true,
+      "label": "Contract:",
+      "orig": "<!-- the document leaned on -->",
+      "required": "always",
+      "rule": "allow_none",
+      "type": "line"
+    },
+    "docs.box": {
+      "box": "tick",
+      "match": "One record holds the prose.",
+      "orig": "[ ]",
+      "section": "## Docs",
+      "type": "box"
+    },
+    "docs.record": {
+      "label": "Record:",
+      "link": "repo_path",
+      "orig": "<!-- the file it lives in -->",
+      "required": "always",
+      "rule": "docs_record",
+      "section": "## Docs",
+      "type": "line"
+    },
+    "gate.q1": {
+      "num": 1,
+      "orig": "",
+      "prefix": "\n   Answer: ",
+      "required": "if:touches_gate&&touches_code",
+      "rule": "yes",
+      "section": "## Gate questions",
+      "type": "line"
+    },
+    "gate.q2": {
+      "num": 2,
+      "orig": "",
+      "prefix": "\n   Answer: ",
+      "required": "if:touches_gate&&touches_code",
+      "rule": "nothing",
+      "section": "## Gate questions",
+      "type": "line"
+    },
+    "observed": {
+      "block": true,
+      "label": "Observed:",
+      "orig": "<!-- what was seen, and where -->",
+      "required": "always",
+      "rule": "observed",
+      "type": "line"
+    },
+    "proof_of_build": {
+      "block": true,
+      "label": "Proof of build:",
+      "orig": "<!-- the job and its commit -->",
+      "required": "always",
+      "rule": "proof_of_build",
+      "type": "line",
+      "writer": "generator"
+    },
+    "risk": {
+      "block": true,
+      "label": "Risk:",
+      "orig": "<!-- the hazard, or none with a reason -->",
+      "required": "always",
+      "rule": "risk",
+      "section": "## Risk",
+      "split": "before_after",
+      "type": "line"
+    },
+    "risk.confirmed_by": {
+      "label": "Confirmed by:",
+      "not_author": true,
+      "orig": "",
+      "prefix": "\nConfirmed by: ",
+      "required": "before_merge_unless_none:risk",
+      "rule": "owner",
+      "type": "line"
+    },
+    "summary.bullets": {
+      "max": 2,
+      "min": 1,
+      "orig": "<!-- one or two lines on the change -->",
+      "required": "always",
+      "section": "## Summary",
+      "type": "bullets"
+    },
+    "test_plan.items": {
+      "min": 1,
+      "orig": "<!-- the checks that ran -->",
+      "required": "always",
+      "section": "## Test plan",
+      "type": "bullets"
+    },
+    "user_facing": {
+      "block": true,
+      "hint": "none or possible, then its reason",
+      "label": "User-facing:",
+      "orig": "<!-- who could notice -->",
+      "required": "always",
+      "rule": "user_facing",
+      "type": "line"
+    }
+  },
+  "style": {
+    "figaro_version": "0.100.0",
+    "prs": [
+      7
+    ]
+  },
+  "template_path": ".github/PULL_REQUEST_TEMPLATE.md",
+  "template_sha": "201ec2b43697814bc9a46ad0a1c9076ce4b34585",
+  "text": "# Demo PR template\n\n## Summary\n\n{{slot:summary.bullets}}\n\nObserved: {{slot:observed}}\nContract: {{slot:contract}}\nUser-facing: {{slot:user_facing}}\n\n## Risk\n\nRisk: {{slot:risk}}{{slot:risk.confirmed_by}}\n\n## Test plan\n\n{{slot:test_plan.items}}\n\n## Proof of build\n\nProof of build: {{slot:proof_of_build}}\n\n## Docs\n\n- {{box:docs.box}} One record holds the prose. Record: {{slot:docs.record}}\n\n## Code tier\n\n- {{box:code.na}} N/A \u2014 this PR does not touch `src/`\n- {{box:code.exact}} **Exact values** asserted\n- {{box:code.mechanism}} **Mechanism** tested by a mutant.{{slot:code.mutant}}{{slot:code.mechanism_na}}\n\n## Gate questions\n\n1. **Is the new state stronger?** must be yes{{slot:gate.q1}}\n2. **What does the old state catch that the new does not?** must be \"nothing\"{{slot:gate.q2}}\n"
+}

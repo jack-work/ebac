@@ -84,6 +84,12 @@ type Slot struct {
 	Section string `json:"section,omitempty"`
 	Match   string `json:"match,omitempty"`
 	Num     int    `json:"num,omitempty"`
+	// The readable render (style.go): Block lets a line slot hold a list of
+	// parts; Split "before_after" lays a Risk-like line out as BEFORE/AFTER
+	// bullets; Link "repo_path" renders a repo path as a link.
+	Block bool   `json:"block,omitempty"`
+	Split string `json:"split,omitempty"`
+	Link  string `json:"link,omitempty"`
 }
 
 // Schema is one repo's template, versioned by the template's blob sha.
@@ -97,10 +103,14 @@ type Schema struct {
 	// Merge is the repo's merge rules (the github cache's merge_ready reads
 	// them); opaque here.
 	Merge json.RawMessage `json:"merge,omitempty"`
+	// Style gates the readable render and names the footer's figaro version.
+	Style *Style `json:"style,omitempty"`
 
-	sha   string   // the schema's own identity: sha256 of the loaded bytes, 12 hex
-	order []string // slot keys in text order
-	re    *regexp.Regexp
+	sha      string   // the schema's own identity: sha256 of the loaded bytes, 12 hex
+	order    []string // slot keys in text order
+	re       *regexp.Regexp
+	styled   string         // the text with its labels bold (style.go)
+	reStyled *regexp.Regexp // the parser of a styled body
 }
 
 // Values are slot values: string (line), []string (bullets), bool (box).
@@ -117,6 +127,7 @@ type Input struct {
 	MainTemplateSHA string
 	ForMerge        bool   // enforce the before_merge rules
 	FormID          string // "" = no stamp; else the stamp names it by StampToken(FormID)
+	PR              int    // the PR number: the schema's Style names the PRs that render readably
 }
 
 // Refusal is one reason a body cannot be rendered.
@@ -185,11 +196,15 @@ func Load(data []byte) (*Schema, error) {
 	if got := GitBlobSHA([]byte(s.Original())); got != s.TemplateSHA {
 		return nil, fmt.Errorf("prbody schema: the text with every slot's orig put back has blob sha %s, not template_sha %s: the schema is not that template", got, s.TemplateSHA)
 	}
-	re, err := s.compile()
+	re, err := s.compile(s.Text, false)
 	if err != nil {
 		return nil, err
 	}
 	s.re = re
+	s.styled = s.styleText()
+	if s.reStyled, err = s.compile(s.styled, true); err != nil {
+		return nil, err
+	}
 	return &s, nil
 }
 
@@ -244,13 +259,27 @@ func (s *Schema) Conds(paths []string) map[string]bool {
 // Render returns the body, or every refusal (never a partial body).
 func Render(s *Schema, in Input) (string, []Refusal) {
 	vals, refs := s.Check(in)
+	styled := s.Styled(in.PR)
+	if styled && s.Style.FigaroVersion == "" {
+		refs = append(refs, Refusal{"footer", "the schema names no figaro version for the footer"})
+	}
 	if len(refs) > 0 {
 		return "", refs
 	}
-	body := marker.ReplaceAllStringFunc(s.Text, func(m string) string {
+	text := s.Text
+	if styled {
+		text = s.styled
+	}
+	body := marker.ReplaceAllStringFunc(text, func(m string) string {
 		key := marker.FindStringSubmatch(m)[2]
+		if styled {
+			return s.renderStyled(key, vals[key])
+		}
 		return s.renderSlot(key, vals[key])
 	})
+	if styled {
+		body = strings.TrimRight(body, "\n") + "\n\n" + Footer(s.Style.FigaroVersion) + "\n"
+	}
 	if in.FormID != "" {
 		body = strings.TrimRight(body, "\n") + "\n\n" + Stamp(s.sha, in.FormID) + "\n"
 	}
@@ -317,6 +346,28 @@ func (s *Schema) Check(in Input) (Values, []Refusal) {
 		}
 		switch sl.Type {
 		case TypeLine:
+			if items, isList := asItems(v); isList && sl.Block {
+				if !s.Styled(in.PR) {
+					refuse(key, "a list of parts renders only in the readable style")
+					continue
+				}
+				bad := false
+				for i, it := range items {
+					if strings.TrimSpace(it) == "" || strings.ContainsAny(it, "\r\n") || isComment(it) {
+						refuse(fmt.Sprintf("%s[%d]", key, i+1), "one non-empty line of text, not the template's comment")
+						bad = true
+					}
+				}
+				if bad {
+					continue
+				}
+				if why := valueRule(sl, strings.Join(items, " "), in.Author); why != "" {
+					refuse(key, why)
+					continue
+				}
+				vals[key] = items
+				continue
+			}
 			t, ok := v.(string)
 			if !ok {
 				refuse(key, "a line slot takes one line of text")
