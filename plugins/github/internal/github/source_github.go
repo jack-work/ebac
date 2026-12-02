@@ -2,6 +2,7 @@ package github
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"github.com/gluck/ebac/sdk/prdelta"
@@ -189,6 +190,17 @@ func read(ctx context.Context, gh *forge.GH, w *model.Critic, prev *model.Snapsh
 		ask = append(ask, ref)
 		at = append(at, i)
 	}
+	// #108: a PR the last round deferred (no probe recorded) is read first,
+	// so a round over the budget never starves the same PRs.
+	sort.SliceStable(at, func(a, b int) bool {
+		_, pa := w.Runtime.Probe[string(w.PRs[at[a]].Key())]
+		_, pb := w.Runtime.Probe[string(w.PRs[at[b]].Key())]
+		return !pa && pb
+	})
+	ask = ask[:0]
+	for _, i := range at {
+		ask = append(ask, w.PRs[i])
+	}
 	got, gerrs := gh.FetchPRs(ctx, ask)
 	probe := map[string]string{}
 	for i, ref := range w.PRs {
@@ -196,11 +208,27 @@ func read(ctx context.Context, gh *forge.GH, w *model.Critic, prev *model.Snapsh
 			probe[string(ref.Key())] = fps[i]
 		}
 	}
+	used, deferred := 0, 0
 	for k, i := range at {
+		if gerrs[k] == nil && got[k] != nil {
+			old := prevOf(prev, w.PRs[i])
+			n := stateBytes(got[k])
+			if used > 0 && used+n > fullReadBudget && old != nil {
+				// Over the budget: carry the previous state, record no
+				// probe, so the next round reads it first.
+				sts[i] = old
+				deferred++
+				continue
+			}
+			used += n
+		}
 		sts[i], errs[i] = got[k], gerrs[k]
 		if gerrs[k] == nil {
 			probe[string(w.PRs[i].Key())] = fps[i]
 		}
+	}
+	if deferred > 0 {
+		rep.Logf("%s: deferred %d full read(s) to the next round: %d bytes read in full, budget %d", w.Name, deferred, used, fullReadBudget)
 	}
 	w.Runtime.Probe = probe
 	// The watermark moves when this round saw every edit since it: the edits
@@ -222,6 +250,23 @@ func read(ctx context.Context, gh *forge.GH, w *model.Critic, prev *model.Snapsh
 		rep.Logf("%s: %d PR(s) probed, edits unknown (%v): %d read in full", w.Name, len(w.PRs), eerr, len(ask))
 	}
 	return sts, errs
+}
+
+// prevOf is the previous round's state of ref, or nil.
+func prevOf(prev *model.Snapshot, ref model.PRRef) *model.PRState {
+	if prev == nil {
+		return nil
+	}
+	return prev.PRs[ref.Key()]
+}
+
+// stateBytes is a PR state's size on the wire.
+func stateBytes(st *model.PRState) int {
+	b, err := json.Marshal(st)
+	if err != nil {
+		return 0
+	}
+	return len(b)
 }
 
 // errNoWatermark: the critic has never read the edits (a first round, or
@@ -421,7 +466,9 @@ func pruneClosed(w *model.Critic, snap *model.Snapshot, now time.Time) []string 
 	drop := map[model.PRKey]bool{}
 	for i, c := range closed {
 		at, err := time.Parse(time.RFC3339, c.updated)
-		if i >= model.RecentWindow || (err == nil && now.Sub(at) > grace) {
+		// #108: an ended PR with no recorded time was read closed in an
+		// earlier round (a form before #108 kept no updated_at): past the grace.
+		if i >= model.RecentWindow || err != nil || now.Sub(at) > grace {
 			drop[c.key] = true
 		}
 	}
@@ -443,3 +490,10 @@ func pruneClosed(w *model.Critic, snap *model.Snapshot, now time.Time) []string 
 	sort.Strings(names)
 	return names
 }
+
+// fullReadBudget bounds the bytes of the PR states one round reads in full
+// (#108): the whole reply is capped at plugin.MaxReply (8 MiB), and a round
+// that read every PR in full (77 PRs, the edits unknown) went over it and
+// failed. The round's events quote the same bodies (review N2), so the states
+// get 3 MiB: states plus events stay under the cap with room to spare.
+var fullReadBudget = 3 << 20
