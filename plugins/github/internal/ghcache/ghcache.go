@@ -108,6 +108,9 @@ type Entity struct {
 	Redo bool `json:"redo,omitempty"`
 	// Epoch is the DeepEpoch of its last deep read (#71ee).
 	Epoch int `json:"epoch,omitempty"`
+	// ThreadsWait: since when its review threads wait for later pages (#116): the round's page budget goes to the PR
+	// waiting longest; zero once read whole.
+	ThreadsWait time.Time `json:"threads_wait,omitzero"`
 	// Render is the RenderEpoch the issue's praxis title and body were last
 	// judged at (#71dd2): a lower one is read deep once and judged again.
 	Render int `json:"render,omitempty"`
@@ -1104,7 +1107,7 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 			}
 		}
 		// Review threads past the first page (#116): read by cursor, bounded.
-		pageThreads(ctx, gh, items, &pageBudget, logf)
+		pageThreads(ctx, gh, items, &pageBudget, now, logf)
 		// Our comments deeper in a long thread than its newest ThreadLast: read
 		// whole once per count, so a seat can edit ours wherever it sits.
 		if p.Ours != "" {
@@ -2048,96 +2051,80 @@ func restoreIdleIssues(p Pass, st *State, forms []plugin.FormWrite) []plugin.For
 // form keeps is bounded apart, by MaxForm's trim.
 var MaxThreadBytes = 1024 * 1024
 
-// MaxThreadPages bounds the paging queries of one deep batch (#116).
-var MaxThreadPages = 8
-
-// MaxPageAliasesPerRound bounds the later-page aliases of one round, over every batch (#116 budget, planner
-// ruling 12-02: ebac under 250 GraphQL points an hour): one alias is 50 threads x 3 comments = 2 points, so a round
-// spends at most 8 points on later pages; a PR left over stays truncated (readers fail closed) and is read again next
-// round. Raised to 8 only on a one-hour reading of the spend once live.
+// MaxPageAliasesPerRound bounds the later-page queries of one round, over every batch (#116 budget, planner
+// ruling 12-02: ebac under 250 GraphQL points an hour): one page is 50 threads x 3 comments = 2 points, so a round
+// spends at most 8 points on later pages. Raised to 8 only on a one-hour reading of the spend once live.
 var MaxPageAliasesPerRound = 4
 
-// pageThreads reads, for each PR whose deep read left review threads unread, the later pages by cursor (#116).
-//
-// Only a PR read with more threads than returned (totalCount above the nodes, a cursor) is paged, ThreadPage threads a
-// query, the PRs batched as aliases; each PR may add at most MaxThreadBytes of thread nodes in a round, the batch at
-// most MaxThreadPages queries. A PR stopped by a bound keeps what it read: its threads_total stays above the threads
-// read, so readers fail closed (merge_ready: "threads truncated"), and the round names it.
-func pageThreads(ctx context.Context, gh GitHub, items []deepItem, budget *int, logf func(string, ...any)) {
+// pageThreads reads the later review-thread pages of the PRs whose deep read left threads unread (#116),
+// DEPTH-FIRST: the round's page budget goes to the truncated PR waiting longest (Entity.ThreadsWait), page after
+// page until it is whole, then the next; so any PR whose later pages fit one round's budget ends whole in its turn
+// and a newly truncated PR never starves an older one (review r3 B1c). A PR needing more later pages than a whole
+// round's budget is named and not paged (readers fail closed); so is one stopped by MaxThreadBytes. A PR left
+// waiting (budget spent, a failed page) is read deep again next round. Its threads_total stays above what was read
+// whenever threads remain unread.
+func pageThreads(ctx context.Context, gh GitHub, items []deepItem, budget *int, now time.Time, logf func(string, ...any)) {
 	type want struct {
 		it    *deepItem
 		cur   string
 		added int
 	}
 	var ws []*want
+	incomplete := map[*deepItem]bool{}
 	for i := range items {
 		it := &items[i]
 		if it.issue || it.pr == nil || it.pr.ID == "" {
 			continue
 		}
 		t := it.pr.Threads
-		if t.TotalCount > len(t.Nodes) && t.PageInfo.HasNext && t.PageInfo.End != "" {
-			ws = append(ws, &want{it: it, cur: t.PageInfo.End})
+		if t.TotalCount <= len(t.Nodes) || !t.PageInfo.HasNext || t.PageInfo.End == "" {
+			continue
 		}
+		incomplete[it] = true
+		if need := (t.TotalCount - len(t.Nodes) + ThreadPage - 1) / ThreadPage; need > MaxPageAliasesPerRound {
+			logf("%s: %d review threads need %d later pages, past the round's %d: not paged", it.k, t.TotalCount, need, MaxPageAliasesPerRound)
+			continue
+		}
+		ws = append(ws, &want{it: it, cur: t.PageInfo.End})
 	}
-	if len(ws) == 0 {
-		return
+	waitOf := func(w *want) time.Time {
+		if w.it.e.ThreadsWait.IsZero() {
+			return now // newly truncated: behind every PR already waiting
+		}
+		return w.it.e.ThreadsWait
 	}
+	sort.SliceStable(ws, func(i, j int) bool {
+		a, b := waitOf(ws[i]), waitOf(ws[j])
+		if !a.Equal(b) {
+			return a.Before(b)
+		}
+		return ws[i].it.e.N < ws[j].it.e.N
+	})
 	paged := map[*deepItem]bool{}
-	incomplete := map[*deepItem]bool{} // stopped with threads unread (a bound, a failure, the page cap)
+	left := 0
 	for _, w := range ws {
-		incomplete[w.it] = true
-	}
-	for q := 0; len(ws) > 0 && q < MaxThreadPages; q++ {
-		if take := max(min(*budget, len(ws)), 0); take < len(ws) {
-			for _, w := range ws[take:] {
-				w.it.again = true // the round's page budget is spent: read again next round
+		for *budget > 0 {
+			*budget--
+			q := fmt.Sprintf("{ rt0: node(id:%q){... on PullRequest{reviewThreads(first:%d,after:%q){totalCount pageInfo{hasNextPage endCursor} nodes{%s}}}}}",
+				w.it.pr.ID, ThreadPage, w.cur, threadSel)
+			data, errs, err := gh.GraphQLPartial(ctx, q)
+			var raw map[string]json.RawMessage
+			if err == nil {
+				if derr := json.Unmarshal(data, &raw); derr != nil {
+					err = fmt.Errorf("decode: %v", derr)
+				}
 			}
-			logf("review-thread pages: the round's %d page(s) spent: %d PR(s) read again next round", MaxPageAliasesPerRound, len(ws)-take)
-			ws = ws[:take]
-			if take == 0 {
-				break
-			}
-		}
-		*budget -= len(ws)
-		var b strings.Builder
-		b.WriteString("{")
-		for i, w := range ws {
-			fmt.Fprintf(&b, " rt%d: node(id:%q){... on PullRequest{reviewThreads(first:%d,after:%q){totalCount pageInfo{hasNextPage endCursor} nodes{%s}}}}",
-				i, w.it.pr.ID, ThreadPage, w.cur, threadSel)
-		}
-		b.WriteString("}")
-		data, errs, err := gh.GraphQLPartial(ctx, b.String())
-		var raw map[string]json.RawMessage
-		if err == nil {
-			if derr := json.Unmarshal(data, &raw); derr != nil {
-				err = fmt.Errorf("decode: %v", derr)
-			}
-		}
-		if err != nil {
-			logf("review-thread pages of %d PR(s): %v (read again next round)", len(ws), err)
-			for _, w := range ws {
-				w.it.again = true // review r1 B3: read deep again next round
-			}
-			break
-		}
-		failed := map[string]bool{}
-		for _, ge := range errs {
-			if len(ge.Path) > 0 {
-				failed[ge.Path[0]] = true
-			}
-		}
-		var next []*want
-		for i, w := range ws {
-			alias := fmt.Sprintf("rt%d", i)
 			var node struct {
 				Threads Threads `json:"reviewThreads"`
 			}
-			v := raw[alias]
-			if failed[alias] || len(v) == 0 || string(v) == "null" || json.Unmarshal(v, &node) != nil {
-				logf("%s: review-thread page failed (read again next round)", w.it.k)
-				w.it.again = true // review r1 B3
-				continue
+			v := raw["rt0"]
+			if err == nil && (len(errs) > 0 || len(v) == 0 || string(v) == "null" || json.Unmarshal(v, &node) != nil) {
+				err = fmt.Errorf("the page alias failed")
+			}
+			if err != nil {
+				logf("%s: review-thread page: %v (read again next round)", w.it.k, err)
+				w.it.again = true // review r1 B3: read deep again next round
+				break
 			}
 			if node.Threads.TotalCount > w.it.pr.Threads.TotalCount {
 				w.it.pr.Threads.TotalCount = node.Threads.TotalCount // review r1 B2: a thread born while paging
@@ -2153,16 +2140,33 @@ func pageThreads(ctx context.Context, gh GitHub, items []deepItem, budget *int, 
 				w.it.pr.Threads.Nodes = append(w.it.pr.Threads.Nodes, th)
 				paged[w.it] = true
 			}
-			switch {
-			case full:
-			case node.Threads.PageInfo.HasNext && node.Threads.PageInfo.End != "":
-				w.cur = node.Threads.PageInfo.End
-				next = append(next, w)
-			default:
-				delete(incomplete, w.it) // read to the end
+			if full {
+				logf("%s: review threads past %d B of later pages: not read further", w.it.k, MaxThreadBytes)
+				break
 			}
+			if node.Threads.PageInfo.HasNext && node.Threads.PageInfo.End != "" {
+				w.cur = node.Threads.PageInfo.End
+				continue
+			}
+			delete(incomplete, w.it) // read to the end
+			break
 		}
-		ws = next
+		if incomplete[w.it] && !w.it.again && *budget <= 0 && w.added < MaxThreadBytes {
+			w.it.again = true // the round's page budget is spent: read again next round, its turn kept
+			left++
+		}
+	}
+	if left > 0 {
+		logf("review-thread pages: the round's %d page(s) spent: %d PR(s) read again next round", MaxPageAliasesPerRound, left)
+	}
+	for _, w := range ws {
+		if incomplete[w.it] {
+			if w.it.e.ThreadsWait.IsZero() {
+				w.it.e.ThreadsWait = now
+			}
+		} else {
+			w.it.e.ThreadsWait = time.Time{}
+		}
 	}
 	for it := range incomplete {
 		// Review r1 B2: stopped with threads unread: the total stays above what was read, so readers fail closed.
