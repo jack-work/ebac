@@ -429,6 +429,13 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 	if len(prev.Idle) > 0 { // #71y: the PRs retired for a create stay out until they move
 		r.State.Idle = maps.Clone(prev.Idle)
 	}
+	if len(prev.IdleIssues) > 0 { // #71gg: the issues retired for a PR of ours stay out until they move
+		r.State.IdleIssues = map[string]*IdleIssue{}
+		for k, ii := range prev.IdleIssues {
+			c := *ii
+			r.State.IdleIssues[k] = &c
+		}
+	}
 	ents := r.State.Entities
 	now := p.Now.UTC()
 	wakeOnly := len(p.Wake) > 0
@@ -533,6 +540,7 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 	inSearch := map[string]bool{}
 	matched := map[string]int{}        // the first rule that matched each PR this round
 	by := map[string]map[string]bool{} // the selectors (ByAuthor, ...) that found each PR this round
+	mine := map[string]bool{}          // PRs an author search for p.Ours found this round (#71gg)
 	explicit := map[string]int{}
 	for i, rl := range p.Config.Rules {
 		for _, n := range rl.PRs {
@@ -569,6 +577,15 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 		// left the search shows why (merged, closed) in this very round.
 		if !wakeOnly && !moved[k] && (e.MarkAt.IsZero() || !now.Before(e.MarkAt.Add(every))) {
 			due = append(due, refOf(e))
+		}
+	}
+	if !wakeOnly {
+		// #71gg: an idle issue of ours is asked its mark each round (one node):
+		// it comes back when it moves.
+		for k, ii := range r.State.IdleIssues {
+			if ents[k] == nil {
+				due = append(due, ii.Ref)
+			}
 		}
 	}
 	marks := map[string]Mark{}
@@ -622,6 +639,9 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 					by[k] = map[string]bool{}
 				}
 				by[k][s.By] = true
+				if s.By == ByAuthor && p.Ours != "" && strings.EqualFold(s.Author, p.Ours) {
+					mine[k] = true
+				}
 			}
 		}
 		if doSearch {
@@ -686,6 +706,7 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 		}
 	}
 	returning := idleBack(&r.State, ents, marks, by, explicit, doSearch && complete, now, logf)
+	idleIssuesBack(&r.State, ents, marks, missing, now, logf)
 
 	// 3. Lifetimes: a PR that does not resolve (deleted, an issue number) is
 	// dropped now; an ended or no longer matching one keeps its form for
@@ -826,6 +847,22 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 		}
 		trimIdle(r.State.Idle)
 	}
+	// #71gg review I3: an issue of ours back from idle mints only into a free
+	// slot; at a full cap it stays idle (its mark is asked again next round).
+	if over := len(withForm) + len(freshOurs) + waiting - limit; over > 0 {
+		for _, k := range slices.Sorted(slices.Values(freshOurs)) {
+			ii := r.State.IdleIssues[k]
+			if over <= 0 || ii == nil || !ii.Back {
+				continue
+			}
+			ii.Back = false
+			delete(ents, k)
+			delete(r.State.OurIssues, k)
+			freshOurs = slices.DeleteFunc(freshOurs, func(x string) bool { return x == k })
+			over--
+			logf("%s: idle issue of ours moved, but the cap is full: stays idle", k)
+		}
+	}
 	sort.Slice(freshExplicit, func(i, j int) bool { return freshExplicit[i] < freshExplicit[j] })
 	roomAll := limit - len(withForm) - len(freshOurs) - waiting
 	admitE := max(min(roomAll, len(freshExplicit)), 0)
@@ -851,11 +888,41 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 			}
 			return a.N > b.N
 		})
+		// #71gg: a PR of ours the cap would leave out takes the slot of the
+		// issue of ours idle the longest with nothing open on it (only while
+		// the PR limit has room: an issue's slot is not a PR slot).
+		var oursCut []string
+		for _, k := range freshPRs[cutAt:] {
+			if mine[k] {
+				oursCut = append(oursCut, k)
+			}
+		}
+		if need := min(len(oursCut), prLimit-prsHeld-cutAt); need > 0 {
+			evicted := evictIdleIssues(p, &r.State, ents, marks, explicit, need, retire, oursCut, now, logf)
+			for _, k := range evicted {
+				withForm = slices.DeleteFunc(withForm, func(x string) bool { return x == k })
+			}
+			if n := len(evicted); n > 0 {
+				in := map[string]bool{}
+				for _, k := range oursCut[:n] {
+					in[k] = true
+				}
+				rest := slices.DeleteFunc(slices.Clone(freshPRs[cutAt:]), func(k string) bool { return in[k] })
+				freshPRs = append(append(slices.Clone(freshPRs[:cutAt]), oursCut[:n]...), rest...)
+				cutAt += n
+			}
+			if len(evicted) < need {
+				logf("cap %d forms: %d PR(s) of ours wait: no issue of ours to retire (idle, nothing open, its record within the state bound): %s",
+					limit, need-len(evicted), strings.Join(oursCut[len(evicted):need], ","))
+			}
+		}
 		for _, k := range freshPRs[cutAt:] {
 			delete(ents, k)
 		}
-		logf("cap %d forms: %d PR(s) not tracked: %s (PRs at most %d, %d create(s) waiting)", limit,
-			len(freshPRs)-cutAt, strings.Join(freshPRs[cutAt:], ","), prLimit, waiting)
+		if cutAt < len(freshPRs) {
+			logf("cap %d forms: %d PR(s) not tracked: %s (PRs at most %d, %d create(s) waiting)", limit,
+				len(freshPRs)-cutAt, strings.Join(freshPRs[cutAt:], ","), prLimit, waiting)
+		}
 	}
 	for k := range returning {
 		if ents[k] != nil {
@@ -1198,6 +1265,7 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 			r.Forms = append(r.Forms, fw)
 		}
 	}
+	r.Forms = restoreIdleIssues(p, &r.State, r.Forms)
 	if h := hash12(string(mustJSON(cr.reg))); h != r.State.RegHash {
 		r.Register, r.State.RegHash = cr.reg, h
 	}
@@ -1234,14 +1302,7 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 		}
 	}
 
-	r.Track = map[string]Track{}
-	for k, e := range ents {
-		st := e.State
-		if !e.EndedAt.IsZero() && !e.ended() {
-			st = "UNTRACKED"
-		}
-		r.Track[fmt.Sprintf("%s#%d", e.Repo, e.N)] = Track{Form: k, Rule: e.Rule, Tier: e.Tier, Since: e.Since.Format(time.RFC3339), State: st}
-	}
+	r.Track = trackOf(ents)
 	boundState(&r, sy)
 	r.Rewake = sy.rewakes
 	r.Pings = sy.pings(p.Critic)
@@ -1784,4 +1845,176 @@ func trimIdle(idle map[string]IdlePR) {
 	for _, k := range keys[:len(keys)-MaxIdle] {
 		delete(idle, k)
 	}
+}
+
+// trackOf is the register's index of the tracked entities.
+func trackOf(ents map[string]*Entity) map[string]Track {
+	out := map[string]Track{}
+	for k, e := range ents {
+		st := e.State
+		if !e.EndedAt.IsZero() && !e.ended() {
+			st = "UNTRACKED"
+		}
+		out[fmt.Sprintf("%s#%d", e.Repo, e.N)] = Track{Form: k, Rule: e.Rule, Tier: e.Tier, Since: e.Since.Format(time.RFC3339), State: st}
+	}
+	return out
+}
+
+func hasKey(m map[string]json.RawMessage, k string) bool { _, ok := m[k]; return ok }
+
+// MaxIdleIssues bounds State.IdleIssues (#71gg review I2): past it no issue
+// is retired (a record holds the only copy of its praxis: never trimmed).
+const MaxIdleIssues = 50
+
+// evictIdleIssues retires up to need issues of ours for the PRs of ours the
+// cap leaves out (#71gg), idle the longest first: an issue the cache holds a
+// form for, open, nothing open on it (a pending write, a redo, an alarm, an
+// over-bound episode, a conflict, a comment create, a want, a gh edit not
+// yet written). Each goes to State.IdleIssues with its form's praxis and
+// render bookkeeping; one whose record would leave the state less than
+// IdleIssueMargin under MaxState is not retired. It returns the keys
+// retired (out of ents, retire set; OurIssues drops them at the round's end).
+func evictIdleIssues(p Pass, st *State, ents map[string]*Entity, marks map[string]Mark, explicit map[string]int, need int, retire map[string]bool, forPRs []string, now time.Time, logf func(string, ...any)) []string {
+	var cands []string
+	for k, ref := range st.OurIssues {
+		e := ents[k]
+		if e == nil || !ref.Issue || e.Kind != KindIssue || !hasForm(p, k, e) || !e.EndedAt.IsZero() || e.ended() {
+			continue
+		}
+		if st.IdleIssues[k] != nil {
+			continue // back from idle, its praxis not yet written: its record is the only copy (review r2 B2)
+		}
+		if _, named := explicit[k]; named {
+			continue // an explicit rule asks for it by number: it would be re-created bare (review I4)
+		}
+		if m, read := marks[k]; read && (m.UpdatedAt != e.Mark.UpdatedAt || m.Comments != e.Mark.Comments) {
+			continue // it moved this round: not idle (review I1)
+		}
+		if e.Pend != nil || e.Redo || len(e.Alarms) > 0 || len(e.Over) > 0 || len(e.Conflicts) > 0 || len(e.CommentNew) > 0 {
+			continue
+		}
+		owned, ok := p.Owned[k]
+		if !ok {
+			continue // not read this round: what is open on it is not known
+		}
+		fv := readForm(owned)
+		if len(fv.want.New) > 0 || openWant(fv.want.raw) || fv.bad != nil || (fv.gh != nil && e.Base != nil && pending(fv.gh, e.Base)) {
+			continue
+		}
+		if hasPraxis(fv.praxisRaw) && (hash12(string(fv.praxisRaw)) != e.PraxisSeen || e.Render < RenderEpoch) {
+			continue // its praxis moved or is not yet rendered: a title/body write is due (review B2)
+		}
+		cands = append(cands, k)
+	}
+	sort.Slice(cands, func(i, j int) bool {
+		a, b := idleSince(ents[cands[i]]), idleSince(ents[cands[j]])
+		if !a.Equal(b) {
+			return a.Before(b)
+		}
+		return ents[cands[i]].N < ents[cands[j]].N
+	})
+	var out []string
+	for _, k := range cands {
+		if len(out) == need || len(st.IdleIssues) >= MaxIdleIssues {
+			break
+		}
+		e := ents[k]
+		rec := &IdleIssue{Ref: st.OurIssues[k], UpdatedAt: e.Mark.UpdatedAt, Comments: e.Mark.Comments, At: now,
+			Praxis: p.Owned[k]["praxis"], PraxisBody: e.PraxisBody, PraxisSeen: e.PraxisSeen, PraxisTitle: e.PraxisTitle, Render: e.Render}
+		delete(ents, k)
+		if st.IdleIssues == nil {
+			st.IdleIssues = map[string]*IdleIssue{}
+		}
+		st.IdleIssues[k] = rec
+		if len(mustJSON(st))+len(mustJSON(trackOf(ents))) > MaxState-IdleIssueMargin {
+			delete(st.IdleIssues, k) // its record does not fit: it stays
+			ents[k] = e
+			logf("%s: issue of ours idle since %s kept: its record (%d B) would leave the state under %d B of room", k,
+				idleSince(e).UTC().Format(time.RFC3339), len(mustJSON(rec)), IdleIssueMargin)
+			continue
+		}
+		retire[k] = true
+		logf("%s: issue of ours idle since %s: retired for PR of ours %s (back when it moves)", k,
+			idleSince(e).UTC().Format(time.RFC3339), forPRs[len(out)])
+		out = append(out, k)
+	}
+	return out
+}
+
+// idleIssuesBack settles this round's marks of the idle issues of ours
+// (#71gg): one deleted, closed or transferred is forgotten; one whose
+// updatedAt or comment count moved is ours again (Back), its entity made
+// with the render bookkeeping it was retired with; an unmoved one stays out.
+func idleIssuesBack(st *State, ents map[string]*Entity, marks map[string]Mark, missing map[string]bool, now time.Time, logf func(string, ...any)) {
+	for k, ii := range st.IdleIssues {
+		if ii.Back {
+			if ents[k] == nil {
+				ii.Back = false // came back, then dropped again before its form was written: idle again
+			}
+			continue
+		}
+		if missing[k] {
+			delete(st.IdleIssues, k)
+			continue
+		}
+		m, ok := marks[k]
+		switch {
+		case !ok:
+		case m.State != "" && m.State != "OPEN":
+			delete(st.IdleIssues, k)
+			logf("%s: idle issue of ours %s: forgotten", k, strings.ToLower(m.State))
+		case m.UpdatedAt != ii.UpdatedAt || m.Comments != ii.Comments:
+			if st.OurIssues == nil {
+				st.OurIssues = map[string]Ref{}
+			}
+			st.OurIssues[k] = ii.Ref
+			ents[k] = &Entity{Kind: KindIssue, Repo: ii.Ref.Repo, N: ii.Ref.N, Tier: "hot", Since: now, Seen: now,
+				State: m.State, MarkAt: now, PraxisBody: ii.PraxisBody, PraxisSeen: ii.PraxisSeen, PraxisTitle: ii.PraxisTitle, Render: ii.Render}
+			ii.Back = true
+			logf("%s: idle issue of ours moved (updated %s): back", k, m.UpdatedAt)
+		}
+	}
+}
+
+// restoreIdleIssues writes the praxis of each issue of ours back from idle
+// into its new form (#71gg: byte for byte, absent on the form as read): folded
+// into the write that mints the form, else (minted without it) its own write.
+// The record holds the only copy of that praxis: it goes only once the form
+// as the core reads it carries praxis (review B1), or, with no praxis to
+// restore, once the form is minted.
+func restoreIdleIssues(p Pass, st *State, forms []plugin.FormWrite) []plugin.FormWrite {
+	for k, ii := range st.IdleIssues {
+		if !ii.Back {
+			continue
+		}
+		owned, read := p.Owned[k]
+		_, held := p.Children[k]
+		switch {
+		case read && hasKey(owned, "praxis"):
+			delete(st.IdleIssues, k) // landed, or a seat set it ({} or null too): the seat's (review r2 B1)
+			continue
+		case len(ii.Praxis) == 0:
+			if held {
+				delete(st.IdleIssues, k)
+			}
+			continue
+		}
+		folded := false
+		for i := range forms {
+			if forms[i].Key != k || forms[i].Retire {
+				continue
+			}
+			if forms[i].Set == nil {
+				forms[i].Set = map[string]json.RawMessage{}
+			}
+			forms[i].Set["praxis"] = ii.Praxis
+			forms[i].ExpectAbsent = append(forms[i].ExpectAbsent, "praxis")
+			folded = true
+			break
+		}
+		if !folded && held && read {
+			forms = append(forms, plugin.FormWrite{Key: k, Set: map[string]json.RawMessage{"praxis": ii.Praxis}, ExpectAbsent: []string{"praxis"}})
+		}
+	}
+	return forms
 }
