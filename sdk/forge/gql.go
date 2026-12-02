@@ -95,14 +95,12 @@ func (g *GH) query(ctx context.Context, q string) (json.RawMessage, []gqlError, 
 	if err := paceCall(ctx); err != nil {
 		return nil, nil, err
 	}
-	start := clock()
 	out, err := g.run(ctx, []string{"api", "graphql", "-f", "query=" + withRateLimit(q)}, nil)
-	g.noteReply(clock().Sub(start))
 	// The call is charged once dispatched, whatever comes back: a timeout,
 	// a gh failure or an unreadable answer may still have cost a point.
 	g.chargeGraphQL()
 	if err != nil {
-		if strings.Contains(err.Error(), "unexpected EOF") {
+		if truncatedRun(err) {
 			return nil, nil, fmt.Errorf("%w: %v", ErrTruncated, err)
 		}
 		return nil, nil, err
@@ -112,9 +110,12 @@ func (g *GH) query(ctx context.Context, q string) (json.RawMessage, []gqlError, 
 		Errors []gqlError                 `json:"errors"`
 	}
 	if err := json.Unmarshal(out, &r); err != nil {
-		// gh exits 0 only on a 2xx: an answer it printed that is not whole
-		// JSON is a reply GitHub cut short (#121).
-		return nil, nil, fmt.Errorf("%w (%d bytes): decode graphql: %v", ErrTruncated, len(out), err)
+		if cutJSON(out) {
+			// gh exits 0 only on a 2xx: JSON that stops short is a reply
+			// GitHub cut (#121).
+			return nil, nil, fmt.Errorf("%w (%d bytes): decode graphql: %v", ErrTruncated, len(out), err)
+		}
+		return nil, nil, fmt.Errorf("decode graphql: %w", err)
 	}
 	var rl struct {
 		Cost      int       `json:"cost"`
@@ -211,8 +212,8 @@ func aliasedPRs(refs []model.PRRef, sel func(i int) string) string {
 // batch runs one aliased query and splits it per alias: each alias's
 // pullRequest object, or its own error. A call that failed outright (rate
 // limit, timeout) is the error for every alias.
-func (g *GH) batch(ctx context.Context, refs []model.PRRef, sel func(i int) string) ([]json.RawMessage, []error) {
-	return g.batchAt(ctx, refs, sel, 0)
+func (g *GH) batch(ctx context.Context, refs []model.PRRef, sel func(i int) string, kind readKind) ([]json.RawMessage, []error) {
+	return g.batchAt(ctx, refs, sel, 0, kind)
 }
 
 // serverTimedOut says whether a whole aliased query failed on GitHub's own
@@ -233,18 +234,20 @@ func serverTimedOut(err error) bool {
 // batchAt is batch at split depth d: a query of more than one PR that fails
 // on GitHub's side is asked again as two halves (each may split again, down
 // to one PR), so one heavy batch never fails every PR in it.
-func (g *GH) batchAt(ctx context.Context, refs []model.PRRef, sel func(i int) string, d int) ([]json.RawMessage, []error) {
+func (g *GH) batchAt(ctx context.Context, refs []model.PRRef, sel func(i int) string, d int, kind readKind) ([]json.RawMessage, []error) {
 	prs := make([]json.RawMessage, len(refs))
 	errs := make([]error, len(refs))
+	start := clock()
 	data, gerrs, err := g.query(ctx, aliasedPRs(refs, sel))
+	g.noteReply(kind, clock().Sub(start))
 	if err != nil && len(refs) > 1 && serverTimedOut(err) {
 		g.spendMu.Lock()
 		g.spend.Splits++
 		g.spend.SplitDepth = max(g.spend.SplitDepth, d+1)
 		g.spendMu.Unlock()
 		mid := len(refs) / 2
-		lp, le := g.batchAt(ctx, refs[:mid], sel, d+1)
-		rp, re := g.batchAt(ctx, refs[mid:], func(i int) string { return sel(mid + i) }, d+1)
+		lp, le := g.batchAt(ctx, refs[:mid], sel, d+1, kind)
+		rp, re := g.batchAt(ctx, refs[mid:], func(i int) string { return sel(mid + i) }, d+1, kind)
 		return append(lp, rp...), append(le, re...)
 	}
 	if err != nil {
@@ -333,7 +336,7 @@ func (g *GH) FetchPRs(ctx context.Context, refs []model.PRRef) ([]*model.PRState
 			for k, i := range part {
 				asked[k] = refs[i]
 			}
-			raws, berrs := g.batch(ctx, asked, func(k int) string { c := cur[part[k]]; return prSel(c.threads, c.reviews) })
+			raws, berrs := g.batch(ctx, asked, func(k int) string { c := cur[part[k]]; return prSel(c.threads, c.reviews) }, fullRead)
 			for k, i := range part {
 				if berrs[k] != nil {
 					errs[i] = berrs[k]
@@ -432,15 +435,16 @@ func applyPage(st *model.PRState, pr *gqlPR, page int) {
 	}
 }
 
-// ProbePRs reads the cheap fingerprint of every PR in refs (50 to a query:
-// one point for a critic's whole set). fps[i] is "" exactly when errs[i] is set.
+// ProbePRs reads the cheap fingerprint of every PR in refs (ProbeBatch, or
+// the round's smaller probe batch, to a query: one point for a critic's whole
+// set). fps[i] is "" exactly when errs[i] is set.
 func (g *GH) ProbePRs(ctx context.Context, refs []model.PRRef) ([]string, []error) {
-	const per = 50
+	per := g.probeBatchNow()
 	fps := make([]string, len(refs))
 	errs := make([]error, len(refs))
 	for lo := 0; lo < len(refs); lo += per {
 		part := refs[lo:min(lo+per, len(refs))]
-		raws, berrs := g.batch(ctx, part, func(int) string { return probeSel })
+		raws, berrs := g.batch(ctx, part, func(int) string { return probeSel }, probeRead)
 		for k := range part {
 			if berrs[k] != nil {
 				errs[lo+k] = berrs[k]

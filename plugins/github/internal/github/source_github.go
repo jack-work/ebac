@@ -152,20 +152,13 @@ func read(ctx context.Context, gh *forge.GH, w *model.Critic, prev *model.Snapsh
 	now := clock().UTC()
 	before := gh.Spent()
 	gh.SetPRBatch(w.Runtime.PRBatch)
+	gh.SetProbeBatch(w.Runtime.ProbeBatch)
 	defer func() {
 		// #121: a reply slower than forge.SlowReply halves the next round's
-		// full-read batch; a round without one grows it back by one PR.
-		cur, next := w.Runtime.PRBatch, gh.NextPRBatch()
-		if cur <= 0 || cur > forge.PRBatch {
-			cur = forge.PRBatch
-		}
-		if next != cur {
-			rep.Logf("%s: full-read batch %d -> %d PR(s) next round (slowest GraphQL reply %s)", w.Name, cur, next, gh.Slowest().Round(100*time.Millisecond))
-		}
-		w.Runtime.PRBatch = next
-		if next == forge.PRBatch {
-			w.Runtime.PRBatch = 0
-		}
+		// batch of that read (the probe and the full read apart); a round
+		// without one grows it back a step.
+		w.Runtime.PRBatch = nextBatch(rep, w.Name, "full-read", w.Runtime.PRBatch, gh.NextPRBatch(), forge.PRBatch, gh)
+		w.Runtime.ProbeBatch = nextBatch(rep, w.Name, "probe", w.Runtime.ProbeBatch, gh.NextProbeBatch(), forge.ProbeBatch, gh)
 		// #97: a batch GitHub timed out was split; say so, so a growing
 		// critic's timeouts show before they freeze its snapshot.
 		if s := gh.Spent(); s.Splits > before.Splits {
@@ -264,6 +257,20 @@ func read(ctx context.Context, gh *forge.GH, w *model.Critic, prev *model.Snapsh
 		rep.Logf("%s: %d PR(s) probed, edits unknown (%v): %d read in full", w.Name, len(w.PRs), eerr, len(ask))
 	}
 	return sts, errs
+}
+
+// nextBatch logs a batch size change and is the size to carry (0 at the cap).
+func nextBatch(rep *plugin.Reply, name, what string, cur, next, cap int, gh *forge.GH) int {
+	if cur <= 0 || cur > cap {
+		cur = cap
+	}
+	if next != cur {
+		rep.Logf("%s: %s batch %d -> %d PR(s) next round (slowest GraphQL reply %s)", name, what, cur, next, gh.Slowest().Round(100*time.Millisecond))
+	}
+	if next == cap {
+		return 0
+	}
+	return next
 }
 
 // prevOf is the previous round's state of ref, or nil.
