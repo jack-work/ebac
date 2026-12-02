@@ -199,3 +199,42 @@ func TestAStyleWithoutAFigaroVersionDoesNotLoad(t *testing.T) {
 		t.Fatalf("want a Load refusal naming figaro_version, got %v", err)
 	}
 }
+
+// #92k: closing references render as "Fixes #N" lines in Summary and read back, plain and styled.
+func TestClosingRefsRenderAsFixesLinesAndReadBack(t *testing.T) {
+	s := loadStyle(t)
+	v := full()
+	v["links.fixes"] = []string{"#1", "#22"}
+	plain := renderPR(t, s, v, 8)
+	if !strings.Contains(plain, "- the bound alarms\n\nFixes #1\nFixes #22\n\nObserved:") {
+		t.Fatalf("plain body lacks the Fixes lines:\n%s", plain)
+	}
+	p := Parse(s, plain)
+	if !p.Strict || !reflect.DeepEqual(norm(p.Values)["links.fixes"], []string{"#1", "#22"}) {
+		t.Fatalf("plain read back: strict %v refs %#v", p.Strict, p.Values["links.fixes"])
+	}
+	styled := renderPR(t, s, v, 7)
+	if !strings.Contains(styled, "\n\nFixes #1\nFixes #22\n\n") {
+		t.Fatalf("styled body lacks the Fixes lines:\n%s", styled)
+	}
+	roundTrip(t, s, styled, v)
+}
+
+// #92k: a loose read (enrolling a body off the template) keeps every closing line, wherever it sits.
+func TestALooseReadKeepsEveryClosingRef(t *testing.T) {
+	s := loadStyle(t)
+	p := Parse(s, "Fixes #9001\n\n## Summary\n\nSome prose.\n\n- a change\n\ncloses #5\nFixes #9001\n")
+	if p.Strict || !reflect.DeepEqual(norm(p.Values)["links.fixes"], []string{"#9001", "#5"}) {
+		t.Fatalf("strict %v refs %#v", p.Strict, p.Values["links.fixes"])
+	}
+}
+
+// #92k: a reference that is not #N is refused by name.
+func TestARefThatIsNotAnIssueNumberIsRefused(t *testing.T) {
+	s := loadStyle(t)
+	v := full()
+	v["links.fixes"] = []string{"144221"}
+	if _, refs := Render(s, Input{Values: v, ChangedPaths: codeAndTest, PR: 8}); len(refs) != 1 || refs[0].Key != "links.fixes[1]" {
+		t.Fatalf("want one links.fixes[1] refusal, got %v", refs)
+	}
+}

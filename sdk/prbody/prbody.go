@@ -165,7 +165,7 @@ func Load(data []byte) (*Schema, error) {
 		if (kind == "box") != (sl.Type == TypeBox) {
 			return nil, fmt.Errorf("prbody schema: marker %s does not match slot type %q", m[0], sl.Type)
 		}
-		if sl.Type != TypeLine && sl.Type != TypeBullets && sl.Type != TypeBox {
+		if sl.Type != TypeLine && sl.Type != TypeBullets && sl.Type != TypeBox && sl.Type != TypeRefs {
 			return nil, fmt.Errorf("prbody schema: slot %s: unknown type %q", key, sl.Type)
 		}
 		if (sl.Block || sl.Split != "" || sl.Link != "") && sl.Type != TypeLine {

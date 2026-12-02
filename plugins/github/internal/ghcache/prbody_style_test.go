@@ -2,8 +2,10 @@ package ghcache
 
 import (
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gluck/ebac/sdk/prbody"
 )
@@ -85,5 +87,69 @@ func TestPBALooselyReadStyledBodyIsNotRestyled(t *testing.T) {
 	r.round(vals, nil)
 	if len(r.gh.mutations) != 0 {
 		t.Fatalf("a loosely read body was restyled with no seat edit: %v\n%s", r.gh.mutations, r.gh.body)
+	}
+}
+
+// #92k: the test template with a refs slot after Summary.
+func refsSchema(t *testing.T, prs ...int) json.RawMessage {
+	t.Helper()
+	var s map[string]any
+	if err := json.Unmarshal(pbSchema(t), &s); err != nil {
+		t.Fatal(err)
+	}
+	s["text"] = strings.Replace(s["text"].(string), "{{slot:summary}}", "{{slot:summary}}{{slot:links.fixes}}", 1)
+	s["slots"].(map[string]any)["links.fixes"] = map[string]any{"type": "refs", "orig": "", "prefix": "\n\n", "section": "## Summary"}
+	if len(prs) > 0 {
+		s["style"] = map[string]any{"prs": prs, "figaro_version": "0.100.0"}
+	}
+	raw := mustJSON(s)
+	if _, err := prbody.Load(raw); err != nil {
+		t.Fatalf("the refs test schema does not load: %v", err)
+	}
+	return raw
+}
+
+// #92k: enrolling a body that closes #1 reads the ref into the form, and the next render keeps "Fixes #1".
+func TestPBEnrollingKeepsTheClosingRefThroughARender(t *testing.T) {
+	r := newPBRig(t, strings.Replace(ghOld, "- old change\n", "- old change\n\nFixes #1\n", 1))
+	r.schema = refsSchema(t)
+	pulled := r.round(nil, yes())
+	var vals map[string]any
+	if err := json.Unmarshal(pulled, &vals); err != nil || fmt.Sprint(vals["links.fixes"]) != "[#1]" {
+		t.Fatalf("the ref was not read into the form: %s", pulled)
+	}
+	r.round(prbody.Values(vals), yes()) // the pull lands
+	edit := prbody.Values{"summary": []string{"a change"}, "risk": "none - internal", "na": false, "links.fixes": []string{"#1"}}
+	r.round(edit, yes())
+	r.now = pbT0.Add(PBSettle)
+	r.round(edit, yes())
+	if len(r.gh.mutations) != 1 || !strings.Contains(r.gh.body, "- a change\n\nFixes #1\n\nRisk:") {
+		t.Fatalf("mutations %v body:\n%s", r.gh.mutations, r.gh.body)
+	}
+}
+
+// #92g2(3): a styled write whose read-back differs is written once: an alarm, then no restyle round after round.
+func TestPBAStyledWriteThatReadsBackDifferentIsNotRetried(t *testing.T) {
+	r := newPBRig(t, ghOld)
+	r.enrol()
+	r.schema = styledSchema(t, 7)
+	sc, _ := prbody.Load(r.schema)
+	body, refs := prbody.Render(sc, prbody.Input{Values: oldValues, ChangedPaths: []string{"src/a.go"}, Author: "ours", FormID: "@form1", PR: 7})
+	if refs != nil {
+		t.Fatal(refs)
+	}
+	back := body + "\n" // GitHub answers a body that differs but still reads back strictly
+	r.gh.back = &back
+	r.round(oldValues, yes())
+	if len(r.gh.mutations) != 1 {
+		t.Fatalf("want the one restyle write: %v", r.gh.mutations)
+	}
+	r.gh.body = back
+	for i := 1; i <= 3; i++ {
+		r.now = pbT0.Add(time.Duration(i) * PBSettle)
+		r.round(oldValues, yes())
+	}
+	if len(r.gh.mutations) != 1 {
+		t.Fatalf("a differing read-back was restyled again: %v", r.gh.mutations)
 	}
 }
