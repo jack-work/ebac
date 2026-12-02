@@ -70,11 +70,14 @@ type PBState struct {
 	// Ours: the body agreed carries the renderer's stamp (its own write, or
 	// a stamped body read): a body on GitHub without it was unstamped.
 	Ours bool `json:"ours,omitempty"`
-	// Style: RED stub (#92g), not yet set or read.
+	// Style is the StyleEpoch the body agreed was rendered at (0: plain). A
+	// PR the schema's style names, agreed below StyleEpoch, is rendered once
+	// more with no seat edit (#92g): its first readable body.
 	Style int `json:"style,omitempty"`
 }
 
-// StyleEpoch: RED stub (#92g).
+// StyleEpoch is the readable render's version (sdk/prbody style.go): raising
+// it renders every styled PR once more.
 const StyleEpoch = 1
 
 func pbAlarmField(key string) string { return pbField + "-" + key }
@@ -302,6 +305,9 @@ func (s *syncer) render(k string, e *Entity, pr *PR, fv *formView, sc *prbody.Sc
 			restamp = true
 		}
 	}
+	// A PR the style names, agreed in another layout: rendered once, no settle.
+	restyle := hF == hB && len(e.PB.Base) > 0 && sc.Styled(e.N) && e.PB.Style != StyleEpoch
+	restamp = restamp || restyle
 	if hF == hB && len(e.PB.Base) > 0 && !restamp {
 		e.PB.Seen, e.PB.SeenAt = "", time.Time{}
 		return nil
@@ -390,7 +396,7 @@ func (s *syncer) render(k string, e *Entity, pr *PR, fv *formView, sc *prbody.Sc
 		return set
 	}
 	formID := s.children[k]
-	body, refs := prbody.Render(sc, prbody.Input{Values: F, ChangedPaths: fr.Paths, Author: fr.Author, FormID: formID, MainTemplateSHA: s.mainSHA(e.Repo)})
+	body, refs := prbody.Render(sc, prbody.Input{Values: F, ChangedPaths: fr.Paths, Author: fr.Author, FormID: formID, MainTemplateSHA: s.mainSHA(e.Repo), PR: e.N})
 	if refs != nil {
 		keep := slices.Clone(evidence)
 		for _, r := range refs {
@@ -406,6 +412,10 @@ func (s *syncer) render(k string, e *Entity, pr *PR, fv *formView, sc *prbody.Sc
 	clearPB(e, evidence...)
 	agree := func() {
 		e.PB.Base, e.PB.Body, e.PB.Seen, e.PB.SeenAt, e.PB.Ours = mustJSON(F), hash12(body), "", time.Time{}, true
+		e.PB.Style = 0
+		if sc.Styled(e.N) {
+			e.PB.Style = StyleEpoch
+		}
 	}
 	if fr.Body == body {
 		agree()

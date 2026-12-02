@@ -115,7 +115,7 @@ func (s *syncer) mergeReady(k string, e *Entity, pr *PR, g GH, fv *formView) jso
 		case fr.More:
 			miss("body: more than %d changed files", MaxPRFiles)
 		default:
-			_, refs := sc.Check(prbody.Input{Values: slots, ChangedPaths: fr.Paths, Author: fr.Author, ForMerge: true})
+			_, refs := sc.Check(prbody.Input{Values: slots, ChangedPaths: fr.Paths, Author: fr.Author, ForMerge: true, PR: e.N})
 			for _, r := range refs {
 				miss("body: %s", r)
 			}
