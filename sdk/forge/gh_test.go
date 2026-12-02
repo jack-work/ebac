@@ -182,6 +182,28 @@ func TestHelperProcess(t *testing.T) {
 	case "post-fail":
 		os.Stderr.WriteString("HTTP 502\n")
 		os.Exit(1)
+	case "truncated-wide", "eof-wide":
+		// #121 incident replay: GHE answered a ~10.8 s aliased read with HTTP
+		// 200 and a body cut after its first 15 bytes (proxy audit 04:42:20Z,
+		// 06:42:06Z, 10:16:43Z 2026-12-02: status=200 bytes=15). gh either
+		// prints those bytes and exits 0 (truncated-wide) or fails reading the
+		// body (eof-wide). A query of 1-2 PRs answers whole.
+		if n := len(regexp.MustCompile(`p\d+: repository\(`).FindAllString(q, -1)); n > 2 {
+			if scenario == "eof-wide" {
+				os.Stderr.WriteString("unexpected EOF\n")
+				os.Exit(1)
+			}
+			os.Stdout.WriteString(`{"data":{"repos`)
+			return
+		}
+		os.Stdout.WriteString(fakegql.PRs(q, func(_, _ string) string { return page2JSON }))
+	case "truncated-one":
+		// One PR (#103) is cut short whatever the batch; every other answers.
+		if strings.Contains(q, "number:103)") {
+			os.Stdout.WriteString(`{"data":{"repos`)
+			return
+		}
+		os.Stdout.WriteString(fakegql.PRs(q, func(_, _ string) string { return page2JSON }))
 	case "timeout-wide", "ratelimit-wide":
 		// #97: GHE fails a query of more than 2 PRs on its side (or, for
 		// ratelimit-wide, refuses it on rate); 1-2 PRs answer.

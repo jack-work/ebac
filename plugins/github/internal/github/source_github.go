@@ -151,7 +151,21 @@ func frozenAt(w *model.Critic) string {
 func read(ctx context.Context, gh *forge.GH, w *model.Critic, prev *model.Snapshot, rep *plugin.Reply) ([]*model.PRState, []error) {
 	now := clock().UTC()
 	before := gh.Spent()
+	gh.SetPRBatch(w.Runtime.PRBatch)
 	defer func() {
+		// #121: a reply slower than forge.SlowReply halves the next round's
+		// full-read batch; a round without one grows it back by one PR.
+		cur, next := w.Runtime.PRBatch, gh.NextPRBatch()
+		if cur <= 0 || cur > forge.PRBatch {
+			cur = forge.PRBatch
+		}
+		if next != cur {
+			rep.Logf("%s: full-read batch %d -> %d PR(s) next round (slowest GraphQL reply %s)", w.Name, cur, next, gh.Slowest().Round(100*time.Millisecond))
+		}
+		w.Runtime.PRBatch = next
+		if next == forge.PRBatch {
+			w.Runtime.PRBatch = 0
+		}
 		// #97: a batch GitHub timed out was split; say so, so a growing
 		// critic's timeouts show before they freeze its snapshot.
 		if s := gh.Spent(); s.Splits > before.Splits {

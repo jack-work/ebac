@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"time"
 )
 
 // The GraphQL this source sends. GraphQL points are charged per call (min 1),
@@ -13,6 +14,18 @@ import (
 // DeepBatch bounds the PRs of one deep read (each carries up to 30 comments,
 // 30 reviews and 50 threads; six measured 3 points with a search, 2026-11-20).
 const DeepBatch = 10
+
+// replyClock times each deep read (a test seam: a fake answers at once).
+var replyClock = time.Now
+
+// deepBatchOf is the deep read batch a round uses: the carried size (#121),
+// or DeepBatch when none is carried or it is out of range.
+func deepBatchOf(n int) int {
+	if n <= 0 || n > DeepBatch {
+		return DeepBatch
+	}
+	return n
+}
 
 // SearchFirst is how many PRs one search alias returns.
 const SearchFirst = 100

@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"sort"
 	"strconv"
@@ -65,6 +66,13 @@ func (g *GH) Spent() Spend {
 	return s
 }
 
+// ErrTruncated is a GraphQL reply GitHub cut short (#121): HTTP 200 whose
+// body is not whole JSON (GHE flushed its first chunk, measured 15 bytes,
+// then ended the stream at its own ~10 s budget), or gh's "unexpected EOF"
+// reading such a body. A smaller query avoids it, so a batch that gets one
+// is split like a server-side timeout.
+var ErrTruncated = errors.New("graphql reply truncated")
+
 type gqlError struct {
 	Message string `json:"message"`
 	Type    string `json:"type"`
@@ -87,7 +95,9 @@ func (g *GH) query(ctx context.Context, q string) (json.RawMessage, []gqlError, 
 	if err := paceCall(ctx); err != nil {
 		return nil, nil, err
 	}
+	start := clock()
 	out, err := g.run(ctx, []string{"api", "graphql", "-f", "query=" + withRateLimit(q)}, nil)
+	g.noteReply(clock().Sub(start))
 	// The call is charged once dispatched, whatever comes back: a timeout,
 	// a gh failure or an unreadable answer may still have cost a point.
 	g.chargeGraphQL()
@@ -99,6 +109,8 @@ func (g *GH) query(ctx context.Context, q string) (json.RawMessage, []gqlError, 
 		Errors []gqlError                 `json:"errors"`
 	}
 	if err := json.Unmarshal(out, &r); err != nil {
+		// gh exits 0 only on a 2xx: an answer it printed that is not whole
+		// JSON is a reply GitHub cut short (#121).
 		return nil, nil, fmt.Errorf("decode graphql: %w", err)
 	}
 	var rl struct {
@@ -282,7 +294,8 @@ func (g *GH) FetchPR(ctx context.Context, owner, repo string, number int) (*mode
 	return sts[0], errs[0]
 }
 
-// FetchPRs reads every PR in refs, PRBatch to a query, each later page of the
+// FetchPRs reads every PR in refs, PRBatch (or the round's smaller batch,
+// SetPRBatch) to a query, each later page of the
 // PRs that have one in one more aliased query. A returned PRState carries
 // Complete=false if any page was left unread, which forbids the differ from
 // inferring deletions for it. sts[i] is nil exactly when errs[i] is set.
@@ -307,8 +320,9 @@ func (g *GH) FetchPRs(ctx context.Context, refs []model.PRRef) ([]*model.PRState
 			break
 		}
 		var next []int
-		for lo := 0; lo < len(todo); lo += PRBatch {
-			part := todo[lo:min(lo+PRBatch, len(todo))]
+		per := PRBatch
+		for lo := 0; lo < len(todo); lo += per {
+			part := todo[lo:min(lo+per, len(todo))]
 			asked := make([]model.PRRef, len(part))
 			for k, i := range part {
 				asked[k] = refs[i]
