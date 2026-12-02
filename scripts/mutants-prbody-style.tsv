@@ -1,17 +1,24 @@
 # readable render mutants (#92g): id file line old new package test-regex
 S1-never-styled	sdk/prbody/style.go	44	return s.Style.All || n > 0 && slices.Contains(s.Style.PRs, n)	return false && slices.Contains(s.Style.PRs, n)	./sdk/prbody	TestAStyledPRRendersBoldLabelsALinkAndTheFooter
 S2-gate-ignored	sdk/prbody/style.go	44	return s.Style.All || n > 0 && slices.Contains(s.Style.PRs, n)	return true || slices.Contains(s.Style.PRs, n)	./sdk/prbody	TestAPROutsideTheStyleRendersExactlyAsBefore
-S3-no-split	sdk/prbody/style.go	167	if h, b, a, ok := splitBA(t); ok {	if h, b, a, ok := splitBA(t); false && ok {	./sdk/prbody	TestARiskWithBeforeAndAfterRendersTwoBullets
+S3-no-split	sdk/prbody/style.go	169	if h, b, a, ok := splitBA(t); ok {	if h, b, a, ok := splitBA(t); false && ok {	./sdk/prbody	TestARiskWithBeforeAndAfterRendersTwoBullets
 S4-no-part-label	sdk/prbody/style.go	100	return "**" + it[m[2]:m[3]] + ":**" + it[m[3]+1:]	return it	./sdk/prbody	TestABlockListRendersBulletsUnderItsLabel
 S5-no-footer	sdk/prbody/prbody.go	293	+ Footer(s.Style.FigaroVersion) +	+ "" +	./sdk/prbody	TestAStyledPRRendersBoldLabelsALinkAndTheFooter
 S6-no-version-check	sdk/prbody/prbody.go	275	if styled && s.Style.FigaroVersion == "" {	if false {	./sdk/prbody	TestAStyledRenderWithoutAFigaroVersionIsRefused
 S7-no-split-check	sdk/prbody/prbody.go	174	if sl.Split != "" && (sl.Split != SplitBeforeAfter || !sl.Block) {	if false {	./sdk/prbody	TestStyleFieldsAreForLineSlotsAndSplitNeedsBlock
 S8-list-outside-style	sdk/prbody/prbody.go	362	if !s.Styled(in.PR) {	if false {	./sdk/prbody	TestAListOfPartsIsRefusedOutsideTheStyle
-S9-no-unlink	sdk/prbody/style.go	246	return m[1] + m[3]	return t	./sdk/prbody	TestAStyledPRRendersBoldLabelsALinkAndTheFooter
+S9-no-unlink	sdk/prbody/style.go	248	return m[1] + m[3]	return t	./sdk/prbody	TestAStyledPRRendersBoldLabelsALinkAndTheFooter
 S10-no-unpart	sdk/prbody/style.go	107	return it[m[2]:m[3]] + ":" + it[m[3]+3:]	return it	./sdk/prbody	TestABlockListRendersBulletsUnderItsLabel
 S11-no-restyle	plugins/github/internal/ghcache/prbody.go	311	restyle := hF == hB && len(e.PB.Base) > 0 && sc.Styled(e.N) && e.PB.Style != StyleEpoch	restyle := false && sc.Styled(e.N) && e.PB.Style != StyleEpoch && hF == hB	./plugins/github/internal/ghcache	TestPBAStyledPRIsRenderedOnceInTheReadableLayout
 S12-restyle-ungated	plugins/github/internal/ghcache/prbody.go	311	restyle := hF == hB && len(e.PB.Base) > 0 && sc.Styled(e.N) && e.PB.Style != StyleEpoch	restyle := hF == hB && len(e.PB.Base) > 0 && e.PB.Style != StyleEpoch	./plugins/github/internal/ghcache	TestPBAPRTheStyleDoesNotNameIsNotRewritten
-S13-epoch-unrecorded	plugins/github/internal/ghcache/prbody.go	419	e.PB.Style = StyleEpoch	e.PB.Style = 0	./plugins/github/internal/ghcache	TestPBAStyledPRIsRenderedOnceInTheReadableLayout
-S14-loose-blocks-read	sdk/prbody/parse.go	109	if styledLoose && s.Slots[key].Block {	if false && styledLoose {	./sdk/prbody	TestAStyledBodyEditedOutOfItsLayoutLeavesItsBlockSlotsAmbiguous
+S13-epoch-unrecorded	plugins/github/internal/ghcache/prbody.go	419	e.PB.Style = StyleEpoch\n	e.PB.Style = 0\n	./plugins/github/internal/ghcache	TestPBAStyledPRIsRenderedOnceInTheReadableLayout
+S14-loose-blocks-read	sdk/prbody/parse.go	111	if styledLoose && s.Slots[key].Block {	if false && styledLoose {	./sdk/prbody	TestAStyledBodyEditedOutOfItsLayoutLeavesItsBlockSlotsAmbiguous
 S15-restyle-loose	plugins/github/internal/ghcache/prbody.go	311	&& prbody.Parse(sc, pr.Body).Strict	&& (true || prbody.Parse(sc, pr.Body).Strict)	./plugins/github/internal/ghcache	TestPBALooselyReadStyledBodyIsNotRestyled
 S16-load-no-version	sdk/prbody/prbody.go	208	(s.Style.All || len(s.Style.PRs) > 0) && s.Style.FigaroVersion == ""	false	./sdk/prbody	TestAStyleWithoutAFigaroVersionDoesNotLoad
+K1-refs-not-rendered	sdk/prbody/prbody.go	501	return sl.Prefix + refsText(refs)	return sl.Orig	./sdk/prbody	TestClosingRefsRenderAsFixesLinesAndReadBack
+K2-loose-refs-dropped	sdk/prbody/parse.go	173	raw, ok := findRefs(body)	raw, ok := "", false && body != ""	./sdk/prbody	TestALooseReadKeepsEveryClosingRef
+K3-ref-unchecked	sdk/prbody/prbody.go	405	if !refRE.MatchString(r) {	if false && !refRE.MatchString(r) {	./sdk/prbody	TestARefThatIsNotAnIssueNumberIsRefused
+K4-strict-refs-unread	sdk/prbody/parse.go	137	if refs, ok := refsOf(raw); ok {	if refs, ok := refsOf(raw); false && ok {	./sdk/prbody	TestClosingRefsRenderAsFixesLinesAndReadBack
+K5-loose-refs-doubled	sdk/prbody/refs.go	49	if !seen[m[1]] {	if true || !seen[m[1]] {	./sdk/prbody	TestALooseReadKeepsEveryClosingRef
+K6-readback-restyled	plugins/github/internal/ghcache/prbody.go	448	e.PB.Style = StyleEpoch // one write	e.PB.Style = 0 // one write	./plugins/github/internal/ghcache	TestPBAStyledWriteThatReadsBackDifferentIsNotRetried
+K7-styled-refs-lost	sdk/prbody/style.go	132	case TypeRefs:\n\t\treturn s.renderSlot(key, v)	case TypeRefs:\n\t\treturn ""	./sdk/prbody	TestClosingRefsRenderAsFixesLinesAndReadBack
