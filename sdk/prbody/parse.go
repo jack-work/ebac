@@ -19,6 +19,8 @@ type Parsed struct {
 	SchemaSHA, FormToken string
 	// Enroll: the body carries a stamp or "<!-- prbody:enroll -->".
 	Enroll bool
+	// Styled: the body is the readable render (style.go), read strictly.
+	Styled bool
 	// Ambiguous are the slots a loose read left empty because the body
 	// names them more than once (never guessed between), with why.
 	Ambiguous []Ambiguity
@@ -35,10 +37,10 @@ var (
 	enrollRE = regexp.MustCompile(`(?m)^[ \t]*<!-- prbody:enroll -->[ \t]*$\n?`)
 )
 
-func (s *Schema) compile() (*regexp.Regexp, error) {
+func (s *Schema) compile(text string, styled bool) (*regexp.Regexp, error) {
 	var b strings.Builder
 	b.WriteString(`\A`)
-	text := strings.TrimRight(s.Text, "\n")
+	text = strings.TrimRight(text, "\n")
 	last := 0
 	for _, loc := range marker.FindAllStringSubmatchIndex(text, -1) {
 		b.WriteString(regexp.QuoteMeta(text[last:loc[0]]))
@@ -48,8 +50,12 @@ func (s *Schema) compile() (*regexp.Regexp, error) {
 			b.WriteString(`\[([ xX])\]`)
 		case sl.Type == TypeBullets:
 			b.WriteString(`((?s:.*?))`)
+		case sl.Orig == "" && styled:
+			b.WriteString(`(?:` + regexp.QuoteMeta(boldTail(sl.Prefix, true)) + `([^\n]*?))?`)
 		case sl.Orig == "":
 			b.WriteString(`(?:` + regexp.QuoteMeta(sl.Prefix) + `([^\n]*?))?`)
+		case styled && sl.Block:
+			b.WriteString(`((?: [^\n]*?)?(?:\n- [^\n]*)*)`)
 		default:
 			b.WriteString(`([^\n]*?)`)
 		}
@@ -83,6 +89,19 @@ func Parse(s *Schema, body string) Parsed {
 			s.put(p.Values, key, m[i+1])
 		}
 		return p
+	}
+	if nb := strings.TrimRight(footerRE.ReplaceAllString(body, ""), " \t\n"); nb != body {
+		if m := s.reStyled.FindStringSubmatch(nb); m != nil {
+			vals, ok := Values{}, true
+			for i, key := range s.order {
+				ok = ok && s.putStyled(vals, key, m[i+1])
+			}
+			if ok {
+				p.Values, p.Strict, p.Styled = vals, true, true
+				return p
+			}
+		}
+		body = boldLabel.ReplaceAllString(nb, "$1:") // a styled body read loosely: its labels plain
 	}
 	for _, key := range s.order {
 		raw, ok, why := s.find(body, key)
@@ -220,6 +239,8 @@ func numberCount(scope string, n int) int {
 	}
 	return c
 }
+
+var boldLabel = regexp.MustCompile(`\*\*([A-Z][A-Za-z0-9-]*(?: [A-Za-z0-9-]+){0,3}):\*\*`)
 
 var trailingComment = regexp.MustCompile(`\s*<!--.*?-->\s*$`)
 
