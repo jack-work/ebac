@@ -293,7 +293,7 @@ func (s *syncer) render(k string, e *Entity, pr *PR, fv *formView, sc *prbody.Sc
 	// again with this one: a render, with no settle (no seat is editing).
 	restamp := false
 	if fid := s.children[k]; fid != "" && hF == hB && len(e.PB.Base) > 0 {
-		if st := prbody.Parse(sc, pr.Body); st.FormID != "" && st.FormID != fid {
+		if st := prbody.Parse(sc, pr.Body); st.FormToken != "" && st.FormToken != prbody.StampToken(fid) {
 			restamp = true
 		}
 	}

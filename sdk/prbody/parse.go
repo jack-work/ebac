@@ -14,8 +14,9 @@ type Parsed struct {
 	// slot's label, section and match (an existing body being enrolled or
 	// imported); slots not found are absent.
 	Strict bool
-	// SchemaSHA and FormID: the stamp's, when the body carries one.
-	SchemaSHA, FormID string
+	// SchemaSHA and FormToken: the stamp's, when the body carries one
+	// (FormToken is StampToken of the form it was rendered for, never its id).
+	SchemaSHA, FormToken string
 	// Enroll: the body carries a stamp or "<!-- prbody:enroll -->".
 	Enroll bool
 	// Ambiguous are the slots a loose read left empty because the body
@@ -30,7 +31,7 @@ type Ambiguity struct {
 }
 
 var (
-	stampRE  = regexp.MustCompile(`(?m)^[ \t]*<!-- prbody:([0-9a-f]+):(@?[0-9A-Za-z]+) -->[ \t]*$\n?`)
+	stampRE  = regexp.MustCompile(`(?m)^[ \t]*<!-- prbody:([0-9a-f]+):([0-9a-f]{12}) -->[ \t]*$\n?`)
 	enrollRE = regexp.MustCompile(`(?m)^[ \t]*<!-- prbody:enroll -->[ \t]*$\n?`)
 )
 
@@ -69,7 +70,7 @@ func Parse(s *Schema, body string) Parsed {
 	body = strings.ReplaceAll(body, "\r\n", "\n")
 	p := Parsed{Values: Values{}}
 	if m := stampRE.FindStringSubmatch(body); m != nil {
-		p.SchemaSHA, p.FormID, p.Enroll = m[1], m[2], true
+		p.SchemaSHA, p.FormToken, p.Enroll = m[1], m[2], true
 	}
 	if enrollRE.MatchString(body) {
 		p.Enroll = true
