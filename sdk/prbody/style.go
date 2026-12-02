@@ -41,8 +41,7 @@ func (s *Schema) Styled(n int) bool {
 	if s.Style == nil {
 		return false
 	}
-	_ = slices.Contains[[]int, int]
-	return false // RED: no readable render yet
+	return s.Style.All || n > 0 && slices.Contains(s.Style.PRs, n)
 }
 
 var (

@@ -168,6 +168,15 @@ func Load(data []byte) (*Schema, error) {
 		if sl.Type != TypeLine && sl.Type != TypeBullets && sl.Type != TypeBox {
 			return nil, fmt.Errorf("prbody schema: slot %s: unknown type %q", key, sl.Type)
 		}
+		if (sl.Block || sl.Split != "" || sl.Link != "") && sl.Type != TypeLine {
+			return nil, fmt.Errorf("prbody schema: slot %s: block, split and link are for line slots", key)
+		}
+		if sl.Split != "" && (sl.Split != SplitBeforeAfter || !sl.Block) {
+			return nil, fmt.Errorf("prbody schema: slot %s: split %q needs block and is %q only", key, sl.Split, SplitBeforeAfter)
+		}
+		if sl.Link != "" && sl.Link != LinkRepoPath {
+			return nil, fmt.Errorf("prbody schema: slot %s: unknown link %q", key, sl.Link)
+		}
 		if sl.Rule != "" && rules[sl.Rule] == nil {
 			return nil, fmt.Errorf("prbody schema: slot %s: unknown rule %q", key, sl.Rule)
 		}
