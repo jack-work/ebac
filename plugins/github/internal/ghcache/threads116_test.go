@@ -2,10 +2,12 @@ package ghcache
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 // #116 (12-02: ebac read the OLDEST 50 review threads; a busy PR had 72, so an open thread past the 50 was
@@ -159,5 +161,64 @@ func TestThreadsPastTwoPagesAreAllRead(t *testing.T) {
 	}
 	if pages != 2 {
 		t.Fatalf("%d page queries (want 2)", pages)
+	}
+}
+
+// Review r1 B1: the byte bound keeps the threads that fit of a page (append per thread), never drops the page whole.
+func TestTheByteBoundKeepsThePartOfAPageThatFits(t *testing.T) {
+	old := MaxThreadBytes
+	MaxThreadBytes = 2500 // about a dozen synthesized threads
+	defer func() { MaxThreadBytes = old }()
+	gh, _ := threadWorld(t, 4005, 72)
+	c, ttl := cfg(t, `{"repos":["acme/widget"],"rules":[{"repo":"acme/widget","prs":[4005]}]}`)
+	r, _ := round(t, gh, State{}, c, ttl, t0)
+	g := ghWritten(t, r, "widget-pr-4005")
+	if len(g.Threads) <= 50 || len(g.Threads) >= 72 || g.ThreadsTotal != 72 {
+		t.Fatalf("threads %d of %d (want a partial page: 51-71 of 72)", len(g.Threads), g.ThreadsTotal)
+	}
+}
+
+// Review r1 B2: a thread born while paging (the first page said 100, there are 101) and a stop with a next page left
+// must leave threads_total above the threads read: never "100 of 100" with one unread.
+func TestAStopWithANextPageLeavesTheTotalAboveTheRead(t *testing.T) {
+	old := MaxThreadPages
+	MaxThreadPages = 1
+	defer func() { MaxThreadPages = old }()
+	gh, pr := threadWorld(t, 4006, 101)
+	pr.Threads.TotalCount = 100 // the deep read's count, before the 101st thread was born
+	c, ttl := cfg(t, `{"repos":["acme/widget"],"rules":[{"repo":"acme/widget","prs":[4006]}]}`)
+	r, _ := round(t, gh, State{}, c, ttl, t0)
+	g := ghWritten(t, r, "widget-pr-4006")
+	if len(g.Threads) != 100 || g.ThreadsTotal <= len(g.Threads) {
+		t.Fatalf("threads %d of %d (want 100 read and the total above it)", len(g.Threads), g.ThreadsTotal)
+	}
+}
+
+// Review r1 B3: a failed page query reads the PR deep again next round (Redo), and that round pages it whole.
+func TestAFailedPageIsReadAgainNextRound(t *testing.T) {
+	gh, _ := threadWorld(t, 4007, 72)
+	fails := 1
+	gh.failGQL = func(q string) error {
+		if strings.HasPrefix(q, "{ rt0: node(") && fails > 0 {
+			fails--
+			return errors.New("HTTP 502")
+		}
+		return nil
+	}
+	c, ttl := cfg(t, `{"repos":["acme/widget"],"rules":[{"repo":"acme/widget","prs":[4007]}]}`)
+	r, _ := round(t, gh, State{}, c, ttl, t0)
+	if e := r.State.Entities["widget-pr-4007"]; e == nil || !e.Redo {
+		t.Fatalf("a failed page did not ask for a read next round: %+v", e)
+	}
+	r, _ = round(t, gh, r.State, c, ttl, t0.Add(time.Minute))
+	if g := ghWritten(t, r, "widget-pr-4007"); len(g.Threads) != 72 {
+		t.Fatalf("next round: threads %d (want 72)", len(g.Threads))
+	}
+}
+
+// Review r1 I1: the epoch is raised, so every PR already read at the old epoch (threads cut at 50) is read once more.
+func TestTheDeepEpochIsRaisedForThreadPaging(t *testing.T) {
+	if DeepEpoch != 2 {
+		t.Fatalf("DeepEpoch %d (want 2: #116 thread paging)", DeepEpoch)
 	}
 }

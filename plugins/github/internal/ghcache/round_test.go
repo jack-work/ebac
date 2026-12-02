@@ -673,7 +673,9 @@ func firstThreadPage(pr *PR) *PR {
 		return pr
 	}
 	c := *pr
-	c.Threads.TotalCount = len(pr.Threads.Nodes)
+	if c.Threads.TotalCount == 0 {
+		c.Threads.TotalCount = len(pr.Threads.Nodes) // a fixture may set an older count (a thread born after it)
+	}
 	c.Threads.Nodes = pr.Threads.Nodes[:ThreadPage]
 	c.Threads.PageInfo = threadPaging{HasNext: true, End: strconv.Itoa(ThreadPage)}
 	return &c
