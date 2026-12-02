@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"github.com/gluck/ebac/sdk/prdelta"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -92,6 +93,9 @@ func retireGone(rep *plugin.Reply, w *model.Critic, gone []model.PRRef, errs map
 		k := r.Key()
 		names = append(names, string(k))
 		delete(w.Runtime.GoneStreak, string(k))
+		if !slices.Contains(w.Runtime.GoneRetired, string(k)) {
+			w.Runtime.GoneRetired = append(w.Runtime.GoneRetired, string(k))
+		}
 		action := "this PR is no longer polled. If it moved (repo renamed or PR recreated), make a NEW critic for it: never repoint this one."
 		if len(w.PRs) == 0 {
 			action = "polling stopped. Delete this form and the critic (ebac rm --critic " + w.Name + " --purge); a moved PR needs a NEW critic."
