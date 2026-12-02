@@ -1,6 +1,7 @@
 package forge
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -66,6 +67,21 @@ func (g *GH) Spent() Spend {
 	return s
 }
 
+// answeredWithErrors says whether what a failed gh printed is a GraphQL reply
+// that answered: data that is not null, beside the errors that made gh exit 1.
+// A refused call (a rate limit: data null) is not.
+func answeredWithErrors(out []byte) bool {
+	var r struct {
+		Data   json.RawMessage `json:"data"`
+		Errors []gqlError      `json:"errors"`
+	}
+	if json.Unmarshal(out, &r) != nil || len(r.Errors) == 0 {
+		return false
+	}
+	d := bytes.TrimSpace(r.Data)
+	return len(d) > 0 && string(d) != "null"
+}
+
 // ErrTruncated is a GraphQL reply GitHub cut short (#121): HTTP 200 whose
 // body is not whole JSON (GHE flushed its first chunk, measured 15 bytes,
 // then ended the stream at its own ~10 s budget), or gh's "unexpected EOF"
@@ -95,7 +111,7 @@ func (g *GH) query(ctx context.Context, q string) (json.RawMessage, []gqlError, 
 	if err := paceCall(ctx); err != nil {
 		return nil, nil, err
 	}
-	out, err := g.run(ctx, []string{"api", "graphql", "-f", "query=" + withRateLimit(q)}, nil)
+	out, err := g.runKeep(ctx, []string{"api", "graphql", "-f", "query=" + withRateLimit(q)}, nil)
 	// The call is charged once dispatched, whatever comes back: a timeout,
 	// a gh failure or an unreadable answer may still have cost a point.
 	g.chargeGraphQL()
@@ -105,6 +121,9 @@ func (g *GH) query(ctx context.Context, q string) (json.RawMessage, []gqlError, 
 		}
 		return nil, nil, err
 	}
+	// gh exits 1 on a reply that carries GraphQL errors, after printing it
+	// (#124: one unresolvable alias of a marks read failed the whole read).
+	// The reply is the answer: its data, and its errors per alias.
 	var r struct {
 		Data   map[string]json.RawMessage `json:"data"`
 		Errors []gqlError                 `json:"errors"`

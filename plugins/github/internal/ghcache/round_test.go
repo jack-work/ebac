@@ -48,6 +48,7 @@ var (
 	wholeAliasRe  = regexp.MustCompile(`(t\d+): node\(id:"([^"]+)"\)`)
 	threadPageRe  = regexp.MustCompile(`(rt\d+): node\(id:"([^"]+)"\)\{\.\.\. on PullRequest\{reviewThreads\(first:\d+,after:"(\d+)"\)`)
 	issueAliasRe  = regexp.MustCompile(`i(\d+): issue\(number:(\d+)\)\{(\.\.\.I|number updatedAt)`)
+	eitherAliasRe = regexp.MustCompile(`e(\d+): issueOrPullRequest\(number:(\d+)\)`) // #124
 )
 
 // GraphQLPartial answers as GHE does: a missing PR is null data plus a NOT_FOUND error on [rN, pN] (measured on
@@ -158,6 +159,22 @@ func (f *fakeGH) GraphQLPartial(_ context.Context, q string) (json.RawMessage, [
 			} else {
 				prs["i"+m[1]] = map[string]any{"number": is.Number, "updatedAt": is.UpdatedAt, "state": is.State,
 					"comments": map[string]any{"totalCount": is.Comments.TotalCount}}
+			}
+		}
+		for _, m := range eitherAliasRe.FindAllStringSubmatch(q[loc[1]:end], -1) {
+			n, _ := strconv.Atoi(m[2])
+			switch pr, is := f.prs[repo][n], f.issues[repo][n]; {
+			case pr != nil:
+				mk := markOf(pr)
+				mk["__typename"] = "PullRequest"
+				prs["e"+m[1]] = mk
+			case is != nil:
+				prs["e"+m[1]] = map[string]any{"__typename": "Issue", "number": is.Number, "updatedAt": is.UpdatedAt, "istate": is.State,
+					"comments": map[string]any{"totalCount": is.Comments.TotalCount}}
+			default:
+				prs["e"+m[1]] = nil
+				errs = append(errs, forge.GQLError{Type: "NOT_FOUND", Path: []string{alias, "e" + m[1]},
+					Message: "Could not resolve to an issue or pull request with the number of " + m[2] + "."})
 			}
 		}
 		out[alias] = prs

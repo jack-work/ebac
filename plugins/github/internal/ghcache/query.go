@@ -2,6 +2,7 @@ package ghcache
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -66,6 +67,11 @@ const commentSel = `id author{login} body createdAt updatedAt url`
 // read carries (comments(last:3) in deepSel; plus, from a fuller read,
 // every comment of ours).
 const ThreadLast = 3
+
+// eitherIssueSel is issueMarkSel inside issueOrPullRequest (#124): its state
+// is aliased istate, as a PR's state (PullRequestState) and an issue's
+// (IssueState) may not share a response name in one selection.
+const eitherIssueSel = `number updatedAt istate: state comments{totalCount}`
 
 // issueMarkSel is an issue's change marker (#45): updatedAt moves on title,
 // body, label and comment changes; the comment count catches the rest.
@@ -134,14 +140,17 @@ func Searches(c *Config) []Search {
 	return out
 }
 
-// Ref is one PR, or with Issue one issue, of one repo.
+// Ref is one PR, or with Issue one issue, of one repo. Either: a number a
+// rule lists explicitly, asked as issueOrPullRequest so a PR listed among a
+// rule's issues (or an issue among its PRs) resolves as what it is (#124).
 type Ref struct {
-	Repo  string
-	N     int
-	Issue bool
+	Repo   string
+	N      int
+	Issue  bool
+	Either bool `json:"-"`
 }
 
-func refOf(e *Entity) Ref { return Ref{e.Repo, e.N, e.Kind == KindIssue} }
+func refOf(e *Entity) Ref { return Ref{Repo: e.Repo, N: e.N, Issue: e.Kind == KindIssue} }
 
 // split is refs' PR numbers and issue numbers, each in order.
 func split(refs []Ref) (prs, issues []int) {
@@ -204,12 +213,28 @@ func MarksQuery(searches []Search, prs []Ref) string {
 	for i, repo := range repos {
 		o, n := splitRepo(repo)
 		fmt.Fprintf(&b, ` r%d: repository(owner:"%s",name:"%s"){`, i, o, n)
-		ps, is := split(m[repo])
+		var plain, either []Ref
+		for _, ref := range m[repo] {
+			if false {
+				either = append(either, ref)
+			} else {
+				plain = append(plain, ref)
+			}
+		}
+		ps, is := split(plain)
 		for _, num := range ps {
 			fmt.Fprintf(&b, ` p%d: pullRequest(number:%d){%s}`, num, num, markSel)
 		}
 		for _, num := range is {
 			fmt.Fprintf(&b, ` i%d: issue(number:%d){%s}`, num, num, issueMarkSel)
+		}
+		es := make([]int, 0, len(either))
+		for _, ref := range either {
+			es = append(es, ref.N)
+		}
+		sort.Ints(es)
+		for _, num := range slices.Compact(es) {
+			fmt.Fprintf(&b, ` e%d: issueOrPullRequest(number:%d){__typename ... on PullRequest{%s} ... on Issue{%s}}`, num, num, markSel, eitherIssueSel)
 		}
 		b.WriteString("}")
 	}

@@ -1,0 +1,102 @@
+package ghcache
+
+import (
+	"strings"
+	"testing"
+)
+
+// regAlarms is the round's register sync.alarm.<kind> map, or nil.
+func regAlarms(r Result, kind string) map[string]any {
+	al, _ := r.Register["alarm"].(map[string]any)
+	m, _ := al[kind].(map[string]any)
+	return m
+}
+
+// #124 incident replay (round 1754, 2026-12-02 11:18Z): a rule listed a PR
+// among its issues; the marks read asked it as issue(number:) and GitHub
+// answered 'Could not resolve to an Issue'. A listed number is asked
+// as issueOrPullRequest and tracked as what it is: here a PR, written as one.
+// RED before: it is dropped as a missing issue and nothing is written for it.
+func TestAPRNumberListedAmongARulesIssuesIsTrackedAsAPR(t *testing.T) {
+	gh := exampleWorld(t)
+	c, ttl := cfg(t, `{"repos":["example/repo"],"rules":[{"repo":"example/repo","issues":[41]}]}`)
+	r, _ := round(t, gh, State{}, c, ttl, t0)
+	log := strings.Join(r.Log, "\n")
+	e := r.State.Entities["repo-pr-41"]
+	if e == nil || e.Kind != "" {
+		t.Fatalf("repo-pr-41: %+v, want a PR entity; log:\n%s", e, log)
+	}
+	if _, ok := r.State.Entities["repo-issue-41"]; ok {
+		t.Fatal("the listed number is still tracked as an issue")
+	}
+	if !strings.Contains(keys(r), "repo-pr-41") {
+		t.Fatalf("writes %q, want repo-pr-41", keys(r))
+	}
+	if want := "repo-issue-41: rules[0] lists #41 as the other kind"; !strings.Contains(log, want) {
+		t.Fatalf("log lacks %q:\n%s", want, log)
+	}
+	// The next round asks it as a PR it already is: no churn back to an issue.
+	r2, _ := round(t, gh, r.State, c, ttl, t0.Add(ColdEvery))
+	if _, ok := r2.State.Entities["repo-issue-41"]; ok || r2.State.Entities["repo-pr-41"] == nil {
+		t.Fatalf("round 2 entities: %v", entKeys(r2.State))
+	}
+}
+
+// A listed number GitHub has no issue or PR for is dropped, named on the
+// register (sync.alarm.unresolved.<key>), and the round goes on: the other
+// listed number is written. RED before: no alarm names it.
+func TestANonexistentListedNumberIsNamedAndTheRoundGoesOn(t *testing.T) {
+	gh := exampleWorld(t)
+	c, ttl := cfg(t, `{"repos":["example/repo"],"rules":[{"repo":"example/repo","issues":[999],"prs":[42]}]}`)
+	r, err := Run(t.Context(), gh, State{}, Pass{Config: c, ClosedTTL: ttl, Now: t0})
+	if err != nil {
+		t.Fatalf("the round failed: %v", err)
+	}
+	if !strings.Contains(keys(r), "repo-pr-42") {
+		t.Fatalf("writes %q, want repo-pr-42", keys(r))
+	}
+	al := regAlarms(r, AlarmUnresolved)
+	got, _ := al["repo-issue-999"].(map[string]any)
+	if got == nil || got["rule"] != 0 {
+		t.Fatalf("alarm %v, want unresolved.repo-issue-999 with rule 0", al)
+	}
+	if len(al) != 1 {
+		t.Fatalf("alarms %v, want only the unresolved number", al)
+	}
+	if _, ok := r.State.Entities["repo-issue-999"]; ok {
+		t.Fatal("the unresolved number is still tracked")
+	}
+}
+
+// exampleWorld is world(t)'s PRs copied into example/repo as #41 and #42.
+func exampleWorld(t *testing.T) *fakeGH {
+	t.Helper()
+	gh := world(t)
+	src := gh.prs[firstRepo(gh)]
+	var a, b PR
+	for _, pr := range src {
+		if a.Number == 0 {
+			a = *pr
+		} else if b.Number == 0 {
+			b = *pr
+		}
+	}
+	a.Number, b.Number = 41, 42
+	gh.prs["example/repo"] = map[int]*PR{41: &a, 42: &b}
+	return gh
+}
+
+func firstRepo(gh *fakeGH) string {
+	for repo := range gh.prs {
+		return repo
+	}
+	return ""
+}
+
+func entKeys(st State) []string {
+	var ks []string
+	for k := range st.Entities {
+		ks = append(ks, k)
+	}
+	return ks
+}

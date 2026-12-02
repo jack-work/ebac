@@ -1,0 +1,9 @@
+# #124 explicit numbers resolved as issueOrPullRequest + gh exit-1 replies: id file line old new package test-regex
+X1-exit1-reply-a-failure	sdk/forge/gql.go	118	if err != nil && !answeredWithErrors(out) {	if err != nil {	./sdk/forge	TestAReplyWithAliasErrorsIsAnAnswer
+X2-null-data-an-answer	sdk/forge/gql.go	82	return len(d) > 0 && string(d) != "null"	return len(d) > 0	./sdk/forge	TestARefusedCallIsAFailure
+X3-no-either-alias	plugins/github/internal/ghcache/query.go	218	if ref.Either {	if false {	./plugins/github/internal/ghcache	TestAPRNumberListedAmongARulesIssues
+X4-listed-not-moved	plugins/github/internal/ghcache/ghcache.go	726	resolveListed(ents, explicit, repo, t.Number, k, logf)	_ = t.Number	./plugins/github/internal/ghcache	TestAPRNumberListedAmongARulesIssues
+X5-config-churns-back	plugins/github/internal/ghcache/ghcache.go	575	k = pk // resolved as a PR (#124)	_ = pk	./plugins/github/internal/ghcache	TestAPRNumberListedAmongARulesIssues
+X6-unresolved-not-alarmed	plugins/github/internal/ghcache/ghcache.go	644	unresolved[listed] = explicit[listed]	_ = listed	./plugins/github/internal/ghcache	TestANonexistentListedNumber
+X7-unresolved-not-dropped	plugins/github/internal/ghcache/ghcache.go	643	miss[listed] = true	_ = listed	./plugins/github/internal/ghcache	TestANonexistentListedNumber
+X8-due-not-either	plugins/github/internal/ghcache/ghcache.go	600	_, ref.Either = explicit[k]	ref.Either = false	./plugins/github/internal/ghcache	TestAPRNumberListedAmongARulesIssues

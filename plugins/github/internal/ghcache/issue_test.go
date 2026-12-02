@@ -69,7 +69,9 @@ func TestAnIssueEntityHasCommentsAndNoPROnlyKeys(t *testing.T) {
 	if calls != 2 || keys(r) != "repo-issue-5" || gh.lsrefs != 0 {
 		t.Fatalf("calls %d, writes %q, ls-refs %d (want 2, repo-issue-5, 0: ls-refs knows pull heads only)", calls, keys(r), gh.lsrefs)
 	}
-	if !strings.Contains(gh.calls[0], "i5: issue(number:5){number updatedAt state comments{totalCount}}") {
+	// #124: a listed number's mark is asked as issueOrPullRequest, its issue state aliased istate.
+	if !strings.Contains(gh.calls[0], "e5: issueOrPullRequest(number:5){__typename ... on PullRequest{") ||
+		!strings.Contains(gh.calls[0], "... on Issue{number updatedAt istate: state comments{totalCount}}}") {
 		t.Errorf("marks: %s", gh.calls[0])
 	}
 	if !strings.Contains(gh.calls[1], "i5: issue(number:5){...I}") || !strings.Contains(gh.calls[1], "fragment I on Issue {") ||

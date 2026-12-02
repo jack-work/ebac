@@ -376,13 +376,16 @@ func hasForm(p Pass, k string, e *Entity) bool { _, ok := p.Children[k]; return 
 func aliasErrs(errs []forge.GQLError, aliases map[string]string) (missing map[string]bool, per map[string][]string, other error) {
 	missing, per = map[string]bool{}, map[string][]string{}
 	for _, e := range errs {
-		if len(e.Path) >= 2 && (strings.HasPrefix(e.Path[1], "p") || strings.HasPrefix(e.Path[1], "i")) {
+		if len(e.Path) >= 2 && (strings.HasPrefix(e.Path[1], "p") || strings.HasPrefix(e.Path[1], "i") || strings.HasPrefix(e.Path[1], "e")) {
 			if repo, ok := aliases[e.Path[0]]; ok {
 				var n int
 				if _, err := fmt.Sscanf(e.Path[1][1:], "%d", &n); err == nil {
 					k := ChildKey(repo, n)
-					if e.Path[1][0] == 'i' {
+					switch e.Path[1][0] {
+					case 'i':
 						k = IssueKey(repo, n)
+					case 'e':
+						k = eitherKey(repo, n) // the caller resolves it to the listed entity (#124)
 					}
 					if len(e.Path) == 2 && e.Type == "NOT_FOUND" {
 						missing[k] = true
@@ -556,6 +559,9 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 	for i, rl := range p.Config.Rules {
 		for _, n := range rl.PRs {
 			k := ChildKey(rl.Repo, n)
+			if ik := IssueKey(rl.Repo, n); ents[k] == nil && ents[ik] != nil {
+				k = ik // resolved as an issue (#124)
+			}
 			if _, ok := explicit[k]; !ok {
 				explicit[k] = i
 			}
@@ -565,6 +571,9 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 		}
 		for _, n := range rl.Issues {
 			k := IssueKey(rl.Repo, n)
+			if pk := ChildKey(rl.Repo, n); ents[k] == nil && ents[pk] != nil {
+				k = pk // resolved as a PR (#124)
+			}
 			if _, ok := explicit[k]; !ok {
 				explicit[k] = i
 			}
@@ -587,7 +596,9 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 		// A searched PR is asked by its alias too (the same call): one that
 		// left the search shows why (merged, closed) in this very round.
 		if !wakeOnly && !moved[k] && (e.MarkAt.IsZero() || !now.Before(e.MarkAt.Add(every))) {
-			due = append(due, refOf(e))
+			ref := refOf(e)
+			_, ref.Either = explicit[k] // a listed number resolves as what it is (#124)
+			due = append(due, ref)
 		}
 	}
 	if !wakeOnly {
@@ -601,7 +612,8 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 	}
 	marks := map[string]Mark{}
 	missing := map[string]bool{}
-	complete := true // every search answered whole (no PR past SearchFirst)
+	unresolved := map[string]int{} // listed numbers GitHub resolves to nothing, by key: their rule (#124)
+	complete := true               // every search answered whole (no PR past SearchFirst)
 	if doSearch || len(due) > 0 {
 		var ss []Search
 		if doSearch {
@@ -615,6 +627,21 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 		miss, _, other := aliasErrs(errs, aliases)
 		if other != nil {
 			return r, fmt.Errorf("marks read: %w", other)
+		}
+		for k := range miss {
+			repo, n, ok := parseEitherKey(k)
+			if !ok {
+				continue
+			}
+			// #124: a listed number GitHub has no issue or PR for is dropped
+			// like any other and named on the register; the round goes on.
+			delete(miss, k)
+			listed := IssueKey(repo, n)
+			if _, ok := explicit[listed]; !ok {
+				listed = ChildKey(repo, n)
+			}
+			miss[listed] = true
+			unresolved[listed] = explicit[listed]
 		}
 		missing = miss
 		var raw map[string]json.RawMessage
@@ -665,6 +692,38 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 			}
 			for name, node := range nodes {
 				if len(node) == 0 || string(node) == "null" {
+					continue
+				}
+				if strings.HasPrefix(name, "e") {
+					// #124: an explicit number, resolved as what it is.
+					var t struct {
+						Typename string `json:"__typename"`
+						Number   int    `json:"number"`
+					}
+					if err := json.Unmarshal(node, &t); err != nil || t.Number == 0 {
+						return r, fmt.Errorf("marks read: %s.%s: %v", alias, name, err)
+					}
+					var k string
+					if t.Typename == "PullRequest" {
+						var n MarkNode
+						if err := json.Unmarshal(node, &n); err != nil {
+							return r, fmt.Errorf("marks read: %s.%s: %w", alias, name, err)
+						}
+						k = ChildKey(repo, n.Number)
+						marks[k] = n.Mark()
+					} else {
+						var n IssueMarkNode
+						var is struct {
+							IState string `json:"istate"`
+						}
+						if err := json.Unmarshal(node, &n); err != nil || json.Unmarshal(node, &is) != nil {
+							return r, fmt.Errorf("marks read: %s.%s: %v", alias, name, err)
+						}
+						n.State = is.IState // eitherIssueSel's alias
+						k = IssueKey(repo, n.Number)
+						marks[k] = n.Mark()
+					}
+					resolveListed(ents, explicit, repo, t.Number, k, logf)
 					continue
 				}
 				if strings.HasPrefix(name, "i") {
@@ -1388,6 +1447,10 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 	// completed state (#71gg review r2 B3), raised while less than the
 	// headroom is left or when an issue retire was refused for it, cleared
 	// otherwise (the register's alarms are rebuilt every round).
+	for k, rule := range unresolved {
+		cr.regAlarm(AlarmUnresolved, k, map[string]any{"rule": rule,
+			"detail": "a rule lists this number, and GitHub has no issue or pull request with it: dropped; remove it from the rule (#124)"})
+	}
 	if n := len(mustJSON(r.State)) + len(mustJSON(r.Track)); n > MaxState-IdleIssueMargin || headroomRefused > 0 {
 		cr.regAlarm(AlarmStateHeadroom, "state", map[string]any{"max": MaxState, "headroom": IdleIssueMargin,
 			"detail": "the cache's state is within its headroom of the bound, or an issue of ours could not be retired for a PR of ours for it: close finished issues of ours, or move praxis snapshots out of the state (#71gg)"})
@@ -1833,6 +1896,52 @@ const IdleIssueMargin = 2 * 1024
 
 // AlarmStateHeadroom is sync.alarm.state-headroom.state on the register.
 const AlarmStateHeadroom = "state-headroom"
+
+// AlarmUnresolved is sync.alarm.unresolved.<child key> on the register: a
+// number a rule lists that GitHub has no issue or pull request for (#124).
+const AlarmUnresolved = "unresolved"
+
+// eitherKey is the aliasErrs key of an explicit number's issueOrPullRequest
+// alias (#124); parseEitherKey reads it back.
+func eitherKey(repo string, n int) string { return fmt.Sprintf("either\x00%s\x00%d", repo, n) }
+
+func parseEitherKey(k string) (string, int, bool) {
+	parts := strings.Split(k, "\x00")
+	if len(parts) != 3 || parts[0] != "either" {
+		return "", 0, false
+	}
+	var n int
+	if _, err := fmt.Sscanf(parts[2], "%d", &n); err != nil {
+		return "", 0, false
+	}
+	return parts[1], n, true
+}
+
+// resolveListed tracks a listed number under what GitHub says it is (#124): a
+// PR a rule lists among its issues becomes a PR entity (and the other way),
+// so the deep read asks it as what it is.
+func resolveListed(ents map[string]*Entity, explicit map[string]int, repo string, n int, k string, logf func(string, ...any)) {
+	other := IssueKey(repo, n)
+	kind := ""
+	if k == other {
+		other, kind = ChildKey(repo, n), KindIssue
+	}
+	e := ents[other]
+	rule, listed := explicit[other]
+	if e == nil || !listed {
+		return
+	}
+	delete(ents, other)
+	delete(explicit, other)
+	if ents[k] == nil {
+		e.Kind = kind
+		ents[k] = e
+	}
+	if _, ok := explicit[k]; !ok {
+		explicit[k] = rule
+	}
+	logf("%s: rules[%d] lists #%d as the other kind: GitHub has it as %s; tracked as %s", other, rule, n, k, k)
+}
 
 // idleSince is when a PR last changed as the cache saw it: its last deep read
 // whose form was written, else when it was first tracked.
