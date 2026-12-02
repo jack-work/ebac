@@ -128,6 +128,16 @@ func credForHost(host string) *Cred {
 var ExecCommandContext = exec.CommandContext
 
 func (g *GH) run(ctx context.Context, args []string, stdin []byte) ([]byte, error) {
+	out, err := g.runKeep(ctx, args, stdin)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// runKeep is run that also returns what gh printed when it fails: gh exits 1
+// on a GraphQL reply carrying errors after printing the reply (#124).
+func (g *GH) runKeep(ctx context.Context, args []string, stdin []byte) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, g.Timeout)
 	defer cancel()
 	env := append(os.Environ(), "GH_HOST="+g.Host, "GH_PAGER=", "NO_COLOR=1")
@@ -159,7 +169,7 @@ func (g *GH) run(ctx context.Context, args []string, stdin []byte) ([]byte, erro
 		if ctx.Err() == context.DeadlineExceeded {
 			return nil, fmt.Errorf("gh timed out after %s: %s", g.Timeout, msg)
 		}
-		return nil, fmt.Errorf("gh %s: %s", strings.Join(shownArgs(args), " "), msg)
+		return out.Bytes(), fmt.Errorf("gh %s: %s", strings.Join(shownArgs(args), " "), msg)
 	}
 	return out.Bytes(), nil
 }

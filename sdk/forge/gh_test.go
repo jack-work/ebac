@@ -182,6 +182,19 @@ func TestHelperProcess(t *testing.T) {
 	case "post-fail":
 		os.Stderr.WriteString("HTTP 502\n")
 		os.Exit(1)
+	case "partial-exit1":
+		// #124: gh exits 1 on a reply that carries GraphQL errors, after
+		// printing it (measured: 'marks read: gh api graphql -f query=<17191 B>:
+		// gh: Could not resolve to an Issue with the number of 952600.').
+		os.Stdout.WriteString(`{"data":{"rateLimit":{"cost":1,"remaining":4888,"resetAt":"2026-12-02T12:00:00Z"},"r0":{"p1":{"number":1},"i952600":null}},` +
+			`"errors":[{"type":"NOT_FOUND","path":["r0","i952600"],"message":"Could not resolve to an Issue with the number of 952600."}]}`)
+		os.Stderr.WriteString("gh: Could not resolve to an Issue with the number of 952600.\n")
+		os.Exit(1)
+	case "refused-exit1":
+		// A refused call: no data, an error (a rate limit); gh exits 1.
+		os.Stdout.WriteString(`{"data":null,"errors":[{"type":"RATE_LIMITED","message":"API rate limit exceeded"}]}`)
+		os.Stderr.WriteString("gh: API rate limit exceeded\n")
+		os.Exit(1)
 	case "truncated-wide", "eof-wide":
 		// #121 incident replay: GHE answered a ~10.8 s aliased read with HTTP
 		// 200 and a body cut after its first 15 bytes (proxy audit 04:42:20Z,
