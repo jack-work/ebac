@@ -146,6 +146,9 @@ type Runtime struct {
 
 	// GoneStreak counts consecutive "not found" rounds per PR key.
 	GoneStreak map[string]int `json:"gone_streak,omitempty"`
+	// GoneRetired are the PR keys a round retired as gone: a cache-driven
+	// critic never takes one back from a wake (#107 r2 B1).
+	GoneRetired []string `json:"gone_retired,omitempty"`
 
 	// Probe is each PR's cheap fingerprint as of its last full read (PR
 	// key -> digest), and EditsSince the time from which the next round asks

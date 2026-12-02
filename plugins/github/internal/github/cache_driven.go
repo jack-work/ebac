@@ -2,6 +2,7 @@ package github
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"github.com/gluck/ebac/sdk/forge"
@@ -27,6 +28,9 @@ func wokenPRs(w *model.Critic, keys []string, rep *plugin.Reply) map[model.PRKey
 		if err != nil {
 			rep.Logf("%s: wake key %q is not a PR: %v", w.Name, k, err)
 			continue
+		}
+		if slices.Contains(w.Runtime.GoneRetired, string(ref.Key())) {
+			continue // retired as gone: never taken back (r2 B1)
 		}
 		if w.AddPR(ref) {
 			added++
@@ -68,9 +72,10 @@ func readSome(ctx context.Context, gh *forge.GH, w *model.Critic, prev *model.Sn
 	got, gerrs := gh.FetchPRs(ctx, ask)
 	for j, i := range at {
 		sts[i], errs[i] = got[j], gerrs[j]
-		if gerrs[j] != nil {
+		if gerrs[j] != nil && !prGone.MatchString(gerrs[j].Error()) {
 			// A woken PR that failed to read is woken again one cache tick
-			// later (review I1): nothing else would read it.
+			// later (review I1): nothing else would read it. A PR that is
+			// GONE is not (r2 B1): the gone streak retires it and pages once.
 			if rep.Rewake == nil {
 				rep.Rewake = map[string]string{}
 			}
