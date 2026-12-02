@@ -583,6 +583,9 @@ func TestFormSizeCap(t *testing.T) {
 		big.Threads.Nodes[i].ID = fmt.Sprintf("PRRT_%0120d", i)
 	}
 	big.Threads.TotalCount = 200
+	if big.ID == "" {
+		big.ID = "PR_kwSYNTH127740" // the paging query names the PR by node id
+	}
 	gh.prs["bic/aether"][127740] = &big
 	old := MaxThreadBytes
 	MaxThreadBytes = 1 << 30 // #116: all 200 are paged in (the deep read returns the first 50), so the trim is what bounds
