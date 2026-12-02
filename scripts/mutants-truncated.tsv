@@ -15,10 +15,10 @@ B5-fetch-at-fixed-batch	sdk/forge/gql.go	332	per := g.prBatchNow()	per := PRBatc
 B13-probe-at-fixed-batch	sdk/forge/gql.go	442	per := g.probeBatchNow()	per := ProbeBatch	./sdk/forge	TestProbePRsReadsWithTheCarriedProbeBatch
 B14-one-timer-for-both	sdk/forge/gql.go	242	g.noteReply(kind, clock().Sub(start))	g.noteReply(fullRead, clock().Sub(start))	./sdk/forge	TestASlowProbeHalves
 B15-probe-grows-by-one	sdk/forge/batch.go	35	probeRead: {ProbeBatch, 5}	probeRead: {ProbeBatch, 1}	./sdk/forge	TestASlowProbeHalves
-B6-critic-batch-not-set	plugins/github/internal/github/source_github.go	154	gh.SetPRBatch(w.Runtime.PRBatch)	_ = w.Runtime.PRBatch	./plugins/github/internal/github	TestAReviewCriticReadsWithItsCarriedBatch
-B6b-critic-probe-batch-not-set	plugins/github/internal/github/source_github.go	155	gh.SetProbeBatch(w.Runtime.ProbeBatch)	_ = w.Runtime.ProbeBatch	./plugins/github/internal/github	TestAReviewCriticReadsWithItsCarriedBatch
-B7-critic-next-not-recorded	plugins/github/internal/github/source_github.go	160	w.Runtime.PRBatch = nextBatch(rep	_ = nextBatch(rep	./plugins/github/internal/github	TestAReviewCriticReadsWithItsCarriedBatch
-B7b-critic-next-probe-not-recorded	plugins/github/internal/github/source_github.go	161	w.Runtime.ProbeBatch = nextBatch(rep	_ = nextBatch(rep	./plugins/github/internal/github	TestAReviewCriticReadsWithItsCarriedBatch
+B6-critic-batch-not-set	plugins/github/internal/github/source_github.go	158	gh.SetPRBatch(w.Runtime.PRBatch)	_ = w.Runtime.PRBatch	./plugins/github/internal/github	TestAReviewCriticReadsWithItsCarriedBatch
+B6b-critic-probe-batch-not-set	plugins/github/internal/github/source_github.go	159	gh.SetProbeBatch(w.Runtime.ProbeBatch)	_ = w.Runtime.ProbeBatch	./plugins/github/internal/github	TestAReviewCriticReadsWithItsCarriedBatch
+B7-critic-next-not-recorded	plugins/github/internal/github/source_github.go	164	w.Runtime.PRBatch = nextBatch(rep	_ = nextBatch(rep	./plugins/github/internal/github	TestAReviewCriticReadsWithItsCarriedBatch
+B7b-critic-next-probe-not-recorded	plugins/github/internal/github/source_github.go	165	w.Runtime.ProbeBatch = nextBatch(rep	_ = nextBatch(rep	./plugins/github/internal/github	TestAReviewCriticReadsWithItsCarriedBatch
 B8-adopt-drops-batches	sdk/plugin/protocol.go	284	r.PRBatch, r.ProbeBatch = f.PRBatch, f.ProbeBatch	_, _ = f.PRBatch, f.ProbeBatch	./internal/pluginrun	TestAdoptKeepsThePRBatch
 B9-cache-slow-not-halved	plugins/github/internal/ghcache/ghcache.go	1267	next = max(1, batch/2)	next = batch	./plugins/github/internal/ghcache	TestASlowDeepReadHalves
 B10-cache-never-grows	plugins/github/internal/ghcache/ghcache.go	1265	next := min(DeepBatch, batch+1)	next := batch	./plugins/github/internal/ghcache	TestASlowDeepReadHalves
