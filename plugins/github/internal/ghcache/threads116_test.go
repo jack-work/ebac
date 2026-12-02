@@ -2,6 +2,7 @@ package ghcache
 
 import (
 	"encoding/json"
+	"fmt"
 	"strconv"
 	"strings"
 	"testing"
@@ -111,30 +112,52 @@ func TestMergeReadyFailsClosedOnTruncatedThreads(t *testing.T) {
 // threads kept + resolved cut against threads_total. Only if the open threads alone pass MaxForm are threads dropped,
 // and that is named. RED: all 35 dropped.
 func TestTheFormTrimKeepsOpenThreadsAndCountsTheResolvedCut(t *testing.T) {
-	pr := synthPR(t, 4003, "our-author", nil, false, 35)
+	// 150 threads with 120-byte ids: cutting the paths alone cannot fit 16 KB, so the resolved ones must go.
+	pr := synthPR(t, 4003, "our-author", nil, false, 150)
 	long := strings.Repeat("src/crates/widget_runtime/src/very/deep/module/path/", 12)
 	for i := range pr.Threads.Nodes {
+		pr.Threads.Nodes[i].ID = fmt.Sprintf("PRRT_%0115d", i+1)
 		pr.Threads.Nodes[i].Path = long + strconv.Itoa(i)
 		pr.Threads.Nodes[i].Resolved = i != 7 // one open thread
 	}
+	open8 := fmt.Sprintf("PRRT_%0115d", 8)
 	g := GHOf(pr)
 	fw, _, _ := entityWrite("widget-pr-4003", pr, g, nil, &Entity{Repo: "acme/widget", N: 4003}, t0, "", nil)
 	var got GH
 	if err := json.Unmarshal(fw.Set["gh"], &got); err != nil {
 		t.Fatal(err)
 	}
-	if th, ok := got.Threads["PRRT_4003_8"]; !ok || th.Resolved {
+	if th, ok := got.Threads[open8]; !ok || th.Resolved {
 		t.Fatalf("the open thread was trimmed away: kept %d threads", len(got.Threads))
 	}
-	if len(got.Threads)+got.ThreadsResolvedCut != 35 || got.ThreadsTotal != 35 {
-		t.Fatalf("kept %d + resolved cut %d (want 35 of %d)", len(got.Threads), got.ThreadsResolvedCut, got.ThreadsTotal)
+	if got.ThreadsResolvedCut == 0 || len(got.Threads)+got.ThreadsResolvedCut != 150 || got.ThreadsTotal != 150 {
+		t.Fatalf("kept %d + resolved cut %d (want 150 of %d, some resolved cut)", len(got.Threads), got.ThreadsResolvedCut, got.ThreadsTotal)
 	}
 	m := mergeCase{g: func() GH {
 		r := readyGH()
-		r.Threads, r.ThreadsTotal, r.ThreadsResolvedCut = got.Threads, 35, got.ThreadsResolvedCut
+		r.Threads, r.ThreadsTotal, r.ThreadsResolvedCut = got.Threads, 150, got.ThreadsResolvedCut
 		return r
 	}()}.run(t)
 	if m == nil || !m.Ready {
 		t.Fatalf("a trimmed-but-whole thread set reads as truncated: %+v", m)
+	}
+}
+
+// More than two pages: 130 threads take the deep read's 50 and two later pages; all 130 read, two page queries.
+func TestThreadsPastTwoPagesAreAllRead(t *testing.T) {
+	gh, _ := threadWorld(t, 4004, 130)
+	c, ttl := cfg(t, `{"repos":["acme/widget"],"rules":[{"repo":"acme/widget","prs":[4004]}]}`)
+	r, _ := round(t, gh, State{}, c, ttl, t0)
+	if g := ghWritten(t, r, "widget-pr-4004"); len(g.Threads)+g.ThreadsResolvedCut != 130 {
+		t.Fatalf("threads %d + cut %d (want 130)", len(g.Threads), g.ThreadsResolvedCut)
+	}
+	pages := 0
+	for _, q := range gh.calls {
+		if strings.HasPrefix(q, "{ rt0: node(") {
+			pages++
+		}
+	}
+	if pages != 2 {
+		t.Fatalf("%d page queries (want 2)", pages)
 	}
 }
