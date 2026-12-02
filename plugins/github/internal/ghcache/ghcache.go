@@ -2080,8 +2080,8 @@ var MaxThreadBytes = 1024 * 1024
 
 // MaxPageAliasesPerRound bounds the later-page queries of one round, over every batch (#116 budget, planner
 // ruling 12-02: ebac under 250 GraphQL points an hour): one page is 50 threads x 3 comments = 2 points, so a round
-// spends at most 8 points on later pages. Raised to 8 only on a one-hour reading of the spend once live.
-var MaxPageAliasesPerRound = 4
+// spends at most 16 points on later pages (8 pages: raised from 4 on a one-hour reading of the spend, 12-02).
+var MaxPageAliasesPerRound = 8
 
 // pageThreads reads the later review-thread pages of the PRs whose deep read left threads unread (#116),
 // DEPTH-FIRST: the round's page budget goes to the truncated PR waiting longest (Entity.ThreadsWait), page after
