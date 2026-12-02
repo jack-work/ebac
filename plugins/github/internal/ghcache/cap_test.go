@@ -43,6 +43,7 @@ type capWorld struct {
 	reg   map[string]any                        // the register's sync key as last written (a round writes it only when it changes)
 	regW  int                                   // rounds that wrote the register
 	owned map[string]map[string]json.RawMessage // the entity forms' keys as the core reads them (nil: none passed)
+	ours  string                                // Pass.Ours ("" is "ours": the PRs' author is not ours)
 }
 
 func newCapWorld(t *testing.T, cc capCase, now time.Time) *capWorld {
@@ -113,7 +114,11 @@ func newCapWorld(t *testing.T, cc capCase, now time.Time) *capWorld {
 // run is one round as the core runs it: wake set is a write-only round.
 func (w *capWorld) run(t *testing.T, now time.Time, wake bool) Result {
 	t.Helper()
-	p := Pass{Config: w.cfg, ClosedTTL: w.ttl, Now: now, Auth: authFor(capRepo), Ours: "ours", Children: copyKids(w.kids), PraxisNew: w.asks,
+	ours := "ours"
+	if w.ours != "" {
+		ours = w.ours
+	}
+	p := Pass{Config: w.cfg, ClosedTTL: w.ttl, Now: now, Auth: authFor(capRepo), Ours: ours, Children: copyKids(w.kids), PraxisNew: w.asks,
 		Owned: w.owned, Landed: len(w.st.Wrote)} // the core lands every write (below)
 	if wake {
 		p.Wake = map[string]bool{"@register": true}
