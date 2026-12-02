@@ -154,6 +154,10 @@ type Runtime struct {
 	// (GHE GraphQL quota, 2026-11-17; #84: no periodic full read).
 	Probe      map[string]string `json:"probe,omitempty"`
 	EditsSince *time.Time        `json:"edits_since,omitempty"`
+	// PRBatch is how many PRs one full read asks next round (0: the default,
+	// forge.PRBatch): halved after a GraphQL reply slower than 5 s, grown
+	// back one PR a round (#121: GHE cuts a reply at about 10 s).
+	PRBatch int `json:"pr_batch,omitempty"`
 
 	// Teams is a teams critic's seen-map and gone tracking.
 	Teams  *TeamsState  `json:"teams,omitempty"`

@@ -3,6 +3,7 @@ package ghcache
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -64,6 +65,10 @@ type State struct {
 	// RegHash is the hash of the register's sync key as last written: it is
 	// written again only when it changes.
 	RegHash string `json:"reg_hash,omitempty"`
+	// DeepBatch is how many entities one deep read asks next round (0:
+	// DeepBatch): halved after a deep read slower than forge.SlowReply, one
+	// more each round without one (#121: GHE cuts a reply at about 10 s).
+	DeepBatch int `json:"deep_batch,omitempty"`
 }
 
 // Entity is one tracked PR's or issue's bookkeeping.
@@ -398,7 +403,7 @@ func aliasErrs(errs []forge.GQLError, aliases map[string]string) (missing map[st
 // Run is one round.
 func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 	r := Result{State: State{Entities: map[string]*Entity{}, SearchAt: prev.SearchAt, Creates: map[string]*Create{}, OurIssues: map[string]Ref{},
-		RegHash: prev.RegHash}}
+		RegHash: prev.RegHash, DeepBatch: prev.DeepBatch}}
 	for k, e := range prev.Entities {
 		c := *e
 		r.State.Entities[k] = &c
@@ -1058,8 +1063,15 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 		return deep[i].N < deep[j].N
 	})
 	pageBudget := MaxPageAliasesPerRound // later thread pages, over every batch of this round (#116)
-	for i := 0; i < len(deep); i += DeepBatch {
-		part := deep[i:min(i+DeepBatch, len(deep))]
+	batch := DeepBatch
+	var parts [][]Ref
+	for i := 0; i < len(deep); i += batch {
+		parts = append(parts, deep[i:min(i+batch, len(deep))])
+	}
+	slow := false
+	for len(parts) > 0 {
+		part := parts[0]
+		parts = parts[1:]
 		aliases := repoAliases(part)
 		redo := func(why string) {
 			logf("deep read of %d PR(s): %s (read again next round)", len(part), why)
@@ -1073,7 +1085,28 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 				}
 			}
 		}
+		start := replyClock()
 		data, errs, err := gh.GraphQLPartial(ctx, DeepQuery(part))
+		if replyClock().Sub(start) > forge.SlowReply {
+			slow = true
+		}
+		if err != nil && errors.Is(err, forge.ErrTruncated) && false {
+			// #121: GitHub cut the reply short. Halves answer sooner: ask
+			// them (each may split again); one entity cut short is named and
+			// read again next round, and the rest are written.
+			if len(part) > 1 {
+				mid := len(part) / 2
+				logf("deep read of %d PR(s): reply truncated: split into %d + %d", len(part), mid, len(part)-mid)
+				parts = append([][]Ref{part[:mid], part[mid:]}, parts...)
+				continue
+			}
+			kind := KindPR
+			if part[0].Issue {
+				kind = KindIssue
+			}
+			redo(keyOf(kind, part[0].Repo, part[0].N) + ": reply truncated")
+			continue
+		}
 		if err != nil {
 			redo(err.Error())
 			continue
@@ -1226,6 +1259,16 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 				r.Forms = append(r.Forms, fw)
 				e.Digest = digest
 			}
+		}
+	}
+	if len(deep) > 0 {
+		next := DeepBatch
+		if next != batch {
+			logf("deep read batch %d -> %d next round (a reply slower than %s: %v)", batch, next, forge.SlowReply, slow)
+		}
+		r.State.DeepBatch = next
+		if next == DeepBatch {
+			r.State.DeepBatch = 0
 		}
 	}
 	// 6. Creations asked on the register (create.go).

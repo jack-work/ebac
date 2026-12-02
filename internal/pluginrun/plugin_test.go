@@ -245,3 +245,15 @@ func TestOrgApprovePluginAndAdopt(t *testing.T) {
 		t.Fatalf("adopt: %+v", core)
 	}
 }
+
+// A review critic's full-read batch (#121: halved after a reply slower than 5 s) is the github source's: not adopted,
+// every round would start again at 10 PRs a query and GHE would cut it short again. RED if Adopt drops PRBatch.
+func TestAdoptKeepsThePRBatch(t *testing.T) {
+	from := &model.Critic{}
+	from.Runtime.PRBatch = 5
+	core := &model.Critic{}
+	plugin.Adopt(core, from)
+	if core.Runtime.PRBatch != 5 {
+		t.Fatalf("pr_batch %d, want 5", core.Runtime.PRBatch)
+	}
+}
