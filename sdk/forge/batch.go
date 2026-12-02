@@ -22,7 +22,7 @@ func (g *GH) noteReply(d time.Duration) {
 // critic carried from its last round. n <= 0 or past PRBatch is PRBatch.
 func (g *GH) SetPRBatch(n int) {
 	g.spendMu.Lock()
-	_ = n
+	g.prBatch = n
 	g.spendMu.Unlock()
 }
 
@@ -45,8 +45,10 @@ func (g *GH) NextPRBatch() int {
 	g.spendMu.Lock()
 	slow := g.slowest > SlowReply
 	g.spendMu.Unlock()
-	_, _ = n, slow
-	return PRBatch
+	if slow {
+		return max(1, n/2)
+	}
+	return min(PRBatch, n+1)
 }
 
 // Slowest is the longest GraphQL reply this GH has had.
