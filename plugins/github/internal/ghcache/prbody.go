@@ -306,7 +306,9 @@ func (s *syncer) render(k string, e *Entity, pr *PR, fv *formView, sc *prbody.Sc
 		}
 	}
 	// A PR the style names, agreed in another layout: rendered once, no settle.
-	restyle := hF == hB && len(e.PB.Base) > 0 && sc.Styled(e.N) && e.PB.Style != StyleEpoch
+	// Only a body read back strictly (every slot whole) is restyled: a loose read
+	// may have lost parts, and a restyle writes with no seat edit (#92g review 1).
+	restyle := hF == hB && len(e.PB.Base) > 0 && sc.Styled(e.N) && e.PB.Style != StyleEpoch && prbody.Parse(sc, pr.Body).Strict
 	restamp = restamp || restyle
 	if hF == hB && len(e.PB.Base) > 0 && !restamp {
 		e.PB.Seen, e.PB.SeenAt = "", time.Time{}

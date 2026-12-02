@@ -90,6 +90,7 @@ func Parse(s *Schema, body string) Parsed {
 		}
 		return p
 	}
+	styledLoose := false
 	if nb := strings.TrimRight(footerRE.ReplaceAllString(body, ""), " \t\n"); nb != body {
 		if m := s.reStyled.FindStringSubmatch(nb); m != nil {
 			vals, ok := Values{}, true
@@ -102,8 +103,14 @@ func Parse(s *Schema, body string) Parsed {
 			}
 		}
 		body = boldLabel.ReplaceAllString(nb, "$1:") // a styled body read loosely: its labels plain
+		styledLoose = true
 	}
 	for _, key := range s.order {
+		if styledLoose && s.Slots[key].Block {
+			// a Block slot of a styled body edited out of its layout: its parts are not read line by line (#92g review 1)
+			p.Ambiguous = append(p.Ambiguous, Ambiguity{Key: key, Why: "a readable body edited out of its layout: its parts are not guessed"})
+			continue
+		}
 		raw, ok, why := s.find(body, key)
 		if why != "" {
 			p.Ambiguous = append(p.Ambiguous, Ambiguity{Key: key, Why: why})

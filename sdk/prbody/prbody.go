@@ -205,6 +205,9 @@ func Load(data []byte) (*Schema, error) {
 	if got := GitBlobSHA([]byte(s.Original())); got != s.TemplateSHA {
 		return nil, fmt.Errorf("prbody schema: the text with every slot's orig put back has blob sha %s, not template_sha %s: the schema is not that template", got, s.TemplateSHA)
 	}
+	if s.Style != nil && (s.Style.All || len(s.Style.PRs) > 0) && s.Style.FigaroVersion == "" {
+		return nil, fmt.Errorf("prbody schema: style names PRs but no figaro_version for the footer")
+	}
 	re, err := s.compile(s.Text, false)
 	if err != nil {
 		return nil, err
