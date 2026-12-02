@@ -264,8 +264,10 @@ func TestAMovedIdleIssueAtAFullCapStaysIdle(t *testing.T) {
 	for ek, e := range w.st.Entities {
 		if e.Kind != KindIssue {
 			e.Alarms = map[string]Alarm{"conflict.body": {At: "t", Detail: "d"}}
-			w.st.Entities[ek] = e
+		} else {
+			e.Redo = true // nor may an issue of ours yield (an issue-for-issue swap is the follow-up's)
 		}
+		w.st.Entities[ek] = e
 	}
 	w.gh.fakeGH.issues[capRepo][501].UpdatedAt = "2026-12-02T03:40:00Z"
 	r := w.run(t, now.Add(30*time.Minute), false)
