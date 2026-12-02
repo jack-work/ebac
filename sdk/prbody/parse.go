@@ -48,6 +48,8 @@ func (s *Schema) compile(text string, styled bool) (*regexp.Regexp, error) {
 		switch {
 		case sl.Type == TypeBox:
 			b.WriteString(`\[([ xX])\]`)
+		case sl.Type == TypeRefs:
+			b.WriteString(`(?:` + regexp.QuoteMeta(sl.Prefix) + `(Fixes #[1-9][0-9]*(?:\nFixes #[1-9][0-9]*)*))?`)
 		case sl.Type == TypeBullets:
 			b.WriteString(`((?s:.*?))`)
 		case sl.Orig == "" && styled:
@@ -128,6 +130,15 @@ func Parse(s *Schema, body string) Parsed {
 func (s *Schema) put(vals Values, key, raw string) {
 	sl := s.Slots[key]
 	switch sl.Type {
+	case TypeRefs:
+		if strings.TrimSpace(raw) == "" {
+			return
+		}
+		if refs, ok := refsOf(raw); ok {
+			vals[key] = refs
+		} else {
+			vals[key] = raw // not refs: Check refuses it by type
+		}
 	case TypeBox:
 		vals[key] = raw == "x" || raw == "X"
 	case TypeBullets:
@@ -158,6 +169,10 @@ func (s *Schema) put(vals Values, key, raw string) {
 // line or an answer number found more than once is never guessed between.
 func (s *Schema) find(body, key string) (string, bool, string) {
 	sl := s.Slots[key]
+	if sl.Type == TypeRefs {
+		raw, ok := findRefs(body) // anywhere in the body: enrolling never drops a closing reference
+		return raw, ok, ""
+	}
 	scope := body
 	if sl.Section != "" {
 		if n := headings(body, sl.Section); n > 1 {
