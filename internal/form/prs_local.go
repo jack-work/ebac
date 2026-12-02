@@ -44,6 +44,7 @@ type prHead struct {
 	IsDraft        bool                  `json:"is_draft,omitempty"`
 	HeadSHA        string                `json:"head_sha"`
 	ReviewDecision string                `json:"review_decision,omitempty"`
+	UpdatedAt      string                `json:"updated_at,omitempty"`
 	Complete       bool                  `json:"complete"`
 	Pending        []model.PendingReview `json:"pending_reviews,omitempty"`
 	N              prCounts              `json:"n"`
@@ -69,7 +70,7 @@ func prsHeads(s *model.Snapshot) map[string]*prHead {
 	for k, p := range s.PRs {
 		h := &prHead{Key: p.Key, Owner: p.Owner, Repo: p.Repo, Number: p.Number, URL: p.URL, Title: p.Title,
 			Author: p.Author, State: p.State, IsDraft: p.IsDraft, HeadSHA: p.HeadSHA, ReviewDecision: p.ReviewDecision,
-			Complete: p.Complete, Pending: p.Pending}
+			UpdatedAt: p.UpdatedAt, Complete: p.Complete, Pending: p.Pending}
 		h.N.Reviews = len(p.Reviews)
 		for _, c := range p.Comments {
 			h.N.Comments++

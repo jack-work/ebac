@@ -76,6 +76,7 @@ type formPR struct {
 	IsDraft        bool                   `json:"is_draft,omitempty"`
 	HeadSHA        string                 `json:"head_sha"`
 	ReviewDecision string                 `json:"review_decision,omitempty"`
+	UpdatedAt      string                 `json:"updated_at,omitempty"` // #108: pruneClosed ages an ended PR by it
 	Complete       bool                   `json:"complete"`
 	Pending        []model.PendingReview  `json:"pending_reviews,omitempty"`
 	NoDetail       bool                   `json:"no_detail,omitempty"`
@@ -92,7 +93,7 @@ func prsTree(s *model.Snapshot) map[string]*formPR {
 	for k, p := range s.PRs {
 		f := &formPR{Key: p.Key, Owner: p.Owner, Repo: p.Repo, Number: p.Number, URL: p.URL, Title: p.Title,
 			Author: p.Author, State: p.State, IsDraft: p.IsDraft, HeadSHA: p.HeadSHA, ReviewDecision: p.ReviewDecision,
-			Complete: p.Complete, Pending: p.Pending, NoDetail: p.NoDetail,
+			UpdatedAt: p.UpdatedAt, Complete: p.Complete, Pending: p.Pending, NoDetail: p.NoDetail,
 			Threads: map[string]*formThread{}, Reviews: map[string]*formItem{}, Comments: map[string]*formItem{}}
 		for id, th := range p.Threads {
 			t := &formThread{R: th.IsResolved, O: th.IsOutdated, C: map[string]*formItem{}}
@@ -199,7 +200,7 @@ func prsFromTree(raw json.RawMessage) (map[model.PRKey]*model.PRState, error) {
 		}
 		p := &model.PRState{Key: f.Key, Owner: f.Owner, Repo: f.Repo, Number: f.Number, URL: f.URL, Title: f.Title,
 			Author: f.Author, State: f.State, IsDraft: f.IsDraft, HeadSHA: f.HeadSHA, ReviewDecision: f.ReviewDecision,
-			Complete: f.Complete, Pending: f.formPR.Pending, NoDetail: f.formPR.NoDetail || len(f.N) > 0,
+			UpdatedAt: f.UpdatedAt, Complete: f.Complete, Pending: f.formPR.Pending, NoDetail: f.formPR.NoDetail || len(f.N) > 0,
 			Threads: map[string]*model.Thread{}, Reviews: map[string]*model.Review{}, Comments: map[string]*model.Comment{}}
 		for id, t := range f.Threads {
 			if t == nil {
