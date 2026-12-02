@@ -2,7 +2,7 @@
 P1-tree-drops-updated	internal/form/formstate.go	96	UpdatedAt: p.UpdatedAt, Complete	Complete	./internal/form	TestTheFormKeepsAPRsUpdatedAt
 P2-reader-drops-updated	internal/form/formstate.go	203	UpdatedAt: f.UpdatedAt, Complete	Complete	./internal/form	TestTheFormKeepsAPRsUpdatedAt
 P3-head-drops-updated	internal/form/prs_local.go	73	UpdatedAt: p.UpdatedAt, Complete	Complete	./internal/form	TestTheFormKeepsAPRsUpdatedAt
-P4-unknown-time-kept	plugins/github/internal/github/source_github.go	474	err != nil || now.Sub(at) > grace	(err == nil && now.Sub(at) > grace)	./plugins/github/internal/github	TestEndedPRsWithNoRecordedTimeAreDropped|TestPruneClosedPastGrace
-B1-no-budget	plugins/github/internal/github/source_github.go	216	used > 0 && used+n > fullReadBudget && old != nil	false && old != nil	./plugins/github/internal/github	TestFullReadsOverTheBudgetAreDeferredToTheNextRound
-B2-deferred-not-first	plugins/github/internal/github/source_github.go	198	return !pa && pb	return false && !pa && pb	./plugins/github/internal/github	TestFullReadsOverTheBudgetAreDeferredToTheNextRound
-B3-deferred-probe-kept	plugins/github/internal/github/source_github.go	220	deferred++	deferred++; probe[string(w.PRs[i].Key())] = fps[i]	./plugins/github/internal/github	TestFullReadsOverTheBudgetAreDeferredToTheNextRound
+P4-unknown-time-kept	plugins/github/internal/github/source_github.go	478	err != nil || now.Sub(at) > grace	(err == nil && now.Sub(at) > grace)	./plugins/github/internal/github	TestEndedPRsWithNoRecordedTimeAreDropped|TestPruneClosedPastGrace
+B1-no-budget	plugins/github/internal/github/source_github.go	220	used > 0 && used+n > fullReadBudget && old != nil	false && old != nil	./plugins/github/internal/github	TestFullReadsOverTheBudgetAreDeferredToTheNextRound
+B2-deferred-not-first	plugins/github/internal/github/source_github.go	202	return !pa && pb	return false && !pa && pb	./plugins/github/internal/github	TestFullReadsOverTheBudgetAreDeferredToTheNextRound
+B3-deferred-probe-kept	plugins/github/internal/github/source_github.go	224	deferred++	deferred++; probe[string(w.PRs[i].Key())] = fps[i]	./plugins/github/internal/github	TestFullReadsOverTheBudgetAreDeferredToTheNextRound
