@@ -2055,7 +2055,7 @@ var MaxThreadPages = 8
 // ruling 12-02: ebac under 250 GraphQL points an hour): one alias is 50 threads x 3 comments = 2 points, so a round
 // spends at most 8 points on later pages; a PR left over stays truncated (readers fail closed) and is read again next
 // round. Raised to 8 only on a one-hour reading of the spend once live.
-const MaxPageAliasesPerRound = 4
+var MaxPageAliasesPerRound = 4
 
 // pageThreads reads, for each PR whose deep read left review threads unread, the later pages by cursor (#116).
 //

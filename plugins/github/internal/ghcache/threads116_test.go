@@ -181,9 +181,9 @@ func TestTheByteBoundKeepsThePartOfAPageThatFits(t *testing.T) {
 // Review r1 B2: a thread born while paging (the first page said 100, there are 101) and a stop with a next page left
 // must leave threads_total above the threads read: never "100 of 100" with one unread.
 func TestAStopWithANextPageLeavesTheTotalAboveTheRead(t *testing.T) {
-	old := MaxThreadPages
-	MaxThreadPages = 1
-	defer func() { MaxThreadPages = old }()
+	old := MaxPageAliasesPerRound
+	MaxPageAliasesPerRound = 1
+	defer func() { MaxPageAliasesPerRound = old }()
 	gh, pr := threadWorld(t, 4006, 101)
 	pr.Threads.TotalCount = 100 // the deep read's count, before the 101st thread was born
 	c, ttl := cfg(t, `{"repos":["acme/widget"],"rules":[{"repo":"acme/widget","prs":[4006]}]}`)
@@ -238,9 +238,9 @@ func TestAPagesTotalRefreshesTheCount(t *testing.T) {
 // Review r1 B2, the stop alone: GitHub's counts stay stale (100) while a next page remains: the stop still leaves
 // the total above the 100 read.
 func TestAStopWithStaleCountsStillLeavesTheTotalAbove(t *testing.T) {
-	old := MaxThreadPages
-	MaxThreadPages = 1
-	defer func() { MaxThreadPages = old }()
+	old := MaxPageAliasesPerRound
+	MaxPageAliasesPerRound = 1
+	defer func() { MaxPageAliasesPerRound = old }()
 	gh, pr := threadWorld(t, 4009, 101)
 	pr.Threads.TotalCount = 100
 	gh.pageStale = true
@@ -321,5 +321,109 @@ func TestLaterThreadPagesAreCappedPerRound(t *testing.T) {
 	}
 	if whole != 4 || again != 8 {
 		t.Fatalf("whole %d, read again next round %d (want 4 and 8)", whole, again)
+	}
+}
+
+// r4 (depth-first, longest wait first). bigWorld: PRs numbered from n, each with threads review threads.
+func bigWorld(t *testing.T, sizes map[int]int) *fakeGH {
+	gh := world(t)
+	gh.prs["acme/widget"] = map[int]*PR{}
+	for n, threads := range sizes {
+		gh.prs["acme/widget"][n] = synthPR(t, n, "our-author", nil, false, threads)
+	}
+	return gh
+}
+
+func bigCfg(t *testing.T, nums ...int) (*Config, time.Duration) {
+	var ns []string
+	for _, n := range nums {
+		ns = append(ns, strconv.Itoa(n))
+	}
+	return cfg(t, `{"repos":["acme/widget"],"rules":[{"repo":"acme/widget","prs":[`+strings.Join(ns, ",")+`]}]}`)
+}
+
+func threadsOf(t *testing.T, r Result, n int) int {
+	t.Helper()
+	k := "widget-pr-" + strconv.Itoa(n)
+	for _, f := range r.Forms {
+		if f.Key == k {
+			var g GH
+			_ = json.Unmarshal(f.Set["gh"], &g)
+			return len(g.Threads) + g.ThreadsResolvedCut
+		}
+	}
+	return -1 // not written this round
+}
+
+// Two PRs of 151 threads (3 later pages each, the round's budget 4): each ends whole within N = 2 rounds.
+func TestTwoPRsOf151ThreadsEndWholeWithinTwoRounds(t *testing.T) {
+	gh := bigWorld(t, map[int]int{4200: 151, 4201: 151})
+	c, ttl := bigCfg(t, 4200, 4201)
+	r, _ := round(t, gh, State{}, c, ttl, t0)
+	whole := map[int]bool{}
+	for _, n := range []int{4200, 4201} {
+		whole[n] = threadsOf(t, r, n) == 151
+	}
+	r, _ = round(t, gh, r.State, c, ttl, t0.Add(time.Minute))
+	for _, n := range []int{4200, 4201} {
+		whole[n] = whole[n] || threadsOf(t, r, n) == 151
+	}
+	if !whole[4200] || !whole[4201] {
+		t.Fatalf("after 2 rounds whole: %v (want both)", whole)
+	}
+}
+
+// Four PRs of 101 threads (2 later pages each): all whole within N = 2 rounds.
+func TestFourPRsOf101ThreadsEndWholeWithinTwoRounds(t *testing.T) {
+	ns := []int{4210, 4211, 4212, 4213}
+	gh := bigWorld(t, map[int]int{4210: 101, 4211: 101, 4212: 101, 4213: 101})
+	c, ttl := bigCfg(t, ns...)
+	r, _ := round(t, gh, State{}, c, ttl, t0)
+	whole := map[int]bool{}
+	for _, n := range ns {
+		whole[n] = threadsOf(t, r, n) == 101
+	}
+	r, _ = round(t, gh, r.State, c, ttl, t0.Add(time.Minute))
+	for _, n := range ns {
+		whole[n] = whole[n] || threadsOf(t, r, n) == 101
+	}
+	for _, n := range ns {
+		if !whole[n] {
+			t.Fatalf("after 2 rounds whole: %v (want all four)", whole)
+		}
+	}
+}
+
+// A PR of 251 threads needs 5 later pages, past the round's whole budget: it is named fail-closed, never read again
+// for paging, and never takes the budget from a PR that fits (a 101-thread PR beside it ends whole in round 1).
+func TestAPRPastTheWholeBudgetIsNamedAndStarvesNoOne(t *testing.T) {
+	gh := bigWorld(t, map[int]int{4220: 251, 4221: 101})
+	c, ttl := bigCfg(t, 4220, 4221)
+	r, _ := round(t, gh, State{}, c, ttl, t0)
+	if got := threadsOf(t, r, 4221); got != 101 {
+		t.Fatalf("the 101-thread PR read %d threads (want 101: the 251 one must not take the budget)", got)
+	}
+	if !strings.Contains(strings.Join(r.Log, "\n"), "widget-pr-4220: 251 review threads need 5 later pages, past the round's 4: not paged") {
+		t.Fatalf("the 251-thread PR is not named: %v", r.Log)
+	}
+	if e := r.State.Entities["widget-pr-4220"]; e == nil || e.Redo {
+		t.Fatalf("the 251-thread PR is read again for nothing: %+v", e)
+	}
+}
+
+// A newly truncated PR never starves an older one: the one waiting since round 1 is paged first in round 2, though
+// the new one has the lower number.
+func TestANewTruncatedPRNeverStarvesAnOlderOne(t *testing.T) {
+	gh := bigWorld(t, map[int]int{4231: 151, 4232: 151})
+	c, ttl := bigCfg(t, 4231, 4232)
+	r, _ := round(t, gh, State{}, c, ttl, t0) // 4231 whole (3 pages), 4232 waits (1 page left in the budget)
+	if threadsOf(t, r, 4232) == 151 {
+		t.Fatalf("setup: 4232 read whole in round 1")
+	}
+	gh.prs["acme/widget"][4230] = synthPR(t, 4230, "our-author", nil, false, 151) // new, lower number
+	c, ttl = bigCfg(t, 4230, 4231, 4232)
+	r, _ = round(t, gh, r.State, c, ttl, t0.Add(time.Minute))
+	if threadsOf(t, r, 4232) != 151 {
+		t.Fatalf("round 2: the PR waiting since round 1 read %d (want 151 first)", threadsOf(t, r, 4232))
 	}
 }
