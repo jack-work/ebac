@@ -172,10 +172,7 @@ func (p *Poller) pollRound(ctx context.Context, name string) error {
 	}
 
 	w.Runtime.Round++
-	woken := wake.Keys(ctx)
-	if w.SourceName() != model.SourceGHCache && !w.CacheDriven() {
-		woken = nil // only the GitHub cache has write-only rounds, and a cache-driven critic its per-PR rounds (#107)
-	}
+	woken := roundWake(ctx, w)
 	if woken == nil || w.CacheDriven() {
 		// A write-only round is not a poll: the cadence a restart keeps
 		// (sched.firstDue) counts from the last full round.
@@ -895,4 +892,14 @@ func refuseNoAuthority(w *model.Critic) error {
 		return fmt.Errorf("%s: %s", w.Name, model.NoAuthorityNote(w.FormID))
 	}
 	return nil
+}
+
+// roundWake is the round's wake keys: only the GitHub cache has write-only
+// rounds, and a cache-driven critic its per-PR rounds (#107); any other
+// critic's round is ordinary (nil).
+func roundWake(ctx context.Context, w *model.Critic) []string {
+	if w.SourceName() != model.SourceGHCache && !w.CacheDriven() {
+		return nil
+	}
+	return wake.Keys(ctx)
 }
