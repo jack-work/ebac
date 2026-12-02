@@ -20,12 +20,7 @@ func TestANotFoundPRDoesNotWedgeTheRound(t *testing.T) {
 	if calls != 2 || keys(r) != "aether-pr-131611" || !strings.Contains(strings.Join(r.Log, "\n"), "aether-pr-99999999: not found (deleted, transferred or not a PR): dropped") {
 		t.Fatalf("missing explicit PR: %d calls, writes %q, log %q", calls, keys(r), r.Log)
 	}
-	// A tracked PR with a form that stops resolving: dropped and its form retired.
-	delete(gh.prs["bic/aether"], 131611)
-	r, _ = round(t, gh, r.State, c, ttl, t0.Add(HotEvery))
-	if keys(r) != "retire:aether-pr-131611" || len(r.Track) != 0 {
-		t.Fatalf("vanished PR: writes %q, track %v", keys(r), r.Track)
-	}
+	// A tracked PR with a form that stops resolving: TestATrackedPRNotFoundIsKeptTwiceThenRetired (#124).
 	// Any other error still fails the round, by its message.
 	if _, _, other := aliasErrs([]forgeErr{{Type: "FORBIDDEN", Message: "no", Path: []string{"s0"}}}, nil); other == nil ||
 		other.Error() != "graphql: FORBIDDEN no at s0" {

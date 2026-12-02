@@ -90,6 +90,9 @@ type Entity struct {
 	// it (no label or title tag search, no explicit number): it may yield its
 	// slot to a waiting create (#71y).
 	AuthorOnly bool `json:"author_only,omitempty"`
+	// NotFound: consecutive reads that answered NOT_FOUND for it (#124): it is
+	// dropped at NotFoundAfter; any answer resets it.
+	NotFound int `json:"not_found,omitempty"`
 	// Mine: at the last complete search an author search for Pass.Ours found
 	// it, a PR of ours (#71gg): it never yields its slot to the #71y idle path.
 	Mine bool `json:"mine,omitempty"`
@@ -743,7 +746,7 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 		}
 		for k, m := range marks {
 			if e := ents[k]; e != nil {
-				e.MarkAt, e.State = now, m.State
+				e.MarkAt, e.State, e.NotFound = now, m.State, 0
 			}
 		}
 	}
@@ -780,9 +783,14 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 	idleIssuesBack(&r.State, ents, marks, missing, now, logf)
 
 	// 3. Lifetimes: a PR that does not resolve (deleted, an issue number) is
-	// dropped now; an ended or no longer matching one keeps its form for
-	// ClosedTTL, then retires (renamed; its lease lapses).
+	// dropped (one GitHub has answered before only after NotFoundAfter reads
+	// in a row: a transient NOT_FOUND must not retire a form, #124); an ended
+	// or no longer matching one keeps its form for ClosedTTL, then retires
+	// (renamed; its lease lapses).
 	for k := range missing {
+		if notFoundKept(ents[k], k, logf) {
+			continue
+		}
 		what := "a PR"
 		if e := ents[k]; e != nil && e.Kind == KindIssue {
 			what = "an issue"
@@ -1182,6 +1190,9 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 			continue
 		}
 		for k := range miss {
+			if notFoundKept(ents[k], k, logf) {
+				continue
+			}
 			logf("%s: not found at the deep read: dropped", k)
 			if e := ents[k]; e != nil && hasForm(p, k, e) {
 				retire[k] = true
@@ -1233,7 +1244,7 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 			k, e, pr, g, mark := it.k, it.e, it.pr, it.g, it.mark
 			// A long thread left unread whole (the round's MaxFullThreads spent)
 			// reads the entity again next round.
-			e.Mark, e.DeepAt, e.MarkAt, e.State, e.Redo = mark, now, now, pr.State, it.again
+			e.Mark, e.DeepAt, e.MarkAt, e.State, e.Redo, e.NotFound = mark, now, now, pr.State, it.again, 0
 			e.Epoch = DeepEpoch
 			e.Unsettled = e.Kind != KindIssue && pr.State == "OPEN" && (pr.Mergeable == "UNKNOWN" || pr.MergeSt == "UNKNOWN")
 			_, held := p.Children[k]
@@ -1896,6 +1907,27 @@ const IdleIssueMargin = 2 * 1024
 
 // AlarmStateHeadroom is sync.alarm.state-headroom.state on the register.
 const AlarmStateHeadroom = "state-headroom"
+
+// NotFoundAfter is how many reads in a row must answer NOT_FOUND for an entity
+// GitHub has answered before before it is dropped and its form retired (#124
+// review N2: the critic source's prGoneAfter streak; a form may carry praxis
+// minted once).
+const NotFoundAfter = 3
+
+// notFoundKept counts a NOT_FOUND on an entity GitHub has answered before
+// and keeps it until the streak reaches NotFoundAfter. One never answered
+// (no mark yet, so no form to lose) is dropped at once.
+func notFoundKept(e *Entity, k string, logf func(string, ...any)) bool {
+	if e == nil || e.MarkAt.IsZero() {
+		return false
+	}
+	e.NotFound++
+	if e.NotFound < NotFoundAfter {
+		logf("%s: not found (%d of %d in a row): kept, read again next round", k, e.NotFound, NotFoundAfter)
+		return true
+	}
+	return false
+}
 
 // AlarmUnresolved is sync.alarm.unresolved.<child key> on the register: a
 // number a rule lists that GitHub has no issue or pull request for (#124).
