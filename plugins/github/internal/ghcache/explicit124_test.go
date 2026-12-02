@@ -1,6 +1,7 @@
 package ghcache
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -106,4 +107,51 @@ func entKeys(st State) []string {
 		ks = append(ks, k)
 	}
 	return ks
+}
+
+// #124 review N2: a tracked PR with a form that stops resolving is kept
+// through NotFoundAfter-1 NOT_FOUNDs in a row (a transient NOT_FOUND must not
+// retire a form, which may carry praxis minted once), and dropped with its
+// form retired on the third. RED before: dropped and retired on the first.
+func TestATrackedPRNotFoundIsKeptTwiceThenRetired(t *testing.T) {
+	gh := exampleWorld(t)
+	c, ttl := cfg(t, `{"repos":["example/repo"],"rules":[{"repo":"example/repo","prs":[42]}]}`)
+	r, _ := round(t, gh, State{}, c, ttl, t0)
+	if keys(r) != "repo-pr-42" {
+		t.Fatalf("first round writes %q", keys(r))
+	}
+	delete(gh.prs["example/repo"], 42)
+	for i := 1; i < NotFoundAfter; i++ {
+		r, _ = round(t, gh, r.State, c, ttl, t0.Add(time.Duration(i)*ColdEvery))
+		want := fmt.Sprintf("repo-pr-42: not found (%d of 3 in a row): kept", i)
+		if strings.Contains(keys(r), "retire:") || r.State.Entities["repo-pr-42"] == nil || !strings.Contains(strings.Join(r.Log, "\n"), want) {
+			t.Fatalf("NOT_FOUND %d: writes %q, log %q", i, keys(r), r.Log)
+		}
+	}
+	r, _ = round(t, gh, r.State, c, ttl, t0.Add(time.Duration(NotFoundAfter)*ColdEvery))
+	if keys(r) != "retire:repo-pr-42" || r.State.Entities["repo-pr-42"] != nil {
+		t.Fatalf("third NOT_FOUND: writes %q, entity %+v", keys(r), r.State.Entities["repo-pr-42"])
+	}
+}
+
+// One NOT_FOUND then an answer resets the streak: two more NOT_FOUNDs keep it.
+func TestANotFoundStreakResetsOnAnAnswer(t *testing.T) {
+	gh := exampleWorld(t)
+	c, ttl := cfg(t, `{"repos":["example/repo"],"rules":[{"repo":"example/repo","prs":[42]}]}`)
+	r, _ := round(t, gh, State{}, c, ttl, t0)
+	pr := gh.prs["example/repo"][42]
+	delete(gh.prs["example/repo"], 42)
+	r, _ = round(t, gh, r.State, c, ttl, t0.Add(ColdEvery))
+	gh.prs["example/repo"][42] = pr
+	r, _ = round(t, gh, r.State, c, ttl, t0.Add(2*ColdEvery))
+	if e := r.State.Entities["repo-pr-42"]; e == nil || e.NotFound != 0 {
+		t.Fatalf("after an answer: %+v, want not_found 0", e)
+	}
+	delete(gh.prs["example/repo"], 42)
+	for i := 3; i <= 4; i++ {
+		r, _ = round(t, gh, r.State, c, ttl, t0.Add(time.Duration(i)*ColdEvery))
+	}
+	if r.State.Entities["repo-pr-42"] == nil || strings.Contains(keys(r), "retire:") {
+		t.Fatalf("two NOT_FOUNDs after a reset retired it: writes %q", keys(r))
+	}
 }
