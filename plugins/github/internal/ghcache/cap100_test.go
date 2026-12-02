@@ -3,6 +3,7 @@ package ghcache
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gluck/ebac/sdk/model"
 )
@@ -54,4 +55,27 @@ func itoa(n int) string {
 		b = append([]byte{byte('0' + n%10)}, b...)
 	}
 	return string(b)
+}
+
+// Review N1 (zero margin at max 100): the live shape, 57 open issues of ours + 33 held PRs + 6 new open PRs + 2
+// waiting creates, at max 100: every PR and both creates admitted, and the core accepts the round's reply
+// (poll.ValidateForms, children counted after retires). The overflow shape (12 new PRs, 3 creates: 105 wanted)
+// self-trims to max and the core still accepts the reply: never a refused round.
+func TestAtMax100TheLiveShapeIsAdmittedAndTheCoreAcceptsTheReply(t *testing.T) {
+	now := time.Date(2026, 12, 2, 3, 0, 0, 0, time.UTC)
+	w := newCapWorld(t, capCase{live: seq(1, 33), fresh: seq(200, 6), ours: seq(500, 57), creates: 2, max: 100, reserve: 30, ttl: 24 * time.Hour}, now)
+	r := w.run(t, now, false) // run fails the test if the core refuses the reply or the kids pass max
+	for _, n := range seq(200, 6) {
+		if _, ok := w.kids[ChildKey(capRepo, n)]; !ok {
+			t.Fatalf("new PR %d not admitted at max 100: log %v", n, r.Log)
+		}
+	}
+	if len(w.cg.mutations) != 2 || len(w.kids) != 98 {
+		t.Fatalf("creates posted %d (want 2), forms %d (want 98)", len(w.cg.mutations), len(w.kids))
+	}
+	over := newCapWorld(t, capCase{live: seq(1, 33), fresh: seq(200, 12), ours: seq(500, 57), creates: 3, max: 100, reserve: 30, ttl: 24 * time.Hour}, now)
+	r = over.run(t, now, false)
+	if len(over.kids) != 100 || !strings.Contains(strings.Join(r.Log, "\n"), "not tracked") {
+		t.Fatalf("overflow: forms %d (want exactly 100), log %v", len(over.kids), r.Log)
+	}
 }
