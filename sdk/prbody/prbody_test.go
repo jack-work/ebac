@@ -353,11 +353,11 @@ func TestTheStampEnrollsAndNamesTheForm(t *testing.T) {
 		t.Fatalf("tail %q", body[len(body)-80:])
 	}
 	p := Parse(s, strings.ReplaceAll(body, "\n", "\r\n"))
-	if !p.Strict || !p.Enroll || p.SchemaSHA != s.SHA() || p.FormID != "43e73a55e06e" {
+	if !p.Strict || !p.Enroll || p.SchemaSHA != s.SHA() || p.FormToken != "43e73a55e06e" {
 		t.Fatalf("parsed %+v", p)
 	}
 	q := Parse(s, fullBody)
-	if q.Enroll || q.FormID != "" {
+	if q.Enroll || q.FormToken != "" {
 		t.Fatalf("an unstamped body enrolled: %+v", q)
 	}
 	r := Parse(s, fullBody+"\n<!-- prbody:enroll -->\n")
@@ -395,7 +395,7 @@ func TestAStampHoldingARawFormIDIsNotTrusted(t *testing.T) {
 	raw := strings.Repeat("ab", 16)
 	for _, tok := range []string{"@" + raw, raw, "@form1", "E59AAB564722", "e59aab56472"} {
 		p := Parse(s, fullBody+"\n<!-- prbody:"+s.SHA()+":"+tok+" -->\n")
-		if p.Enroll || p.FormID != "" {
+		if p.Enroll || p.FormToken != "" {
 			t.Fatalf("stamp token %q trusted: %+v", tok, p)
 		}
 	}

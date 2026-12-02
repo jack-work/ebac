@@ -116,7 +116,7 @@ type Input struct {
 	// the schema is cut from it.
 	MainTemplateSHA string
 	ForMerge        bool   // enforce the before_merge rules
-	FormID          string // "" = no stamp; else the stamp names it
+	FormID          string // "" = no stamp; else the stamp names it by StampToken(FormID)
 }
 
 // Refusal is one reason a body cannot be rendered.
@@ -260,9 +260,17 @@ func Render(s *Schema, in Input) (string, []Refusal) {
 	return body, nil
 }
 
-// Stamp is the enrollment stamp a rendered body carries.
+// Stamp is the enrollment stamp a rendered body carries. It names the form by
+// StampToken, never by its id: a form id is internal and may not reach GitHub
+// (the deployed disclosure rule refused every render that carried one, #92i).
 func Stamp(schemaSHA, formID string) string {
-	return "<!-- prbody:" + schemaSHA + ":" + formID + " -->"
+	return "<!-- prbody:" + schemaSHA + ":" + StampToken(formID) + " -->"
+}
+
+// StampToken is the stamp's name for a form: the first 12 hex of sha256(id).
+func StampToken(formID string) string {
+	sum := sha256.Sum256([]byte(formID))
+	return hex.EncodeToString(sum[:])[:12]
 }
 
 // Check validates the input against the schema: the values to render (N/A
