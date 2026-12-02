@@ -2074,48 +2074,81 @@ func pageThreads(ctx context.Context, gh GitHub, items []deepItem, logf func(str
 		return
 	}
 	paged := map[*deepItem]bool{}
-	for q := 0; len(ws) > 0; q++ {
-		if q == MaxThreadPages {
-			break
-		}
+	incomplete := map[*deepItem]bool{} // stopped with threads unread (a bound, a failure, the page cap)
+	for _, w := range ws {
+		incomplete[w.it] = true
+	}
+	for q := 0; len(ws) > 0 && q < MaxThreadPages; q++ {
 		var b strings.Builder
 		b.WriteString("{")
 		for i, w := range ws {
-			fmt.Fprintf(&b, " rt%d: node(id:%q){... on PullRequest{reviewThreads(first:%d,after:%q){pageInfo{hasNextPage endCursor} nodes{%s}}}}",
+			fmt.Fprintf(&b, " rt%d: node(id:%q){... on PullRequest{reviewThreads(first:%d,after:%q){totalCount pageInfo{hasNextPage endCursor} nodes{%s}}}}",
 				i, w.it.pr.ID, ThreadPage, w.cur, threadSel)
 		}
 		b.WriteString("}")
-		data, _, err := gh.GraphQLPartial(ctx, b.String())
+		data, errs, err := gh.GraphQLPartial(ctx, b.String())
+		var raw map[string]json.RawMessage
+		if err == nil {
+			if derr := json.Unmarshal(data, &raw); derr != nil {
+				err = fmt.Errorf("decode: %v", derr)
+			}
+		}
 		if err != nil {
 			logf("review-thread pages of %d PR(s): %v (read again next round)", len(ws), err)
+			for _, w := range ws {
+				w.it.again = true // review r1 B3: read deep again next round
+			}
 			break
 		}
-		var raw map[string]json.RawMessage
-		if err := json.Unmarshal(data, &raw); err != nil {
-			logf("review-thread pages: decode: %v", err)
-			break
+		failed := map[string]bool{}
+		for _, ge := range errs {
+			if len(ge.Path) > 0 {
+				failed[ge.Path[0]] = true
+			}
 		}
 		var next []*want
 		for i, w := range ws {
+			alias := fmt.Sprintf("rt%d", i)
 			var node struct {
 				Threads Threads `json:"reviewThreads"`
 			}
-			v := raw[fmt.Sprintf("rt%d", i)]
-			if len(v) == 0 || string(v) == "null" || json.Unmarshal(v, &node) != nil {
+			v := raw[alias]
+			if failed[alias] || len(v) == 0 || string(v) == "null" || json.Unmarshal(v, &node) != nil {
+				logf("%s: review-thread page failed (read again next round)", w.it.k)
+				w.it.again = true // review r1 B3
 				continue
 			}
-			w.added += len(mustJSONBytes(node.Threads.Nodes))
-			if w.added > MaxThreadBytes {
-				continue // the bound: what was read stays, the total stays above it
+			if node.Threads.TotalCount > w.it.pr.Threads.TotalCount {
+				w.it.pr.Threads.TotalCount = node.Threads.TotalCount // review r1 B2: a thread born while paging
 			}
-			w.it.pr.Threads.Nodes = append(w.it.pr.Threads.Nodes, node.Threads.Nodes...)
-			paged[w.it] = true
-			if node.Threads.PageInfo.HasNext && node.Threads.PageInfo.End != "" {
+			full := false
+			for _, th := range node.Threads.Nodes { // review r1 B1: per thread, the part of a page that fits stays
+				n := len(mustJSONBytes(th))
+				if w.added+n > MaxThreadBytes {
+					full = true
+					break
+				}
+				w.added += n
+				w.it.pr.Threads.Nodes = append(w.it.pr.Threads.Nodes, th)
+				paged[w.it] = true
+			}
+			switch {
+			case full:
+			case node.Threads.PageInfo.HasNext && node.Threads.PageInfo.End != "":
 				w.cur = node.Threads.PageInfo.End
 				next = append(next, w)
+			default:
+				delete(incomplete, w.it) // read to the end
 			}
 		}
 		ws = next
+	}
+	for it := range incomplete {
+		// Review r1 B2: stopped with threads unread: the total stays above what was read, so readers fail closed.
+		if t := &it.pr.Threads; t.TotalCount <= len(t.Nodes) {
+			t.TotalCount = len(t.Nodes) + 1
+		}
+		paged[it] = true
 	}
 	for i := range items {
 		it := &items[i]

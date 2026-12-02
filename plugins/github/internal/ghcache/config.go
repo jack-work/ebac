@@ -31,10 +31,10 @@ const (
 
 // DeepEpoch numbers what a deep read carries into a form: raise it when the
 // deep read gains a field a form needs (1: #71ee GitHub's review decision and
-// latest opinionated reviews). An entity last read deep at a lower epoch is
-// read deep once more (why "epoch"), so a PR whose marks never move still
-// gains the field.
-const DeepEpoch = 1
+// latest opinionated reviews; 2: #116 review threads past the first 50, paged). An
+// entity last read deep at a lower epoch is read deep once more (why "epoch"),
+// so a PR whose marks never move still gains the field.
+const DeepEpoch = 2
 
 // RenderEpoch numbers what the praxis renderer writes to an issue: raise it
 // when the render of unchanged praxis keys changes (1: #71dd the title). An
