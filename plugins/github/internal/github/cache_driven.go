@@ -72,10 +72,11 @@ func readSome(ctx context.Context, gh *forge.GH, w *model.Critic, prev *model.Sn
 	got, gerrs := gh.FetchPRs(ctx, ask)
 	for j, i := range at {
 		sts[i], errs[i] = got[j], gerrs[j]
-		if gerrs[j] != nil && !prGone.MatchString(gerrs[j].Error()) {
+		if gerrs[j] != nil && (!prGone.MatchString(gerrs[j].Error()) || w.Runtime.GoneStreak[string(ask[j].Key())]+1 < prGoneAfter) {
 			// A woken PR that failed to read is woken again one cache tick
-			// later (review I1): nothing else would read it. A PR that is
-			// GONE is not (r2 B1): the gone streak retires it and pages once.
+			// later (review I1): nothing else would read it. A GONE one only
+			// until this round's failure retires it (r3 B1: no cadence would
+			// bring it back to reach prGoneAfter; r2 B1: none after).
 			if rep.Rewake == nil {
 				rep.Rewake = map[string]string{}
 			}
