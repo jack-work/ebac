@@ -58,3 +58,20 @@ func TestACacheDrivenCatchUpReadsAllButNeverDiscovers(t *testing.T) {
 		}
 	}
 }
+
+// Review I1: a woken PR whose read fails is woken again RetryWoken later
+// (Reply.Rewake); nothing else would read it. RED if the failure is dropped.
+func TestAFailedWokenReadIsWokenAgain(t *testing.T) {
+	d := newPRDir(t)
+	d.put("1.json", prDoc(1, "hi", false))
+	gh := forgetest.FakeGH(t, "prs-dir")
+	w := model.Critic{Name: "c", Mode: model.ModeReview, Cache: "gh-cache", PRs: refs(1, 7)}
+	sts, _ := gh.FetchPRs(context.Background(), refs(1))
+	prev := snapOf(sts)
+	d.calls()
+	rep := &plugin.Reply{}
+	round(context.Background(), gh, plugin.Request{Op: plugin.OpRound, Critic: w, Snapshot: prev, Wake: []string{"acme/widget#7"}}, "me", rep)
+	if rep.Rewake["acme/widget#7"] == "" || rep.Rewake["acme/widget#1"] != "" {
+		t.Fatalf("rewake %v; want only the failed woken PR 7", rep.Rewake)
+	}
+}

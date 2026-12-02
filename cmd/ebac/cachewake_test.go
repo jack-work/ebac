@@ -52,13 +52,12 @@ func TestAMovedEntityWakesTheCriticsItsCacheDrivesThatTakeThePR(t *testing.T) {
 		"@e1": `{"kind":"pr","number":4321,"url":"https://ghe.example.com/acme/widget/pull/4321","author":"alice"}`,
 		"@e2": `{"kind":"pr","number":200,"url":"https://ghe.example.com/acme/widget/pull/200","author":"someone-else"}`,
 	})
-	cw.Sync([]*model.Critic{cache, ledger, fast, other, poller})
+	cw.Sync([]*model.Critic{cache, ledger, fast, other, poller}) // the first listing: every child is new (woken once)
+	cw.Wait()
 	cw.Moved("gh-cache", "widget-pr-4321")
 	cw.Moved("gh-cache", "widget-pr-200")
 	cw.Wait()
-	cw.Moved("gh-cache", "widget-pr-4321") // read once: known now
-	cw.Wait()
-	want := []string{"fast-review acme/widget#200", "ledger-front acme/widget#4321", "ledger-front acme/widget#4321"}
+	want := []string{"fast-review acme/widget#200", "fast-review acme/widget#200", "ledger-front acme/widget#4321", "ledger-front acme/widget#4321"}
 	if got := l.got(); !slices.Equal(got, want) {
 		t.Fatalf("woke %q, want %q", got, want)
 	}
@@ -81,5 +80,31 @@ func TestAnIssueOrUnknownEntityWakesNothing(t *testing.T) {
 	cw.Wait()
 	if got := l.got(); len(got) != 0 {
 		t.Fatalf("woke %q", got)
+	}
+}
+
+// Review B1: a child that appears in a later listing (a new PR: its birth
+// write landed before any follow could see it) wakes the critics that take
+// it, once; a child already seen does not wake again on a listing. RED if a
+// new quiet PR never joins, or every listing wakes every child.
+func TestANewCacheChildWakesItsCriticsOnce(t *testing.T) {
+	cache := &model.Critic{Name: "gh-cache", Source: model.SourceGHCache}
+	cache.Runtime.Children = map[string]string{"widget-pr-1": "@e1"}
+	ledger := &model.Critic{Name: "ledger-front", Mode: model.ModeReview, Cache: "gh-cache", DiscoverRepo: "acme/widget", DiscoverAuthor: "alice"}
+	cw, l := cwRig(map[string]string{
+		"@e1": `{"kind":"pr","number":1,"url":"https://ghe.example.com/acme/widget/pull/1","author":"alice"}`,
+		"@e2": `{"kind":"pr","number":2,"url":"https://ghe.example.com/acme/widget/pull/2","author":"alice"}`,
+	})
+	cw.Sync([]*model.Critic{cache, ledger})
+	cw.Wait()
+	cache2 := &model.Critic{Name: "gh-cache", Source: model.SourceGHCache}
+	cache2.Runtime.Children = map[string]string{"widget-pr-1": "@e1", "widget-pr-2": "@e2"}
+	cw.Sync([]*model.Critic{cache2, ledger})
+	cw.Wait()
+	cw.Sync([]*model.Critic{cache2, ledger})
+	cw.Wait()
+	want := []string{"ledger-front acme/widget#1", "ledger-front acme/widget#2"}
+	if got := l.got(); !slices.Equal(got, want) {
+		t.Fatalf("woke %q, want %q (each child once, when first listed)", got, want)
 	}
 }
