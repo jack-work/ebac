@@ -1407,7 +1407,27 @@ func entityWrite(key string, pr *PR, g GH, errs []string, e *Entity, now time.Ti
 			dropOldest(&g.Comments, isOurs, fits)
 			dropThreadComments(&g, isOurs, fits)
 		}},
-		{"threads", func() { g.Threads = nil }},
+		// #116 (12-02: a busy PR's 35 threads were all dropped): paths first, then the
+		// RESOLVED threads (counted, readers add them back to the kept), and
+		// only then, the open ones too (named: readers fail closed).
+		{"threads.paths", func() {
+			for id, t := range g.Threads {
+				t.Path = ""
+				g.Threads[id] = t
+			}
+		}},
+		{"threads.resolved", func() {
+			for id, t := range g.Threads {
+				if t.Resolved && len(t.Replies) == 0 {
+					delete(g.Threads, id)
+					g.ThreadsResolvedCut++
+				}
+			}
+		}},
+		{"threads", func() {
+			sy.Errors = append(sy.Errors, fmt.Sprintf("threads dropped to fit the form: %d open thread(s) not kept", len(g.Threads)))
+			g.Threads = nil
+		}},
 		{"body.sections", func() { g.Body.Sections = nil }},
 		{"reviews", func() { g.Reviews = nil }},
 		{"checks.jobs_failed", func() {
