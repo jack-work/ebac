@@ -158,6 +158,8 @@ type Runtime struct {
 	// forge.PRBatch): halved after a GraphQL reply slower than 5 s, grown
 	// back one PR a round (#121: GHE cuts a reply at about 10 s).
 	PRBatch int `json:"pr_batch,omitempty"`
+	// ProbeBatch is the same for the probe (0: forge.ProbeBatch, 50).
+	ProbeBatch int `json:"probe_batch,omitempty"`
 
 	// Teams is a teams critic's seen-map and gone tracking.
 	Teams  *TeamsState  `json:"teams,omitempty"`

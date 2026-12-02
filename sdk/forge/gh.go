@@ -46,10 +46,10 @@ type GH struct {
 	// spend counts this process's GraphQL reads and their cost (gql.go).
 	spendMu sync.Mutex
 	spend   Spend
-	// prBatch is the PRs per full read this round (0: PRBatch) and slowest
-	// the longest GraphQL reply so far (batch.go, #121).
-	prBatch int
-	slowest time.Duration
+	// batchN is the PRs per full read and per probe this round (0: the cap)
+	// and slowest each read's longest GraphQL reply so far (batch.go, #121).
+	batchN  [2]int
+	slowest [2]time.Duration
 }
 
 // cred is the band-cred credential for g.Host, one per host per process.

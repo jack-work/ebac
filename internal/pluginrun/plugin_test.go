@@ -250,10 +250,10 @@ func TestOrgApprovePluginAndAdopt(t *testing.T) {
 // every round would start again at 10 PRs a query and GHE would cut it short again. RED if Adopt drops PRBatch.
 func TestAdoptKeepsThePRBatch(t *testing.T) {
 	from := &model.Critic{}
-	from.Runtime.PRBatch = 5
+	from.Runtime.PRBatch, from.Runtime.ProbeBatch = 5, 25
 	core := &model.Critic{}
 	plugin.Adopt(core, from)
-	if core.Runtime.PRBatch != 5 {
-		t.Fatalf("pr_batch %d, want 5", core.Runtime.PRBatch)
+	if core.Runtime.PRBatch != 5 || core.Runtime.ProbeBatch != 25 {
+		t.Fatalf("pr_batch %d probe_batch %d, want 5 and 25", core.Runtime.PRBatch, core.Runtime.ProbeBatch)
 	}
 }
