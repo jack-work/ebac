@@ -129,6 +129,8 @@ func (s *Schema) renderStyled(key string, v any) string {
 	case TypeBox:
 		b, _ := v.(bool)
 		return tick(b)
+	case TypeRefs:
+		return s.renderSlot(key, v)
 	case TypeBullets:
 		items, ok := v.([]string)
 		if !ok || len(items) == 0 {

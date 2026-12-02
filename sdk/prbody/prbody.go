@@ -394,6 +394,22 @@ func (s *Schema) Check(in Input) (Values, []Refusal) {
 				continue
 			}
 			vals[key] = t
+		case TypeRefs:
+			refs, ok := asItems(v)
+			if !ok {
+				refuse(key, "a refs slot takes a list of issue references")
+				continue
+			}
+			bad := false
+			for i, r := range refs {
+				if !refRE.MatchString(r) {
+					refuse(fmt.Sprintf("%s[%d]", key, i+1), "an issue reference is #N")
+					bad = true
+				}
+			}
+			if !bad {
+				vals[key] = refs
+			}
 		case TypeBullets:
 			items, ok := asItems(v)
 			if !ok {
@@ -477,6 +493,12 @@ func (s *Schema) renderSlot(key string, v any) string {
 	case TypeBox:
 		b, _ := v.(bool)
 		return tick(b)
+	case TypeRefs:
+		refs, ok := v.([]string)
+		if !ok || len(refs) == 0 {
+			return sl.Orig
+		}
+		return sl.Prefix + refsText(refs)
 	case TypeBullets:
 		items, ok := v.([]string)
 		if !ok || len(items) == 0 {

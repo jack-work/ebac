@@ -444,6 +444,9 @@ func (s *syncer) render(k string, e *Entity, pr *PR, fv *formView, sc *prbody.Sc
 	if json.Unmarshal(resp, &back) != nil || strings.ReplaceAll(back.UpdatePullRequest.PullRequest.Body, "\r\n", "\n") != body {
 		s.alarm(k, e, AlarmWriteRefused, pbField, "the body read back after the edit is not the one written", nil, nil, nil)
 		e.PB.Body = hash12(back.UpdatePullRequest.PullRequest.Body)
+		if sc.Styled(e.N) {
+			e.PB.Style = StyleEpoch // one write, an alarm, then stop: never restyled again round after round (#92g2)
+		}
 		e.PB.Edits = append(e.PB.Edits, now) // a write GitHub took: it counts toward the loop bound
 		s.pbEdits[seatOf(fv)]++
 		return set
