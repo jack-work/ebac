@@ -85,6 +85,9 @@ type Entity struct {
 	// it (no label or title tag search, no explicit number): it may yield its
 	// slot to a waiting create (#71y).
 	AuthorOnly bool `json:"author_only,omitempty"`
+	// Mine: at the last complete search an author search for Pass.Ours found
+	// it, a PR of ours (#71gg): it never yields its slot to the #71y idle path.
+	Mine bool `json:"mine,omitempty"`
 	// PraxisBody is the hash of the body the cache last rendered from the
 	// issue's praxis keys and GitHub took (#71aa): a praxis change renders a
 	// body with another hash, and it is written while GitHub still has this
@@ -706,9 +709,10 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 			_, isExplicit := explicit[k]
 			b := by[k]
 			e.AuthorOnly = b[ByAuthor] && !b[ByLabel] && !b[ByTitle] && !isExplicit
+			e.Mine = mine[k]
 		}
 	}
-	returning := idleBack(&r.State, ents, marks, by, explicit, doSearch && complete, now, logf)
+	returning := idleBack(&r.State, ents, marks, by, mine, explicit, doSearch && complete, now, logf)
 	idleIssuesBack(&r.State, ents, marks, missing, now, logf)
 
 	// 3. Lifetimes: a PR that does not resolve (deleted, an issue number) is
@@ -820,14 +824,16 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 	for _, k := range freshPRs {
 		if _, ok := explicit[k]; ok {
 			freshExplicit = append(freshExplicit, k)
-		} else if returning[k] {
+		} else if returning[k] && !mine[k] {
+			// a PR of ours back from idle takes an idle issue of ours' slot
+			// (below), never another PR's (#71gg)
 			back++
 		}
 	}
 	freshPRs = slices.DeleteFunc(freshPRs, func(k string) bool { _, ok := explicit[k]; return ok })
 	idled := 0
 	if over := len(withForm) + len(freshOurs) + waiting + back + len(freshExplicit) - limit; over > 0 && waiting+len(freshOurs)+back+len(freshExplicit) > 0 {
-		for _, k := range idleCandidates(p, ents, withForm, r.State.OurIssues, returning) {
+		for _, k := range idleCandidates(p, ents, withForm, r.State.OurIssues, returning, mine) {
 			if over <= 0 {
 				break
 			}
@@ -853,6 +859,20 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 	// #71gg review I3: an issue of ours back from idle mints only into a free
 	// slot; at a full cap it stays idle (its mark is asked again next round).
 	if over := len(withForm) + len(freshOurs) + waiting - limit; over > 0 {
+		// A moved issue of ours first takes the slot of the issue of ours idle
+		// the longest with nothing open (an issue for an issue, never a PR).
+		var backs []string
+		for _, k := range slices.Sorted(slices.Values(freshOurs)) {
+			if ii := r.State.IdleIssues[k]; ii != nil && ii.Back {
+				backs = append(backs, k)
+			}
+		}
+		if n := min(over, len(backs)); n > 0 {
+			for _, k := range evictIdleIssues(p, &r.State, ents, marks, explicit, n, retire, backs, now, logf) {
+				withForm = slices.DeleteFunc(withForm, func(x string) bool { return x == k })
+				over--
+			}
+		}
 		for _, k := range slices.Sorted(slices.Values(freshOurs)) {
 			ii := r.State.IdleIssues[k]
 			if over <= 0 || ii == nil || !ii.Back {
@@ -1765,7 +1785,7 @@ func idleSince(e *Entity) time.Time {
 // updatedAt or head moved, or that a label, title tag or explicit number now
 // holds, is returning (a new PR this round, admitted first). A complete
 // search that no longer finds an idle PR forgets it.
-func idleBack(st *State, ents map[string]*Entity, marks map[string]Mark, by map[string]map[string]bool,
+func idleBack(st *State, ents map[string]*Entity, marks map[string]Mark, by map[string]map[string]bool, mine map[string]bool,
 	explicit map[string]int, complete bool, now time.Time, logf func(string, ...any)) map[string]bool {
 	returning := map[string]bool{}
 	for k, ip := range st.Idle {
@@ -1785,6 +1805,13 @@ func idleBack(st *State, ents map[string]*Entity, marks map[string]Mark, by map[
 				logf("%s: idle PR now held by a label, title tag or number: back", k)
 				continue
 			}
+			if mine[k] {
+				// #71gg: a PR of ours (parked by #71y before it never could be)
+				// comes back unmoved; at the cap it takes an idle issue's slot.
+				returning[k] = true
+				logf("%s: idle PR of ours: back", k)
+				continue
+			}
 			delete(ents, k) // unmoved: stays out
 		}
 	}
@@ -1795,11 +1822,11 @@ func idleBack(st *State, ents map[string]*Entity, marks map[string]Mark, by map[
 // longest first: only an author search holds it, it is open, not ours, not
 // back from idle this round, and nothing is open on it (a pending write, a
 // redo, an alarm or conflict, a comment create, a want on its form).
-func idleCandidates(p Pass, ents map[string]*Entity, withForm []string, ours map[string]Ref, returning map[string]bool) []string {
+func idleCandidates(p Pass, ents map[string]*Entity, withForm []string, ours map[string]Ref, returning, mineNow map[string]bool) []string {
 	var out []string
 	for _, k := range withForm {
 		e := ents[k]
-		if _, mine := ours[k]; mine || e == nil || e.Kind == KindIssue || !e.AuthorOnly || !e.EndedAt.IsZero() || e.ended() || returning[k] {
+		if _, mine := ours[k]; mine || e == nil || e.Kind == KindIssue || !e.AuthorOnly || e.Mine || mineNow[k] || !e.EndedAt.IsZero() || e.ended() || returning[k] {
 			continue
 		}
 		if e.Pend != nil || e.Redo || len(e.Alarms) > 0 || len(e.Conflicts) > 0 || len(e.CommentNew) > 0 {
@@ -1960,7 +1987,7 @@ func evictIdleIssues(p Pass, st *State, ents map[string]*Entity, marks map[strin
 			continue
 		}
 		retire[k] = true
-		logf("%s: issue of ours idle since %s: retired for PR of ours %s (back when it moves)", k,
+		logf("%s: issue of ours idle since %s: retired for %s (back when it moves)", k,
 			idleSince(e).UTC().Format(time.RFC3339), forPRs[len(out)])
 		out = append(out, k)
 	}
