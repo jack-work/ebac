@@ -233,8 +233,19 @@ func TestALooseReadKeepsEveryClosingRef(t *testing.T) {
 func TestARefThatIsNotAnIssueNumberIsRefused(t *testing.T) {
 	s := loadStyle(t)
 	v := full()
-	v["links.fixes"] = []string{"144221"}
+	v["links.fixes"] = []string{"9001"}
 	if _, refs := Render(s, Input{Values: v, ChangedPaths: codeAndTest, PR: 8}); len(refs) != 1 || refs[0].Key != "links.fixes[1]" {
 		t.Fatalf("want one links.fixes[1] refusal, got %v", refs)
+	}
+}
+
+// #92k review N1/N2: the loose read takes every closing keyword GitHub reads, mid-sentence and in lists, and none
+// inside fenced code.
+func TestALooseReadTakesEveryClosingKeywordOutsideCode(t *testing.T) {
+	s := loadStyle(t)
+	body := "## Summary\n\nThis PR fixes #5. Also Fixes: #6, closed #7\n- Resolves #8\n\n```\nFixes #99\n```\n~~~text\ncloses #98\n~~~\n"
+	p := Parse(s, body)
+	if got := norm(p.Values)["links.fixes"]; !reflect.DeepEqual(got, []string{"#5", "#6", "#7", "#8"}) {
+		t.Fatalf("refs %#v", got)
 	}
 }
