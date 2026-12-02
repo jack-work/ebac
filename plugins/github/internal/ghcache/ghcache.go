@@ -2041,8 +2041,11 @@ func restoreIdleIssues(p Pass, st *State, forms []plugin.FormWrite) []plugin.For
 	return forms
 }
 
-// MaxThreadBytes bounds the review threads one PR's later pages add in a round (#116).
-var MaxThreadBytes = 64 * 1024
+// MaxThreadBytes bounds the review threads one PR's later pages add in a round (#116): well past a real PR (100
+// threads past the first page with three ~1 KB comments each are ~300 KB), so the bound is a guard against a runaway,
+// not a cut a busy PR meets every round (review r2 B1: at 64 KB such a PR read 'threads truncated' forever). What a
+// form keeps is bounded apart, by MaxForm's trim.
+var MaxThreadBytes = 1024 * 1024
 
 // MaxThreadPages bounds the paging queries of one deep batch (#116).
 var MaxThreadPages = 8
