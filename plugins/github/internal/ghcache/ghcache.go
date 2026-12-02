@@ -1063,7 +1063,7 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 		return deep[i].N < deep[j].N
 	})
 	pageBudget := MaxPageAliasesPerRound // later thread pages, over every batch of this round (#116)
-	batch := DeepBatch
+	batch := deepBatchOf(prev.DeepBatch)
 	var parts [][]Ref
 	for i := 0; i < len(deep); i += batch {
 		parts = append(parts, deep[i:min(i+batch, len(deep))])
@@ -1090,7 +1090,7 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 		if replyClock().Sub(start) > forge.SlowReply {
 			slow = true
 		}
-		if err != nil && errors.Is(err, forge.ErrTruncated) && false {
+		if err != nil && errors.Is(err, forge.ErrTruncated) {
 			// #121: GitHub cut the reply short. Halves answer sooner: ask
 			// them (each may split again); one entity cut short is named and
 			// read again next round, and the rest are written.
@@ -1262,7 +1262,10 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 		}
 	}
 	if len(deep) > 0 {
-		next := DeepBatch
+		next := min(DeepBatch, batch+1)
+		if slow {
+			next = max(1, batch/2)
+		}
 		if next != batch {
 			logf("deep read batch %d -> %d next round (a reply slower than %s: %v)", batch, next, forge.SlowReply, slow)
 		}

@@ -281,6 +281,7 @@ func Adopt(core, from *model.Critic) {
 	r.ConsecutiveFailures = f.ConsecutiveFailures
 	r.GoneStreak = f.GoneStreak
 	r.Probe, r.EditsSince = f.Probe, f.EditsSince
+	r.PRBatch = f.PRBatch
 	r.Teams = f.Teams
 	r.Author = f.Author
 	r.Keel = f.Keel

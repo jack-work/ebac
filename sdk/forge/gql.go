@@ -102,6 +102,9 @@ func (g *GH) query(ctx context.Context, q string) (json.RawMessage, []gqlError, 
 	// a gh failure or an unreadable answer may still have cost a point.
 	g.chargeGraphQL()
 	if err != nil {
+		if strings.Contains(err.Error(), "unexpected EOF") {
+			return nil, nil, fmt.Errorf("%w: %v", ErrTruncated, err)
+		}
 		return nil, nil, err
 	}
 	var r struct {
@@ -111,7 +114,7 @@ func (g *GH) query(ctx context.Context, q string) (json.RawMessage, []gqlError, 
 	if err := json.Unmarshal(out, &r); err != nil {
 		// gh exits 0 only on a 2xx: an answer it printed that is not whole
 		// JSON is a reply GitHub cut short (#121).
-		return nil, nil, fmt.Errorf("decode graphql: %w", err)
+		return nil, nil, fmt.Errorf("%w (%d bytes): decode graphql: %v", ErrTruncated, len(out), err)
 	}
 	var rl struct {
 		Cost      int       `json:"cost"`
@@ -219,6 +222,9 @@ func (g *GH) batch(ctx context.Context, refs []model.PRRef, sel func(i int) stri
 // would only hang as long again each, past the round's deadline; nor is a
 // rate limit or a client error, where splitting only spends more (#97).
 func serverTimedOut(err error) bool {
+	if errors.Is(err, ErrTruncated) {
+		return true // #121: a cut-short reply; halves answer sooner
+	}
 	m := strings.ToLower(err.Error())
 	return strings.Contains(m, "something went wrong") || strings.Contains(m, "http 502") || strings.Contains(m, "http 504") ||
 		strings.Contains(m, "bad gateway") || strings.Contains(m, "gateway timeout")
@@ -320,7 +326,7 @@ func (g *GH) FetchPRs(ctx context.Context, refs []model.PRRef) ([]*model.PRState
 			break
 		}
 		var next []int
-		per := PRBatch
+		per := g.prBatchNow()
 		for lo := 0; lo < len(todo); lo += per {
 			part := todo[lo:min(lo+per, len(todo))]
 			asked := make([]model.PRRef, len(part))
