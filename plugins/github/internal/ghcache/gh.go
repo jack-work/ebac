@@ -36,6 +36,9 @@ type GH struct {
 	Reviews      map[string]RevAt  `json:"reviews,omitempty"`
 	Threads      map[string]Thread `json:"threads,omitempty"`
 	ThreadsTotal int               `json:"threads_total"`
+	// ThreadsResolvedCut is how many RESOLVED threads the form-size trim cut (#116): readers count the threads kept
+	// plus these against ThreadsTotal; an open thread is never cut before every resolved one.
+	ThreadsResolvedCut int `json:"threads_resolved_cut,omitempty"`
 	// Comments are the conversation comments by node id (the newest 30),
 	// CommentsTotal how many there are.
 	Comments      map[string]CachedComment `json:"comments,omitempty"`
