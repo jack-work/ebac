@@ -1030,6 +1030,7 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 		}
 		return deep[i].N < deep[j].N
 	})
+	pageBudget := MaxPageAliasesPerRound // later thread pages, over every batch of this round (#116)
 	for i := 0; i < len(deep); i += DeepBatch {
 		part := deep[i:min(i+DeepBatch, len(deep))]
 		aliases := repoAliases(part)
@@ -1103,7 +1104,7 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 			}
 		}
 		// Review threads past the first page (#116): read by cursor, bounded.
-		pageThreads(ctx, gh, items, logf)
+		pageThreads(ctx, gh, items, &pageBudget, logf)
 		// Our comments deeper in a long thread than its newest ThreadLast: read
 		// whole once per count, so a seat can edit ours wherever it sits.
 		if p.Ours != "" {
@@ -2050,8 +2051,10 @@ var MaxThreadBytes = 1024 * 1024
 // MaxThreadPages bounds the paging queries of one deep batch (#116).
 var MaxThreadPages = 8
 
-// MaxPageAliasesPerRound bounds the later-page aliases of one round, over every batch (#116 budget).
-const MaxPageAliasesPerRound = 0 // RED stub
+// MaxPageAliasesPerRound bounds the later-page aliases of one round, over every batch (#116 budget, planner
+// 12-02: ebac under 250 GraphQL points an hour): one alias is 50 threads x 3 comments = 2 points, so a round spends at
+// most 16 points on later pages; a PR left over stays truncated (readers fail closed) and is read again next round.
+const MaxPageAliasesPerRound = 8
 
 // pageThreads reads, for each PR whose deep read left review threads unread, the later pages by cursor (#116).
 //
@@ -2059,7 +2062,7 @@ const MaxPageAliasesPerRound = 0 // RED stub
 // query, the PRs batched as aliases; each PR may add at most MaxThreadBytes of thread nodes in a round, the batch at
 // most MaxThreadPages queries. A PR stopped by a bound keeps what it read: its threads_total stays above the threads
 // read, so readers fail closed (merge_ready: "threads truncated"), and the round names it.
-func pageThreads(ctx context.Context, gh GitHub, items []deepItem, logf func(string, ...any)) {
+func pageThreads(ctx context.Context, gh GitHub, items []deepItem, budget *int, logf func(string, ...any)) {
 	type want struct {
 		it    *deepItem
 		cur   string
@@ -2085,6 +2088,17 @@ func pageThreads(ctx context.Context, gh GitHub, items []deepItem, logf func(str
 		incomplete[w.it] = true
 	}
 	for q := 0; len(ws) > 0 && q < MaxThreadPages; q++ {
+		if take := max(min(*budget, len(ws)), 0); take < len(ws) {
+			for _, w := range ws[take:] {
+				w.it.again = true // the round's page budget is spent: read again next round
+			}
+			logf("review-thread pages: the round's %d page(s) spent: %d PR(s) read again next round", MaxPageAliasesPerRound, len(ws)-take)
+			ws = ws[:take]
+			if take == 0 {
+				break
+			}
+		}
+		*budget -= len(ws)
 		var b strings.Builder
 		b.WriteString("{")
 		for i, w := range ws {
