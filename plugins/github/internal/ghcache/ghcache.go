@@ -2028,6 +2028,87 @@ var MaxThreadBytes = 64 * 1024
 const MaxThreadPages = 8
 
 // pageThreads reads, for each PR whose deep read left review threads unread, the later pages by cursor (#116).
+//
+// Only a PR read with more threads than returned (totalCount above the nodes, a cursor) is paged, ThreadPage threads a
+// query, the PRs batched as aliases; each PR may add at most MaxThreadBytes of thread nodes in a round, the batch at
+// most MaxThreadPages queries. A PR stopped by a bound keeps what it read: its threads_total stays above the threads
+// read, so readers fail closed (merge_ready: "threads truncated"), and the round names it.
 func pageThreads(ctx context.Context, gh GitHub, items []deepItem, logf func(string, ...any)) {
-	// RED stub: no paging
+	type want struct {
+		it    *deepItem
+		cur   string
+		added int
+	}
+	var ws []*want
+	for i := range items {
+		it := &items[i]
+		if it.issue || it.pr == nil || it.pr.ID == "" {
+			continue
+		}
+		t := it.pr.Threads
+		if t.TotalCount > len(t.Nodes) && t.PageInfo.HasNext && t.PageInfo.End != "" {
+			ws = append(ws, &want{it: it, cur: t.PageInfo.End})
+		}
+	}
+	if len(ws) == 0 {
+		return
+	}
+	paged := map[*deepItem]bool{}
+	for q := 0; len(ws) > 0; q++ {
+		if q == MaxThreadPages {
+			break
+		}
+		var b strings.Builder
+		b.WriteString("{")
+		for i, w := range ws {
+			fmt.Fprintf(&b, " rt%d: node(id:%q){... on PullRequest{reviewThreads(first:%d,after:%q){pageInfo{hasNextPage endCursor} nodes{%s}}}}",
+				i, w.it.pr.ID, ThreadPage, w.cur, threadSel)
+		}
+		b.WriteString("}")
+		data, _, err := gh.GraphQLPartial(ctx, b.String())
+		if err != nil {
+			logf("review-thread pages of %d PR(s): %v (read again next round)", len(ws), err)
+			break
+		}
+		var raw map[string]json.RawMessage
+		if err := json.Unmarshal(data, &raw); err != nil {
+			logf("review-thread pages: decode: %v", err)
+			break
+		}
+		var next []*want
+		for i, w := range ws {
+			var node struct {
+				Threads Threads `json:"reviewThreads"`
+			}
+			v := raw[fmt.Sprintf("rt%d", i)]
+			if len(v) == 0 || string(v) == "null" || json.Unmarshal(v, &node) != nil {
+				continue
+			}
+			w.added += len(mustJSONBytes(node.Threads.Nodes))
+			if w.added > MaxThreadBytes {
+				continue // the bound: what was read stays, the total stays above it
+			}
+			w.it.pr.Threads.Nodes = append(w.it.pr.Threads.Nodes, node.Threads.Nodes...)
+			paged[w.it] = true
+			if node.Threads.PageInfo.HasNext && node.Threads.PageInfo.End != "" {
+				w.cur = node.Threads.PageInfo.End
+				next = append(next, w)
+			}
+		}
+		ws = next
+	}
+	for i := range items {
+		it := &items[i]
+		if paged[it] {
+			it.g = GHOf(it.pr)
+		}
+		if !it.issue && it.pr != nil && it.pr.Threads.TotalCount > len(it.pr.Threads.Nodes) {
+			logf("%s: review threads truncated: %d of %d read", it.k, len(it.pr.Threads.Nodes), it.pr.Threads.TotalCount)
+		}
+	}
+}
+
+func mustJSONBytes(v any) []byte {
+	b, _ := json.Marshal(v)
+	return b
 }
