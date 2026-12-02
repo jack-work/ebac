@@ -108,7 +108,7 @@ type Config struct {
 // title tag, or an explicit number; and an issue by explicit number (Issues,
 // #45). Repo, when set, scopes the rule to one of config.repos; explicit
 // numbers need it (a number names a PR or an issue in one repo).
-// Tier is hot (default), warm or cold.
+// Tier is front, hot (default), warm or cold.
 type Rule struct {
 	Repo     string   `json:"repo,omitempty"`
 	Author   []string `json:"author,omitempty"`
@@ -132,6 +132,8 @@ var (
 // Every names a tier's cadence; ok is false for an unknown tier.
 func Every(tier string) (time.Duration, bool) {
 	switch tier {
+	case "front":
+		return FrontEvery, true
 	case "hot", "":
 		return HotEvery, true
 	case "warm":
@@ -188,7 +190,7 @@ func ParseConfig(raw json.RawMessage) (*Config, time.Duration, error) {
 			return nil, 0, fmt.Errorf("config: rule %d: issues need a repo", i)
 		}
 		if _, ok := Every(r.Tier); !ok {
-			return nil, 0, fmt.Errorf("config: rule %d: tier %q (want hot, warm or cold)", i, r.Tier)
+			return nil, 0, fmt.Errorf("config: rule %d: tier %q (want front, hot, warm or cold)", i, r.Tier)
 		}
 		for _, a := range r.Author {
 			if !loginRe.MatchString(a) {

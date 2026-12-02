@@ -653,7 +653,7 @@ func TestParseConfig(t *testing.T) {
 		{"no rules", `{"repos":["a/b"],"rules":[]}`, "config: 0 rules (want 1-10)"},
 		{"11 rules", `{"repos":["a/b"],"rules":[` + strings.Repeat(`{"repo":"a/b","prs":[1]},`, 10) + `{"repo":"a/b","prs":[1]}]}`, "config: 11 rules (want 1-10)"},
 		{"empty rule", `{"repos":["a/b"],"rules":[{"tier":"hot"}]}`, "config: rule 0 selects nothing"},
-		{"bad tier", `{"repos":["a/b"],"rules":[{"repo":"a/b","prs":[1],"tier":"lukewarm"}]}`, `config: rule 0: tier "lukewarm" (want hot, warm or cold)`},
+		{"bad tier", `{"repos":["a/b"],"rules":[{"repo":"a/b","prs":[1],"tier":"lukewarm"}]}`, `config: rule 0: tier "lukewarm" (want front, hot, warm or cold)`},
 		{"bad author", `{"repos":["a/b"],"rules":[{"author":["a b"]}]}`, `config: rule 0: author "a b" is not a login`},
 		{"quote in label", `{"repos":["a/b"],"rules":[{"label":["x\"y"]}]}`, `config: rule 0: term "x\"y" (1-100 bytes, no quote, backslash or newline)`},
 		{"101-byte tag", `{"repos":["a/b"],"rules":[{"title_tag":["` + strings.Repeat("t", 101) + `"]}]}`, `config: rule 0: term "` + strings.Repeat("t", 101) + `" (1-100 bytes, no quote, backslash or newline)`},
