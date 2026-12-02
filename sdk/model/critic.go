@@ -194,6 +194,15 @@ type Critic struct {
 	DiscoverRepo   string `json:"discover_repo,omitempty"`
 	DiscoverAuthor string `json:"discover_author,omitempty"`
 
+	// Cache names the GitHub-cache critic whose entity forms drive this
+	// review critic (#107): it never polls on a cadence and never runs
+	// discovery itself. When an entity form of that cache moves (its read
+	// keys gh or parsed change), ebacd wakes this critic for that PR, and the
+	// round reads only the woken PRs. A PR joins the critic when its entity
+	// moves and it matches discover_repo + discover_author (or is listed).
+	// ebacd runs one full catch-up round when it starts, nothing else.
+	Cache string `json:"cache,omitempty"`
+
 	// IssueRepo is where a develop-mode seat files harness defects.
 	IssueRepo string `json:"issue_repo,omitempty"`
 
@@ -377,6 +386,18 @@ func (w *Critic) SourceName() string {
 		return "keel-threads"
 	}
 	return "github-pr"
+}
+
+// CacheDriven: a github-pr critic driven by a GitHub-cache critic's entity
+// forms (#107): no cadence, no discovery; woken per moved PR.
+func (w *Critic) CacheDriven() bool {
+	return false // RED: not yet
+}
+
+// CacheTakes says whether a cache-driven critic takes the PR of a moved
+// entity: listed, or matching its discover_repo + discover_author.
+func (w *Critic) CacheTakes(owner, repo string, number int, author string) bool {
+	return false // RED: not yet
 }
 
 // alertTarget is who an author or keel watch wakes: the configured role, else

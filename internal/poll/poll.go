@@ -173,10 +173,10 @@ func (p *Poller) pollRound(ctx context.Context, name string) error {
 
 	w.Runtime.Round++
 	woken := wake.Keys(ctx)
-	if w.SourceName() != model.SourceGHCache {
-		woken = nil // only the GitHub cache has write-only rounds
+	if w.SourceName() != model.SourceGHCache && !w.CacheDriven() {
+		woken = nil // only the GitHub cache has write-only rounds, and a cache-driven critic its per-PR rounds (#107)
 	}
-	if woken == nil {
+	if woken == nil || w.CacheDriven() {
 		// A write-only round is not a poll: the cadence a restart keeps
 		// (sched.firstDue) counts from the last full round.
 		w.Runtime.LastPolled = time.Now().UTC()

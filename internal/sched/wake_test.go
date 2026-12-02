@@ -269,3 +269,67 @@ func TestAWakeAtRunsTheKeyWhenDue(t *testing.T) {
 	}
 	s.WakeAt("nobody", "e", c.now()) // an unknown critic: ignored, no panic
 }
+
+// #107: a cache-driven critic runs ONE catch-up round, then never on a
+// cadence: only a wake (a moved entity) runs it, with that PR's key. RED if
+// it keeps a cadence, or a wake does not run it with the key.
+func TestACacheDrivenCriticHasNoCadenceOnlyWakes(t *testing.T) {
+	c := newClock()
+	k := &keysRun{}
+	w := &model.Critic{Name: "ledger", Host: "microsoft.ghe.com", Mode: model.ModeReview, EverySec: 600, Cache: "gh-cache"}
+	s := wakeSched(c, t, k, w)
+	tickWait(s)
+	c.add(10 * time.Minute)
+	tickWait(s) // the catch-up round (first due within one interval)
+	if got := k.got(); len(got) != 1 || got[0] != nil {
+		t.Fatalf("want one full catch-up round, got %v", got)
+	}
+	if e := s.Snapshot()["ledger"]; !e.Next.Equal(Never) {
+		t.Fatalf("after the catch-up its cadence is %v, want Never", e.Next)
+	}
+	for i := 0; i < 6; i++ {
+		c.add(10 * time.Minute)
+		tickWait(s)
+	}
+	if got := k.got(); len(got) != 1 {
+		t.Fatalf("an hour later it polled on a cadence: %v", got)
+	}
+	s.Wake("ledger", "acme/widget#4321")
+	c.add(5 * time.Second)
+	tickWait(s)
+	got := k.got()
+	if len(got) != 2 || !slices.Equal(got[1], []string{"acme/widget#4321"}) {
+		t.Fatalf("a wake must run it for that PR: %v", got)
+	}
+	if e := s.Snapshot()["ledger"]; !e.Next.Equal(Never) {
+		t.Fatalf("a woken round gave it a cadence: %v", e.Next)
+	}
+}
+
+// #107: a critic set cache-driven after it ran loses its cadence at the
+// next listing; cleared, it polls itself again. RED if either switch is lost.
+func TestCacheDrivenSwitchesCadenceOffAndOn(t *testing.T) {
+	c := newClock()
+	k := &keysRun{}
+	w := &model.Critic{Name: "ledger", Host: "microsoft.ghe.com", Mode: model.ModeReview, EverySec: 600}
+	s := wakeSched(c, t, k, w)
+	s.ListEvery = time.Second
+	tickWait(s)
+	c.add(10 * time.Minute)
+	tickWait(s)
+	if len(k.got()) != 1 {
+		t.Fatalf("setup: %v", k.got())
+	}
+	w.Cache = "gh-cache"
+	c.add(2 * time.Second)
+	tickWait(s)
+	if e := s.Snapshot()["ledger"]; !e.Next.Equal(Never) {
+		t.Fatalf("set cache-driven: cadence %v, want Never", e.Next)
+	}
+	w.Cache = ""
+	c.add(2 * time.Second)
+	tickWait(s)
+	if e := s.Snapshot()["ledger"]; e.Next.Equal(Never) || e.Next.After(c.now().Add(10*time.Minute)) {
+		t.Fatalf("cleared: cadence %v, want within one interval", e.Next)
+	}
+}

@@ -326,8 +326,11 @@ func round(ctx context.Context, gh *forge.GH, req plugin.Request, me string, rep
 		return
 	}
 
+	// --- a cache-driven critic (#107): the woken PRs join it; no discovery ---
+	woken := wokenPRs(w, req.Wake, rep)
+
 	// --- discovery: keep the PR set live ---
-	if w.DiscoverRepo != "" {
+	if w.DiscoverRepo != "" && !w.CacheDriven() {
 		refs, derr := gh.ListPRs(ctx, w.DiscoverRepo, w.DiscoverAuthor, "open", 100)
 		if derr != nil {
 			// Discovery failure must not look like "no PRs match".
@@ -360,7 +363,7 @@ func round(ctx context.Context, gh *forge.GH, req plugin.Request, me string, rep
 	}
 	var fetchErrs []string
 	var gone []model.PRRef
-	sts, errs := read(ctx, gh, w, prev, rep)
+	sts, errs := readSome(ctx, gh, w, prev, woken, rep)
 	for i, ref := range w.PRs {
 		st, ferr := sts[i], errs[i]
 		if ferr != nil && prGone.MatchString(ferr.Error()) {
