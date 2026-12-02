@@ -2050,6 +2050,9 @@ var MaxThreadBytes = 1024 * 1024
 // MaxThreadPages bounds the paging queries of one deep batch (#116).
 var MaxThreadPages = 8
 
+// MaxPageAliasesPerRound bounds the later-page aliases of one round, over every batch (#116 budget).
+const MaxPageAliasesPerRound = 0 // RED stub
+
 // pageThreads reads, for each PR whose deep read left review threads unread, the later pages by cursor (#116).
 //
 // Only a PR read with more threads than returned (totalCount above the nodes, a cursor) is paged, ThreadPage threads a

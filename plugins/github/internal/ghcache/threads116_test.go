@@ -286,3 +286,40 @@ func TestAHundredThreadsPastPageOneWithRealBodiesAreReadWhole(t *testing.T) {
 		t.Fatalf("named truncated at the real bound: %v", r.Log)
 	}
 }
+
+// Budget (strategist, 12-02: ebac under 250 GraphQL points an hour): later thread pages are capped per ROUND, not
+// per batch: 12 PRs each needing one later page in one round: MaxPageAliasesPerRound (8) are paged, the other 4 stay
+// truncated (named) and are read again next round, which pages them.
+func TestLaterThreadPagesAreCappedPerRound(t *testing.T) {
+	gh := world(t)
+	gh.prs["acme/widget"] = map[int]*PR{}
+	var nums []string
+	for i := 0; i < 12; i++ {
+		n := 4100 + i
+		gh.prs["acme/widget"][n] = synthPR(t, n, "our-author", nil, false, 60)
+		nums = append(nums, strconv.Itoa(n))
+	}
+	c, ttl := cfg(t, `{"repos":["acme/widget"],"rules":[{"repo":"acme/widget","prs":[`+strings.Join(nums, ",")+`]}]}`)
+	r, _ := round(t, gh, State{}, c, ttl, t0)
+	aliases := 0
+	for _, q := range gh.calls {
+		if strings.HasPrefix(q, "{ rt0: node(") {
+			aliases += strings.Count(q, ": node(id:")
+		}
+	}
+	if aliases != MaxPageAliasesPerRound || MaxPageAliasesPerRound != 8 {
+		t.Fatalf("%d page aliases in one round (want the cap, 8)", aliases)
+	}
+	whole, again := 0, 0
+	for _, n := range nums {
+		k := "widget-pr-" + n
+		if g := ghWritten(t, r, k); len(g.Threads) == 60 {
+			whole++
+		} else if e := r.State.Entities[k]; e != nil && e.Redo {
+			again++
+		}
+	}
+	if whole != 8 || again != 4 {
+		t.Fatalf("whole %d, read again next round %d (want 8 and 4)", whole, again)
+	}
+}
