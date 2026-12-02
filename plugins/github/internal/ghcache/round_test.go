@@ -584,6 +584,9 @@ func TestFormSizeCap(t *testing.T) {
 	}
 	big.Threads.TotalCount = 200
 	gh.prs["example-org/example-repo"][960600] = &big
+	old := MaxThreadBytes
+	MaxThreadBytes = 1 << 30 // #116: all 200 are paged in (the deep read returns the first 50), so the trim is what bounds
+	defer func() { MaxThreadBytes = old }()
 	c, ttl := cfg(t, hotAuthor)
 	r, _ := round(t, gh, State{}, c, ttl, t0)
 	for _, f := range r.Forms {
@@ -591,8 +594,9 @@ func TestFormSizeCap(t *testing.T) {
 		if n > MaxForm {
 			t.Errorf("%s: %d bytes", f.Key, n)
 		}
-		// #45: the texts go first (the body's text is cut before the threads go), each trim named only when it cut.
-		if strings.HasSuffix(f.Key, fmt.Sprintf("-pr-%d", pr.Number)) && !strings.Contains(string(f.Set["sync"]), `"trimmed":["body.text","threads"]`) {
+		// #45: the texts go first (the body's text is cut before the threads go), each trim named only when it cut;
+		// #116: thread paths, then resolved threads, before open ones.
+		if strings.HasSuffix(f.Key, fmt.Sprintf("-pr-%d", pr.Number)) && !strings.Contains(string(f.Set["sync"]), `"trimmed":["body.text","threads.paths",`) {
 			t.Errorf("trim not named: %s", f.Set["sync"])
 		}
 	}
