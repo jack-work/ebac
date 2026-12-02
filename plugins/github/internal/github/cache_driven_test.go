@@ -59,11 +59,13 @@ func TestACacheDrivenCatchUpReadsAllButNeverDiscovers(t *testing.T) {
 	}
 }
 
-// Review I1: a woken PR whose read fails is woken again RetryWoken later
-// (Reply.Rewake); nothing else would read it. RED if the failure is dropped.
+// Review I1: a woken PR whose read fails (transiently: not gone) is woken
+// again RetryWoken later (Reply.Rewake); nothing else would read it. RED if
+// the failure is dropped.
 func TestAFailedWokenReadIsWokenAgain(t *testing.T) {
 	d := newPRDir(t)
 	d.put("1.json", prDoc(1, "hi", false))
+	d.put("7.json", `{"errors":[{"type":"INTERNAL","message":"Something went wrong while executing your query"}]}`) // transient, not gone
 	gh := forgetest.FakeGH(t, "prs-dir")
 	w := model.Critic{Name: "c", Mode: model.ModeReview, Cache: "gh-cache", PRs: refs(1, 7)}
 	sts, _ := gh.FetchPRs(context.Background(), refs(1))
