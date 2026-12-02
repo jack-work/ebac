@@ -2,6 +2,7 @@ package ghcache
 
 import (
 	"encoding/json"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -102,5 +103,38 @@ func TestMergeReadyFailsClosedOnTruncatedThreads(t *testing.T) {
 	g.ThreadsTotal = 1
 	if m := (mergeCase{g: g}).run(t); m == nil || !m.Ready {
 		t.Fatalf("all threads read: got %+v", m)
+	}
+}
+
+// #116 + a busy PR (12-02: 35 threads, the form-size trim dropped them ALL, 0 of 35 kept): the trim cuts
+// thread paths, then RESOLVED threads (counted in threads_resolved_cut), and keeps every open one; readers count
+// threads kept + resolved cut against threads_total. Only if the open threads alone pass MaxForm are threads dropped,
+// and that is named. RED: all 35 dropped.
+func TestTheFormTrimKeepsOpenThreadsAndCountsTheResolvedCut(t *testing.T) {
+	pr := synthPR(t, 4003, "our-author", nil, false, 35)
+	long := strings.Repeat("aether_rust/crates/aether_runtime/src/very/deep/module/path/", 12)
+	for i := range pr.Threads.Nodes {
+		pr.Threads.Nodes[i].Path = long + strconv.Itoa(i)
+		pr.Threads.Nodes[i].Resolved = i != 7 // one open thread
+	}
+	g := GHOf(pr)
+	fw, _, _ := entityWrite("widget-pr-4003", pr, g, nil, &Entity{Repo: "acme/widget", N: 4003}, t0, "", nil)
+	var got GH
+	if err := json.Unmarshal(fw.Set["gh"], &got); err != nil {
+		t.Fatal(err)
+	}
+	if th, ok := got.Threads["PRRT_4003_8"]; !ok || th.Resolved {
+		t.Fatalf("the open thread was trimmed away: kept %d threads", len(got.Threads))
+	}
+	if len(got.Threads)+got.ThreadsResolvedCut != 35 || got.ThreadsTotal != 35 {
+		t.Fatalf("kept %d + resolved cut %d (want 35 of %d)", len(got.Threads), got.ThreadsResolvedCut, got.ThreadsTotal)
+	}
+	m := mergeCase{g: func() GH {
+		r := readyGH()
+		r.Threads, r.ThreadsTotal, r.ThreadsResolvedCut = got.Threads, 35, got.ThreadsResolvedCut
+		return r
+	}()}.run(t)
+	if m == nil || !m.Ready {
+		t.Fatalf("a trimmed-but-whole thread set reads as truncated: %+v", m)
 	}
 }
