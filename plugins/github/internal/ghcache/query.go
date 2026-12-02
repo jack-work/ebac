@@ -64,6 +64,9 @@ type Search struct {
 	Query string // the search string, quoted terms inside
 	// By is the selector the search asks by: ByAuthor, ByLabel or ByTitle.
 	By string
+	// Author is the login an author search asks for ("" for the others):
+	// a PR an author search for Pass.Ours finds is a PR of ours (#71gg).
+	Author string
 }
 
 // The selectors a search asks by (#71y: a PR held only by an author search
@@ -81,9 +84,9 @@ const (
 // OR). Explicit PR numbers need no search.
 func Searches(c *Config) []Search {
 	var out []Search
-	add := func(repo string, rule int, by, q string) {
+	add := func(repo string, rule int, by, q, author string) {
 		out = append(out, Search{Alias: fmt.Sprintf("s%d", len(out)), Repo: repo, Rule: rule,
-			Query: fmt.Sprintf("repo:%s is:pr is:open %s", repo, q), By: by})
+			Query: fmt.Sprintf("repo:%s is:pr is:open %s", repo, q), By: by, Author: author})
 	}
 	for _, repo := range c.Repos {
 		for i, r := range c.Rules {
@@ -91,21 +94,21 @@ func Searches(c *Config) []Search {
 				continue
 			}
 			for _, a := range r.Author {
-				add(repo, i, ByAuthor, "author:"+a)
+				add(repo, i, ByAuthor, "author:"+a, a)
 			}
 			if len(r.Label) > 0 {
 				q := make([]string, len(r.Label))
 				for j, l := range r.Label {
 					q[j] = `\"` + l + `\"`
 				}
-				add(repo, i, ByLabel, "label:"+strings.Join(q, ","))
+				add(repo, i, ByLabel, "label:"+strings.Join(q, ","), "")
 			}
 			if len(r.TitleTag) > 0 {
 				q := make([]string, len(r.TitleTag))
 				for j, t := range r.TitleTag {
 					q[j] = `\"` + t + `\"`
 				}
-				add(repo, i, ByTitle, "in:title "+strings.Join(q, " OR "))
+				add(repo, i, ByTitle, "in:title "+strings.Join(q, " OR "), "")
 			}
 		}
 	}
