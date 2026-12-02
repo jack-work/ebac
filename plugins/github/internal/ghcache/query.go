@@ -215,7 +215,7 @@ func MarksQuery(searches []Search, prs []Ref) string {
 		fmt.Fprintf(&b, ` r%d: repository(owner:"%s",name:"%s"){`, i, o, n)
 		var plain, either []Ref
 		for _, ref := range m[repo] {
-			if false {
+			if ref.Either {
 				either = append(either, ref)
 			} else {
 				plain = append(plain, ref)
