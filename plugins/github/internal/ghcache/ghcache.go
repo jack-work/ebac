@@ -552,8 +552,11 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 			fastest = d
 		}
 	}
+	// The searches find NEW PRs; they never run faster than the hot tier: a
+	// front rule's PRs are read by alias every tick, its search every 5 min (#107).
+	searchEvery := max(fastest, HotEvery)
 	searches := Searches(p.Config)
-	doSearch := !wakeOnly && len(searches) > 0 && !now.Before(r.State.SearchAt.Add(fastest))
+	doSearch := !wakeOnly && len(searches) > 0 && !now.Before(r.State.SearchAt.Add(searchEvery))
 	inSearch := map[string]bool{}
 	matched := map[string]int{}        // the first rule that matched each PR this round
 	by := map[string]map[string]bool{} // the selectors (ByAuthor, ...) that found each PR this round
