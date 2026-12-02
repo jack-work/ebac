@@ -320,3 +320,140 @@ func TestARestoreKeepsThePraxisUntilTheFormCarriesIt(t *testing.T) {
 		t.Fatalf("round D: writes %+v, record %v: want none, record gone", fs, st.IdleIssues[k])
 	}
 }
+
+// RED if a retire that SHRINKS the state is refused because the state already
+// sits past the margin (live 12-02 3:47 AM ET: State+Track ~118 KB of 128 KB
+// before any retire; every idle issue was kept). An issue whose entity
+// outweighs its record nets the state down: allowed.
+func TestARetireThatShrinksAStatePastTheMarginIsAllowed(t *testing.T) {
+	now := time.Date(2026, 12, 2, 3, 0, 0, 0, time.UTC)
+	w := evWorld(t, now, evOurs)
+	k := IssueKey(capRepo, 501)
+	// The issue's entity carries agreed comment hashes (~1 KB): its retire shrinks the state.
+	b := &Base{Labels: []string{}, Comments: map[string]string{}}
+	for i := range 40 {
+		b.Comments[fmt.Sprintf("IC_%08d", i)] = hash12(fmt.Sprint(i))
+	}
+	w.st.Entities[k].Base = b
+	evPad(w, MaxState-IdleIssueMargin+512) // past the headroom, under MaxState
+	r := w.run(t, now, false)
+	if got := retires(r); !slices.Equal(got, []string{k}) {
+		t.Fatalf("retires %v, want only %s (its retire shrinks the state): log %s", got, k, evLog(r))
+	}
+}
+
+// evPad pads a held PR's agreed hashes until State+Track reaches at least n B.
+func evPad(w *capWorld, n int) {
+	pad := &Base{Labels: []string{}, Comments: map[string]string{}}
+	w.st.Entities[ChildKey(capRepo, 1)].Base = pad
+	for i := 0; len(mustJSON(w.st))+len(mustJSON(trackOf(w.st.Entities))) < n; i++ {
+		pad.Comments[fmt.Sprintf("PC_%08d", i)] = hash12(fmt.Sprint(i))
+	}
+}
+
+func headroomAlarm(w *capWorld) any {
+	al, _ := w.reg["alarm"].(map[string]any)
+	h, _ := al["state-headroom"].(map[string]any) // literal oracle
+	return h["state"]
+}
+
+// RED if the live 3:47 AM ET shape (State+Track ~118 KB, each retire GROWS
+// the state a little: its record holds raw praxis) admits nothing: within
+// the 2 KB headroom a growing retire is allowed (planner ruling (b)).
+func TestTheLiveShapeRetiresAnIssueThatGrowsTheStateWithinTheHeadroom(t *testing.T) {
+	now := time.Date(2026, 12, 2, 3, 0, 0, 0, time.UTC)
+	w := evWorld(t, now, evOurs)
+	k := IssueKey(capRepo, 501)
+	px := []byte(`{"topic":"t","k":0,"n":1,"summary":"` + strings.Repeat("z", 1500) + `"}`) // its record outweighs its entity
+	w.owned[k]["praxis"] = px
+	w.st.Entities[k].PraxisSeen = hash12(string(px))
+	evPad(w, 118*1024)
+	r := w.run(t, now, false)
+	if got := retires(r); !slices.Equal(got, []string{k}) {
+		t.Fatalf("retires %v, want only %s: log %s", got, k, evLog(r))
+	}
+	grew := false
+	for _, l := range r.Log {
+		var key, since, forPR string
+		var d int
+		if _, err := fmt.Sscanf(l, "%s issue of ours idle since %s retired for %s (back when it moves; state %d B)", &key, &since, &forPR, &d); err == nil && key == k+":" {
+			grew = d > 0
+		}
+	}
+	if !grew {
+		t.Fatalf("the retire did not grow the state (the growth arm is untested): log %s", evLog(r))
+	}
+}
+
+// RED if the state-headroom alarm reads the state before the round's late
+// growth, or is not cleared once the headroom is back (review r2 B3).
+func TestTheHeadroomAlarmReadsTheRoundsCompletedStateAndClears(t *testing.T) {
+	now := time.Date(2026, 12, 2, 3, 0, 0, 0, time.UTC)
+	w := newCapWorld(t, capCase{live: seq(1, 5), max: 10, reserve: 3, ttl: 6 * time.Hour}, now) // room: nothing retires
+	evPad(w, MaxState-IdleIssueMargin-150)
+	r := w.run(t, now, false)
+	if n := len(mustJSON(r.State)) + len(mustJSON(r.Track)); n <= MaxState-IdleIssueMargin {
+		t.Fatalf("fixture: the completed state is %d B, want past %d (the round's late growth)", n, MaxState-IdleIssueMargin)
+	}
+	if headroomAlarm(w) == nil {
+		t.Fatalf("the completed state is inside the headroom, yet no state-headroom alarm: %v", w.reg)
+	}
+	w.st.Entities[ChildKey(capRepo, 1)].Base = &Base{Labels: []string{}} // the hashes go: room again
+	w.run(t, now.Add(time.Minute), false)
+	if headroomAlarm(w) != nil {
+		t.Fatalf("headroom back, the alarm stays: %v", w.reg)
+	}
+}
+
+// RED if a retire that would leave less than the headroom is allowed, or is
+// refused without the register's state-headroom alarm.
+func TestARetireThatWouldCrossTheHeadroomIsRefusedAndAlarms(t *testing.T) {
+	now := time.Date(2026, 12, 2, 3, 0, 0, 0, time.UTC)
+	w := evWorld(t, now, evOurs)
+	for _, n := range seq(500, 4) { // records of ~2 KB: each retire grows the state ~1.7 KB
+		px := []byte(`{"topic":"t","k":0,"n":1,"summary":"` + strings.Repeat("y", 2000) + fmt.Sprint(n) + `"}`)
+		w.owned[IssueKey(capRepo, n)]["praxis"] = px
+		w.st.Entities[IssueKey(capRepo, n)].PraxisSeen = hash12(string(px))
+	}
+	// Inside the headroom after a retire, yet under MaxState: only the 2 KB
+	// headroom refuses it (the round itself adds ~1-2 KB before the retire).
+	evPad(w, MaxState-IdleIssueMargin-2500)
+	r := w.run(t, now, false)
+	if got := retires(r); len(got) != 0 {
+		t.Fatalf("retires %v, want none (each would cross the headroom): log %s", got, evLog(r))
+	}
+	// Each refusal names a state past the headroom but within MaxState (so
+	// the headroom, not the hard cap, refused it).
+	for _, l := range r.Log {
+		if strings.Contains(l, "kept: its record") {
+			var rec, at, mx, hr int
+			var k, since string
+			if _, err := fmt.Sscanf(l, "%s issue of ours idle since %s kept: its record (%d B) would leave the state at %d B (max %d, headroom %d)", &k, &since, &rec, &at, &mx, &hr); err != nil {
+				t.Fatalf("unparsed refusal %q: %v", l, err)
+			}
+			if at <= MaxState-IdleIssueMargin || at > MaxState {
+				t.Fatalf("refusal at %d B: the fixture must land between %d and %d B", at, MaxState-IdleIssueMargin, MaxState)
+			}
+		}
+	}
+	if headroomAlarm(w) == nil {
+		t.Fatalf("no state-headroom alarm on the register: %v", w.reg)
+	}
+}
+
+// RED if a retire that shrinks the state is allowed while the state stays
+// past MaxState itself (review r1 B2: praxis in a record is not sheddable).
+func TestARetireNeverLeavesTheStatePastMaxState(t *testing.T) {
+	now := time.Date(2026, 12, 2, 3, 0, 0, 0, time.UTC)
+	w := evWorld(t, now, evOurs)
+	b := &Base{Labels: []string{}, Comments: map[string]string{}}
+	for i := range 40 {
+		b.Comments[fmt.Sprintf("IC_%08d", i)] = hash12(fmt.Sprint(i))
+	}
+	w.st.Entities[IssueKey(capRepo, 501)].Base = b
+	evPad(w, MaxState+512)
+	r := w.run(t, now, false)
+	if got := retires(r); len(got) != 0 {
+		t.Fatalf("retires %v, want none (the state stays past MaxState): log %s", got, evLog(r))
+	}
+}
