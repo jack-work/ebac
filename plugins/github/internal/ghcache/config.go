@@ -21,9 +21,11 @@ import (
 
 // Tier cadences: how often a tracked PR's marks are read (DESIGN 4).
 const (
-	HotEvery  = 5 * time.Minute
-	WarmEvery = 30 * time.Minute
-	ColdEvery = 6 * time.Hour
+	// FrontEvery: our own open PRs (#107 front-load), read every tick.
+	FrontEvery = 2 * time.Minute
+	HotEvery   = 5 * time.Minute
+	WarmEvery  = 30 * time.Minute
+	ColdEvery  = 6 * time.Hour
 	// UnknownEvery: a PR GitHub keeps at UNKNOWN mergeability is read deep
 	// at most this often (its marks do not move while it stays UNKNOWN).
 	UnknownEvery = time.Hour
