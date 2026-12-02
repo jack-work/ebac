@@ -61,5 +61,6 @@ func GHCacheWakes(path string) bool {
 // writes from its own reads (gh, parsed): a change there means the entity
 // moved on GitHub, and the critics the cache drives are woken for it (#107).
 func GHCacheMoved(path string) bool {
-	return false // RED: not yet
+	top, _, _ := strings.Cut(path, ".")
+	return top == "gh" || top == "parsed"
 }
