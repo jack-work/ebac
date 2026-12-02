@@ -28,6 +28,7 @@ type cacheWaker struct {
 	mu   sync.Mutex
 	ws   []*model.Critic
 	refs map[string]entityRef // by entity form id: what PR it is (read once)
+	seen map[string]bool      // cache critic + child key already reported as a new child
 	wg   sync.WaitGroup
 }
 
@@ -36,11 +37,40 @@ type entityRef struct {
 	number                    int
 }
 
-// Sync takes every critic listing (with wake.Watcher.Sync).
+// Sync takes every critic listing (with wake.Watcher.Sync). A child of a
+// cache that this listing shows for the first time (a new PR, or every child
+// at ebacd's start) counts as moved: its birth write landed before any
+// follow of it could see it (review B1), and a quiet PR may never move again.
 func (c *cacheWaker) Sync(ws []*model.Critic) {
 	c.mu.Lock()
-	defer c.mu.Unlock()
 	c.ws = ws
+	if c.seen == nil {
+		c.seen = map[string]bool{}
+	}
+	driven := map[string]bool{}
+	for _, w := range ws {
+		if w.CacheDriven() {
+			driven[w.Cache] = true
+		}
+	}
+	type child struct{ cache, key string }
+	var fresh []child
+	for _, w := range ws {
+		if w.SourceName() != model.SourceGHCache || !driven[w.Name] {
+			continue
+		}
+		for key, id := range w.Runtime.Children {
+			if id == "" || c.seen[w.Name+"\x00"+key] {
+				continue
+			}
+			c.seen[w.Name+"\x00"+key] = true
+			fresh = append(fresh, child{w.Name, key})
+		}
+	}
+	c.mu.Unlock()
+	for _, f := range fresh {
+		c.Moved(f.cache, f.key)
+	}
 }
 
 // Moved is wake.Watcher.Moved: the cache critic's entity key moved. It

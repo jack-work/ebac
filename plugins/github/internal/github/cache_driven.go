@@ -2,11 +2,15 @@ package github
 
 import (
 	"context"
+	"time"
 
 	"github.com/gluck/ebac/sdk/forge"
 	"github.com/gluck/ebac/sdk/model"
 	"github.com/gluck/ebac/sdk/plugin"
 )
+
+// RetryWoken is how long after a failed read a woken PR is read again.
+const RetryWoken = 2 * time.Minute
 
 // wokenPRs are a cache-driven critic's woken PRs (#107): ebacd woke it for
 // each PR whose GitHub-cache entity moved. A woken PR it does not hold joins
@@ -64,6 +68,14 @@ func readSome(ctx context.Context, gh *forge.GH, w *model.Critic, prev *model.Sn
 	got, gerrs := gh.FetchPRs(ctx, ask)
 	for j, i := range at {
 		sts[i], errs[i] = got[j], gerrs[j]
+		if gerrs[j] != nil {
+			// A woken PR that failed to read is woken again one cache tick
+			// later (review I1): nothing else would read it.
+			if rep.Rewake == nil {
+				rep.Rewake = map[string]string{}
+			}
+			rep.Rewake[string(ask[j].Key())] = clock().Add(RetryWoken).UTC().Format(time.RFC3339Nano)
+		}
 	}
 	rep.Logf("%s: read %d of %d PR(s) (woken by %s)", w.Name, len(ask), len(w.PRs), w.Cache)
 	return sts, errs

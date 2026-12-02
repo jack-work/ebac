@@ -9,9 +9,12 @@ C7-cadence-after-round	internal/sched/sched.go	542	e.Next = Never // #107	e.Next
 C8-register-moves	internal/wake/wake.go	234	key != model.GHCacheRegisterWake && model.GHCacheMoved(p)	model.GHCacheMoved(p)	./internal/wake	TestAReadKeyChangeReportsTheEntityMoved
 C9-wake-keys-dropped	internal/poll/poll.go	901	if w.SourceName() != model.SourceGHCache && !w.CacheDriven() {	if w.SourceName() != model.SourceGHCache {	./internal/poll	TestACacheDrivenRoundCarriesItsWakeKeys
 C10-discovers	plugins/github/internal/github/source_github.go	267	if w.DiscoverRepo != "" && !w.CacheDriven() {	if w.DiscoverRepo != "" {	./plugins/github/internal/github	TestACacheDrivenCatchUpReadsAllButNeverDiscovers
-C11-reads-all	plugins/github/internal/github/cache_driven.go	54	if woken[ref.Key()] || old == nil {	if true {	./plugins/github/internal/github	TestAWokenCacheDrivenRoundReadsOnlyTheWokenPRs
-C12-woken-not-joined	plugins/github/internal/github/cache_driven.go	27	if w.AddPR(ref) {	if false {	./plugins/github/internal/github	TestAWokenCacheDrivenRoundReadsOnlyTheWokenPRs
-C13-issue-wakes	cmd/ebac/cachewake.go	82	if ref.kind != "pr" {	if false {	./cmd/ebac	TestAnIssueOrUnknownEntityWakesNothing
-C14-other-cache-driven	cmd/ebac/cachewake.go	56	if w.CacheDriven() && w.Cache == cache &&	if w.CacheDriven() &&	./cmd/ebac	TestAMovedEntityWakesTheCriticsItsCacheDrivesThatTakeThePR
-C15-never-cached	cmd/ebac/cachewake.go	79	c.refs[formID] = ref	_ = ref	./cmd/ebac	TestAMovedEntityWakesTheCriticsItsCacheDrivesThatTakeThePR
+C11-reads-all	plugins/github/internal/github/cache_driven.go	58	if woken[ref.Key()] || old == nil {	if true {	./plugins/github/internal/github	TestAWokenCacheDrivenRoundReadsOnlyTheWokenPRs
+C12-woken-not-joined	plugins/github/internal/github/cache_driven.go	31	if w.AddPR(ref) {	if false {	./plugins/github/internal/github	TestAWokenCacheDrivenRoundReadsOnlyTheWokenPRs
+C13-issue-wakes	cmd/ebac/cachewake.go	112	if ref.kind != "pr" {	if false {	./cmd/ebac	TestAnIssueOrUnknownEntityWakesNothing
+C14-other-cache-driven	cmd/ebac/cachewake.go	86	if w.CacheDriven() && w.Cache == cache &&	if w.CacheDriven() &&	./cmd/ebac	TestAMovedEntityWakesTheCriticsItsCacheDrivesThatTakeThePR
+C15-never-cached	cmd/ebac/cachewake.go	109	c.refs[formID] = ref	_ = ref	./cmd/ebac	TestAMovedEntityWakesTheCriticsItsCacheDrivesThatTakeThePR
 C16-cache-driven-late	internal/fleet/roster.go	359	 || w.CacheDriven() {	 {	./internal/fleet	TestACacheDrivenCriticIsNeverLate
+C17-new-child-ignored	cmd/ebac/cachewake.go	63	if id == "" || c.seen[w.Name+"\x00"+key] {	if true {	./cmd/ebac	TestANewCacheChildWakesItsCriticsOnce
+C18-every-listing-wakes	cmd/ebac/cachewake.go	66	c.seen[w.Name+"\x00"+key] = true	_ = key	./cmd/ebac	TestANewCacheChildWakesItsCriticsOnce
+C19-failed-woken-dropped	plugins/github/internal/github/cache_driven.go	71	if gerrs[j] != nil {	if false {	./plugins/github/internal/github	TestAFailedWokenReadIsWokenAgain
