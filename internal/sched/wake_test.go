@@ -323,8 +323,8 @@ func TestCacheDrivenSwitchesCadenceOffAndOn(t *testing.T) {
 	w.Cache = "gh-cache"
 	c.add(2 * time.Second)
 	tickWait(s)
-	if e := s.Snapshot()["ledger"]; !e.Next.Equal(Never) {
-		t.Fatalf("set cache-driven: cadence %v, want Never", e.Next)
+	if e := s.Snapshot()["ledger"]; !e.Next.Equal(Never) || len(k.got()) != 1 {
+		t.Fatalf("set cache-driven: cadence %v after %d rounds, want Never and no new round", e.Next, len(k.got()))
 	}
 	w.Cache = ""
 	c.add(2 * time.Second)

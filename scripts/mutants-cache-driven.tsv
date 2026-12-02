@@ -1,7 +1,7 @@
 # #107 cache-driven review critics: id file line old new package test-regex
 C1-not-driven	sdk/model/critic.go	388	return w.Cache != "" && w.SourceName() == "github-pr"	return false	./internal/sched	TestACacheDrivenCriticHasNoCadenceOnlyWakes
 C2-takes-any-author	sdk/model/critic.go	401	strings.EqualFold(w.DiscoverRepo, owner+"/"+repo) && strings.EqualFold(w.DiscoverAuthor, author)	strings.EqualFold(w.DiscoverRepo, owner+"/"+repo)	./cmd/ebac	TestAMovedEntityWakesTheCriticsItsCacheDrivesThatTakeThePR
-C3-listed-not-taken	sdk/model/critic.go	396	if p.Key() == k {	if false {	./cmd/ebac	TestAMovedEntityWakesTheCriticsItsCacheDrivesThatTakeThePR
+C3-listed-not-taken	sdk/model/critic.go	396	if p.Key() == k {	if p.Key() == "" {	./cmd/ebac	TestAMovedEntityWakesTheCriticsItsCacheDrivesThatTakeThePR
 C4-moved-only-gh	sdk/model/ghwake.go	65	return top == "gh" || top == "parsed"	return top == "gh"	./internal/wake	TestAReadKeyChangeReportsTheEntityMoved
 C5-moved-any-key	sdk/model/ghwake.go	65	return top == "gh" || top == "parsed"	return top != ""	./internal/wake	TestAReadKeyChangeReportsTheEntityMoved
 C6-switch-keeps-cadence	internal/sched/sched.go	300	e.Next = Never // its catch-up is done	e.Next = now // its catch-up is done	./internal/sched	TestCacheDrivenSwitchesCadenceOffAndOn
