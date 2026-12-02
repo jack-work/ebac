@@ -3,6 +3,7 @@ package prbody
 import (
 	"os"
 	"reflect"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -347,12 +348,12 @@ func TestTheStampEnrollsAndNamesTheForm(t *testing.T) {
 	if refs != nil {
 		t.Fatalf("refused: %v", refs)
 	}
-	stamp := "<!-- prbody:" + s.SHA() + ":@form1 -->"
+	stamp := "<!-- prbody:" + s.SHA() + ":43e73a55e06e -->" // sha256("@form1")[:12]: the stamp names the form by token, never by id (#92i)
 	if !strings.HasSuffix(body, "\n\n"+stamp+"\n") || len(s.SHA()) != 12 {
 		t.Fatalf("tail %q", body[len(body)-80:])
 	}
 	p := Parse(s, strings.ReplaceAll(body, "\n", "\r\n"))
-	if !p.Strict || !p.Enroll || p.SchemaSHA != s.SHA() || p.FormID != "@form1" {
+	if !p.Strict || !p.Enroll || p.SchemaSHA != s.SHA() || p.FormID != "43e73a55e06e" {
 		t.Fatalf("parsed %+v", p)
 	}
 	q := Parse(s, fullBody)
@@ -362,6 +363,41 @@ func TestTheStampEnrollsAndNamesTheForm(t *testing.T) {
 	r := Parse(s, fullBody+"\n<!-- prbody:enroll -->\n")
 	if !r.Enroll || !r.Strict {
 		t.Fatalf("the enroll line: %+v", r)
+	}
+}
+
+// #92i: a render for a form id of the live shape passes the deployment's
+// disclosure list (EBAC_DISCLOSE_NAMES; its rules "@[0-9a-f]{8,32}\b" and
+// "\b[0-9a-f]{32}\b" are not in the embedded list, so they are named here):
+// the stamp carries a token, never the id (every render of a live form id was
+// refused by its own stamp).
+func TestARenderForALiveFormIDPassesTheDeployedDisclosureRules(t *testing.T) {
+	s := load(t)
+	id := "@" + strings.Repeat("ab", 16) // a form id's shape (32 hex), built so this file names none
+	body, refs := Render(s, Input{Values: full(), ChangedPaths: codeAndTest, FormID: id})
+	if refs != nil {
+		t.Fatalf("refused: %v", refs)
+	}
+	for _, rule := range []string{`@[0-9a-f]{8,32}\b`, `\b[0-9a-f]{32}\b`} {
+		if m := regexp.MustCompile(rule).FindString(body); m != "" {
+			t.Fatalf("the body names %q (deployed rule %s)", m, rule)
+		}
+	}
+	if !strings.HasSuffix(body, "\n\n<!-- prbody:"+s.SHA()+":e59aab564722 -->\n") {
+		t.Fatalf("tail %q", body[len(body)-60:])
+	}
+}
+
+// #92i: a stamp that holds a raw form id is no stamp (the one format is the
+// token; nothing was enrolled with the old one).
+func TestAStampHoldingARawFormIDIsNotTrusted(t *testing.T) {
+	s := load(t)
+	raw := strings.Repeat("ab", 16)
+	for _, tok := range []string{"@" + raw, raw, "@form1", "E59AAB564722", "e59aab56472"} {
+		p := Parse(s, fullBody+"\n<!-- prbody:"+s.SHA()+":"+tok+" -->\n")
+		if p.Enroll || p.FormID != "" {
+			t.Fatalf("stamp token %q trusted: %+v", tok, p)
+		}
 	}
 }
 
