@@ -2045,7 +2045,7 @@ func restoreIdleIssues(p Pass, st *State, forms []plugin.FormWrite) []plugin.For
 var MaxThreadBytes = 64 * 1024
 
 // MaxThreadPages bounds the paging queries of one deep batch (#116).
-const MaxThreadPages = 8
+var MaxThreadPages = 8
 
 // pageThreads reads, for each PR whose deep read left review threads unread, the later pages by cursor (#116).
 //
