@@ -1,12 +1,12 @@
 # #107 cache-driven review critics: id file line old new package test-regex
-C1-not-driven	sdk/model/critic.go	395	return w.Cache != "" && w.SourceName() == "github-pr"	return false	./cmd/ebac	TestAMovedEntityWakesTheCriticsItsCacheDrivesThatTakeThePR
-C2-takes-any-author	sdk/model/critic.go	408	strings.EqualFold(w.DiscoverRepo, owner+"/"+repo) && strings.EqualFold(w.DiscoverAuthor, author)	strings.EqualFold(w.DiscoverRepo, owner+"/"+repo)	./cmd/ebac	TestAMovedEntityWakesTheCriticsItsCacheDrivesThatTakeThePR
-C3-listed-not-taken	sdk/model/critic.go	403	if p.Key() == k {	if p.Key() == k+"x" {	./cmd/ebac	TestAMovedEntityWakesTheCriticsItsCacheDrivesThatTakeThePR
+C1-not-driven	sdk/model/critic.go	401	return w.Cache != "" && w.SourceName() == "github-pr"	return false	./cmd/ebac	TestAMovedEntityWakesTheCriticsItsCacheDrivesThatTakeThePR
+C2-takes-any-author	sdk/model/critic.go	414	strings.EqualFold(w.DiscoverRepo, owner+"/"+repo) && strings.EqualFold(w.DiscoverAuthor, author)	strings.EqualFold(w.DiscoverRepo, owner+"/"+repo)	./cmd/ebac	TestAMovedEntityWakesTheCriticsItsCacheDrivesThatTakeThePR
+C3-listed-not-taken	sdk/model/critic.go	409	if p.Key() == k {	if p.Key() == k+"x" {	./cmd/ebac	TestAMovedEntityWakesTheCriticsItsCacheDrivesThatTakeThePR
 C4-moved-only-gh	sdk/model/ghwake.go	65	return top == "gh" || top == "parsed"	return top == "gh"	./internal/wake	TestAReadKeyChangeReportsTheEntityMoved
 C5-moved-any-key	sdk/model/ghwake.go	65	return top == "gh" || top == "parsed"	return top != ""	./internal/wake	TestAReadKeyChangeReportsTheEntityMoved
 C8-register-moves	internal/wake/wake.go	234	key != model.GHCacheRegisterWake && model.GHCacheMoved(p)	model.GHCacheMoved(p)	./internal/wake	TestAReadKeyChangeReportsTheEntityMoved
 C9-wake-keys-dropped	internal/poll/poll.go	901	if w.SourceName() != model.SourceGHCache && !w.CacheDriven() {	if w.SourceName() != model.SourceGHCache {	./internal/poll	TestACacheDrivenRoundCarriesItsWakeKeys
-C10-discovers	plugins/github/internal/github/source_github.go	316	if w.DiscoverRepo != "" && !w.CacheDriven() {	if w.DiscoverRepo != "" {	./plugins/github/internal/github	TestACacheDrivenCatchUpReadsAllButNeverDiscovers
+C10-discovers	plugins/github/internal/github/source_github.go	337	if w.DiscoverRepo != "" && !w.CacheDriven() {	if w.DiscoverRepo != "" {	./plugins/github/internal/github	TestACacheDrivenCatchUpReadsAllButNeverDiscovers
 C11-reads-all	plugins/github/internal/github/cache_driven.go	62	if woken[ref.Key()] {	if true {	./plugins/github/internal/github	TestAWokenCacheDrivenRoundReadsOnlyTheWokenPRs
 C12-woken-not-joined	plugins/github/internal/github/cache_driven.go	31	if w.AddPR(ref) {	if false {	./plugins/github/internal/github	TestAWokenCacheDrivenRoundReadsOnlyTheWokenPRs
 C13-issue-wakes	cmd/ebac/cachewake.go	112	if ref.kind != "pr" {	if false {	./cmd/ebac	TestAnIssueOrUnknownEntityWakesNothing
@@ -16,6 +16,6 @@ C17-new-child-ignored	cmd/ebac/cachewake.go	63	if id == "" || c.seen[w.Name+"\x0
 C18-every-listing-wakes	cmd/ebac/cachewake.go	66	c.seen[w.Name+"\x00"+key] = true	_ = key	./cmd/ebac	TestANewCacheChildWakesItsCriticsOnce
 C21-retired-taken-back	plugins/github/internal/github/cache_driven.go	28	if slices.Contains(w.Runtime.GoneRetired, string(ref.Key())) {	if slices.Contains(w.Runtime.GoneRetired, string(ref.Key())) && false {	./plugins/github/internal/github	TestAGonePRWithNoWakesRetiresOnTheCadence
 C22-retired-not-recorded	plugins/github/internal/github/source_github.go	97	w.Runtime.GoneRetired = append(w.Runtime.GoneRetired, string(k))	_ = k	./plugins/github/internal/github	TestAGonePRWithNoWakesRetiresOnTheCadence
-C24-addpr-takes-retired	sdk/model/critic.go	318	if slices.Contains(w.Runtime.GoneRetired, string(r.Key())) {	if false && slices.Contains(w.Runtime.GoneRetired, string(r.Key())) {	./plugins/github/internal/github	TestAGonePRWithNoWakesRetiresOnTheCadence
-C25-carried-streak-moves	plugins/github/internal/github/source_github.go	352	if carried != nil && carried[i] {	if false && carried != nil && carried[i] {	./plugins/github/internal/github	TestSiblingWakesNeverTouchAGonePR
+C24-addpr-takes-retired	sdk/model/critic.go	324	if slices.Contains(w.Runtime.GoneRetired, string(r.Key())) {	if false && slices.Contains(w.Runtime.GoneRetired, string(r.Key())) {	./plugins/github/internal/github	TestAGonePRWithNoWakesRetiresOnTheCadence
+C25-carried-streak-moves	plugins/github/internal/github/source_github.go	373	if carried != nil && carried[i] {	if false && carried != nil && carried[i] {	./plugins/github/internal/github	TestSiblingWakesNeverTouchAGonePR
 C26-sibling-reads-unread	plugins/github/internal/github/cache_driven.go	62	if woken[ref.Key()] {	if woken[ref.Key()] || old == nil {	./plugins/github/internal/github	TestSiblingWakesNeverTouchAGonePR
