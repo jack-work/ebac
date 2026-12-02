@@ -55,6 +55,12 @@ type State struct {
 	// idle the longest. Each stays out while its updatedAt and head are those
 	// it was retired at, and comes back as a new PR when either moves.
 	Idle map[string]IdlePR `json:"idle,omitempty"`
+	// IdleIssues are the issues of ours retired at the cap for a PR of ours
+	// (#71gg): idle the longest, nothing open on them. Each stays out (and
+	// out of OurIssues) while its updatedAt and comment count are those it
+	// was retired at; when either moves it is ours again, and its new form
+	// gets its praxis back byte for byte.
+	IdleIssues map[string]*IdleIssue `json:"idle_issues,omitempty"`
 	// RegHash is the hash of the register's sync key as last written: it is
 	// written again only when it changes.
 	RegHash string `json:"reg_hash,omitempty"`
@@ -1634,6 +1640,29 @@ type IdlePR struct {
 	Head      string    `json:"head,omitempty"`
 	At        time.Time `json:"at"`
 }
+
+// IdleIssue is one issue of ours retired for a PR of ours (#71gg): its mark
+// when retired, the praxis its form held and the render bookkeeping that
+// keeps a restore from rendering again. Back: it moved and is ours again;
+// the record goes once its praxis is written back.
+type IdleIssue struct {
+	Ref         Ref             `json:"ref"`
+	UpdatedAt   string          `json:"updated_at,omitempty"`
+	Comments    int             `json:"comments,omitempty"`
+	At          time.Time       `json:"at"`
+	Praxis      json.RawMessage `json:"praxis,omitempty"`
+	PraxisBody  string          `json:"praxis_body,omitempty"`
+	PraxisSeen  string          `json:"praxis_seen,omitempty"`
+	PraxisTitle string          `json:"praxis_title,omitempty"`
+	Render      int             `json:"render,omitempty"`
+	Back        bool            `json:"back,omitempty"`
+}
+
+// IdleIssueMargin is the state room an issue's retirement must leave
+// (#71gg, planner): its record is kept only while the state stays at
+// least this far under MaxState; past it the issue is not retired and the
+// PR of ours waits.
+const IdleIssueMargin = 10 * 1024
 
 // idleSince is when a PR last changed as the cache saw it: its last deep read
 // whose form was written, else when it was first tracked.
