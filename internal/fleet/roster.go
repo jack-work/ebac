@@ -356,8 +356,8 @@ const LateFactor = 4
 // (0: on time, not yet run by this ebacd, stopped or archived).
 func lateBy(w *model.Critic, beat *sched.Beat, now time.Time) time.Duration {
 	e, ok := beat.Critics[w.Name]
-	if w.Runtime.Stopped || w.Runtime.Archived || !ok || e.Last.IsZero() || w.CacheDriven() {
-		return 0 // a cache-driven critic has no cadence to be late on (#107)
+	if w.Runtime.Stopped || w.Runtime.Archived || !ok || e.Last.IsZero() {
+		return 0
 	}
 	return max(0, now.Sub(e.Last)-LateFactor*w.Interval())
 }

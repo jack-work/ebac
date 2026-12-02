@@ -17,7 +17,7 @@ import (
 // (wake.Watcher); when the cache's own read keys change, each cache-driven
 // critic that takes the PR (model.Critic.CacheTakes) is woken for it, and
 // its round reads only that PR. It is the ONE place a cache-driven critic
-// learns of a change: it has no cadence and no discovery of its own.
+// learns of a change between its slow cadence rounds (no discovery of its own).
 type cacheWaker struct {
 	// ReadGH reads an entity form's gh key.
 	ReadGH func(ctx context.Context, formID string) (json.RawMessage, error)

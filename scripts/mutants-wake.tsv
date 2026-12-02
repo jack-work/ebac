@@ -2,13 +2,13 @@
 W1-wake-mode-off	plugins/github/internal/ghcache/ghcache.go	428	wakeOnly := len(p.Wake) > 0	wakeOnly := false	./plugins/github/internal/ghcache	TestAWakeRound
 W2-wake-reads-heads	plugins/github/internal/ghcache/ghcache.go	497	if !e.ended() && e.Kind != KindIssue && !wakeOnly {	if !e.ended() && e.Kind != KindIssue {	./plugins/github/internal/ghcache	TestAWakeRoundWritesTheWokenEntityAndReadsNothingElse
 W3-wake-moves-cadence	internal/sched/sched.go	495	\tif wakeOnly {\n\t\t// A write-only round leaves	\tif wakeOnly && false {\n\t\t// A write-only round leaves	./internal/sched	TestAWakeWritesOnlyDueKeysAndLeavesTheCadence
-W4-wake-is-full-round	internal/sched/sched.go	179	cadence := !e.Next.After(now)	cadence := true	./internal/sched	TestAWakeWritesOnlyDueKeysAndLeavesTheCadence
-W5-wake-waits-for-cadence	internal/sched/sched.go	351	if !e.WakeAt.IsZero() && e.WakeAt.Before(e.Next) {	if false {	./internal/sched	TestAWakeWritesOnlyDueKeysAndLeavesTheCadence
-W6-pending-deadline-reset	internal/sched/sched.go	374	\tif _, ok := e.pend[key]; ok {\n\t\treturn\n\t}		./internal/sched	TestAPendingKeyKeepsItsDeadline
-W7-no-gap	internal/sched/sched.go	379	if g := e.wrote[key].Add(s.WakeGap);	if g := e.wrote[key].Add(0);	./internal/sched	TestAnEntityIsWrittenAtMostOncePerGap
+W4-wake-is-full-round	internal/sched/sched.go	173	cadence := !e.Next.After(now)	cadence := true	./internal/sched	TestAWakeWritesOnlyDueKeysAndLeavesTheCadence
+W5-wake-waits-for-cadence	internal/sched/sched.go	336	if !e.WakeAt.IsZero() && e.WakeAt.Before(e.Next) {	if false {	./internal/sched	TestAWakeWritesOnlyDueKeysAndLeavesTheCadence
+W6-pending-deadline-reset	internal/sched/sched.go	359	\tif _, ok := e.pend[key]; ok {\n\t\treturn\n\t}		./internal/sched	TestAPendingKeyKeepsItsDeadline
+W7-no-gap	internal/sched/sched.go	364	if g := e.wrote[key].Add(s.WakeGap);	if g := e.wrote[key].Add(0);	./internal/sched	TestAnEntityIsWrittenAtMostOncePerGap
 W8-any-path-wakes	internal/wake/wake.go	225	if model.GHCacheWakes(p) {	if model.GHCacheWakes(p) || true {	./internal/wake	TestAReadOnlyChangeIsNotReported
 W9-dropped-follow-kept	internal/wake/wake.go	125	if t, ok := want[id]; !ok || dropped || t.critic != f.critic	if t, ok := want[id]; !ok || t.critic != f.critic	./internal/wake	TestADroppedOrRefusedFollowIsFollowedAgain
-W10-watch-not-told	internal/sched/sched.go	163	\t\t\tif s.Watch != nil {	\t\t\tif false {	./internal/sched	TestWatchIsToldEveryListing
+W10-watch-not-told	internal/sched/sched.go	157	\t\t\tif s.Watch != nil {	\t\t\tif false {	./internal/sched	TestWatchIsToldEveryListing
 W11-path-wildcard-any	sdk/model/ghwake.go	42	if want[i] != "*" && want[i] != got[i] {	if false {	./sdk/model	TestGHCacheWakesOnWriteFieldsAndTheirAncestorsOnly
 W12-cadence-leaves-wake	internal/sched/sched.go	377	if cadence || !at.After(now) {	if !at.After(now) {	./internal/sched	TestADueCadenceRoundTakesThePendingWake
 W13-other-sources-followed	internal/wake/wake.go	103	if c.SourceName() != model.SourceGHCache || c.Runtime.Stopped	if c.Runtime.Stopped	./internal/wake	TestSyncFollowsOnlyGitHubCacheEntityForms

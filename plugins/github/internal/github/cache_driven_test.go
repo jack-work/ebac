@@ -3,8 +3,6 @@ package github
 import (
 	"context"
 	"fmt"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -62,157 +60,80 @@ func TestACacheDrivenCatchUpReadsAllButNeverDiscovers(t *testing.T) {
 	}
 }
 
-// Review I1: a woken PR whose read fails (transiently: not gone) is woken
-// again RetryWoken later (Reply.Rewake); nothing else would read it. RED if
-// the failure is dropped.
-func TestAFailedWokenReadIsWokenAgain(t *testing.T) {
+// #107 ruling (b), row 1: a gone PR with NO wakes is read on the critic's
+// cadence and retired by 404 x prGoneAfter, paging the seat once; it never
+// comes back. RED if it is not retired, pages twice, or is re-added.
+func TestAGonePRWithNoWakesRetiresOnTheCadence(t *testing.T) {
 	d := newPRDir(t)
 	d.put("1.json", prDoc(1, "hi", false))
-	d.put("7.json", `{"errors":[{"type":"INTERNAL","message":"Something went wrong while executing your query"}]}`) // transient, not gone
 	gh := forgetest.FakeGH(t, "prs-dir")
 	w := model.Critic{Name: "c", Mode: model.ModeReview, Cache: "gh-cache", PRs: refs(1, 7)}
-	sts, _ := gh.FetchPRs(context.Background(), refs(1))
-	prev := snapOf(sts)
-	d.calls()
-	rep := &plugin.Reply{}
-	round(context.Background(), gh, plugin.Request{Op: plugin.OpRound, Critic: w, Snapshot: prev, Wake: []string{"acme/widget#7"}}, "me", rep)
-	if rep.Rewake["acme/widget#7"] == "" || rep.Rewake["acme/widget#1"] != "" {
-		t.Fatalf("rewake %v; want only the failed woken PR 7", rep.Rewake)
+	var prev *model.Snapshot
+	pages := 0
+	for i := 0; i < prGoneAfter+3; i++ { // cadence rounds: no wake keys
+		rep := &plugin.Reply{}
+		round(context.Background(), gh, plugin.Request{Op: plugin.OpRound, Critic: w, Snapshot: prev}, "me", rep)
+		pages += gonePages(rep)
+		if rep.Critic != nil {
+			w = *rep.Critic
+		}
+		if rep.Snapshot != nil {
+			prev = rep.Snapshot
+		}
+	}
+	if pages != 1 || holds(w, 7) || !slices.Contains(w.Runtime.GoneRetired, "acme/widget#7") || w.AddPR(refs(7)[0]) {
+		t.Fatalf("pages %d holds %v retired %v: want retired once, paged once, never taken back", pages, holds(w, 7), w.Runtime.GoneRetired)
+	}
+	if got := wokenPRs(&w, []string{"acme/widget#7"}, &plugin.Reply{}); got[model.MakePRKey("acme", "widget", 7)] {
+		t.Fatal("a wake for a retired-gone PR is still woken")
 	}
 }
 
-// goneRig drives PR 7 of a cache-driven critic through rounds whose ONLY
-// wakes are the first one ebacd sends and those the code itself schedules
-// (Reply.Rewake, the scheduler's WakeAt); a round with no scheduled wake
-// ends the run. answer(n) is PR 7's file for read n (1-based): "" = gone.
-type goneRig struct {
-	t                    *testing.T
-	d                    *prDir
-	w                    model.Critic
-	prev                 *model.Snapshot
-	pages, rounds, reads int
-}
-
-func newGoneRig(t *testing.T) *goneRig {
+// #107 ruling (b), row 2: sibling wakes never touch a gone PR: its streak
+// neither advances nor resets in a round that does not read it, and it is
+// not read there. RED if a sibling's wake reads it or moves its streak.
+func TestSiblingWakesNeverTouchAGonePR(t *testing.T) {
 	d := newPRDir(t)
 	d.put("1.json", prDoc(1, "hi", false))
 	gh := forgetest.FakeGH(t, "prs-dir")
-	sts, _ := gh.FetchPRs(context.Background(), refs(1))
+	w := model.Critic{Name: "c", Mode: model.ModeReview, Cache: "gh-cache", PRs: refs(1, 7)}
+	rep := &plugin.Reply{}
+	round(context.Background(), gh, plugin.Request{Op: plugin.OpRound, Critic: w}, "me", rep) // a cadence read: 7 gone once
+	w, prev := *rep.Critic, rep.Snapshot
+	if w.Runtime.GoneStreak["acme/widget#7"] != 1 {
+		t.Fatalf("setup: streak %v", w.Runtime.GoneStreak)
+	}
 	d.calls()
-	return &goneRig{t: t, d: d, w: model.Critic{Name: "c", Mode: model.ModeReview, Cache: "gh-cache", PRs: refs(1, 7)}, prev: snapOf(sts)}
-}
-
-func (r *goneRig) run(answer func(n int) string, max int) {
-	gh := forgetest.FakeGH(r.t, "prs-dir")
-	wake := []string{"acme/widget#7"} // the one wake ebacd sends
-	for len(wake) > 0 && r.rounds < max {
-		r.rounds++
-		if a := answer(r.reads + 1); a != "" {
-			r.d.put("7.json", a)
-		} else {
-			os.Remove(filepath.Join(r.d.dir, "7.json"))
-		}
+	for i := 0; i < 5; i++ { // sibling-only wakes within the cadence
 		rep := &plugin.Reply{}
-		round(context.Background(), gh, plugin.Request{Op: plugin.OpRound, Critic: r.w, Snapshot: r.prev, Wake: wake}, "me", rep)
-		for _, m := range rep.Wake {
-			if strings.Contains(m, "gone") {
-				r.pages++
-			}
-		}
-		if rep.Critic != nil {
-			r.w = *rep.Critic
-		}
-		if rep.Snapshot != nil {
-			r.prev = rep.Snapshot
-		}
-		r.reads += strings.Count(strings.Join(r.d.calls(), "|"), "7")
-		wake = nil
-		for k := range rep.Rewake {
-			wake = append(wake, k)
+		round(context.Background(), gh, plugin.Request{Op: plugin.OpRound, Critic: w, Snapshot: prev, Wake: []string{"acme/widget#1"}}, "me", rep)
+		w, prev = *rep.Critic, rep.Snapshot
+	}
+	if w.Runtime.GoneStreak["acme/widget#7"] != 1 || !holds(w, 7) {
+		t.Fatalf("sibling wakes moved the gone PR: streak %v holds %v", w.Runtime.GoneStreak, holds(w, 7))
+	}
+	for _, c := range d.calls() {
+		if strings.Contains(c, "7") {
+			t.Fatalf("a sibling's wake read the gone PR: %q", c)
 		}
 	}
 }
 
-func (r *goneRig) holds7() bool {
-	for _, p := range r.w.PRs {
-		if p.Number == 7 {
+func gonePages(rep *plugin.Reply) int {
+	n := 0
+	for _, m := range rep.Wake {
+		if strings.Contains(m, "gone") {
+			n++
+		}
+	}
+	return n
+}
+
+func holds(w model.Critic, n int) bool {
+	for _, p := range w.PRs {
+		if p.Number == n {
 			return true
 		}
 	}
 	return false
-}
-
-const transient = `{"errors":[{"type":"INTERNAL","message":"Something went wrong while executing your query"}]}`
-
-// The gone-PR state machine (item107-gone-pr-states.md), one row per
-// transition, no injected wakes. RED if a gone PR is never retired, pages
-// twice, comes back, or a recovering or transiently failing PR is retired.
-func TestGonePRStates(t *testing.T) {
-	ok := prDoc(7, "hi", false)
-	t.Run("404x3 retires once, pages once, then nothing", func(t *testing.T) {
-		r := newGoneRig(t)
-		r.run(func(int) string { return "" }, 13)
-		if r.reads != prGoneAfter || r.pages != 1 || r.holds7() || r.rounds != prGoneAfter {
-			t.Fatalf("reads %d pages %d rounds %d holds %v; want %d reads, 1 page, retired", r.reads, r.pages, r.rounds, r.holds7(), prGoneAfter)
-		}
-		if !slices.Contains(r.w.Runtime.GoneRetired, "acme/widget#7") {
-			t.Fatalf("not recorded retired: %v", r.w.Runtime.GoneRetired)
-		}
-		if r.w.AddPR(refs(7)[0]) {
-			t.Fatal("AddPR took a retired-gone PR back")
-		}
-		if got := wokenPRs(&r.w, []string{"acme/widget#7"}, &plugin.Reply{}); got[model.MakePRKey("acme", "widget", 7)] {
-			t.Fatal("a wake for a retired-gone PR is still woken")
-		}
-		// ten more rounds (no wake is scheduled, so none is woken: the catch-up shape): no read of 7, no page
-		gh := forgetest.FakeGH(t, "prs-dir")
-		for i := 0; i < 10; i++ {
-			rep := &plugin.Reply{}
-			round(context.Background(), gh, plugin.Request{Op: plugin.OpRound, Critic: r.w, Snapshot: r.prev}, "me", rep)
-			for _, m := range rep.Wake {
-				if strings.Contains(m, "gone") {
-					t.Fatalf("paged again: %s", m)
-				}
-			}
-			if rep.Critic != nil {
-				r.w = *rep.Critic
-			}
-		}
-		for _, c := range r.d.calls() {
-			if strings.Contains(c, "7") {
-				t.Fatalf("read the retired PR again: %q", c)
-			}
-		}
-	})
-	t.Run("404 then ok is live again", func(t *testing.T) {
-		r := newGoneRig(t)
-		r.run(func(n int) string {
-			if n == 1 {
-				return ""
-			}
-			return ok
-		}, 13)
-		if r.pages != 0 || !r.holds7() || r.w.Runtime.GoneStreak["acme/widget#7"] != 0 || r.reads != 2 {
-			t.Fatalf("pages %d holds %v streak %v reads %d", r.pages, r.holds7(), r.w.Runtime.GoneStreak, r.reads)
-		}
-	})
-	t.Run("404 404 then ok is live again", func(t *testing.T) {
-		r := newGoneRig(t)
-		r.run(func(n int) string {
-			if n <= 2 {
-				return ""
-			}
-			return ok
-		}, 13)
-		if r.pages != 0 || !r.holds7() || r.w.Runtime.GoneStreak["acme/widget#7"] != 0 || r.reads != 3 {
-			t.Fatalf("pages %d holds %v streak %v reads %d", r.pages, r.holds7(), r.w.Runtime.GoneStreak, r.reads)
-		}
-	})
-	t.Run("another error x5 is never retired", func(t *testing.T) {
-		r := newGoneRig(t)
-		r.run(func(int) string { return transient }, 5)
-		if r.pages != 0 || !r.holds7() || r.reads != 5 {
-			t.Fatalf("pages %d holds %v reads %d; want 5 re-woken reads, never retired", r.pages, r.holds7(), r.reads)
-		}
-	})
 }
