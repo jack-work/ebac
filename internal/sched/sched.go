@@ -65,7 +65,13 @@ type Entry struct {
 	wrote    map[string]time.Time // key -> when a round last took it
 	taken    []string             // the keys the running round took
 	wakeOnly bool                 // the running round is write-only
+	// cacheDriven: the critic is driven by a GitHub cache's entity forms
+	// (#107): one catch-up round when first scheduled, then only wakes.
+	cacheDriven bool
 }
+
+// Never is a cache-driven critic's cadence: it has none (#107).
+var Never = time.Date(9999, 1, 1, 0, 0, 0, 0, time.UTC)
 
 // Scheduler runs the rounds. Fields are set before Run; zero values take
 // the defaults.
@@ -287,6 +293,15 @@ func (s *Scheduler) sync(ws []*model.Critic, now time.Time) {
 			s.entries[w.Name] = e
 		}
 		e.interval, e.Cred, e.Class = w.Interval(), Credential(w), ClassOf(w)
+		if cd := w.CacheDriven(); cd != e.cacheDriven {
+			e.cacheDriven = cd
+			switch {
+			case cd && !e.Last.IsZero():
+				e.Next = Never // its catch-up is done: from now on only wakes
+			case !cd && e.Next.Equal(Never):
+				e.Next = now.Add(s.Jitter(e.interval)) // back to polling itself
+			}
+		}
 		for _, lim := range s.Ledger.LimitNames(e.Cred) {
 			if _, ok := e.Est[lim]; !ok {
 				e.Est[lim] = defaultEst
@@ -523,6 +538,9 @@ func (s *Scheduler) finish(name string, g budget.Grant, spent []model.Spend, mu 
 	}
 	e.Last = now
 	e.Next = now.Add(e.interval)
+	if e.cacheDriven {
+		e.Next = Never // #107: no cadence after the catch-up round
+	}
 	if err != nil {
 		e.Err = model.FirstLine(err.Error())
 		fmt.Fprintf(s.Out, "%s: %v\n", name, err)

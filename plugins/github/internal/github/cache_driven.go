@@ -1,0 +1,70 @@
+package github
+
+import (
+	"context"
+
+	"github.com/gluck/ebac/sdk/forge"
+	"github.com/gluck/ebac/sdk/model"
+	"github.com/gluck/ebac/sdk/plugin"
+)
+
+// wokenPRs are a cache-driven critic's woken PRs (#107): ebacd woke it for
+// each PR whose GitHub-cache entity moved. A woken PR it does not hold joins
+// it (ebacd wakes it only for a PR it takes: model.Critic.CacheTakes). nil:
+// an ordinary round (the catch-up when ebacd starts, or a manual poll).
+func wokenPRs(w *model.Critic, keys []string, rep *plugin.Reply) map[model.PRKey]bool {
+	if !w.CacheDriven() || len(keys) == 0 {
+		return nil
+	}
+	out := map[model.PRKey]bool{}
+	added := 0
+	for _, k := range keys {
+		ref, err := model.ParsePRRef(k)
+		if err != nil {
+			rep.Logf("%s: wake key %q is not a PR: %v", w.Name, k, err)
+			continue
+		}
+		if w.AddPR(ref) {
+			added++
+		}
+		out[ref.Key()] = true
+	}
+	if added > 0 {
+		rep.Logf("%s: %d PR(s) joined from %s", w.Name, added, w.Cache)
+	}
+	return out
+}
+
+// readSome reads the woken PRs, plus any PR the critic has never read; every
+// other PR carries its previous state (#107: a cache-driven critic reads only
+// what moved). woken nil reads them all (read).
+func readSome(ctx context.Context, gh *forge.GH, w *model.Critic, prev *model.Snapshot, woken map[model.PRKey]bool, rep *plugin.Reply) ([]*model.PRState, []error) {
+	if woken == nil {
+		return read(ctx, gh, w, prev, rep)
+	}
+	sts := make([]*model.PRState, len(w.PRs))
+	errs := make([]error, len(w.PRs))
+	var ask []model.PRRef
+	var at []int
+	for i, ref := range w.PRs {
+		var old *model.PRState
+		if prev != nil {
+			old = prev.PRs[ref.Key()]
+		}
+		if woken[ref.Key()] || old == nil {
+			ask = append(ask, ref)
+			at = append(at, i)
+			continue
+		}
+		sts[i] = old
+	}
+	if len(ask) == 0 {
+		return sts, errs
+	}
+	got, gerrs := gh.FetchPRs(ctx, ask)
+	for j, i := range at {
+		sts[i], errs[i] = got[j], gerrs[j]
+	}
+	rep.Logf("%s: read %d of %d PR(s) (woken by %s)", w.Name, len(ask), len(w.PRs), w.Cache)
+	return sts, errs
+}

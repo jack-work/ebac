@@ -281,3 +281,34 @@ func TestTheRegisterIsFollowedAndAnIssueAskWakes(t *testing.T) {
 		t.Fatalf("reported %+v, want one register wake", got.all)
 	}
 }
+
+// #107: a change of the cache's own read keys (gh, parsed) reports the
+// entity MOVED (the critics the cache drives are woken); a seat's want or a
+// sync bookkeeping change, or a register change, does not. RED if a moved
+// entity is not reported, or a non-read change is.
+func TestAReadKeyChangeReportsTheEntityMoved(t *testing.T) {
+	w, ff, _ := rig()
+	moved := &wokeLog{}
+	w.Moved = moved.add
+	defer w.Close()
+	c := cacheCritic("cache", map[string]string{"k": formA})
+	c.FormID = formB // the register
+	w.Sync(context.Background(), []*model.Critic{c})
+	waitFor(t, "the follows", func() bool { return w.Following() == 2 })
+	for _, raw := range []string{
+		`{"patch":{"object":{"Update":{"gh":{"object":{"Set":{"head":"abc"}}}}}}}`,
+		`{"patch":{"object":{"Update":{"parsed":{"object":{"Set":{"links":{}}}}}}}}`,
+	} {
+		ff.push(formA, raw)
+	}
+	for _, raw := range []string{
+		`{"patch":{"object":{"Update":{"sync":{"object":{"Set":{"at":"x"}}}}}}}`,
+		deltaNew,
+	} {
+		ff.push(formA, raw)
+	}
+	ff.push(formB, `{"patch":{"object":{"Update":{"gh":{"object":{"Set":{"x":1}}}}}}}`)
+	if moved.n() != 2 || moved.all[0] != (woke{"cache", "k"}) || moved.all[1] != (woke{"cache", "k"}) {
+		t.Fatalf("moved reports %+v, want exactly the two read-key changes of k", moved.all)
+	}
+}

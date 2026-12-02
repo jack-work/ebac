@@ -52,6 +52,10 @@ type Watcher struct {
 	// Wake reports that a seat changed critic's entity key
 	// (sched.Scheduler.Wake).
 	Wake func(critic, key string)
+	// Moved reports that the cache's own read keys (gh, parsed) of critic's
+	// entity key changed: the PR moved on GitHub (#107: ebacd wakes the
+	// critics driven by this cache). nil: not reported.
+	Moved func(critic, key string)
 	// Parallel bounds the follows dialled at once.
 	Parallel int
 	Out      io.Writer
@@ -221,10 +225,15 @@ func (w *Watcher) delta(critic, key string, patch json.RawMessage) {
 		fmt.Fprintf(w.Out, "wake: %s/%s: unreadable form delta: %v\n", critic, key, err)
 		return
 	}
+	woke, moved := false, false
 	for _, p := range paths {
-		if model.GHCacheWakes(p) {
+		if !woke && model.GHCacheWakes(p) {
 			w.Wake(critic, key)
-			return
+			woke = true
+		}
+		if !moved && w.Moved != nil && key != model.GHCacheRegisterWake && model.GHCacheMoved(p) {
+			w.Moved(critic, key)
+			moved = true
 		}
 	}
 }

@@ -182,10 +182,22 @@ func cmdDaemon(ctx context.Context, g globals, args []string) error {
 	}
 	// A3 write-on-change: every github-cache entity form is followed; a
 	// seat's change to a write field runs that entity's write within 2 s.
-	watch := &wake.Watcher{Follow: st.Fig.FollowForm, Wake: s.Wake, Out: os.Stdout}
+	// #107: the same follows drive the review critics a cache drives: a
+	// moved entity wakes each of them for that PR (cacheWaker).
+	cw := &cacheWaker{ReadGH: func(ctx context.Context, id string) (json.RawMessage, error) {
+		f, err := st.ReadForm(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		return f.Keys["gh"], nil
+	}, Wake: s.Wake, Out: os.Stdout}
+	watch := &wake.Watcher{Follow: st.Fig.FollowForm, Wake: s.Wake, Moved: cw.Moved, Out: os.Stdout}
 	base.Rewake = s.WakeAt // the PR body renderer's settle (Reply.Rewake); Run copies base per round
 	defer watch.Close()
-	s.Watch = watch.Sync
+	s.Watch = func(ctx context.Context, ws []*model.Critic) {
+		cw.Sync(ws)
+		watch.Sync(ctx, ws)
+	}
 	fmt.Printf("ebacd: scheduling (pool %d, round deadline %s, budget %s)\n", *pool, *timeout, *cfgPath)
 	door := fleet.RosterSock(st.Root)
 	ln, err := roster.Listen(door)

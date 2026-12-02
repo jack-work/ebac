@@ -240,12 +240,13 @@ func cmdSet(ctx context.Context, g globals, args []string) error {
 	end := fs.String("end", "", "the critic's end, replacing it: until=2026-12-01 | all-closed[:6h] | expires=30d (comma-joined: the earliest wins) | with-role[=@role] (standing, alone); no critic lives forever")
 	renew := fs.Bool("renew", false, "restart an expires_after end from now")
 	purgeAt := fs.String("purge-at", "", "an archived critic: when its forms are killed (2026-11-26 or RFC3339)")
+	cache := fs.String("cache", "", "a github review critic: the GitHub-cache critic whose entity forms drive it (#107; no cadence, no discovery of its own); \"\" clears")
 	_ = fs.Parse(args)
 	given := map[string]bool{}
 	fs.Visit(func(f *flag.Flag) { given[f.Name] = true })
 	scoped := given["threads"] || given["inbox"] || given["mirror"]
 	ends := given["end"] || given["renew"] || given["purge-at"]
-	if *pingEvery < 0 && !scoped && !ends && !given["ask-name"] && !given["every"] && !given["logins"] && !given["known-breaks"] {
+	if *pingEvery < 0 && !scoped && !ends && !given["ask-name"] && !given["every"] && !given["logins"] && !given["known-breaks"] && !given["cache"] {
 		return fmt.Errorf("nothing to set: give --every D, --ping-every D (0 turns collect mode off), for a keel critic --threads, --inbox or --mirror, for an approve critic --ask-name, or for an org-approve critic --logins or --known-breaks")
 	}
 	st, err := form.NewStore(figaro.NewFigaro(g.figaro))
@@ -316,6 +317,19 @@ func cmdSet(ctx context.Context, g globals, args []string) error {
 			fmt.Printf("%s: polls every %s from its resume (stopped)\n", w.Name, w.Interval())
 		} else {
 			fmt.Printf("%s: polls every %s from its next round (ebacd)\n", w.Name, w.Interval())
+		}
+	}
+	if given["cache"] {
+		if err := setCache(ctx, st, w, strings.TrimSpace(*cache)); err != nil {
+			return err
+		}
+		if err := st.SaveCritic(ctx, w); err != nil {
+			return err
+		}
+		if w.Cache == "" {
+			fmt.Printf("%s: polls GitHub itself again, every %s (ebacd)\n", w.Name, w.Interval())
+		} else {
+			fmt.Printf("%s: driven by %s's entity forms: no cadence, no discovery; ebacd wakes it per moved PR\n", w.Name, w.Cache)
 		}
 	}
 	if given["ask-name"] {
@@ -626,4 +640,25 @@ func parseWhen(s string) (time.Time, error) {
 		return t, nil
 	}
 	return time.Parse(time.RFC3339, s)
+}
+
+// setCache points a github review critic at a GitHub-cache critic (#107):
+// from then on it has no cadence and no discovery of its own; "" clears it.
+func setCache(ctx context.Context, st *form.Store, w *model.Critic, cache string) error {
+	if cache == "" {
+		w.Cache = ""
+		return nil
+	}
+	if w.SourceName() != "github-pr" {
+		return fmt.Errorf("--cache is for github review critics; %s is %s", w.Name, w.SourceName())
+	}
+	c, err := st.LoadCritic(ctx, cache)
+	if err != nil {
+		return fmt.Errorf("--cache %s: %w", cache, err)
+	}
+	if c.SourceName() != model.SourceGHCache {
+		return fmt.Errorf("--cache %s: it is %s, not %s", cache, c.SourceName(), model.SourceGHCache)
+	}
+	w.Cache = cache
+	return nil
 }
