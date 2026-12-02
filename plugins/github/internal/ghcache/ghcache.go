@@ -755,6 +755,7 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 	// creates issues (Ours), PR tracking uses at most Max - reserve_ours
 	// forms; our issues and the creates use the reserve and any free slot.
 	var withForm, freshOurs, freshPRs, ended []string
+	headroomRefused := 0 // issue retires refused for the state's headroom (#71gg)
 	prsHeld := 0
 	for k, e := range ents {
 		_, ours := r.State.OurIssues[k]
@@ -868,7 +869,9 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 			}
 		}
 		if n := min(over, len(backs)); n > 0 {
-			for _, k := range evictIdleIssues(p, &r.State, ents, marks, explicit, n, retire, backs, now, logf) {
+			ev, ref := evictIdleIssues(p, &r.State, ents, marks, explicit, n, retire, backs, now, logf)
+			headroomRefused += ref
+			for _, k := range ev {
 				withForm = slices.DeleteFunc(withForm, func(x string) bool { return x == k })
 				over--
 			}
@@ -921,7 +924,8 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 			}
 		}
 		if need := min(len(oursCut), prLimit-prsHeld-cutAt); need > 0 {
-			evicted := evictIdleIssues(p, &r.State, ents, marks, explicit, need, retire, oursCut, now, logf)
+			evicted, ref := evictIdleIssues(p, &r.State, ents, marks, explicit, need, retire, oursCut, now, logf)
+			headroomRefused += ref
 			for _, k := range evicted {
 				withForm = slices.DeleteFunc(withForm, func(x string) bool { return x == k })
 			}
@@ -1292,9 +1296,6 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 		}
 	}
 	r.Forms = restoreIdleIssues(p, &r.State, r.Forms)
-	if h := hash12(string(mustJSON(cr.reg))); h != r.State.RegHash {
-		r.Register, r.State.RegHash = cr.reg, h
-	}
 	for k := range r.State.OurIssues {
 		if ents[k] == nil {
 			delete(r.State.OurIssues, k)
@@ -1336,6 +1337,17 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 	sort.Slice(r.Forms, func(i, j int) bool { return r.Forms[i].Key < r.Forms[j].Key })
 	for _, f := range r.Forms {
 		r.State.Wrote = append(r.State.Wrote, f.Key)
+	}
+	// The register, last: its state-headroom alarm reads the round's
+	// completed state (#71gg review r2 B3), raised while less than the
+	// headroom is left or when an issue retire was refused for it, cleared
+	// otherwise (the register's alarms are rebuilt every round).
+	if n := len(mustJSON(r.State)) + len(mustJSON(r.Track)); n > MaxState-IdleIssueMargin || headroomRefused > 0 {
+		cr.regAlarm(AlarmStateHeadroom, "state", map[string]any{"max": MaxState, "headroom": IdleIssueMargin,
+			"detail": "the cache's state is within its headroom of the bound, or an issue of ours could not be retired for a PR of ours for it: close finished issues of ours, or move praxis snapshots out of the state (#71gg)"})
+	}
+	if h := hash12(string(mustJSON(cr.reg))); h != r.State.RegHash {
+		r.Register, r.State.RegHash = cr.reg, h
 	}
 	logf("%d tracked, %d head move(s), %d due, search %v, %d deep, %d form write(s)", len(ents), len(moved), len(due), doSearch, len(deep), len(r.Forms))
 	return r, nil
@@ -1765,11 +1777,16 @@ type IdleIssue struct {
 	Back        bool            `json:"back,omitempty"`
 }
 
-// IdleIssueMargin is the state room an issue's retirement must leave
-// (#71gg, strategist): its record is kept only while the state stays at
-// least this far under MaxState; past it the issue is not retired and the
-// PR of ours waits.
-const IdleIssueMargin = 10 * 1024
+// IdleIssueMargin is the state headroom an issue's retirement keeps (#71gg,
+// strategist ruling (b), 12-02): a retire is allowed when it does not grow
+// the state, or leaves at least this much under MaxState; never one past
+// MaxState itself (praxis in a record is not sheddable the way comment
+// hashes are). The register alarms (state-headroom) while less is left, or
+// when a retire was refused for it.
+const IdleIssueMargin = 2 * 1024
+
+// AlarmStateHeadroom is sync.alarm.state-headroom.state on the register.
+const AlarmStateHeadroom = "state-headroom"
 
 // idleSince is when a PR last changed as the cache saw it: its last deep read
 // whose form was written, else when it was first tracked.
@@ -1924,10 +1941,11 @@ const MaxIdleIssues = 50
 // form for, open, nothing open on it (a pending write, a redo, an alarm, an
 // over-bound episode, a conflict, a comment create, a want, a gh edit not
 // yet written). Each goes to State.IdleIssues with its form's praxis and
-// render bookkeeping; one whose record would leave the state less than
-// IdleIssueMargin under MaxState is not retired. It returns the keys
-// retired (out of ents, retire set; OurIssues drops them at the round's end).
-func evictIdleIssues(p Pass, st *State, ents map[string]*Entity, marks map[string]Mark, explicit map[string]int, need int, retire map[string]bool, forPRs []string, now time.Time, logf func(string, ...any)) []string {
+// render bookkeeping. A retire never leaves the state past MaxState, and
+// past MaxState - IdleIssueMargin only one that does not grow it (strategist
+// ruling (b)). It returns the keys retired (out of ents, retire set;
+// OurIssues drops them at the round's end) and the retires refused for room.
+func evictIdleIssues(p Pass, st *State, ents map[string]*Entity, marks map[string]Mark, explicit map[string]int, need int, retire map[string]bool, forPRs []string, now time.Time, logf func(string, ...any)) (out []string, refused int) {
 	var cands []string
 	for k, ref := range st.OurIssues {
 		e := ents[k]
@@ -1966,12 +1984,12 @@ func evictIdleIssues(p Pass, st *State, ents map[string]*Entity, marks map[strin
 		}
 		return ents[cands[i]].N < ents[cands[j]].N
 	})
-	var out []string
 	for _, k := range cands {
 		if len(out) == need || len(st.IdleIssues) >= MaxIdleIssues {
 			break
 		}
 		e := ents[k]
+		before := len(mustJSON(st)) + len(mustJSON(trackOf(ents)))
 		rec := &IdleIssue{Ref: st.OurIssues[k], UpdatedAt: e.Mark.UpdatedAt, Comments: e.Mark.Comments, At: now,
 			Praxis: p.Owned[k]["praxis"], PraxisBody: e.PraxisBody, PraxisSeen: e.PraxisSeen, PraxisTitle: e.PraxisTitle, Render: e.Render}
 		delete(ents, k)
@@ -1979,19 +1997,23 @@ func evictIdleIssues(p Pass, st *State, ents map[string]*Entity, marks map[strin
 			st.IdleIssues = map[string]*IdleIssue{}
 		}
 		st.IdleIssues[k] = rec
-		if len(mustJSON(st))+len(mustJSON(trackOf(ents))) > MaxState-IdleIssueMargin {
+		// Never past MaxState; past MaxState - IdleIssueMargin only a retire
+		// that does not grow the state (strategist ruling (b), 12-02).
+		after := len(mustJSON(st)) + len(mustJSON(trackOf(ents)))
+		if ok := after <= MaxState && (after <= before || after <= MaxState-IdleIssueMargin); !ok {
+			refused++
 			delete(st.IdleIssues, k) // its record does not fit: it stays
 			ents[k] = e
-			logf("%s: issue of ours idle since %s kept: its record (%d B) would leave the state under %d B of room", k,
-				idleSince(e).UTC().Format(time.RFC3339), len(mustJSON(rec)), IdleIssueMargin)
+			logf("%s: issue of ours idle since %s kept: its record (%d B) would leave the state at %d B (max %d, headroom %d)", k,
+				idleSince(e).UTC().Format(time.RFC3339), len(mustJSON(rec)), after, MaxState, IdleIssueMargin)
 			continue
 		}
 		retire[k] = true
-		logf("%s: issue of ours idle since %s: retired for %s (back when it moves)", k,
-			idleSince(e).UTC().Format(time.RFC3339), forPRs[len(out)])
+		logf("%s: issue of ours idle since %s: retired for %s (back when it moves; state %+d B)", k,
+			idleSince(e).UTC().Format(time.RFC3339), forPRs[len(out)], after-before)
 		out = append(out, k)
 	}
-	return out
+	return out, refused
 }
 
 // idleIssuesBack settles this round's marks of the idle issues of ours
