@@ -156,6 +156,9 @@ func (s *syncer) mergeReady(k string, e *Entity, pr *PR, g GH, fv *formView) jso
 			miss("check %s: %s at head", name, state)
 		}
 	}
+	if g.ThreadsTotal > len(g.Threads) {
+		miss("threads truncated: %d of %d read", len(g.Threads), g.ThreadsTotal) // #116: an unread thread may be open
+	}
 	// Each reviewer's newest decisive review, however old (GitHub's latest
 	// opinionated reviews); the cache's own when the read has none.
 	type opinion struct{ who, state, sha, body string }
