@@ -181,7 +181,7 @@ func (c *creator) importSome(id string, im *Import, ents map[string]*Entity, for
 		for _, a := range p.Ambiguous {
 			missing = append(missing, fmt.Sprintf("%s: ambiguous: %s", a.Key, a.Why))
 		}
-		_, refs := sc.Check(prbody.Input{Values: p.Values, ChangedPaths: fr.Paths, Author: fr.Author})
+		_, refs := sc.Check(prbody.Input{Values: p.Values, ChangedPaths: fr.Paths, Author: fr.Author, PR: e.N})
 		for _, r := range refs {
 			missing = append(missing, r.String())
 		}
