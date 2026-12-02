@@ -75,3 +75,48 @@ func TestAFailedWokenReadIsWokenAgain(t *testing.T) {
 		t.Fatalf("rewake %v; want only the failed woken PR 7", rep.Rewake)
 	}
 }
+
+// r2 B1: a woken PR that is GONE (not found) is not re-woken; after
+// prGoneAfter woken rounds it retires and pages the seat ONCE, and a later
+// wake for it neither re-adds nor re-fetches it. RED if it re-wakes, pages
+// again, or comes back.
+func TestAGoneWokenPRRetiresOnceAndNeverComesBack(t *testing.T) {
+	d := newPRDir(t)
+	d.put("1.json", prDoc(1, "hi", false))
+	gh := forgetest.FakeGH(t, "prs-dir")
+	w := model.Critic{Name: "c", Mode: model.ModeReview, Cache: "gh-cache", PRs: refs(1, 7)}
+	sts, _ := gh.FetchPRs(context.Background(), refs(1))
+	prev := snapOf(sts)
+	d.calls()
+	pages := 0
+	for i := 0; i < prGoneAfter+2; i++ {
+		rep := &plugin.Reply{}
+		round(context.Background(), gh, plugin.Request{Op: plugin.OpRound, Critic: w, Snapshot: prev, Wake: []string{"acme/widget#7"}}, "me", rep)
+		if rep.Rewake["acme/widget#7"] != "" {
+			t.Fatalf("round %d re-woke a gone PR: %v", i+1, rep.Rewake)
+		}
+		for _, m := range rep.Wake {
+			if strings.Contains(m, "gone") {
+				pages++
+			}
+		}
+		if rep.Critic != nil {
+			w = *rep.Critic
+		}
+		if rep.Snapshot != nil {
+			prev = rep.Snapshot
+		}
+	}
+	if pages != 1 {
+		t.Fatalf("paged %d times, want once", pages)
+	}
+	for _, p := range w.PRs {
+		if p.Number == 7 {
+			t.Fatalf("the gone PR came back: %v", w.PRs)
+		}
+	}
+	calls := d.calls()
+	if n := strings.Count(strings.Join(calls, "|"), "7"); n != prGoneAfter {
+		t.Fatalf("fetched the gone PR %d times (%q), want %d", n, calls, prGoneAfter)
+	}
+}
