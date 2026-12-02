@@ -9,7 +9,7 @@ import (
 // #71ee: GitHub's review decision and latest opinionated reviews arrive only on a deep read, so a PR whose marks
 // never move after the upgrade keeps a form without them. A state written by an older deep read (Epoch below
 // DeepEpoch) reads every tracked PR deep once (why "epoch"), at most EpochPerRound a round, then never again.
-// RED if a first read stores no epoch 1, a stale PR is never re-read, the cap is passed, or a PR is re-read twice.
+// RED if a first read stores no epoch 2, a stale PR is never re-read, the cap is passed, or a PR is re-read twice.
 func TestAnOlderDeepReadIsRedoneOncePerPR(t *testing.T) {
 	gh := world(t)
 	c, ttl := cfg(t, hotAuthor)
@@ -18,10 +18,10 @@ func TestAnOlderDeepReadIsRedoneOncePerPR(t *testing.T) {
 		t.Fatalf("tracked %d, want 2", len(r.State.Entities))
 	}
 	for k, e := range r.State.Entities {
-		if b, _ := json.Marshal(e); !strings.Contains(string(b), `"epoch":1`) { // literal oracle: the stored epoch
-			t.Fatalf("%s: a first deep read stores %s, want epoch 1", k, b)
+		if b, _ := json.Marshal(e); !strings.Contains(string(b), `"epoch":2`) { // literal oracle: the stored epoch (#116: 2)
+			t.Fatalf("%s: a first deep read stores %s, want epoch 2", k, b)
 		}
-		e.Epoch = 0 // as an older ebac wrote it
+		e.Epoch = 1 // as the ebac before #116 wrote it (threads cut at the first 50)
 	}
 	defer func(old int) { EpochPerRound = old }(EpochPerRound)
 	EpochPerRound = 1
