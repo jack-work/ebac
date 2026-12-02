@@ -458,6 +458,39 @@ func TestPBACreatedBodyIsRestampedWithItsForm(t *testing.T) {
 	}
 }
 
+// #92i: the stamp names its form by token (sha256(form id)[:12]): a body stamped with THIS form's
+// token is not stamped again; one stamped with another form's token is, at once.
+func TestPBTheStampTokenDecidesTheRestamp(t *testing.T) {
+	sc, _ := prbody.Load(pbSchema(t))
+	vals := prbody.Values{"summary": []string{"a change"}, "risk": "none - internal", "na": false}
+	plain, refs := prbody.Render(sc, prbody.Input{Values: vals, ChangedPaths: []string{"src/a.go"}})
+	if refs != nil {
+		t.Fatal(refs)
+	}
+	for _, c := range []struct {
+		token string
+		want  int
+	}{{"43e73a55e06e", 0}, {"79f1598b6e98", 1}} { // sha256("@form1")[:12] = this rig's form; sha256("newp1")[:12] = a create's
+		body := strings.TrimRight(plain, "\n") + "\n\n<!-- prbody:" + sc.SHA() + ":" + c.token + " -->\n"
+		r := newPBRig(t, body)
+		r.e.PB = &PBState{Base: mustJSON(vals), Body: hash12(body)}
+		r.round(vals, yes())
+		if len(r.gh.mutations) != c.want || c.want == 1 && !strings.HasSuffix(r.gh.body, "<!-- prbody:"+sc.SHA()+":43e73a55e06e -->\n") {
+			t.Fatalf("token %s: mutations %v body tail %q", c.token, r.gh.mutations, r.gh.body[len(r.gh.body)-60:])
+		}
+	}
+	// This form's own token is no restamp: no seat edited a slot, so the PR is not even read for a
+	// render. A token compared with the raw form id would restamp it every round: a write-time read
+	// of the PR (and a render) each round for every enrolled PR, though the bytes come out the same.
+	body := strings.TrimRight(plain, "\n") + "\n\n<!-- prbody:" + sc.SHA() + ":43e73a55e06e -->\n"
+	r := newPBRig(t, body)
+	r.e.PB = &PBState{Base: mustJSON(vals), Body: hash12(body)}
+	r.round(vals, yes())
+	if r.gh.reads != 0 || len(r.gh.mutations) != 0 {
+		t.Fatalf("own token: reads %d mutations %v, want 0 and none", r.gh.reads, r.gh.mutations)
+	}
+}
+
 // --- creation (ours.pr_new) ---
 
 type prRig struct {
