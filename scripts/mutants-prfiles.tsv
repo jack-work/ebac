@@ -3,5 +3,5 @@ P1-paginate-readded	sdk/forge/author.go	195	[]string{"api", path, "--jq"	[]strin
 P2-page-one-only	sdk/forge/author.go	175	if len(got) < prFilesPerPage {	if true {	./sdk/forge	^TestPRFilesReadsEveryPageByNumberAndNeverReturnsAPartialList$
 P3-short-page-test-le	sdk/forge/author.go	175	if len(got) < prFilesPerPage {	if len(got) <= prFilesPerPage {	./sdk/forge	^TestPRFilesReadsEveryPageByNumberAndNeverReturnsAPartialList$
 P4-no-retry	sdk/forge/author.go	186	for try := 1; try <= prFilesTries; try++ {	for try := 1; try <= 1; try++ {	./sdk/forge	^TestPRFilesReadsEveryPageByNumberAndNeverReturnsAPartialList$
-P5-unread-page-is-end	sdk/forge/author.go	172	return nil, err	return files, nil	./sdk/forge	^TestPRFilesReadsEveryPageByNumberAndNeverReturnsAPartialList$
+P5-unread-page-is-end	sdk/forge/author.go	172	return nil, err // an unread page: no list at all	return files, nil	./sdk/forge	^TestPRFilesReadsEveryPageByNumberAndNeverReturnsAPartialList$
 P6-page-cap-is-partial	sdk/forge/author.go	179	return nil, fmt.Errorf("files of %s#%d: more than %d pages of %d", repo, number, prFilesMaxPages, prFilesPerPage)	return files, nil	./sdk/forge	^TestPRFilesReadsEveryPageByNumberAndNeverReturnsAPartialList$
