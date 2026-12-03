@@ -33,6 +33,12 @@ const (
 	// QUEUED, IN_PROGRESS...) is read deep at most this often while only its
 	// CHECK fields move (#71gg D4): a stuck check is seen, named in the log.
 	ChecksStuckEvery = time.Hour
+	// OursIssueTier: an issue of ours no rule names (one the cache created, or
+	// found by its author) is asked its mark at the warm cadence, never hot
+	// (#71gg D4b: 50 issues hot = 50 marks every 5-min tick). An idle issue of
+	// ours is asked at most once per IdleIssueEvery (it was asked every round).
+	OursIssueTier  = "warm"
+	IdleIssueEvery = WarmEvery
 )
 
 // DeepEpoch numbers what a deep read carries into a form: raise it when the

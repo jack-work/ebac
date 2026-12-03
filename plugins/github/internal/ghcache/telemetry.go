@@ -82,7 +82,7 @@ func deepWhy(k string, e *Entity, headMoved bool, redo string, marked bool, m Ma
 		}
 	case e.DeepAt.IsZero():
 		d.Why = "first"
-	case marked && m != e.Mark:
+	case marked && readMoved(e.Mark, m):
 		d.Why, d.Moved = "mark", markMoved(e.Mark, m)
 	case stuck:
 		d.Why = "unknown-backoff"
