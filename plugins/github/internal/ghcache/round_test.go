@@ -488,11 +488,13 @@ func TestExplicitPRsAreTracked(t *testing.T) {
 	}
 }
 
-// The marks carry mergeability: a PR at UNKNOWN costs no deep read while GitHub keeps answering
-// UNKNOWN, and is read deep in the round GitHub settles it (the mark moves). RED if the marks lose mergeable (the
-// settling is never read: 1 call) or UNKNOWN re-reads every round (the unchanged round costs 2 calls).
+// The marks carry mergeability: a PR at UNKNOWN costs no deep read while GitHub keeps answering UNKNOWN, and the
+// round GitHub settles it the form takes the computed values from the mark, still without a deep read (#71gg D4b).
+// RED if the marks lose mergeable (the settling never reaches the form: no write) or UNKNOWN re-reads every round
+// (the unchanged round costs 2 calls).
 func TestASettlingMergeabilityMovesTheMark(t *testing.T) {
 	gh := world(t)
+	gh.owned = map[string]map[string]json.RawMessage{}
 	c, ttl := cfg(t, hotAuthor)
 	pr := gh.prs[c.Repos[0]][116018]
 	pr.Mergeable, pr.MergeSt = "UNKNOWN", "UNKNOWN"
@@ -503,8 +505,8 @@ func TestASettlingMergeabilityMovesTheMark(t *testing.T) {
 	}
 	pr.Mergeable, pr.MergeSt = "MERGEABLE", "BLOCKED"
 	r, calls = round(t, gh, r.State, c, ttl, t0.Add(2*HotEvery))
-	if calls != 2 || keys(r) != ChildKey(c.Repos[0], 116018) {
-		t.Fatalf("settled: %d calls, writes %q; want 2, the PR", calls, keys(r))
+	if calls != 1 || keys(r) != ChildKey(c.Repos[0], 116018) {
+		t.Fatalf("settled: %d calls, writes %q; want 1 (marks only), the PR", calls, keys(r))
 	}
 	var g GH
 	_ = json.Unmarshal(r.Forms[0].Set["gh"], &g)
@@ -513,17 +515,19 @@ func TestASettlingMergeabilityMovesTheMark(t *testing.T) {
 	}
 }
 
-// A base move: the base moves and GitHub's mergeability turns CONFLICTING/DIRTY with no head move and
-// no updatedAt move; the next due marks read sees it and reads the PR deep. RED if mergeability leaves the mark.
-func TestAMergeabilityMoveWithNoHeadMoveIsRead(t *testing.T) {
+// A base move: the base moves and GitHub's mergeability turns CONFLICTING/DIRTY with no head move and no updatedAt
+// move; the next due marks read sees it and writes it into the form from the mark, with no deep read (#71gg D4b).
+// RED if mergeability leaves the mark (no write).
+func TestAMergeabilityMoveWithNoHeadMoveIsWrittenFromTheMark(t *testing.T) {
 	gh := world(t)
+	gh.owned = map[string]map[string]json.RawMessage{}
 	c, ttl := cfg(t, hotAuthor)
 	r, _ := round(t, gh, State{}, c, ttl, t0)
 	pr := gh.prs[c.Repos[0]][127740]
 	pr.Mergeable, pr.MergeSt = "CONFLICTING", "DIRTY"
 	r, calls := round(t, gh, r.State, c, ttl, t0.Add(HotEvery))
-	if calls != 2 || keys(r) != ChildKey(c.Repos[0], 127740) {
-		t.Fatalf("%d calls, writes %q; want 2, the PR", calls, keys(r))
+	if calls != 1 || keys(r) != ChildKey(c.Repos[0], 127740) {
+		t.Fatalf("%d calls, writes %q; want 1, the PR", calls, keys(r))
 	}
 }
 

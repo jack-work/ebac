@@ -28,16 +28,17 @@ func TestTelemetryNamesWhyEachPRIsRead(t *testing.T) {
 		t.Fatalf("first round totals %+v", r.Telemetry)
 	}
 	pr := gh.prs[c.Repos[0]][127740]
-	pr.Mergeable, pr.MergeSt = "CONFLICTING", "DIRTY"
+	pr.UpdatedAt = "2026-11-20T04:03:00Z"
 	r, _ = round(t, gh, r.State, c, ttl, t0.Add(HotEvery))
-	if len(r.Telemetry.Deep) != 1 || r.Telemetry.Deep[0].Why != "mark" || !slices.Equal(r.Telemetry.Deep[0].Moved, []string{"mergeable", "merge_state"}) {
+	if len(r.Telemetry.Deep) != 1 || r.Telemetry.Deep[0].Why != "mark" || !slices.Equal(r.Telemetry.Deep[0].Moved, []string{"updated_at"}) {
 		t.Fatalf("mark move: %+v", r.Telemetry.Deep)
 	}
 	if r.Telemetry.Due != 2 || r.Telemetry.AnsweredTwice != 2 {
 		t.Fatalf("due %d answered twice %d, want 2 and 2 (both searched and due)", r.Telemetry.Due, r.Telemetry.AnsweredTwice)
 	}
 	u := gh.prs[c.Repos[0]][116018]
-	u.Mergeable, u.MergeSt = "UNKNOWN", "UNKNOWN"
+	// a deep read that finds it UNKNOWN (#71gg D4b: UNKNOWN alone is never read; here its updatedAt moved too)
+	u.Mergeable, u.MergeSt, u.UpdatedAt = "UNKNOWN", "UNKNOWN", "2026-11-20T04:04:00Z"
 	r, _ = round(t, gh, r.State, c, ttl, t0.Add(2*HotEvery))
 	r, _ = round(t, gh, r.State, c, ttl, t0.Add(2*HotEvery+UnknownEvery))
 	if got := whys(r); got[116018] != "unknown-backoff" {

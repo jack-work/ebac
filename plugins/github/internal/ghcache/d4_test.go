@@ -11,7 +11,7 @@ import (
 // #71gg D4 (#107): a mark move of CHECK fields only (the checks digest, the rollup, merge_state) costs no deep read
 // while CI runs; the PR is read deep ONCE when CI settles (no PENDING/QUEUED/IN_PROGRESS/WAITING/EXPECTED/REQUESTED
 // count), and at most hourly while it never settles (ChecksStuckEvery, named in the round log). A FORM field move
-// (head, updatedAt, state, draft, mergeable) is read deep as before. The strategist's ruling (12-03): settle-once,
+// (head, updatedAt, state, draft) is read deep as before (#71gg D4b: mergeable / merge_state follow the mark). The strategist's ruling (12-03): settle-once,
 // because merge readiness reads per-name gh.checks that only a deep read has.
 
 const d4PR = 127740
@@ -151,7 +151,8 @@ func TestD4ARequiredCheckSettlingGreenIsReadOnce(t *testing.T) {
 }
 
 // Row "D4 form change": with CI running, a FORM field move is read deep exactly once, each field alone.
-// RED if a FORM field is treated as a CHECK field (no deep read) or read twice.
+// RED if a FORM field is treated as a CHECK field (no deep read) or read twice. (#71gg D4b: mergeable is no longer
+// a FORM field: TestD4BAConflictIsWrittenFromTheMarkAndUnknownIsNot.)
 func TestD4AFormFieldMoveIsReadOnce(t *testing.T) {
 	for _, tc := range []struct {
 		name string
@@ -160,7 +161,6 @@ func TestD4AFormFieldMoveIsReadOnce(t *testing.T) {
 		{"updatedAt", func(pr *PR) { pr.UpdatedAt = "2026-11-20T04:03:00Z" }},
 		{"state", func(pr *PR) { pr.State = "CLOSED" }},
 		{"draft", func(pr *PR) { pr.Draft = !pr.Draft }},
-		{"mergeable", func(pr *PR) { pr.Mergeable = "CONFLICTING" }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			gh := world(t)
