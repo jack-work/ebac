@@ -205,3 +205,145 @@ func TestD4BAComputedMarkEndsTheUnknownBackoff(t *testing.T) {
 		t.Fatalf("form: %q %q (%v), want MERGEABLE BLOCKED", g.Mergeable, g.MergeState, err)
 	}
 }
+
+// Review B1: the write from the mark is guarded like the deep write: Expect carries the gh the core read, so a
+// seat's edit landed since (a label, a thread reply) refuses the write instead of being overwritten. RED on 3df74272
+// (no Expect).
+func TestD4BAMarkWriteExpectsTheFormItRead(t *testing.T) {
+	gh := world(t)
+	gh.owned = map[string]map[string]json.RawMessage{}
+	c, ttl := cfg(t, hotAuthor)
+	r, _ := round(t, gh, State{}, c, ttl, t0)
+	k := ChildKey(c.Repos[0], 127740)
+	read := append(json.RawMessage(nil), gh.owned[k]["gh"]...)
+	gh.prs[c.Repos[0]][127740].Mergeable, gh.prs[c.Repos[0]][127740].MergeSt = "CONFLICTING", "DIRTY"
+	r, _ = round(t, gh, r.State, c, ttl, t0.Add(HotEvery))
+	if keys(r) != k {
+		t.Fatalf("writes %q, want %s", keys(r), k)
+	}
+	if got := r.Forms[0].Expect["gh"]; !sameJSON(got, read) {
+		t.Fatalf("the mark write expects gh %.80s, want the form as read (%.80s)", got, read)
+	}
+}
+
+// Review B2: settled to settled, equal counts: the required "Rust PR" turns FAILURE while the optional "Lint" turns
+// SUCCESS between looks; the rollup stays FAILURE, the counts stay {FAILURE 1, SUCCESS 1}, only merge_state moves
+// (UNSTABLE -> BLOCKED). It is read deep once: the form's Rust PR is fail (merge_ready never shows it ready). RED on
+// 3df74272 (no deep read: the form keeps Rust PR pass).
+func TestD4BAnEqualCountCheckSwapIsReadOnce(t *testing.T) {
+	gh := world(t)
+	c, ttl := cfg(t, hotAuthor)
+	pr := gh.prs[c.Repos[0]][d4PR]
+	key := ChildKey(c.Repos[0], d4PR)
+	roll := pr.Commits.Nodes[0].Commit.Rollup
+	if roll == nil {
+		t.Fatal("fixture: no rollup")
+	}
+	set := func(rust, lint, mergeSt string) {
+		roll.State = "FAILURE"
+		roll.Contexts.Nodes = []Context{{Typename: "CheckRun", Name: "Rust PR", Status: "COMPLETED", Conclusion: rust},
+			{Typename: "CheckRun", Name: "Lint", Status: "COMPLETED", Conclusion: lint}}
+		roll.Contexts.TotalCount = 2
+		roll.Contexts.Counts = runs("FAILURE", 1, "SUCCESS", 1)
+		pr.Mergeable, pr.MergeSt = "MERGEABLE", mergeSt
+	}
+	set("SUCCESS", "FAILURE", "UNSTABLE")
+	r, _ := round(t, gh, State{}, c, ttl, t0)
+	if s := formCheck(t, r, key, "Rust PR"); s != "pass" {
+		t.Fatalf("first read: Rust PR %q, want pass", s)
+	}
+	set("FAILURE", "SUCCESS", "BLOCKED")
+	before := len(gh.calls)
+	r, _ = round(t, gh, r.State, c, ttl, t0.Add(HotEvery))
+	if n := deepOf(gh.calls[before:], d4PR); n != 1 {
+		t.Fatalf("equal-count swap: %d deep, want 1: log %s", n, evLog(r))
+	}
+	if s := formCheck(t, r, key, "Rust PR"); s != "fail" {
+		t.Fatalf("after the swap: Rust PR %q, want fail", s)
+	}
+	before = len(gh.calls)
+	round(t, gh, r.State, c, ttl, t0.Add(2*HotEvery))
+	if n := deepOf(gh.calls[before:], d4PR); n != 0 {
+		t.Fatalf("unchanged after the read: %d deep, want 0", n)
+	}
+}
+
+// Review B3: an epoch-due PR whose mergeable moves in the same round is written ONCE (its epoch deep read; no second
+// write from the mark that the first would make stale). RED on 3df74272 (two writes for the form).
+func TestD4BAnEpochReadAndAMarkMoveWriteTheFormOnce(t *testing.T) {
+	gh := world(t)
+	gh.owned = map[string]map[string]json.RawMessage{}
+	c, ttl := cfg(t, hotAuthor)
+	r, _ := round(t, gh, State{}, c, ttl, t0)
+	k := ChildKey(c.Repos[0], 127740)
+	r.State.Entities[k].Epoch = DeepEpoch - 1
+	gh.prs[c.Repos[0]][127740].Mergeable, gh.prs[c.Repos[0]][127740].MergeSt = "CONFLICTING", "DIRTY"
+	r, _ = round(t, gh, r.State, c, ttl, t0.Add(HotEvery))
+	n := 0
+	for _, f := range r.Forms {
+		if f.Key == k {
+			n++
+		}
+	}
+	if n != 1 || whys(r)[127740] != "epoch" {
+		t.Fatalf("writes for %s: %d (whys %v), want 1 (the epoch read)", k, n, whys(r))
+	}
+}
+
+// Review N1: a mark move on a held form the core could not read this round is not lost: nothing is written, the last
+// known value does not move, and the round its form is read writes it. RED on 3df74272 (the move is taken as known
+// and never written until the next deep read).
+func TestD4BAMarkMoveOnAnUnreadFormIsWrittenOnceRead(t *testing.T) {
+	gh := world(t)
+	gh.owned = map[string]map[string]json.RawMessage{}
+	c, ttl := cfg(t, hotAuthor)
+	r, _ := round(t, gh, State{}, c, ttl, t0)
+	k := ChildKey(c.Repos[0], 127740)
+	kept := gh.owned[k]
+	gh.owned[k] = map[string]json.RawMessage{} // the core could not read it this round
+	gh.prs[c.Repos[0]][127740].Mergeable, gh.prs[c.Repos[0]][127740].MergeSt = "CONFLICTING", "DIRTY"
+	r, _ = round(t, gh, r.State, c, ttl, t0.Add(HotEvery))
+	if len(r.Forms) != 0 {
+		t.Fatalf("unread form: writes %q, want none", keys(r))
+	}
+	gh.owned[k] = kept
+	r, _ = round(t, gh, r.State, c, ttl, t0.Add(2*HotEvery))
+	var g GH
+	if keys(r) != k || json.Unmarshal(r.Forms[0].Set["gh"], &g) != nil || g.Mergeable != "CONFLICTING" {
+		t.Fatalf("read again: writes %q mergeable %q, want %s CONFLICTING", keys(r), g.Mergeable, k)
+	}
+}
+
+// Review N2: a write-only round matches no rule, so it must not re-tier an issue of ours a rule names: the explicit
+// rule's tier (hot) stays. RED on 3df74272 (the wake round re-tiers it warm).
+func TestD4BAWriteOnlyRoundKeepsARuleNamedIssuesTier(t *testing.T) {
+	w := d2World(t, evOurs, capCase{live: []int{1}, ours: []int{500}, explicit: []int{500}, max: 10, ttl: 6 * time.Hour})
+	w.run(t, d2Now, false)
+	k := IssueKey(capRepo, 500)
+	if e := w.st.Entities[k]; e == nil || e.Tier != "hot" {
+		t.Fatalf("after a full round: %+v, want tier hot (its rule's)", e)
+	}
+	w.run(t, d2Now.Add(time.Minute), true)
+	if e := w.st.Entities[k]; e == nil || e.Tier != "hot" {
+		t.Fatalf("after a write-only round: %+v, want tier hot kept", e)
+	}
+}
+
+// Review N3: a PR no longer open (held in its closed grace) gets no write from its mark: mergeable on a closed PR is
+// not news. RED if mergeFromMark drops its OPEN check (a write).
+func TestD4BAClosedPRGetsNoMarkWrite(t *testing.T) {
+	gh := world(t)
+	gh.owned = map[string]map[string]json.RawMessage{}
+	c, ttl := cfg(t, hotAuthor)
+	r, _ := round(t, gh, State{}, c, ttl, t0)
+	pr := gh.prs[c.Repos[0]][127740]
+	pr.State = "CLOSED"
+	r, _ = round(t, gh, r.State, c, ttl, t0.Add(HotEvery)) // read deep: its state moved
+	pr.Mergeable, pr.MergeSt = "CONFLICTING", "DIRTY"
+	r, _ = round(t, gh, r.State, c, ttl, t0.Add(ColdEvery+HotEvery))
+	for _, f := range r.Forms {
+		if f.Key == ChildKey(c.Repos[0], 127740) && !f.Retire {
+			t.Fatalf("closed PR: a write %v, want none", f.Set)
+		}
+	}
+}
