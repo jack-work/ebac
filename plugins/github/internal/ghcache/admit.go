@@ -90,6 +90,7 @@ func admitAtCap(p Pass, st *State, ents map[string]*Entity, marks map[string]Mar
 		switch {
 		case c.held && !e.EndedAt.IsZero():
 			c.tier, c.act = TierEnded, e.EndedAt
+			c.fixed = endedWriteOpen(p, k, e, now) // a write in flight is never retired (#71gg D2 N6)
 		case e.Kind != KindIssue && (e.Mine || mine[k]) && !m.Draft:
 			// an open non-draft PR of ours is tier 1, an explicit rule naming it or not (ruling 12-03)
 			act, _ := time.Parse(time.RFC3339, m.UpdatedAt)
@@ -277,6 +278,39 @@ func prIdle(p Pass, k string, e *Entity) bool {
 	}
 	fv := readForm(owned)
 	return !(fv.bad != nil || openWant(fv.want.raw) || pendingWrite(fv, e) || formEdited(fv, e))
+}
+
+// endedWriteOpen: a held ENDED form may not leave at the cap while a write
+// to GitHub is in flight on it (#71gg D2 N6): a redo (a write that did not
+// land last round is one: step 2 resolves every Pend before the cap, so none
+// is left here), a comment create recorded and not yet posted (bounded by CreatedTTL, so a
+// create that never posts cannot pin a slot for good), or a comment asked on
+// its form and not yet settled (unrecorded, or changed since its created or
+// refused record: create.go judges it again). Its labels, draft and
+// resolved edits are reverted, not written (the ended mirror): none counts.
+// A form not read this round shows no ask; what is recorded on the entity
+// still holds it.
+func endedWriteOpen(p Pass, k string, e *Entity, now time.Time) bool {
+	if e.Redo {
+		return true
+	}
+	for _, cn := range e.CommentNew {
+		if cn.State == "creating" && now.Sub(cn.At) <= CreatedTTL {
+			return true
+		}
+	}
+	owned, ok := p.Owned[k]
+	if !ok {
+		return false
+	}
+	fv := readForm(owned) // unparseable: no ask can be read, so none can be posted
+	for key, ask := range fv.want.New {
+		cn := e.CommentNew[key]
+		if cn == nil || cn.Ask != askHash(ask.Body) {
+			return true
+		}
+	}
+	return false
 }
 
 // pendingWrite: the form asks for a write to GitHub (a gh field, a new
