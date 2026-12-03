@@ -19,7 +19,7 @@ B6-critic-batch-not-set	plugins/github/internal/github/source_github.go	158	gh.S
 B6b-critic-probe-batch-not-set	plugins/github/internal/github/source_github.go	159	gh.SetProbeBatch(w.Runtime.ProbeBatch)	_ = w.Runtime.ProbeBatch	./plugins/github/internal/github	TestAReviewCriticReadsWithItsCarriedBatch
 B7-critic-next-not-recorded	plugins/github/internal/github/source_github.go	164	w.Runtime.PRBatch = nextBatch(rep	_ = nextBatch(rep	./plugins/github/internal/github	TestAReviewCriticReadsWithItsCarriedBatch
 B7b-critic-next-probe-not-recorded	plugins/github/internal/github/source_github.go	165	w.Runtime.ProbeBatch = nextBatch(rep	_ = nextBatch(rep	./plugins/github/internal/github	TestAReviewCriticReadsWithItsCarriedBatch
-B8-adopt-drops-batches	sdk/plugin/protocol.go	284	r.PRBatch, r.ProbeBatch = f.PRBatch, f.ProbeBatch	_, _ = f.PRBatch, f.ProbeBatch	./internal/pluginrun	TestAdoptKeepsThePRBatch
+B8-adopt-drops-batches	sdk/plugin/protocol.go	292	r.PRBatch, r.ProbeBatch = f.PRBatch, f.ProbeBatch	_, _ = f.PRBatch, f.ProbeBatch	./internal/pluginrun	TestAdoptKeepsThePRBatch
 B9-cache-slow-not-halved	plugins/github/internal/ghcache/ghcache.go	1231	next = max(1, batch/2)	next = batch	./plugins/github/internal/ghcache	TestASlowDeepReadHalves
 B10-cache-never-grows	plugins/github/internal/ghcache/ghcache.go	1229	next := min(DeepBatch, batch+1)	next := batch	./plugins/github/internal/ghcache	TestASlowDeepReadHalves
 B11-cache-carried-batch-ignored	plugins/github/internal/ghcache/ghcache.go	1027	batch := deepBatchOf(prev.DeepBatch)	batch := DeepBatch	./plugins/github/internal/ghcache	TestASlowDeepReadHalves
