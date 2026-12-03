@@ -169,7 +169,7 @@ func (g *GH) PRFiles(ctx context.Context, repo string, number int) ([]string, er
 	for page := 1; page <= prFilesMaxPages; page++ {
 		got, err := g.prFilesPage(ctx, repo, number, page)
 		if err != nil {
-			return nil, err
+			return nil, err // an unread page: no list at all
 		}
 		files = append(files, got...)
 		if len(got) < prFilesPerPage {
