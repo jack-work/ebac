@@ -126,7 +126,7 @@ MUTANTS=(
   "I14|sdk/model/ghwrite.go|g := &GHWrite{Fields: slices.Clone(a.WriteFields), Ours: a.OursLogin, PRBodySchemas: maps.Clone(a.PRBodySchemas)}|g := &GHWrite{Fields: slices.Clone(a.WriteFields), PRBodySchemas: maps.Clone(a.PRBodySchemas)}|./sdk/model/"
   "I15|$G/config.go|if len(r.Issues) > 0 && r.Repo == \"\" {|if false {|./$G/"
   "I16|$G/ghcache.go|merged[cid] = cc // the newest read is fresher|_, _ = cid, cc // the newest read is fresher|./$G/"
-  "I17|$G/ghcache.go|e.Mark, e.DeepAt, e.MarkAt, e.State, e.Redo = mark, now, now, pr.State, it.again|e.Mark, e.DeepAt, e.MarkAt, e.State, e.Redo = mark, now, now, pr.State, false|./$G/"
+  "I17|$G/ghcache.go|e.Mark, e.DeepAt, e.MarkAt, e.State, e.Redo, e.NotFound = mark, now, now, pr.State, it.again, 0|e.Mark, e.DeepAt, e.MarkAt, e.State, e.Redo, e.NotFound = mark, now, now, pr.State, false, 0|./$G/"
   "I18|$G/ghcache.go|s.wholeRead += len(need)|_ = s.wholeRead|./$G/"
   "I19|$G/ghcache.go|partial := t.Comments.TotalCount > len(t.Comments.Nodes)|partial := false|./$G/"
   "I20|$G/ghcache.go|dropOldest(&g.Comments, func(c CachedComment) bool { return !isOurs(c) }, fits)|_ = fits|./$G/"
