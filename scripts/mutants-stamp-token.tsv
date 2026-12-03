@@ -1,4 +1,4 @@
 # #92i prbody stamp token mutants: id file line old new package test-regex
-S1-stamp-raw-id	sdk/prbody/prbody.go	267	":" + StampToken(formID) + " -->"	":" + formID + " -->"	./sdk/prbody	TestARenderForALiveFormIDPassesTheDeployedDisclosureRules|TestTheStampEnrollsAndNamesTheForm
-S2-parse-any-token	sdk/prbody/parse.go	34	:([0-9a-f]{12}) -->	:(@?[0-9A-Za-z]+) -->	./sdk/prbody	TestAStampHoldingARawFormIDIsNotTrusted
-S3-restamp-by-raw-id	plugins/github/internal/ghcache/prbody.go	296	st.FormToken != prbody.StampToken(fid)	st.FormToken != fid	./plugins/github/internal/ghcache	TestPBTheStampTokenDecidesTheRestamp
+S1-stamp-raw-id	sdk/prbody/prbody.go	308	":" + StampToken(formID) + " -->"	":" + formID + " -->"	./sdk/prbody	TestARenderForALiveFormIDPassesTheDeployedDisclosureRules|TestTheStampEnrollsAndNamesTheForm
+S2-parse-any-token	sdk/prbody/parse.go	36	:([0-9a-f]{12}) -->	:(@?[0-9A-Za-z]+) -->	./sdk/prbody	TestAStampHoldingARawFormIDIsNotTrusted
+S3-restamp-by-raw-id	plugins/github/internal/ghcache/prbody.go	304	st.FormToken != prbody.StampToken(fid)	st.FormToken != fid	./plugins/github/internal/ghcache	TestPBTheStampTokenDecidesTheRestamp
