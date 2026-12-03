@@ -341,9 +341,9 @@ func (c Counts) Digest() string {
 // Mark is a PR's change marker: head, updatedAt, state, draft, rollup,
 // mergeability and the checks digest. A deep read happens only when a FORM
 // field moves (or a head moves, or a write is pending); a move of CHECK fields
-// only (rollup, merge_state, checks) is read once CI settles (d4.go, #71gg D4).
-// GitHub may answer UNKNOWN mergeability for hours, and that costs nothing
-// until it changes.
+// only (rollup, checks; merge_state turning BLOCKED/UNSTABLE) is read once CI
+// settles (d4.go, #71gg D4). mergeable and merge_state otherwise follow the
+// mark into the form without a deep read, and UNKNOWN is never news (#71gg D4b).
 type Mark struct {
 	Head       string `json:"head"`
 	UpdatedAt  string `json:"updated_at"`

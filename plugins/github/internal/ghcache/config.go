@@ -37,6 +37,8 @@ const (
 	// found by its author) is asked its mark at the warm cadence, never hot
 	// (#71gg D4b: 50 issues hot = 50 marks every 5-min tick). An idle issue of
 	// ours is asked at most once per IdleIssueEvery (it was asked every round).
+	// So a new comment on an issue of ours is seen within 30 min (review N8);
+	// one a rule names keeps the rule's tier.
 	OursIssueTier  = "warm"
 	IdleIssueEvery = WarmEvery
 )
