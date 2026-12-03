@@ -35,6 +35,8 @@ type fakeGH struct {
 	children map[string]string
 	landed   int
 	failLand int
+	// caches are the entity forms' cache keys as landed (#71gg D1).
+	caches map[string]json.RawMessage
 	// searchTotal, when set, is every search's issueCount (a search past SearchFirst).
 	searchTotal int
 	// wr answers the write path's pre-write reads and mutations (sync_test.go); nil: none expected.
@@ -267,12 +269,26 @@ func round(t *testing.T, gh *fakeGH, st State, c *Config, ttl time.Duration, at 
 		} else {
 			gh.children[f.Key] = "@" + f.Key
 		}
+		if c, ok := f.Set["cache"]; ok {
+			if gh.caches == nil {
+				gh.caches = map[string]json.RawMessage{}
+			}
+			gh.caches[f.Key] = storeReencode(c)
+		}
 		gh.landed++
 	}
-	// Each round's state goes through JSON, as the core stores it.
+	// Each round's state goes through JSON, as the core stores it; each entity's bookkeeping is read back from its
+	// form's cache, as the next round reads it (#71gg D1).
 	var back State
 	if err := json.Unmarshal(mustJSON(r.State), &back); err != nil {
 		t.Fatal(err)
+	}
+	landedCaches := map[string]map[string]json.RawMessage{}
+	for k := range gh.children {
+		landedCaches[k] = map[string]json.RawMessage{"cache": gh.caches[k]}
+	}
+	if h := hydrate(Pass{Children: gh.children, Owned: landedCaches}, back.Entities, func(string, ...any) {}); len(h.lost) > 0 {
+		t.Fatalf("round at %s: a cache written does not read back: %v", at, h.lost)
 	}
 	r.State = back
 	return r, len(gh.calls) - before
@@ -307,7 +323,7 @@ func TestRoundReadsDeepOnlyOnMove(t *testing.T) {
 	if err := json.Unmarshal(f.Set["gh"], &g); err != nil || g.Number != 960450 || g.Head != "56be9b2414f0cb6edafebcddb8db624fbbcfc34a" || g.Author != "user-o" {
 		t.Fatalf("gh: %+v %v", g, err)
 	}
-	if len(f.Set) != 3 || f.Set["parsed"] == nil || f.Set["sync"] == nil {
+	if len(f.Set) != 4 || f.Set["parsed"] == nil || f.Set["sync"] == nil || f.Set["cache"] == nil { // cache: #71gg D1
 		t.Fatalf("form keys: %v", f.Set)
 	}
 	if tr := r.Track["example-org/example-repo#960450"]; tr != (Track{Form: "repo-pr-960450", Rule: 0, Tier: "hot", Since: "2026-11-20T04:00:00Z", State: "OPEN"}) {

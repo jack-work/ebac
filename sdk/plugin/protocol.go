@@ -168,6 +168,14 @@ type FormWrite struct {
 	Set    map[string]json.RawMessage `json:"set,omitempty"`
 	Unset  []string                   `json:"unset,omitempty"`
 	Retire bool                       `json:"retire,omitempty"`
+	// Keep (with Retire): the core records the archived form in
+	// runtime.archived_children until its lease ends, so a later Unarchive can put it
+	// back (#71gg D1: an idle issue of ours keeps its praxis on its form).
+	Keep bool `json:"keep,omitempty"`
+	// Unarchive (child only, nothing else set): runtime.archived_children[Key] goes
+	// back among the children under its child name, its lease renewed. Its
+	// form gone, a new one is minted (empty: the plugin sees its keys lost).
+	Unarchive bool `json:"unarchive,omitempty"`
 	// Expect (child only) are keys as this round's Request.Owned carried
 	// them: the write lands only if each still holds that value, checked and
 	// written in one versioned commit. Else nothing of it lands (a seat

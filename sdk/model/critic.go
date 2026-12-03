@@ -117,6 +117,11 @@ type Runtime struct {
 	// branches: one per work branch), by the plugin's stable key: key -> @id.
 	// Core-owned.
 	Children map[string]string `json:"children,omitempty"`
+	// ArchivedChildren are the child forms a retire kept (FormWrite.Keep: the
+	// GitHub cache's idle issues of ours, #71gg D1), by key: an Unarchive puts
+	// one back among Children with every key intact; one past its Until is
+	// dropped (its form lapsed). Core-owned.
+	ArchivedChildren map[string]ArchivedChild `json:"archived_children,omitempty"`
 	// FormsLanded is how many of the last reply's form writes landed, in
 	// order (landForms stops at the first failure). Core-owned: a plugin
 	// compares it with what it sent and writes the rest again.
@@ -1038,7 +1043,21 @@ var ChildOwnerKeys = []string{"code_ready", "ready"}
 // GHCacheChildReadKeys are the entity-form keys the core reads for the
 // GitHub cache each round: gh (seats edit its write fields) and sync (seats
 // ack its alarms). The plugin writes both, guarded by FormWrite.Expect.
-var GHCacheChildReadKeys = []string{"gh", "sync", "want", "praxis", "body", "prbody", "merge"}
+// cache is the plugin's own per-entity bookkeeping (#71gg D1: the shared
+// state keeps an index only); the plugin checks it against the hash its index
+// holds, so a seat's edit of it is a loss, never an input.
+var GHCacheChildReadKeys = []string{"gh", "sync", "want", "praxis", "body", "prbody", "merge", GHCacheChildCacheKey}
+
+// GHCacheChildCacheKey is an entity form's cache key (#71gg D1).
+const GHCacheChildCacheKey = "cache"
+
+// ArchivedChild is a child form a retire kept (FormWrite.Keep, #71gg D1): its
+// form and when its lease ends (the retire's time plus ChildLease: an archived
+// form is no longer renewed).
+type ArchivedChild struct {
+	ID    string    `json:"id"`
+	Until time.Time `json:"until"`
+}
 
 // ChildMintOnly are child-form keys a plugin may set only in the write that
 // mints the form (praxis: an issue's praxis keys, the issue CLI's afterwards).

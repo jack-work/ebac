@@ -1,7 +1,6 @@
 package ghcache
 
 import (
-	"encoding/json"
 	"strings"
 	"testing"
 )
@@ -50,7 +49,7 @@ func TestAnIssueJudgedByAnOlderRendererIsReRenderedOnce(t *testing.T) {
 		t.Fatalf("%d updates, title %q (want 2 and %q, body unchanged): log %v", bodyEdits(w), is.Title, praxisSplitTitle, r.Log)
 	}
 	e := w.st.Entities[IssueKey("acme/widget", 41)]
-	if b, _ := json.Marshal(e); !strings.Contains(string(b), `"render":1`) { // literal oracle: the stored render epoch
+	if b := w.forms[IssueKey("acme/widget", 41)]["cache"]; e == nil || !strings.Contains(string(b), `"render":1`) { // literal oracle: the stored render epoch, on its form's cache (#71gg D1)
 		t.Fatalf("after the re-render the entity stores %s, want render 1", b)
 	}
 	// The write moved GitHub's mark: the round after reads it for that (why
@@ -130,7 +129,7 @@ func TestAFirstRenderStoresRenderEpochOneAndAPRNone(t *testing.T) {
 	}
 	pw := newWriteWorld(t, explicitPRs)
 	for k, e := range pw.st.Entities {
-		if b, _ := json.Marshal(e); strings.Contains(string(b), `"render"`) {
+		if b := pw.forms[k]["cache"]; e == nil || strings.Contains(string(b), `"render"`) { // on its form's cache (#71gg D1)
 			t.Fatalf("%s: a PR stores %s, want no render key", k, b)
 		}
 	}

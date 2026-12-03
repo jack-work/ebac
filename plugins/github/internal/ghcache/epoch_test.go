@@ -1,7 +1,6 @@
 package ghcache
 
 import (
-	"encoding/json"
 	"strings"
 	"testing"
 )
@@ -18,7 +17,7 @@ func TestAnOlderDeepReadIsRedoneOncePerPR(t *testing.T) {
 		t.Fatalf("tracked %d, want 2", len(r.State.Entities))
 	}
 	for k, e := range r.State.Entities {
-		if b, _ := json.Marshal(e); !strings.Contains(string(b), `"epoch":2`) { // literal oracle: the stored epoch (#116: 2)
+		if b := gh.caches[k]; !strings.Contains(string(b), `"epoch":2`) { // literal oracle: the stored epoch (#116: 2), on its form's cache (#71gg D1)
 			t.Fatalf("%s: a first deep read stores %s, want epoch 2", k, b)
 		}
 		e.Epoch = 1 // as the ebac before #116 wrote it (threads cut at the first 50)

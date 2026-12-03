@@ -4,12 +4,14 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/gluck/ebac/internal/poll"
 	praxisstd "github.com/gluck/ebac/internal/praxis"
+	"github.com/gluck/ebac/sdk/model"
 	"github.com/gluck/ebac/sdk/plugin"
 )
 
@@ -32,18 +34,24 @@ type capCase struct {
 }
 
 type capWorld struct {
-	gh    comboGH
-	cg    *createGH
-	st    State
-	kids  map[string]string
-	asks  map[string]json.RawMessage
-	cfg   *Config
-	ttl   time.Duration
-	order []string                              // the ended keys, longest-ended first
-	reg   map[string]any                        // the register's sync key as last written (a round writes it only when it changes)
-	regW  int                                   // rounds that wrote the register
-	owned map[string]map[string]json.RawMessage // the entity forms' keys as the core reads them (nil: none passed)
-	ours  string                                // Pass.Ours ("" is "ours": the PRs' author is not ours)
+	gh     comboGH
+	cg     *createGH
+	st     State
+	kids   map[string]string
+	asks   map[string]json.RawMessage
+	cfg    *Config
+	ttl    time.Duration
+	order  []string                              // the ended keys, longest-ended first
+	reg    map[string]any                        // the register's sync key as last written (a round writes it only when it changes)
+	regW   int                                   // rounds that wrote the register
+	owned  map[string]map[string]json.RawMessage // the entity forms' keys as the core reads them (nil: none passed)
+	ours   string                                // Pass.Ours ("" is "ours": the PRs' author is not ours)
+	landed int                                   // how many of the last reply's writes landed
+	// archived are the forms the core keeps archived (runtime.archived_children, #71gg D1)
+	archived map[string]model.ArchivedChild
+	caches   map[string]json.RawMessage // the forms' cache keys as landed (#71gg D1)
+	// dropRetire: the retire of these keys does not land (a write before it was kept back): the core stops there.
+	dropRetire map[string]bool
 }
 
 func newCapWorld(t *testing.T, cc capCase, now time.Time) *capWorld {
@@ -119,7 +127,7 @@ func (w *capWorld) run(t *testing.T, now time.Time, wake bool) Result {
 		ours = w.ours
 	}
 	p := Pass{Config: w.cfg, ClosedTTL: w.ttl, Now: now, Auth: authFor(capRepo), Ours: ours, Children: copyKids(w.kids), PraxisNew: w.asks,
-		Owned: w.owned, Landed: len(w.st.Wrote)} // the core lands every write (below)
+		Owned: w.owned, Landed: w.landed, Archived: maps.Clone(w.archived)} // the core lands the writes (below)
 	if wake {
 		p.Wake = map[string]bool{"@register": true}
 	}
@@ -127,15 +135,58 @@ func (w *capWorld) run(t *testing.T, now time.Time, wake bool) Result {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := poll.ValidateForms(ghcCritic(copyKids(w.kids)), &plugin.Reply{Forms: r.Forms}); err != nil {
+	crit := ghcCritic(copyKids(w.kids))
+	crit.Runtime.ArchivedChildren = maps.Clone(w.archived)
+	if err := poll.ValidateForms(crit, &plugin.Reply{Forms: r.Forms}); err != nil {
 		t.Fatalf("the core refuses the round's reply: %v", err)
 	}
-	for _, f := range r.Forms { // the core lands every write
-		if f.Retire {
+	landed := 0
+	for _, f := range r.Forms { // the core lands every write (until one it cannot)
+		if f.Retire && w.dropRetire[f.Key] {
+			break
+		}
+		landed++
+		switch _, ok := w.kids[f.Key]; {
+		case f.Unarchive:
+			w.kids[f.Key] = w.archived[f.Key].ID
+			delete(w.archived, f.Key)
+		case f.Retire && f.Keep:
+			if w.archived == nil {
+				w.archived = map[string]model.ArchivedChild{}
+			}
+			w.archived[f.Key] = model.ArchivedChild{ID: w.kids[f.Key], Until: now.Add(model.ChildLease)}
 			delete(w.kids, f.Key)
-		} else if _, ok := w.kids[f.Key]; !ok {
+		case f.Retire:
+			delete(w.kids, f.Key)
+		case !ok:
 			w.kids[f.Key] = "@new-" + f.Key
 		}
+		if !f.Retire && !f.Unarchive && w.owned != nil && len(f.Set) > 0 { // the form keeps what was written
+			if w.owned[f.Key] == nil {
+				w.owned[f.Key] = map[string]json.RawMessage{}
+			}
+			for k, v := range f.Set {
+				w.owned[f.Key][k] = v
+			}
+		}
+	}
+	w.landed = landed
+	// The forms keep the caches written (as the core reads them back); the round after reads them, so a first cache
+	// is confirmed (#71gg D1).
+	for _, f := range r.Forms[:landed] {
+		if c, ok := f.Set["cache"]; ok {
+			if w.caches == nil {
+				w.caches = map[string]json.RawMessage{}
+			}
+			w.caches[f.Key] = storeReencode(c)
+		}
+	}
+	read := map[string]map[string]json.RawMessage{}
+	for k := range w.kids {
+		read[k] = map[string]json.RawMessage{"cache": w.caches[k]}
+	}
+	if h := hydrate(Pass{Children: w.kids, Owned: read}, r.State.Entities, func(string, ...any) {}); len(h.lost) > 0 {
+		t.Fatalf("a cache written does not read back: %v", h.lost)
 	}
 	if len(w.kids) > maxForms(w.cfg) {
 		t.Fatalf("the child set is %d forms, past max %d", len(w.kids), maxForms(w.cfg))

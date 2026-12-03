@@ -90,6 +90,19 @@ func ValidateForms(w *model.Critic, rep *plugin.Reply) error {
 		case !childKey.MatchString(fw.Key):
 			return fmt.Errorf("%s: child key %q is not [a-z0-9-], 1-100: reply refused", where, fw.Key)
 		}
+		switch {
+		case fw.Keep && !fw.Retire:
+			return fmt.Errorf("%s: keep without retire: reply refused", where)
+		case fw.Unarchive && (fw.Retire || len(fw.Set) > 0 || len(fw.Unset) > 0 || len(fw.Expect) > 0 || len(fw.ExpectAbsent) > 0):
+			return fmt.Errorf("%s: an unarchive of child %s writes nothing else: reply refused", where, fw.Key)
+		case fw.Unarchive && minted[fw.Key]:
+			return fmt.Errorf("%s: unarchive of child %s, which is live: reply refused", where, fw.Key)
+		case fw.Unarchive && w.Runtime.ArchivedChildren[fw.Key].ID == "":
+			return fmt.Errorf("%s: unarchive of child %s, which no retire kept: reply refused", where, fw.Key)
+		case fw.Unarchive:
+			minted[fw.Key] = true
+			continue
+		}
 		mints := !minted[fw.Key] && !fw.Retire
 		check := func(verb, k string) error {
 			switch {
@@ -266,6 +279,9 @@ func childPatch(cur, set map[string]json.RawMessage, unset []string, expect map[
 // renames it ebac-archived-<critic>-<key> and stops renewing it, so its lease
 // runs out: never a kill.
 func (p *Poller) writeChild(ctx context.Context, w *model.Critic, fw plugin.FormWrite) error {
+	if fw.Unarchive {
+		return p.unarchiveChild(ctx, w, fw.Key)
+	}
 	id := w.Runtime.Children[fw.Key]
 	if id == "" && fw.Retire {
 		return nil // never minted: nothing to retire
@@ -307,8 +323,56 @@ func (p *Poller) writeChild(ctx context.Context, w *model.Critic, fw plugin.Form
 		}
 		if fw.Retire {
 			delete(w.Runtime.Children, fw.Key)
+			if fw.Keep {
+				// Renewed now, so its Until is its lease's true end (it leaves
+				// the children: renewChildren renews it no more).
+				if err := p.Fig.RenewLeases(ctx, []string{id}, model.ChildLease); err != nil {
+					fmt.Fprintf(p.Out, "%s: archived child %s: lease: %v (kept until its last renewal's end)\n", w.Name, fw.Key, err)
+				}
+				if w.Runtime.ArchivedChildren == nil {
+					w.Runtime.ArchivedChildren = map[string]model.ArchivedChild{}
+				}
+				w.Runtime.ArchivedChildren[fw.Key] = model.ArchivedChild{ID: id, Until: time.Now().UTC().Add(model.ChildLease)}
+			}
 		}
 		return nil
+	}
+}
+
+// unarchiveChild puts a kept archived child back among the children (#71gg
+// D1): renamed ebac-<critic>-<key>, its lease renewed, every key as it was. A
+// form gone meanwhile is minted again, empty: the plugin finds its keys lost.
+func (p *Poller) unarchiveChild(ctx context.Context, w *model.Critic, key string) error {
+	a := w.Runtime.ArchivedChildren[key]
+	if w.Runtime.Children == nil {
+		w.Runtime.Children = map[string]string{}
+	}
+	err := p.commitForm(ctx, a.ID, map[string]json.RawMessage{"name": model.MustJSON(childName(w, key))}, nil, nil, nil)
+	switch {
+	case errors.Is(err, figaro.ErrFormGone):
+		delete(w.Runtime.ArchivedChildren, key)
+		return p.writeChild(ctx, w, plugin.FormWrite{Key: key, Set: map[string]json.RawMessage{}})
+	case err != nil:
+		return fmt.Errorf("unarchive: %w", err)
+	}
+	if err := p.Fig.RenewLeases(ctx, []string{a.ID}, model.ChildLease); err != nil {
+		fmt.Fprintf(p.Out, "%s: unarchived child %s: lease: %v (renewed with the others)\n", w.Name, key, err)
+	}
+	w.Runtime.Children[key] = a.ID
+	delete(w.Runtime.ArchivedChildren, key)
+	return nil
+}
+
+// pruneArchived drops the archived children whose lease has ended (their
+// forms lapsed): nothing is left to unarchive.
+func pruneArchived(w *model.Critic, now time.Time) {
+	for k, a := range w.Runtime.ArchivedChildren {
+		if !now.Before(a.Until) {
+			delete(w.Runtime.ArchivedChildren, k)
+		}
+	}
+	if len(w.Runtime.ArchivedChildren) == 0 {
+		w.Runtime.ArchivedChildren = nil
 	}
 }
 

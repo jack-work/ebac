@@ -66,7 +66,7 @@ func (pl Plugin) Handle(ctx context.Context, req plugin.Request) (*plugin.Reply,
 		}
 	}
 	praxisAsks, prAsks, importAsks := oursAsks(req.Keys[model.GHCacheOursKey])
-	pass := Pass{Config: cfg, ClosedTTL: ttl, Now: now(), Children: w.Runtime.Children, Landed: w.Runtime.FormsLanded,
+	pass := Pass{Config: cfg, ClosedTTL: ttl, Now: now(), Children: w.Runtime.Children, Landed: w.Runtime.FormsLanded, Archived: w.Runtime.ArchivedChildren,
 		Owned: req.Owned, Critic: w.Name,
 		// Every write is authorized against the trusted scope the core
 		// applied to this critic (model.GHWrite), never the form's config.
