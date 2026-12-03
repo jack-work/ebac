@@ -27,6 +27,12 @@ func idleWorld(t *testing.T, cc capCase) *capWorld {
 		iss[n] = synthIssue(n, "ours", "b")
 	}
 	w.gh.fakeGH.issues = map[string]map[int]*Issue{capRepo: iss}
+	// These rows are about which PR yields: the issues of ours are not idle-archivable here (their forms are not read
+	// this round, #71gg D2), so a create or an explicit number takes a PR's slot, as on the live 11-30 shape.
+	w.unread = map[string]bool{}
+	for _, n := range append(append([]int{}, cc.ours...), seq(1000, 20)...) { // ours, and the issues its creates make
+		w.unread[IssueKey(capRepo, n)] = true
+	}
 	for i, n := range cc.live {
 		w.st.Entities[ChildKey(capRepo, n)].DeepAt = idleNow.Add(-40*time.Hour + time.Duration(i)*time.Minute)
 	}

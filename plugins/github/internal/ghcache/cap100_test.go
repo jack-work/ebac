@@ -75,7 +75,14 @@ func TestAtMax100TheLiveShapeIsAdmittedAndTheCoreAcceptsTheReply(t *testing.T) {
 	}
 	over := newCapWorld(t, capCase{live: seq(1, 33), fresh: seq(200, 12), ours: seq(500, 57), creates: 3, max: 100, ttl: 24 * time.Hour}, now)
 	r = over.run(t, now, false)
-	if len(over.kids) != 100 || !strings.Contains(strings.Join(r.Log, "\n"), "not tracked") {
+	// #71gg D2: the idle issues of ours (tier 6) yield to the new PRs (tier 5): every new PR is tracked, issues are
+	// archived to make room, and the set is exactly max.
+	if len(over.kids) != 100 || !strings.Contains(strings.Join(r.Log, "\n"), "archived at the cap (tier 6") {
 		t.Fatalf("overflow: forms %d (want exactly 100), log %v", len(over.kids), r.Log)
+	}
+	for _, n := range seq(200, 12) {
+		if _, ok := over.kids[ChildKey(capRepo, n)]; !ok {
+			t.Fatalf("overflow: new PR %d not admitted (an idle issue of ours should yield): log %v", n, r.Log)
+		}
 	}
 }

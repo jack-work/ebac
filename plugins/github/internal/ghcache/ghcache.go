@@ -893,9 +893,9 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 			// entity back from its end): read it deep now, so a base is
 			// agreed within one round. An ended one has none (shed).
 			redoBecause(k, e, "no-base")
-		case fv.gh != nil && e.Base != nil && pending(fv.gh, e.Base), len(fv.want.New) > 0, pbPending(fv, e), len(fv.mergeRaw) > 0 && hash12(string(fv.mergeRaw)) != e.MergeIn:
+		case pendingWrite(fv, e):
 			redoBecause(k, e, "pending-write")
-		case fv.gh != nil && ((e.RO != "" && roHash(fv.gh) != e.RO) || len(fv.unknown) > 0):
+		case formEdited(fv, e):
 			redoBecause(k, e, "form-edit")
 		}
 	}
@@ -1173,6 +1173,10 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 	for _, k := range explicitWaiting {
 		cr.regAlarm(AlarmExplicitWaiting, k, map[string]any{"max": limit,
 			"detail": "asked by an explicit rule, but PRs of ours, other explicit numbers and forms with work open fill every slot (#71gg D2 tiers): raise config.max or narrow the rules"})
+	}
+	if capr.over > 0 {
+		cr.regAlarm(AlarmCapOver, "forms", map[string]any{"max": limit, "over": capr.over,
+			"detail": fmt.Sprintf("%d forms that may not leave (PRs of ours, explicit numbers, work open) are past max %d: raise config.max", capr.over, limit)})
 	}
 	for _, k := range capr.oursWaiting {
 		cr.regAlarm(AlarmCapOurs, k, map[string]any{"max": limit, "detail": capDetail(limit)})
@@ -1688,21 +1692,20 @@ const AlarmExplicitWaiting = "explicit-waiting"
 // (such a PR comes back as a new one at the next search).
 const MaxIdle = 200
 
-// IdlePR is one PR retired for a waiting create (#71y): the updatedAt and
-// head it was retired at; it comes back when either moves.
+// IdlePR is one PR parked at the cap (#71gg D2; #71y): the updatedAt and
+// head it was parked at; it comes back as a candidate when either moves.
 type IdlePR struct {
 	UpdatedAt string    `json:"updated_at,omitempty"`
 	Head      string    `json:"head,omitempty"`
 	At        time.Time `json:"at"`
 }
 
-// IdleIssue is an issue of ours archived for a PR of ours (#71gg D1): its
+// IdleIssue is an issue of ours archived at the cap (#71gg D1, D2): its
 // form archived whole (praxis and cache on it; runtime.archived_children keeps it until
 // its lease ends), its index line here with the mark it was archived at.
 // Back: it moved; its form is unarchived and it is tracked again once live.
-// A record from before D1 has no Entity: its praxis and render bookkeeping
-// are here (the migration enrols it again at once and writes its praxis into
-// its new form).
+// A record from before D1 (no Entity) is dropped (idleIssuesBack): the D1
+// migration ran once; live idle_issues was empty after it.
 type IdleIssue struct {
 	Ref       Ref       `json:"ref"`
 	UpdatedAt string    `json:"updated_at,omitempty"`

@@ -1,5 +1,5 @@
 # #71y idle-yield mutants: id file line old new package test-regex
-Y7-moved-stays-out	plugins/github/internal/ghcache/ghcache.go	1819	case m.UpdatedAt != ip.UpdatedAt || m.Head != ip.Head:	case m.UpdatedAt == "never" && m.Head != ip.Head:	./plugins/github/internal/ghcache	TestIdleARetiredPRComesBackWhenItMoves
-Y8-unmoved-comes-back	plugins/github/internal/ghcache/ghcache.go	1836	delete(ents, k) // unmoved: stays out	_ = k // unmoved: stays out	./plugins/github/internal/ghcache	TestIdleAnUnmovedIdlePRStaysOutWithRoom
+Y7-moved-stays-out	plugins/github/internal/ghcache/ghcache.go	1822	case m.UpdatedAt != ip.UpdatedAt || m.Head != ip.Head:	case m.UpdatedAt == "never" && m.Head != ip.Head:	./plugins/github/internal/ghcache	TestIdleARetiredPRComesBackWhenItMoves
+Y8-unmoved-comes-back	plugins/github/internal/ghcache/ghcache.go	1839	delete(ents, k) // unmoved: stays out	_ = k // unmoved: stays out	./plugins/github/internal/ghcache	TestIdleAnUnmovedIdlePRStaysOutWithRoom
 Y9-returned-stays-idle	plugins/github/internal/ghcache/ghcache.go	820	delete(r.State.Idle, k) // back: tracked again (one not admitted stays idle, back next round)	_ = k	./plugins/github/internal/ghcache	TestIdleARetiredPRComesBackWhenItMoves
 Y10-no-crowding-alarm	plugins/github/internal/ghcache/ghcache.go	827	crowded := p.Ours != "" && prsHeld < MinTrackedPRs	crowded := false && prsHeld < MinTrackedPRs	./plugins/github/internal/ghcache	TestIdleIssuesCrowdingPRsAlarm
