@@ -29,6 +29,10 @@ const (
 	// UnknownEvery: a PR GitHub keeps at UNKNOWN mergeability is read deep
 	// at most this often (its marks do not move while it stays UNKNOWN).
 	UnknownEvery = time.Hour
+	// ChecksStuckEvery: a PR whose CI never settles (a check left PENDING,
+	// QUEUED, IN_PROGRESS...) is read deep at most this often while only its
+	// CHECK fields move (#71gg D4): a stuck check is seen, named in the log.
+	ChecksStuckEvery = time.Hour
 )
 
 // DeepEpoch numbers what a deep read carries into a form: raise it when the
