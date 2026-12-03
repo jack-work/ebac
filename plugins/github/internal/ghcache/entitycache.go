@@ -39,6 +39,7 @@ type entityIndex struct {
 	NotFound    int                    `json:"nf,omitempty"`
 	Mine        bool                   `json:"mi,omitempty"`
 	Redo        bool                   `json:"rd,omitempty"`
+	ChecksMoved bool                   `json:"cm,omitempty"`
 	Pend        *Agreed                `json:"pe,omitempty"`
 	Sent        []string               `json:"sn,omitempty"`
 	CommentNew  map[string]*CommentNew `json:"cn,omitempty"`
@@ -100,7 +101,7 @@ func (e Entity) MarshalJSON() ([]byte, error) {
 	}
 	return json.Marshal(entityIndex{Kind: e.Kind, Repo: e.Repo, N: e.N, Rule: e.Rule, Tier: e.Tier, Since: unixOf(e.Since),
 		Seen: unixOf(e.Seen), MarkAt: unixOf(e.MarkAt), EndedAt: unixOf(e.EndedAt), ThreadsWait: unixOf(e.ThreadsWait),
-		NotFound: e.NotFound, Mine: e.Mine, Redo: e.Redo, Pend: e.Pend, Sent: e.Sent,
+		NotFound: e.NotFound, Mine: e.Mine, Redo: e.Redo, ChecksMoved: e.ChecksMoved, Pend: e.Pend, Sent: e.Sent,
 		CommentNew: e.CommentNew, CacheHash: e.CacheHash, PrevHash: e.PrevCacheHash, PrevBase: e.PrevBase, PrevRO: e.PrevRO, PrevPB: e.PrevPB})
 }
 
@@ -128,7 +129,7 @@ func (e *Entity) UnmarshalJSON(b []byte) error {
 	}
 	*e = Entity{Kind: ix.Kind, Repo: ix.Repo, N: ix.N, Rule: ix.Rule, Tier: ix.Tier, Since: timeOf(ix.Since), Seen: timeOf(ix.Seen),
 		MarkAt: timeOf(ix.MarkAt), EndedAt: timeOf(ix.EndedAt), ThreadsWait: timeOf(ix.ThreadsWait),
-		NotFound: ix.NotFound, Mine: ix.Mine, Redo: ix.Redo, Pend: ix.Pend, Sent: ix.Sent, CommentNew: ix.CommentNew, CacheHash: ix.CacheHash,
+		NotFound: ix.NotFound, Mine: ix.Mine, Redo: ix.Redo, ChecksMoved: ix.ChecksMoved, Pend: ix.Pend, Sent: ix.Sent, CommentNew: ix.CommentNew, CacheHash: ix.CacheHash,
 		PrevCacheHash: ix.PrevHash, PrevBase: ix.PrevBase, PrevRO: ix.PrevRO, PrevPB: ix.PrevPB}
 	return nil
 }

@@ -4,9 +4,9 @@ T2-eof-not-truncation	sdk/forge/gql.go	119	if truncatedRun(err) {	if false {	./s
 T3-truncation-not-split	sdk/forge/gql.go	245	if errors.Is(err, ErrTruncated) {	if false {	./sdk/forge	TestATruncatedReplyIsSplitInHalves|TestAOnePRTruncatedAlone
 T7-html-is-truncation	sdk/forge/batch.go	106	return len(b) == 0 || b[0] == '{'	return len(b) >= 0	./sdk/forge	TestAnHTMLBodyIsNotATruncation|TestCutJSON
 T8-own-timeout-is-truncation	sdk/forge/batch.go	98	return !strings.HasPrefix(m, "gh timed out") && strings.Contains(m, "unexpected EOF")	return strings.Contains(m, "unexpected EOF")	./sdk/forge	TestTruncatedRun
-T4-cache-truncation-not-split	plugins/github/internal/ghcache/ghcache.go	1002	if len(part) > 1 {	if false {	./plugins/github/internal/ghcache	TestATruncatedDeepReadIsSplit
-T5-cache-truncation-a-plain-failure	plugins/github/internal/ghcache/ghcache.go	998	if err != nil && errors.Is(err, forge.ErrTruncated) {	if err != nil && errors.Is(err, nil) {	./plugins/github/internal/ghcache	TestATruncatedDeepReadIsSplit|TestOneEntityTruncatedAlone
-T6-cache-first-half-dropped	plugins/github/internal/ghcache/ghcache.go	1005	parts = append([][]Ref{part[:mid], part[mid:]}, parts...)	parts = append([][]Ref{part[mid:]}, parts...)	./plugins/github/internal/ghcache	TestATruncatedDeepReadIsSplit
+T4-cache-truncation-not-split	plugins/github/internal/ghcache/ghcache.go	1018	if len(part) > 1 {	if false {	./plugins/github/internal/ghcache	TestATruncatedDeepReadIsSplit
+T5-cache-truncation-a-plain-failure	plugins/github/internal/ghcache/ghcache.go	1014	if err != nil && errors.Is(err, forge.ErrTruncated) {	if err != nil && errors.Is(err, nil) {	./plugins/github/internal/ghcache	TestATruncatedDeepReadIsSplit|TestOneEntityTruncatedAlone
+T6-cache-first-half-dropped	plugins/github/internal/ghcache/ghcache.go	1021	parts = append([][]Ref{part[:mid], part[mid:]}, parts...)	parts = append([][]Ref{part[mid:]}, parts...)	./plugins/github/internal/ghcache	TestATruncatedDeepReadIsSplit
 B1-slow-not-halved	sdk/forge/batch.go	81	return max(1, n/2)	return min(sizes[k].cap, n+sizes[k].step)	./sdk/forge	TestTheNextBatchHalves|TestASlowProbeHalves
 B2-never-grows	sdk/forge/batch.go	83	return min(sizes[k].cap, n+sizes[k].step)	return n	./sdk/forge	TestTheNextBatchHalves|TestASlowProbeHalves
 B3-reply-time-not-noted	sdk/forge/batch.go	40	g.slowest[k] = max(g.slowest[k], d)	_ = d	./sdk/forge	TestTheNextBatchHalves|TestASlowProbeHalves
@@ -20,7 +20,7 @@ B6b-critic-probe-batch-not-set	plugins/github/internal/github/source_github.go	1
 B7-critic-next-not-recorded	plugins/github/internal/github/source_github.go	164	w.Runtime.PRBatch = nextBatch(rep	_ = nextBatch(rep	./plugins/github/internal/github	TestAReviewCriticReadsWithItsCarriedBatch
 B7b-critic-next-probe-not-recorded	plugins/github/internal/github/source_github.go	165	w.Runtime.ProbeBatch = nextBatch(rep	_ = nextBatch(rep	./plugins/github/internal/github	TestAReviewCriticReadsWithItsCarriedBatch
 B8-adopt-drops-batches	sdk/plugin/protocol.go	284	r.PRBatch, r.ProbeBatch = f.PRBatch, f.ProbeBatch	_, _ = f.PRBatch, f.ProbeBatch	./internal/pluginrun	TestAdoptKeepsThePRBatch
-B9-cache-slow-not-halved	plugins/github/internal/ghcache/ghcache.go	1175	next = max(1, batch/2)	next = batch	./plugins/github/internal/ghcache	TestASlowDeepReadHalves
-B10-cache-never-grows	plugins/github/internal/ghcache/ghcache.go	1173	next := min(DeepBatch, batch+1)	next := batch	./plugins/github/internal/ghcache	TestASlowDeepReadHalves
-B11-cache-carried-batch-ignored	plugins/github/internal/ghcache/ghcache.go	971	batch := deepBatchOf(prev.DeepBatch)	batch := DeepBatch	./plugins/github/internal/ghcache	TestASlowDeepReadHalves
-B12-cache-slow-never-seen	plugins/github/internal/ghcache/ghcache.go	996	slow = true	slow = false	./plugins/github/internal/ghcache	TestASlowDeepReadHalves
+B9-cache-slow-not-halved	plugins/github/internal/ghcache/ghcache.go	1191	next = max(1, batch/2)	next = batch	./plugins/github/internal/ghcache	TestASlowDeepReadHalves
+B10-cache-never-grows	plugins/github/internal/ghcache/ghcache.go	1189	next := min(DeepBatch, batch+1)	next := batch	./plugins/github/internal/ghcache	TestASlowDeepReadHalves
+B11-cache-carried-batch-ignored	plugins/github/internal/ghcache/ghcache.go	987	batch := deepBatchOf(prev.DeepBatch)	batch := DeepBatch	./plugins/github/internal/ghcache	TestASlowDeepReadHalves
+B12-cache-slow-never-seen	plugins/github/internal/ghcache/ghcache.go	1012	slow = true	slow = false	./plugins/github/internal/ghcache	TestASlowDeepReadHalves
