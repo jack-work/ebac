@@ -585,7 +585,7 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 	}
 	for k, ref := range r.State.OurIssues {
 		if ents[k] == nil {
-			ents[k] = &Entity{Kind: KindIssue, Repo: ref.Repo, N: ref.N, Tier: "hot", Since: now, Seen: now}
+			ents[k] = &Entity{Kind: KindIssue, Repo: ref.Repo, N: ref.N, Tier: OursIssueTier, Since: now, Seen: now}
 		}
 	}
 	var due []Ref
@@ -603,11 +603,13 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 		}
 	}
 	if !wakeOnly {
-		// #71gg: an idle issue of ours is asked its mark each round (one node):
-		// it comes back when it moves.
+		// #71gg: an idle issue of ours is asked its mark (one node) at most once
+		// per IdleIssueEvery (#71gg D4b: it was asked every round): it comes
+		// back when it moves.
 		for k, ii := range r.State.IdleIssues {
-			if ents[k] == nil {
+			if ents[k] == nil && (ii.MarkAt.IsZero() || !now.Before(ii.MarkAt.Add(IdleIssueEvery))) {
 				due = append(due, ii.Ref)
+				ii.MarkAt = now
 			}
 		}
 	}
@@ -762,7 +764,9 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 	}
 	for k := range r.State.OurIssues {
 		if _, ok := matched[k]; !ok && ents[k] != nil {
-			ents[k].Seen = now // ours: tracked without a rule
+			// ours: tracked without a rule, at OursIssueTier (#71gg D4b: one
+			// held from before, hot, is re-tiered here in its first round)
+			ents[k].Seen, ents[k].Tier = now, OursIssueTier
 		}
 	}
 	if doSearch && complete {
@@ -919,12 +923,15 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 			continue // a write-only round reads only what a seat asked to write
 		}
 		m, ok := marks[k]
+		if ok && e.Kind != KindIssue && knownMerge(m.Mergeable) && knownMerge(m.MergeState) {
+			e.Unsettled = false // GitHub has computed both: no longer stuck UNKNOWN (#71gg D4b)
+		}
 		stuck := e.Unsettled && !now.Before(e.DeepAt.Add(UnknownEvery))
 		// CHECK-only: no FORM field moved, and the checks moved (now, or unread
 		// since the deep read), or CI is unsettled (the hourly guard runs on
 		// the clock, moved or not).
 		settled := !ok || checksSettled(m.Checks)
-		checksOnly, checksWhy := ok && !e.DeepAt.IsZero() && !formMoved(e.Mark, m) && (m != e.Mark || e.ChecksMoved || !settled), ""
+		checksOnly, checksWhy := ok && !e.DeepAt.IsZero() && !formMoved(e.Mark, m) && (checksMoved(e.Mark, m) || e.ChecksMoved || !settled), ""
 		if checksOnly {
 			switch {
 			case settled:
@@ -933,7 +940,7 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 				checksWhy = "checks-unsettled"
 			}
 		}
-		markDue := ok && (m != e.Mark || checksOnly) && (!checksOnly || checksWhy != "")
+		markDue := ok && (readMoved(e.Mark, m) || checksOnly) && (!checksOnly || checksWhy != "")
 		if moved[k] || e.Redo || (ok && (e.DeepAt.IsZero() || markDue || stuck)) {
 			deep = append(deep, refOf(e))
 			rec := deepWhy(k, e, moved[k], why[k], ok, m, stuck)
@@ -949,16 +956,30 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 			r.Telemetry.Deep = append(r.Telemetry.Deep, rec)
 			continue
 		}
-		if checksOnly && m != e.Mark {
+		// mergeable / merge_state: followed from the mark, never a deep read (#71gg D4b); one write per form
+		var markWrite *plugin.FormWrite
+		if ok {
+			if fw, wrote := sy.mergeFromMark(p, k, e, m); wrote {
+				markWrite = &fw
+			}
+		}
+		if checksOnly && checksMoved(e.Mark, m) {
 			checksLeft++
 			if !e.ChecksMoved && checksSettled(e.Mark.Checks) && !settled {
 				// settled -> unsettled (a re-run, a late check): the mark alone
 				// takes merge_ready down (planner 12-03, #71gg D4 N1).
 				if fw, ok := sy.mergeNotReady(k, e, m); ok {
-					r.Forms = append(r.Forms, fw)
+					if markWrite == nil {
+						markWrite = &fw
+					} else {
+						maps.Copy(markWrite.Set, fw.Set)
+					}
 				}
 			}
 			e.ChecksMoved = true
+		}
+		if markWrite != nil {
+			r.Forms = append(r.Forms, *markWrite)
 		}
 		if !wakeOnly && !e.DeepAt.IsZero() && (e.Epoch < DeepEpoch || renderDue[k]) {
 			epochDue = append(epochDue, k)
@@ -976,6 +997,9 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 		}
 		deep = append(deep, refOf(ents[k]))
 		r.Telemetry.Deep = append(r.Telemetry.Deep, DeepRec{PR: ents[k].N, Repo: ents[k].Repo, Why: why})
+	}
+	if len(r.Telemetry.Deep) > 0 {
+		logf("deep reasons: %s (#71gg D4b)", deepReasons(r.Telemetry.Deep))
 	}
 	sort.Slice(deep, func(i, j int) bool {
 		if deep[i].Repo != deep[j].Repo {
@@ -1759,6 +1783,7 @@ type IdleIssue struct {
 	UpdatedAt string    `json:"updated_at,omitempty"`
 	Comments  int       `json:"comments,omitempty"`
 	At        time.Time `json:"at"`
+	MarkAt    time.Time `json:"mark_at,omitzero"` // the last time its mark was asked (#71gg D4b)
 	Entity    *Entity   `json:"entity,omitempty"`
 	Back      bool      `json:"back,omitempty"`
 }

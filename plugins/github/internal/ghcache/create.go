@@ -555,7 +555,7 @@ func (c *creator) created(id string, cr *Create, n int, url string) []plugin.For
 		c.st.Entities = map[string]*Entity{}
 	}
 	if c.st.Entities[cr.Key] == nil {
-		c.st.Entities[cr.Key] = &Entity{Kind: KindIssue, Repo: cr.Repo, N: n, Tier: "hot", Since: now, Seen: now}
+		c.st.Entities[cr.Key] = &Entity{Kind: KindIssue, Repo: cr.Repo, N: n, Tier: OursIssueTier, Since: now, Seen: now}
 	}
 	if c.st.OurIssues == nil {
 		c.st.OurIssues = map[string]Ref{}

@@ -1,2 +1,2 @@
 # #71z explicit-rule demand mutants: id file line old new package test-regex
-Z3-no-explicit-alarm	plugins/github/internal/ghcache/ghcache.go	1222	cr.regAlarm(AlarmExplicitWaiting, k, map[string]any{"max": limit,	cr.regAlarm(AlarmExplicitWaiting+"-off", k, map[string]any{"max": limit,	./plugins/github/internal/ghcache	TestIdleAnExplicitRuleEntityWithNoIdleSlotAlarms
+Z3-no-explicit-alarm	plugins/github/internal/ghcache/ghcache.go	1246	cr.regAlarm(AlarmExplicitWaiting, k, map[string]any{"max": limit,	cr.regAlarm(AlarmExplicitWaiting+"-off", k, map[string]any{"max": limit,	./plugins/github/internal/ghcache	TestIdleAnExplicitRuleEntityWithNoIdleSlotAlarms
