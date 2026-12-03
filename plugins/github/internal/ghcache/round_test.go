@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"regexp"
 	"strconv"
 	"strings"
@@ -35,6 +36,9 @@ type fakeGH struct {
 	children map[string]string
 	landed   int
 	failLand int
+	// owned, when set, is every child form as landed, passed as Pass.Owned the next round: the core reads every
+	// form it holds (internal/poll readOwned). Nil: no form is read (most round tests predate the reads).
+	owned map[string]map[string]json.RawMessage
 	// caches are the entity forms' cache keys as landed (#71gg D1).
 	caches map[string]json.RawMessage
 	// searchTotal, when set, is every search's issueCount (a search past SearchFirst).
@@ -246,7 +250,17 @@ func round(t *testing.T, gh *fakeGH, st State, c *Config, ttl time.Duration, at 
 	for k, v := range gh.children {
 		kids[k] = v
 	}
-	r, err := Run(context.Background(), gh, st, Pass{Config: c, ClosedTTL: ttl, Now: at, Children: kids, Landed: gh.landed, Schemas: roundSchemas})
+	var owned map[string]map[string]json.RawMessage
+	if gh.owned != nil {
+		owned = map[string]map[string]json.RawMessage{}
+		for k := range kids {
+			owned[k] = maps.Clone(gh.owned[k])
+			if owned[k] == nil {
+				owned[k] = map[string]json.RawMessage{}
+			}
+		}
+	}
+	r, err := Run(context.Background(), gh, st, Pass{Config: c, ClosedTTL: ttl, Now: at, Children: kids, Landed: gh.landed, Schemas: roundSchemas, Owned: owned})
 	if err != nil {
 		t.Fatalf("round at %s: %v", at, err)
 	}
@@ -270,8 +284,17 @@ func round(t *testing.T, gh *fakeGH, st State, c *Config, ttl time.Duration, at 
 		}
 		if f.Retire {
 			delete(gh.children, f.Key)
+			delete(gh.owned, f.Key)
 		} else {
 			gh.children[f.Key] = "@" + f.Key
+			if gh.owned != nil {
+				if gh.owned[f.Key] == nil {
+					gh.owned[f.Key] = map[string]json.RawMessage{}
+				}
+				for k, v := range f.Set {
+					gh.owned[f.Key][k] = v
+				}
+			}
 		}
 		if c, ok := f.Set["cache"]; ok {
 			if gh.caches == nil {

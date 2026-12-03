@@ -60,6 +60,9 @@ func TestTheFormCap(t *testing.T) {
 	q := "repo:bic/aether is:pr is:open author:John-Kelliher"
 	gh.search[q] = ns
 	c, ttl := cfg(t, `{"repos":["bic/aether"],"rules":[{"author":["John-Kelliher"]}],"max":3,"ttl":{"closed":"1h"}}`)
+	// The core reads every form it holds: an ended form it could not read is never retired at the cap (#71gg D2 N6
+	// review B2), so this round test passes the forms as landed.
+	gh.owned = map[string]map[string]json.RawMessage{}
 	r, _ := round(t, gh, State{}, c, ttl, t0)
 	if keys(r) != "aether-pr-300003,aether-pr-300004,aether-pr-300005" ||
 		!strings.Contains(strings.Join(r.Log, "\n"), "cap 3 forms: 2 PR(s) not tracked: aether-pr-300002,aether-pr-300001") {
