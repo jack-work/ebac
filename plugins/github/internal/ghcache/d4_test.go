@@ -264,3 +264,137 @@ func TestD4BudgetThirtyChurningPRsCostOnlyTheMarks(t *testing.T) {
 		t.Fatalf("55 min of churn: %d calls, %d deep reads; want <= 11 (the marks, one call a round), 0 deep", total, deep)
 	}
 }
+
+// d4Two sets two named CheckRuns A and B to the given conclusions ("" = IN_PROGRESS) and the counts from them.
+func d4Two(t *testing.T, pr *PR, a, b string) {
+	t.Helper()
+	roll := pr.Commits.Nodes[0].Commit.Rollup
+	n := map[string]int{}
+	var nodes []Context
+	for _, x := range []struct{ name, concl string }{{"A", a}, {"B", b}} {
+		c := Context{Typename: "CheckRun", Name: x.name, Status: "COMPLETED", Conclusion: x.concl}
+		st := x.concl
+		if x.concl == "" {
+			c.Status, st = "IN_PROGRESS", "IN_PROGRESS"
+		}
+		n[st]++
+		nodes = append(nodes, c)
+	}
+	roll.Contexts.Nodes, roll.Contexts.TotalCount, roll.Contexts.Counts = nodes, 2, Counts{}
+	for _, st := range []string{"FAILURE", "IN_PROGRESS", "SUCCESS"} {
+		if n[st] > 0 {
+			roll.Contexts.Counts.Runs = append(roll.Contexts.Counts.Runs, StateCount{st, n[st]})
+		}
+	}
+	roll.State = "FAILURE"
+	if n["IN_PROGRESS"] > 0 {
+		roll.State = "PENDING"
+	}
+}
+
+// Review B1: a settle that comes back to the mark of the last deep read (A=SUCCESS B=FAILURE -> both re-run ->
+// A=FAILURE B=SUCCESS: the same rollup, counts and merge_state) is read deep once, and the form's per-name checks
+// follow. RED on ad7e46d3 (the trigger needs the mark to differ from the deep read's: 0 reads, A stays pass).
+func TestD4ASettleBackToTheSameMarkIsReadOnce(t *testing.T) {
+	gh := world(t)
+	c, ttl := cfg(t, hotAuthor)
+	pr := gh.prs[c.Repos[0]][d4PR]
+	key := ChildKey(c.Repos[0], d4PR)
+	d4Two(t, pr, "SUCCESS", "FAILURE")
+	r, _ := round(t, gh, State{}, c, ttl, t0)
+	if a, b := formCheck(t, r, key, "A"), formCheck(t, r, key, "B"); a != "pass" || b != "fail" {
+		t.Fatalf("first read: A %q B %q", a, b)
+	}
+	start := len(gh.calls)
+	d4Two(t, pr, "", "")
+	r, _ = round(t, gh, r.State, c, ttl, t0.Add(HotEvery))
+	d4Two(t, pr, "FAILURE", "SUCCESS")
+	r, _ = round(t, gh, r.State, c, ttl, t0.Add(2*HotEvery))
+	if n := deepOf(gh.calls[start:], d4PR); n != 1 {
+		t.Fatalf("deep reads over the re-run: %d, want 1 (at the settle)", n)
+	}
+	if a, b := formCheck(t, r, key, "A"), formCheck(t, r, key, "B"); a != "fail" || b != "pass" {
+		t.Fatalf("after the settle: A %q B %q, want fail pass", a, b)
+	}
+	before := len(gh.calls)
+	if _, calls := round(t, gh, r.State, c, ttl, t0.Add(3*HotEvery)); calls != 1 || deepOf(gh.calls[before:], d4PR) != 0 {
+		t.Fatalf("settled, read: %d calls, want 1 and no deep read", calls)
+	}
+}
+
+// Strategist N1: CI settled -> unsettled (a re-run) with no FORM move: the mark alone takes merge_ready down (ready
+// false, naming the running checks) with no deep read, once; the settle's deep read writes merge_ready again.
+// RED on ad7e46d3 (no write: a stale merge_ready stays up while the checks run).
+func TestD4AReRunTakesMergeReadyDownFromTheMark(t *testing.T) {
+	roundSchemas = map[string]json.RawMessage{fixRepo: mergeSchema(t)}
+	defer func() { roundSchemas = nil }()
+	gh := world(t)
+	c, ttl := cfg(t, hotAuthor)
+	pr := gh.prs[c.Repos[0]][d4PR]
+	key := ChildKey(c.Repos[0], d4PR)
+	d4Two(t, pr, "SUCCESS", "SUCCESS")
+	pr.Commits.Nodes[0].Commit.Rollup.State = "SUCCESS"
+	r, _ := round(t, gh, State{}, c, ttl, t0)
+	if _, ok := mrOf(r, key); !ok {
+		t.Fatal("first read: no merge_ready (fixture: the repo has merge rules)")
+	}
+	d4Two(t, pr, "SUCCESS", "")
+	before := len(gh.calls)
+	r, _ = round(t, gh, r.State, c, ttl, t0.Add(HotEvery))
+	m, ok := mrOf(r, key)
+	if deepOf(gh.calls[before:], d4PR) != 0 || !ok || m.Ready || len(m.Missing) != 1 || !strings.Contains(m.Missing[0], "checks running") {
+		t.Fatalf("re-run: %d deep, merge_ready %+v (written %v); want 0 deep, ready false naming the running checks", deepOf(gh.calls[before:], d4PR), m, ok)
+	}
+	d4Two(t, pr, "SUCCESS", "")
+	pr.Commits.Nodes[0].Commit.Rollup.Contexts.Counts.Runs = append(pr.Commits.Nodes[0].Commit.Rollup.Contexts.Counts.Runs, StateCount{"QUEUED", 1})
+	r, _ = round(t, gh, r.State, c, ttl, t0.Add(2*HotEvery))
+	if _, ok := mrOf(r, key); ok {
+		t.Fatal("still running: merge_ready written again")
+	}
+	d4Two(t, pr, "SUCCESS", "SUCCESS")
+	pr.Commits.Nodes[0].Commit.Rollup.State = "SUCCESS"
+	before = len(gh.calls)
+	r, _ = round(t, gh, r.State, c, ttl, t0.Add(3*HotEvery))
+	if m, ok := mrOf(r, key); deepOf(gh.calls[before:], d4PR) != 1 || !ok || strings.Contains(strings.Join(m.Missing, ";"), "checks running") {
+		t.Fatalf("settled: %d deep, merge_ready %+v (written %v); want 1 deep and merge_ready computed again", deepOf(gh.calls[before:], d4PR), m, ok)
+	}
+}
+
+func mrOf(r Result, key string) (MergeReady, bool) {
+	for _, f := range r.Forms {
+		if raw, ok := f.Set["merge_ready"]; ok && f.Key == key {
+			var m MergeReady
+			_ = json.Unmarshal(raw, &m)
+			return m, true
+		}
+	}
+	return MergeReady{}, false
+}
+
+// Strategist N2: the guard is on the clock: CI pending at the deep read and frozen (the digest never moves) for 65 min
+// is read deep once at 60 min, named in the round log. RED on ad7e46d3 (no move: never read again).
+func TestD4AFrozenPendingCIIsReadHourly(t *testing.T) {
+	gh := world(t)
+	c, ttl := cfg(t, hotAuthor)
+	pr := gh.prs[c.Repos[0]][d4PR]
+	d4Run(t, pr, "IN_PROGRESS", "", runs("IN_PROGRESS", 1, "SUCCESS", 3), "PENDING")
+	st := State{}
+	var deepAt []time.Duration
+	named := false
+	for at := time.Duration(0); at <= 65*time.Minute; at += HotEvery {
+		before := len(gh.calls)
+		r, _ := round(t, gh, st, c, ttl, t0.Add(at))
+		st = r.State
+		if deepOf(gh.calls[before:], d4PR) > 0 {
+			deepAt = append(deepAt, at)
+		}
+		for _, l := range r.Log {
+			if strings.Contains(l, fmt.Sprintf("#%d", d4PR)) && strings.Contains(l, "checks unsettled") {
+				named = true
+			}
+		}
+	}
+	if fmt.Sprint(deepAt) != "[0s 1h0m0s]" || !named {
+		t.Fatalf("frozen pending: deep reads at %v, named %v; want [0s 1h0m0s], true", deepAt, named)
+	}
+}
