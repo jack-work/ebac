@@ -281,32 +281,46 @@ func prIdle(p Pass, k string, e *Entity) bool {
 }
 
 // endedWriteOpen: a held ENDED form may not leave at the cap while a write
-// to GitHub is in flight on it (#71gg D2 N6): a redo (a write that did not
-// land last round is one: step 2 resolves every Pend before the cap, so none
-// is left here), a comment create recorded and not yet posted (bounded by CreatedTTL, so a
-// create that never posts cannot pin a slot for good), or a comment asked on
-// its form and not yet settled (unrecorded, or changed since its created or
-// refused record: create.go judges it again). Its labels, draft and
-// resolved edits are reverted, not written (the ended mirror): none counts.
-// A form not read this round shows no ask; what is recorded on the entity
-// still holds it.
+// to GitHub is in flight on it (#71gg D2 N6). In flight:
+//   - a redo (step 0 resolves every Pend before the cap: an unlanded write
+//     is a redo; a cold entity's kept Pend is one too);
+//   - its form not read this round: what it asks is not known (as prIdle);
+//   - the round it ends, while its write path is not yet shed (Base or PB
+//     still held; shed runs after the deep reads): every write the form asks
+//     for (pendingWrite, formEdited, a changed praxis), as for an open form;
+//   - a comment asked on its form and not yet settled: unrecorded, changed
+//     since its created or refused record (create.go judges it again), or
+//     recorded "creating" within CreatedTTL of its record (a create whose ask
+//     the seat removed is never posted: it holds nothing).
+//
+// Bounds: from its second ended round the ended mirror reverts label, draft
+// and resolved edits (nothing written), so only a comment ask can hold it; a
+// same ask still "creating" past CreatedTTL (24 h from its record) no longer
+// holds the slot, and every ended form retires at ClosedTTL (step 3) whatever
+// it holds. Held here, it is a form with work open: tier-1 PRs of ours wait
+// behind it (AlarmCapOurs names them).
 func endedWriteOpen(p Pass, k string, e *Entity, now time.Time) bool {
 	if e.Redo {
 		return true
 	}
-	for _, cn := range e.CommentNew {
-		if cn.State == "creating" && now.Sub(cn.At) <= CreatedTTL {
+	owned, ok := p.Owned[k]
+	if !ok {
+		return true
+	}
+	fv := readForm(owned)
+	if e.Base != nil || e.PB != nil {
+		if pendingWrite(fv, e) || formEdited(fv, e) || (hasPraxis(fv.praxisRaw) && hash12(string(fv.praxisRaw)) != e.PraxisSeen) {
 			return true
 		}
 	}
-	owned, ok := p.Owned[k]
-	if !ok {
-		return false
-	}
-	fv := readForm(owned) // unparseable: no ask can be read, so none can be posted
-	for key, ask := range fv.want.New {
+	for key, ask := range fv.want.New { // an unparseable want shows no ask: none can be posted
 		cn := e.CommentNew[key]
-		if cn == nil || cn.Ask != askHash(ask.Body) {
+		switch {
+		case cn == nil:
+			return true // asked, not yet recorded
+		case cn.Ask != askHash(ask.Body):
+			return true // changed since its record: judged again
+		case cn.State == "creating" && now.Sub(cn.At) <= CreatedTTL:
 			return true
 		}
 	}
