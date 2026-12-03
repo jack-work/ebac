@@ -258,7 +258,13 @@ func TestCloseCancelsAStuckDial(t *testing.T) {
 	w := &Watcher{Follow: ff.follow, Wake: func(string, string) {}, Parallel: 2}
 	w.Sync(context.Background(), []*model.Critic{cacheCritic("cache", map[string]string{"a": formA})})
 	waitFor(t, "A's dial at the fake", func() bool { return ff.tries() == 1 })
-	w.Close() // returns only once A's dial has ended
+	closed := make(chan struct{})
+	go func() { w.Close(); close(closed) }() // Close returns only once A's dial has ended
+	select {
+	case <-closed:
+	case <-time.After(5 * time.Second): // a failure guard only: the pass waits on Close itself
+		t.Fatal("Close did not return: A's stuck dial was not cancelled")
+	}
 	ff.mu.Lock()
 	cancels := ff.cancels[formA]
 	ff.mu.Unlock()
