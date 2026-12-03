@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/gluck/ebac/sdk/plugin"
 	"github.com/gluck/ebac/sdk/prbody"
 )
 
@@ -84,6 +85,23 @@ type MergeReady struct {
 	Head    string   `json:"head"`
 	Missing []string `json:"missing,omitempty"`
 	Notes   []string `json:"notes,omitempty"` // what counts despite red (a cited main-side red)
+}
+
+// mergeNotReady is the write that takes merge_ready down from the marks alone
+// when a PR's CI goes from settled to unsettled with no FORM field moved (a
+// re-run, a late check: strategist 12-03, #71gg D4 N1): no deep read; the
+// settle reads the PR deep and computes the key whole again. ok is false for
+// an issue, a PR not open, a PR without a form, or a repo without merge rules.
+func (s *syncer) mergeNotReady(k string, e *Entity, m Mark) (plugin.FormWrite, bool) {
+	if e.Kind == KindIssue || m.State != "OPEN" {
+		return plugin.FormWrite{}, false
+	}
+	if _, held := s.children[k]; !held || mergeRules(s.schemaFor(e.Repo)) == nil {
+		return plugin.FormWrite{}, false
+	}
+	raw := mustJSON(MergeReady{Head: m.Head, Missing: []string{fmt.Sprintf("checks running at head (%s): read again when they settle", m.Checks)}})
+	e.Digest += "|merge-down" // the settle's deep read writes merge_ready again, whatever it computes
+	return plugin.FormWrite{Key: k, Set: map[string]json.RawMessage{"merge_ready": raw}}, true
 }
 
 // mergeReady computes the key for one PR read deep this round (nil: the repo

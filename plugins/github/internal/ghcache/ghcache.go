@@ -110,6 +110,10 @@ type Entity struct {
 	// GitHub keeps at UNKNOWN is still read deep every UnknownEvery, so a
 	// stuck answer cannot freeze its form.
 	Unsettled bool `json:"unsettled,omitempty"`
+	// ChecksMoved: a CHECK-only mark move was left unread since the last deep
+	// read (#71gg D4): the settle is read even when it comes back to the mark
+	// of that read (a same-count swap, a re-run). Index key cm.
+	ChecksMoved bool `json:"checks_moved,omitempty"`
 	// Redo: read and write it again this round (its last write did not land,
 	// or its deep read failed).
 	Redo bool `json:"redo,omitempty"`
@@ -916,33 +920,45 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 		}
 		m, ok := marks[k]
 		stuck := e.Unsettled && !now.Before(e.DeepAt.Add(UnknownEvery))
-		checksOnly, checksWhy := ok && !e.DeepAt.IsZero() && m != e.Mark && !formMoved(e.Mark, m), ""
+		// CHECK-only: no FORM field moved, and the checks moved (now, or unread
+		// since the deep read), or CI is unsettled (the hourly guard runs on
+		// the clock, moved or not).
+		settled := !ok || checksSettled(m.Checks)
+		checksOnly, checksWhy := ok && !e.DeepAt.IsZero() && !formMoved(e.Mark, m) && (m != e.Mark || e.ChecksMoved || !settled), ""
 		if checksOnly {
 			switch {
-			case checksSettled(m.Checks):
+			case settled:
 				checksWhy = "checks-settled"
 			case !now.Before(e.DeepAt.Add(ChecksStuckEvery)):
 				checksWhy = "checks-unsettled"
 			}
 		}
-		markDue := ok && m != e.Mark && (!checksOnly || checksWhy != "")
+		markDue := ok && (m != e.Mark || checksOnly) && (!checksOnly || checksWhy != "")
 		if moved[k] || e.Redo || (ok && (e.DeepAt.IsZero() || markDue || stuck)) {
 			deep = append(deep, refOf(e))
 			rec := deepWhy(k, e, moved[k], why[k], ok, m, stuck)
-			if checksOnly && rec.Why == "mark" {
-				switch rec.Why = checksWhy; checksWhy {
+			if checksOnly && !moved[k] && !e.Redo {
+				switch rec.Why, rec.Moved = checksWhy, markMoved(e.Mark, m); checksWhy {
 				case "":
 					rec.Why = "unknown-backoff" // only the UNKNOWN backoff reads a CHECK-only move mid-run
 				case "checks-unsettled":
-					logf("%s#%d: checks unsettled since the deep read at %s (%s): read deep (hourly guard, #71gg D4)",
-						e.Repo, e.N, e.DeepAt.Format(time.RFC3339), m.Checks)
+					logf("%s#%d: checks unsettled at %s (%s): read deep, hourly guard (last deep read %s, #71gg D4)",
+						e.Repo, e.N, now.Format(time.RFC3339), m.Checks, e.DeepAt.Format(time.RFC3339))
 				}
 			}
 			r.Telemetry.Deep = append(r.Telemetry.Deep, rec)
 			continue
 		}
-		if checksOnly {
+		if checksOnly && m != e.Mark {
 			checksLeft++
+			if !e.ChecksMoved && checksSettled(e.Mark.Checks) && !settled {
+				// settled -> unsettled (a re-run, a late check): the mark alone
+				// takes merge_ready down (strategist 12-03, #71gg D4 N1).
+				if fw, ok := sy.mergeNotReady(k, e, m); ok {
+					r.Forms = append(r.Forms, fw)
+				}
+			}
+			e.ChecksMoved = true
 		}
 		if !wakeOnly && !e.DeepAt.IsZero() && (e.Epoch < DeepEpoch || renderDue[k]) {
 			epochDue = append(epochDue, k)
@@ -1082,7 +1098,7 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 			k, e, pr, g, mark := it.k, it.e, it.pr, it.g, it.mark
 			// A long thread left unread whole (the round's MaxFullThreads spent)
 			// reads the entity again next round.
-			e.Mark, e.DeepAt, e.MarkAt, e.State, e.Redo, e.NotFound = mark, now, now, pr.State, it.again, 0
+			e.Mark, e.DeepAt, e.MarkAt, e.State, e.Redo, e.NotFound, e.ChecksMoved = mark, now, now, pr.State, it.again, 0, false
 			e.Epoch = DeepEpoch
 			e.Unsettled = e.Kind != KindIssue && pr.State == "OPEN" && (pr.Mergeable == "UNKNOWN" || pr.MergeSt == "UNKNOWN")
 			_, held := p.Children[k]
