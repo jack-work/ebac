@@ -40,6 +40,11 @@ const (
 // leave fill it (#71gg D2: the cap is wrong; never silent).
 const AlarmCapOurs = "cap-ours"
 
+// AlarmCapOver is sync.alarm.cap-over.forms on the register: the forms that
+// may not leave this round (PRs of ours, explicit numbers, forms with work
+// open) outnumber the cap; none is cut (#71gg D2: never silent).
+const AlarmCapOver = "cap-over"
+
 // claim is one candidate for a slot: an entity (held or new) or a waiting
 // create (key "").
 type claim struct {
@@ -58,6 +63,7 @@ type claim struct {
 // capResult is what the cap decided, for the alarms and logs after it.
 type capResult struct {
 	limit, prsHeld, ourHeld, waiting int
+	over                             int      // the forms that may not leave, past the cap (AlarmCapOver)
 	explicitWaiting                  []string // explicit-rule entities left out
 	oursWaiting                      []string // open PRs of ours left out (AlarmCapOurs)
 }
@@ -84,6 +90,10 @@ func admitAtCap(p Pass, st *State, ents map[string]*Entity, marks map[string]Mar
 		switch {
 		case c.held && !e.EndedAt.IsZero():
 			c.tier, c.act = TierEnded, e.EndedAt
+		case e.Kind != KindIssue && (e.Mine || mine[k]) && !m.Draft:
+			// an open non-draft PR of ours is tier 1, an explicit rule naming it or not (ruling 12-03)
+			act, _ := time.Parse(time.RFC3339, m.UpdatedAt)
+			c.tier, c.act, c.fixed = TierOursPR, act, c.held
 		case named:
 			c.tier = TierExplicit
 			c.fixed = c.held
@@ -104,10 +114,7 @@ func admitAtCap(p Pass, st *State, ents map[string]*Entity, marks map[string]Mar
 			act, _ := time.Parse(time.RFC3339, m.UpdatedAt)
 			c.act = act
 			switch {
-			case (e.Mine || mine[k]) && !m.Draft:
-				c.tier = TierOursPR
-				c.fixed = c.held
-			case e.Mine || mine[k]:
+			case e.Mine || mine[k]: // a draft: tier 1 took the others above
 				c.tier = TierOursDraft
 			default:
 				c.tier = TierOther
@@ -148,7 +155,8 @@ func admitAtCap(p Pass, st *State, ents map[string]*Entity, marks map[string]Mar
 	})
 	// At most MaxIdleIssues issues are archived idle: past the budget the most
 	// recently active held idle issues stay (fixed), so a cut always frees
-	// its slot and the reply never holds more than limit forms.
+	// its slot (the reply holds at most limit forms, unless the fixed ones alone
+	// exceed it: AlarmCapOver).
 	budget := MaxIdleIssues - len(st.IdleIssues)
 	var idleHeld []int
 	for i, c := range claims {
@@ -160,10 +168,16 @@ func admitAtCap(p Pass, st *State, ents map[string]*Entity, marks map[string]Mar
 		claims[i].fixed = true
 	}
 	room := res.limit
+	fixed := 0
 	for _, c := range claims {
 		if c.fixed {
 			room--
+			fixed++
 		}
+	}
+	if room < 0 {
+		res.over = -room
+		logf("cap %d forms: %d forms may not leave (%d over): PRs of ours, explicit numbers and forms with work open", res.limit, fixed, res.over)
 	}
 	var cut []claim
 	for _, c := range claims {
@@ -248,19 +262,34 @@ func admitAtCap(p Pass, st *State, ents map[string]*Entity, marks map[string]Mar
 	return res
 }
 
-// prIdle: a held PR may leave its slot: it is open, read this round, and
-// nothing is open on it (a pending write, a redo, an alarm, an over-bound
-// episode or conflict, a comment create, a want, a gh edit not yet written).
+// prIdle: a held PR may leave its slot: it is open, its form was read this
+// round, and nothing is open on it (a pending write, a redo, an alarm, an
+// over-bound episode or conflict, a comment create, a want, a form edit;
+// step 4b's tests, pendingWrite and formEdited: the cap runs before 4b, so
+// a seat's edit is not yet a redo).
 func prIdle(p Pass, k string, e *Entity) bool {
 	if e.cold || e.ended() || e.Pend != nil || e.Redo || len(e.Alarms) > 0 || len(e.Over) > 0 || len(e.Conflicts) > 0 || len(e.CommentNew) > 0 {
 		return false
 	}
 	owned, ok := p.Owned[k]
 	if !ok {
-		return true // the core passed no form keys (cold is the held form it did not read)
+		return false // not read this round: what is open on it is not known
 	}
 	fv := readForm(owned)
-	return !(len(fv.want.New) > 0 || openWant(fv.want.raw) || fv.bad != nil || (fv.gh != nil && e.Base != nil && pending(fv.gh, e.Base)))
+	return !(fv.bad != nil || openWant(fv.want.raw) || pendingWrite(fv, e) || formEdited(fv, e))
+}
+
+// pendingWrite: the form asks for a write to GitHub (a gh field, a new
+// comment, a PR body slot, a merge key citation): step 4b reads it deep.
+func pendingWrite(fv *formView, e *Entity) bool {
+	return (fv.gh != nil && e.Base != nil && pending(fv.gh, e.Base)) || len(fv.want.New) > 0 || pbPending(fv, e) ||
+		(len(fv.mergeRaw) > 0 && hash12(string(fv.mergeRaw)) != e.MergeIn)
+}
+
+// formEdited: a seat edited the form outside its write fields (a read-only
+// field or an unknown key): step 4b reads it deep.
+func formEdited(fv *formView, e *Entity) bool {
+	return fv.gh != nil && ((e.RO != "" && roHash(fv.gh) != e.RO) || len(fv.unknown) > 0)
 }
 
 // issueIdle: a held issue of ours may be archived: the core holds its form,
@@ -273,11 +302,10 @@ func issueIdle(p Pass, st *State, k string, e *Entity, marks map[string]Mark) bo
 	if m, read := marks[k]; read && (m.UpdatedAt != e.Mark.UpdatedAt || m.Comments != e.Mark.Comments) {
 		return false // it moved this round: not idle (review I1)
 	}
-	owned, ok := p.Owned[k]
-	if !ok || !prIdle(p, k, e) {
-		return false // not read this round: what is open on it is not known
+	if !prIdle(p, k, e) {
+		return false
 	}
-	fv := readForm(owned)
+	fv := readForm(p.Owned[k])
 	return !(hasPraxis(fv.praxisRaw) && (hash12(string(fv.praxisRaw)) != e.PraxisSeen || e.Render < RenderEpoch))
 }
 

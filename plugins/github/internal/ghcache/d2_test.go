@@ -192,3 +192,65 @@ func TestD2PastTheIdleBudgetNoIssueIsArchived(t *testing.T) {
 		t.Fatalf("#200 held %v: want it waiting, named: log %s", held(w, 200), evLog(r))
 	}
 }
+
+// Review r1 B1: the cap runs before step 4b, so a seat's edit on a form is not yet a redo. A draft PR of ours whose
+// form asks for a PR body write (prbody.enrolled) or carries a merge citation not yet taken in is never parked for
+// a waiting create: the edit would leave with the form. RED on 5a0337a: the draft was parked.
+func TestD2ADraftWithASeatEditOnItsFormIsNeverParked(t *testing.T) {
+	for name, edit := range map[string]json.RawMessage{
+		"prbody enrolled": json.RawMessage(`{"enrolled":true}`),
+		"merge citation":  json.RawMessage(`{"main_red":"run 1: failed on main too"}`),
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := d2World(t, "", capCase{live: seq(1, 3), ours: []int{500}, creates: 1, max: 4, ttl: 6 * time.Hour})
+			fg := w.gh.fakeGH
+			for _, n := range seq(1, 3) {
+				fg.prs[capRepo][n] = synthPR(t, n, "ours", nil, n == 3, 0)
+			}
+			fg.search["repo:"+capRepo+" is:pr is:open author:ours"] = seq(1, 3)
+			delete(fg.search, "repo:"+capRepo+" is:pr is:open author:our-author")
+			w.cfg.Rules[0].Author = []string{"ours"}
+			w.st.Entities[IssueKey(capRepo, 500)].Redo = true
+			key := "prbody"
+			if name == "merge citation" {
+				key = "merge"
+			}
+			w.owned[ChildKey(capRepo, 3)] = map[string]json.RawMessage{key: edit}
+			r := w.run(t, d2Now, false)
+			if got := retires(r); len(got) != 0 {
+				t.Fatalf("retires %v: the draft left with a seat's edit on its form: log %s", got, evLog(r))
+			}
+			if !held(w, 3) {
+				t.Fatal("the draft is not held")
+			}
+		})
+	}
+}
+
+// Review r1 B1 (N2): a held PR whose form the core could not read this round is never parked: what is open on it is
+// not known. RED on 5a0337a: an unread form counted as idle.
+func TestD2APRWhoseFormWasNotReadIsNeverParked(t *testing.T) {
+	w := d2World(t, "someone-else", capCase{live: seq(1, 4), creates: 1, max: 4, ttl: 6 * time.Hour})
+	w.unread = map[string]bool{ChildKey(capRepo, 1): true}
+	r := w.run(t, d2Now, false)
+	if got := retires(r); !slices.Equal(got, []string{ChildKey(capRepo, 2)}) {
+		t.Fatalf("retires %v, want only %s (#1's form was not read): log %s", got, ChildKey(capRepo, 2), evLog(r))
+	}
+}
+
+// Review r1 B2: a PR of ours an explicit rule also lists is tier 1, not tier 2 (ruling 12-03: tier 1 = open non-draft
+// PRs of ours). One free slot, two new PRs of ours: #201 listed (older), #200 unlisted (newer): the newer one is
+// admitted, and the one left out is named in the cap-ours alarm, not the explicit-waiting one. RED on 5a0337a.
+func TestD2AListedPROfOursIsTier1(t *testing.T) {
+	w := d2World(t, evOurs, capCase{live: seq(1, 3), fresh: []int{200, 201}, explicitPRs: []int{201}, max: 4, ttl: 6 * time.Hour})
+	w.gh.fakeGH.prs[capRepo][200].UpdatedAt = "2026-12-03T17:00:00Z"
+	r := w.run(t, d2Now, false)
+	if !held(w, 200) || held(w, 201) {
+		t.Fatalf("#200 held %v, #201 held %v: want the newer #200 in: log %s", held(w, 200), held(w, 201), evLog(r))
+	}
+	al, _ := w.reg["alarm"].(map[string]any)
+	co, _ := al[AlarmCapOurs].(map[string]any)
+	if co[ChildKey(capRepo, 201)] == nil || al[AlarmExplicitWaiting] != nil {
+		t.Fatalf("alarms %v: want cap-ours naming %s and no explicit-waiting", al, ChildKey(capRepo, 201))
+	}
+}

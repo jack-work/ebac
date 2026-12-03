@@ -26,6 +26,7 @@ type capCase struct {
 	live, ended, fresh []int // PRs: held and open, held and merged (in their grace), open and not yet tracked
 	labeled            []int // of the live PRs, those a label rule holds too (#71y)
 	explicit           []int // issues an explicit rule asks for by number, not yet held (#71z)
+	explicitPRs        []int // PRs an explicit rule asks for by number (#71gg D2: one of ours is still tier 1)
 	ours               []int // our created issues, held and open
 	creates            int   // creates recorded "creating" (they post this round)
 	max                int
@@ -52,6 +53,8 @@ type capWorld struct {
 	caches   map[string]json.RawMessage // the forms' cache keys as landed (#71gg D1)
 	// dropRetire: the retire of these keys does not land (a write before it was kept back): the core stops there.
 	dropRetire map[string]bool
+	// unread: the forms the core could not read this round (internal/poll readOwned skips them)
+	unread map[string]bool
 }
 
 func newCapWorld(t *testing.T, cc capCase, now time.Time) *capWorld {
@@ -76,6 +79,13 @@ func newCapWorld(t *testing.T, cc capCase, now time.Time) *capWorld {
 			ns[i] = fmt.Sprint(n)
 		}
 		rules += fmt.Sprintf(`,{"repo":%q,"issues":[%s]}`, capRepo, strings.Join(ns, ","))
+	}
+	if len(cc.explicitPRs) > 0 {
+		ns := make([]string, len(cc.explicitPRs))
+		for i, n := range cc.explicitPRs {
+			ns[i] = fmt.Sprint(n)
+		}
+		rules += fmt.Sprintf(`,{"repo":%q,"prs":[%s]}`, capRepo, strings.Join(ns, ","))
 	}
 	if len(cc.labeled) > 0 {
 		fg.search["repo:"+capRepo+` is:pr is:open label:"keep"`] = cc.labeled
@@ -126,8 +136,24 @@ func (w *capWorld) run(t *testing.T, now time.Time, wake bool) Result {
 	if w.ours != "" {
 		ours = w.ours
 	}
+	// The core reads every child form it holds (internal/poll readOwned): its seat keys and its cache (#71gg D2: a
+	// form not read is never one the cap may move).
+	owned := map[string]map[string]json.RawMessage{}
+	for k := range w.kids {
+		if w.unread[k] {
+			continue
+		}
+		m := map[string]json.RawMessage{}
+		for kk, v := range w.owned[k] {
+			m[kk] = v
+		}
+		if c, ok := w.caches[k]; ok {
+			m["cache"] = c
+		}
+		owned[k] = m
+	}
 	p := Pass{Config: w.cfg, ClosedTTL: w.ttl, Now: now, Auth: authFor(capRepo), Ours: ours, Children: copyKids(w.kids), PraxisNew: w.asks,
-		Owned: w.owned, Landed: w.landed, Archived: maps.Clone(w.archived)} // the core lands the writes (below)
+		Owned: owned, Landed: w.landed, Archived: maps.Clone(w.archived)} // the core lands the writes (below)
 	if wake {
 		p.Wake = map[string]bool{"@register": true}
 	}
@@ -273,6 +299,10 @@ func TestCapAFullCapOfLiveFormsAlarmsOnceAndSpendsNothing(t *testing.T) {
 func TestCapACreateOutranksANewPR(t *testing.T) {
 	now := time.Date(2026, 11, 28, 2, 0, 0, 0, time.UTC)
 	w := newCapWorld(t, capCase{live: seq(1, 59), fresh: seq(200, 2), ours: seq(500, 30), creates: 1, max: 90, ttl: 6 * time.Hour}, now)
+	w.unread = map[string]bool{}
+	for _, n := range seq(500, 30) { // not idle-archivable: the row is about the create and the new PRs
+		w.unread[IssueKey(capRepo, n)] = true
+	}
 	r := w.run(t, now, false)
 	if len(w.cg.mutations) != 1 {
 		t.Fatalf("creates posted %d (want 1): log %v", len(w.cg.mutations), r.Log)
