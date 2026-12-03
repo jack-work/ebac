@@ -164,6 +164,37 @@ type Entity struct {
 	// Imported: a body import read this PR into its form (drift.go).
 	Imported bool `json:"imported,omitempty"`
 	shown    *Base
+	// CacheHash is the hash of the cache its form holds (#71gg D1,
+	// entitycache.go): the fields above past the index live there.
+	CacheHash string `json:"cache_hash,omitempty"`
+	// PrevCacheHash is the hash of the cache its form held before this
+	// round's write (#71gg D1): a write that did not land leaves it there.
+	PrevCacheHash string `json:"prev_cache_hash,omitempty"`
+	// PrevBase and PrevRO are the base and read-only hash this round agreed
+	// before its writes, when the cache PrevCacheHash names holds another
+	// (#71gg D1): a write carrying this round's cache that does not land
+	// leaves that cache, and the base is taken from here.
+	PrevBase *Base  `json:"prev_base,omitempty"`
+	PrevRO   string `json:"prev_ro,omitempty"`
+	// PrevPB is the PR body bookkeeping our own body write left this round,
+	// kept with PrevBase: GitHub holds that body whether the write lands.
+	PrevPB    *PBState `json:"prev_pb,omitempty"`
+	startBase *Base    // the base after this round's landing step (entitycache.go)
+	startRO   string
+	hydrated  bool     // its cache was read back from its form this round
+	cachedPB  *PBState // the PR body bookkeeping its cache holds
+	// unconfirmed: its first cache write is not yet read back from its form:
+	// the state keeps it whole (entitycache.go)
+	unconfirmed bool
+	// cold: the core holds its form but did not read it this round; its cache
+	// is unknown, so it is neither read deep nor written (#71gg D1).
+	cold bool
+	// cachedBase and cachedRO are the base and read-only hash its cache
+	// holds; landedPend the agreement that landed on them this round: a
+	// cache that moved by that alone is not written again (#71gg D1).
+	cachedBase *Base
+	cachedRO   string
+	landedPend *Agreed
 }
 
 // OverEpisode is one over-bound episode: since when, and the clean reads in
@@ -181,86 +212,24 @@ const OverLeaveReads = 2
 
 // MaxState bounds the plugin's part of the critic form, runtime.gh_cache and
 // track together (#71s): figaro refuses a form state past 196,608 B and the
-// critic form carries more than this plugin's keys. The per-entity bounds
-// (boundBase) times the entities tracked can still pass it, so past MaxState
-// the comment hashes of the entities holding the most are dropped, an
-// over-bound.state alarm on each, until it fits; a round that fits without
-// dropping clears those alarms.
+// critic form carries more than this plugin's keys. Since #71gg D1 the state
+// is an index (entitycache.go): an entity's comment hashes, body base and
+// threads are its form's, so nothing of them is cut for the state. Past
+// MaxState the round says so (the register's state-headroom alarm reads the
+// same size).
 const MaxState = 128 * 1024
 
-// MaxStateLeave is the hysteresis of the state bound (#71bb: busy PRs flapped
-// over, cleared, over within the hour, each flip dropping our hashes): a cut
-// takes the state down to it, leaving room before the next cut. An episode
-// does not wait for it (#71bb2): an entity read deep since its cut has its
-// hashes back, so its alarm is no longer true once the state fits.
-const MaxStateLeave = MaxState * 85 / 100
-
+// boundState ends the over-bound.state episodes of the cut before #71gg D1:
+// an entity read deep since its cut has its hashes back (#71bb2); one whose
+// hashes are still dropped stays over until its next deep read.
 func boundState(r *Result, sy *syncer) {
-	size := func() int { return len(mustJSON(r.State)) + len(mustJSON(r.Track)) }
-	hashes := func(e *Entity) int {
-		n := 0
-		if e.Base != nil {
-			n += len(e.Base.Comments)
-		}
-		if e.Pend != nil {
-			n += len(e.Pend.Base.Comments)
-		}
-		return n
+	if n := len(mustJSON(r.State)) + len(mustJSON(r.Track)); n > MaxState {
+		sy.logf("state %d B is past its bound %d B (an index: too many entities tracked)", n, MaxState)
 	}
-	if size() <= MaxState {
-		// The state fits. An episode ends for an entity read deep since it
-		// was last cut (its hashes agreed again and kept), the 85% band
-		// included (#71bb2: 17 stale alarms held at ~118.6 KB); one whose
-		// hashes are still dropped stays over (#71u item 6).
-		for k, e := range r.State.Entities {
-			if o := e.Over["state"]; o == nil || e.DeepAt.After(o.Last) {
-				sy.overLeave(k, e, "state", 1)
-			}
+	for k, e := range r.State.Entities {
+		if o := e.Over["state"]; o != nil && e.DeepAt.After(o.Last) {
+			sy.overLeave(k, e, "state", 1)
 		}
-		return
-	}
-	// The entities already in a state episode are cut first: they are
-	// alarmed already, so cutting them again raises nothing, and their
-	// hashes are the ones a deep read just brought back (#71bb: 12-01 12:04Z,
-	// 9 new alarms, 5 of them on entities not even read that round). Then
-	// the others, the largest holders first.
-	ks := slices.Collect(maps.Keys(r.State.Entities))
-	in := func(k string) bool { return r.State.Entities[k].Over["state"] != nil }
-	sort.Slice(ks, func(i, j int) bool {
-		if a, b := in(ks[i]), in(ks[j]); a != b {
-			return a
-		}
-		a, b := hashes(r.State.Entities[ks[i]]), hashes(r.State.Entities[ks[j]])
-		if a != b {
-			return a > b
-		}
-		return ks[i] < ks[j]
-	})
-	n0, cut, raised := size(), 0, 0
-	for _, k := range ks {
-		e := r.State.Entities[k]
-		if size() <= MaxStateLeave {
-			break // cut down to MaxStateLeave: room before the next cut
-		}
-		if hashes(e) == 0 {
-			continue
-		}
-		if e.Base != nil {
-			e.Base.Comments = nil
-		}
-		if e.Pend != nil {
-			e.Pend.Base.Comments = nil
-		}
-		cut++
-		if !in(k) {
-			raised++
-		}
-		sy.overEnter(k, e, "state", fmt.Sprintf("the cache's state passed its bound (%d B): this entity's comment hashes were dropped, so an edit of a comment is not written until they are agreed again", MaxState))
-	}
-	n := size()
-	sy.logf("state %d B past its bound %d B: comment hashes of %d entit(y/ies) dropped (%d newly alarmed), %d B after", n0, MaxState, cut, raised, n)
-	if n > MaxState {
-		sy.logf("state %d B is past its bound %d B with every comment hash dropped", n, MaxState)
 	}
 }
 
@@ -298,6 +267,9 @@ type Pass struct {
 	// (runtime.forms_landed).
 	Children map[string]string
 	Landed   int
+	// Archived are the forms the core keeps archived for the cache
+	// (runtime.archived_children): the idle issues of ours, each until its lease ends.
+	Archived map[string]model.ArchivedChild
 	// Owned are the entity forms' gh and sync as the core read them this
 	// round (Request.Owned); nil: the core passed none (no write path).
 	Owned map[string]map[string]json.RawMessage
@@ -459,6 +431,18 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 	inScope := func(k string) bool { return !wakeOnly || p.Wake[k] }
 	logf := func(f string, a ...any) { r.Log = append(r.Log, fmt.Sprintf(f, a...)) }
 	retire := map[string]bool{}
+	// #71gg D1: an issue back from idle whose form is live again is tracked
+	// again (its cache read back below), its record done.
+	for k, ii := range r.State.IdleIssues {
+		if _, held := p.Children[k]; held && ii.Back && ents[k] == nil && ii.Entity != nil {
+			c := *ii.Entity
+			c.Redo = true // it moved: read deep now its form is live
+			ents[k] = &c
+			r.State.OurIssues[k] = ii.Ref
+			delete(r.State.IdleIssues, k)
+		}
+	}
+	hyd := hydrate(p, ents, logf)
 
 	// 0. Landing: the last reply's writes past forms_landed did not land;
 	// an entity written but not among the core's children was never minted.
@@ -495,10 +479,18 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 	// shows the old base, and a diff against the new one would read GitHub's
 	// pulled change as a seat's edit and push it back.
 	for k, e := range ents {
+		if e.cold {
+			if e.Pend != nil && unlanded[k] {
+				e.Pend.Kept = true // its write did not land: so it stays, whatever reply comes between
+			}
+			continue // its base is unknown this round: its agreement waits with it
+		}
+		if !e.hydrated {
+			e.cachedBase, e.cachedRO, e.cachedPB = e.Base, e.RO, e.PB // its cache is the state's (migration, or a test's round in memory)
+		}
 		switch {
-		case e.Pend != nil && !unlanded[k]:
-			b := e.Pend.landed(e.Base)
-			e.Base, e.RO = &b, e.Pend.RO
+		case e.Pend != nil && (e.Pend.Landed || !unlanded[k] && !e.Pend.Kept):
+			e.landPend() // #71gg D1: kept in the index until its cache is written with it (entitycache.go)
 		case e.Pend != nil && e.Pend.Pushed != nil && e.Base != nil:
 			// The form write did not land, but our GitHub writes did: GitHub
 			// and the base agree on those fields (a form still showing the
@@ -508,8 +500,11 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 		}
 		e.Pend = nil
 	}
+	for _, e := range ents {
+		e.startBase, e.startRO = e.Base, e.RO
+	}
 	for k, e := range ents {
-		if _, ok := p.Children[k]; !ok && e.Digest != "" && !e.Redo {
+		if _, ok := p.Children[k]; !ok && (e.Digest != "" || hyd.unminted[k]) && !e.Redo {
 			redoBecause(k, e, "unminted")
 		}
 	}
@@ -830,7 +825,7 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 	// creates issues (Ours), PR tracking uses at most Max - reserve_ours
 	// forms; our issues and the creates use the reserve and any free slot.
 	var withForm, freshOurs, freshPRs, ended []string
-	headroomRefused := 0 // issue retires refused for the state's headroom (#71gg)
+	idled := map[string]*Entity{} // the issues of ours archived idle this round: their cache goes to their form (#71gg D1)
 	prsHeld := 0
 	for k, e := range ents {
 		_, ours := r.State.OurIssues[k]
@@ -907,7 +902,7 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 		}
 	}
 	freshPRs = slices.DeleteFunc(freshPRs, func(k string) bool { _, ok := explicit[k]; return ok })
-	idled := 0
+	idledPRs := 0
 	if over := len(withForm) + len(freshOurs) + waiting + back + len(freshExplicit) - limit; over > 0 && waiting+len(freshOurs)+back+len(freshExplicit) > 0 {
 		for _, k := range idleCandidates(p, ents, withForm, r.State.OurIssues, returning, mine) {
 			if over <= 0 {
@@ -928,7 +923,7 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 			withForm = slices.DeleteFunc(withForm, func(x string) bool { return x == k })
 			prsHeld--
 			over--
-			idled++
+			idledPRs++
 		}
 		trimIdle(r.State.Idle)
 	}
@@ -944,8 +939,7 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 			}
 		}
 		if n := min(over, len(backs)); n > 0 {
-			ev, ref := evictIdleIssues(p, &r.State, ents, marks, explicit, n, retire, backs, now, logf)
-			headroomRefused += ref
+			ev := evictIdleIssues(p, &r.State, ents, marks, explicit, n, retire, idled, backs, now, logf)
 			for _, k := range ev {
 				withForm = slices.DeleteFunc(withForm, func(x string) bool { return x == k })
 				over--
@@ -999,8 +993,7 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 			}
 		}
 		if need := min(len(oursCut), prLimit-prsHeld-cutAt); need > 0 {
-			evicted, ref := evictIdleIssues(p, &r.State, ents, marks, explicit, need, retire, oursCut, now, logf)
-			headroomRefused += ref
+			evicted := evictIdleIssues(p, &r.State, ents, marks, explicit, need, retire, idled, oursCut, now, logf)
 			for _, k := range evicted {
 				withForm = slices.DeleteFunc(withForm, func(x string) bool { return x == k })
 			}
@@ -1034,7 +1027,12 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 	// One alarm while our issues crowd the PRs out (wick-cymbal, #71y): PR
 	// tracking under MinTrackedPRs with the slots held by our issues.
 	ourHeld := len(withForm) - prsHeld
-	crowded := p.Ours != "" && prsHeld < MinTrackedPRs && (idled > 0 || ourHeld+len(freshOurs)+waiting > limit-MinTrackedPRs)
+	crowded := p.Ours != "" && prsHeld < MinTrackedPRs && (idledPRs > 0 || ourHeld+len(freshOurs)+waiting > limit-MinTrackedPRs)
+	// #71gg D1: an issue of ours back from idle that the cap admitted is
+	// unarchived (tracked again once its form is live); an idle one alarms
+	// before its archived form lapses.
+	var idleAlarms [][2]string
+	r.Forms = append(r.Forms, unarchiveBacks(p, &r.State, ents, idled, func(k, d string) { idleAlarms = append(idleAlarms, [2]string{k, d}) }, now, logf)...)
 
 	// 4b. The entity forms as the core read them: acked alarms clear; a form
 	// asking for a write, edited outside its write fields or unparseable is
@@ -1042,6 +1040,11 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 	sy := &syncer{ctx: ctx, gh: gh, p: p, now: now, logf: logf, children: p.Children, inflight: inFlight(&r.State), pbEdits: map[string]int{}}
 	sy.driftCheck(&r.State, wakeOnly)
 	sy.drift = r.State.Drift
+	for _, k := range slices.Sorted(maps.Keys(hyd.lost)) {
+		if e := ents[k]; e != nil {
+			sy.alarm(k, e, AlarmCacheLost, "cache", hyd.lost[k]+": its bookkeeping is rebuilt from GitHub and its form, so a form edit not yet written to GitHub may be overwritten", nil, nil, nil)
+		}
+	}
 	forms := map[string]*formView{}
 	forced := map[string]bool{}
 	renderDue := map[string]bool{} // issues with praxis judged by an older renderer (#71dd2)
@@ -1105,6 +1108,9 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 	var deep []Ref
 	var epochDue []string // read deep last at a lower DeepEpoch or judged by an older renderer, nothing else due (#71ee, #71dd2)
 	for k, e := range ents {
+		if e.cold {
+			continue // its cache is unknown this round (#71gg D1)
+		}
 		if wakeOnly && !(p.Wake[k] && seatAsked[why[k]]) {
 			continue // a write-only round reads only what a seat asked to write
 		}
@@ -1371,6 +1377,9 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 		cr.regAlarm(AlarmExplicitWaiting, k, map[string]any{"max": limit,
 			"detail": "asked by an explicit rule, but every form slot holds a live form no create may retire (label, title tag, explicit, ours, or with a write open): raise config.max (at most 90), narrow the rules, or close our issues"})
 	}
+	for _, a := range idleAlarms {
+		cr.regAlarm(AlarmIdleLease, a[0], map[string]any{"detail": a[1]})
+	}
 	if crowded {
 		cr.regAlarm(AlarmIssuesCrowding, "prs", map[string]any{"prs": prsHeld, "our_issues": ourHeld, "max": limit,
 			"detail": fmt.Sprintf("issues crowding PRs (%d our issues open): only %d PRs tracked; close or merge our issues, or narrow the rules", ourHeld, prsHeld)})
@@ -1414,7 +1423,7 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 			r.Forms = append(r.Forms, fw)
 		}
 	}
-	r.Forms = restoreIdleIssues(p, &r.State, r.Forms)
+	r.Forms = restoreIdleIssues(p, &r.State, r.Forms, func(k, d string) { cr.regAlarm(AlarmIdleLease, k, map[string]any{"detail": d}) })
 	for k := range r.State.OurIssues {
 		if ents[k] == nil {
 			delete(r.State.OurIssues, k)
@@ -1425,7 +1434,9 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 	}
 	for k := range retire {
 		if _, held := p.Children[k]; held { // never minted: nothing to retire
-			r.Forms = append(r.Forms, plugin.FormWrite{Key: k, Retire: true})
+			ii := r.State.IdleIssues[k]
+			keep := ii != nil && ii.Entity != nil && !ii.Back // an idle issue of ours: archived whole, kept (#71gg D1)
+			r.Forms = append(r.Forms, plugin.FormWrite{Key: k, Retire: true, Keep: keep})
 		}
 	}
 
@@ -1454,9 +1465,12 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 	r.Pings = sy.pings(p.Critic)
 	r.Telemetry.finish(now, len(ents), len(due), doSearch, inSearch, due, r.Forms, sy)
 	sort.Slice(r.Forms, func(i, j int) bool { return r.Forms[i].Key < r.Forms[j].Key })
+	head, rest := cacheWrites(p, ents, idled, r.Forms, logf)
+	r.Forms = append(head, rest...)
 	for _, f := range r.Forms {
 		r.State.Wrote = append(r.State.Wrote, f.Key)
 	}
+	logf("%s", stateLine(&r, p))
 	// The register, last: its state-headroom alarm reads the round's
 	// completed state (#71gg review r2 B3), raised while less than the
 	// headroom is left or when an issue retire was refused for it, cleared
@@ -1465,7 +1479,7 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 		cr.regAlarm(AlarmUnresolved, k, map[string]any{"rule": rule,
 			"detail": "a rule lists this number, and GitHub has no issue or pull request with it: dropped; remove it from the rule (#124)"})
 	}
-	if n := len(mustJSON(r.State)) + len(mustJSON(r.Track)); n > MaxState-IdleIssueMargin || headroomRefused > 0 {
+	if n := len(mustJSON(r.State)) + len(mustJSON(r.Track)); n > MaxState-IdleIssueMargin {
 		cr.regAlarm(AlarmStateHeadroom, "state", map[string]any{"max": MaxState, "headroom": IdleIssueMargin,
 			"detail": "the cache's state is within its headroom of the bound, or an issue of ours could not be retired for a PR of ours for it: close finished issues of ours, or move praxis snapshots out of the state (#71gg)"})
 	}
@@ -1883,30 +1897,35 @@ type IdlePR struct {
 	At        time.Time `json:"at"`
 }
 
-// IdleIssue is one issue of ours retired for a PR of ours (#71gg): its mark
-// when retired, the praxis its form held and the render bookkeeping that
-// keeps a restore from rendering again. Back: it moved and is ours again;
-// the record goes once its praxis is written back.
+// IdleIssue is an issue of ours archived for a PR of ours (#71gg D1): its
+// form archived whole (praxis and cache on it; runtime.archived_children keeps it until
+// its lease ends), its index line here with the mark it was archived at.
+// Back: it moved; its form is unarchived and it is tracked again once live.
+// A record from before D1 has no Entity: its praxis and render bookkeeping
+// are here (the migration enrols it again at once and writes its praxis into
+// its new form).
 type IdleIssue struct {
-	Ref         Ref             `json:"ref"`
-	UpdatedAt   string          `json:"updated_at,omitempty"`
-	Comments    int             `json:"comments,omitempty"`
-	At          time.Time       `json:"at"`
+	Ref       Ref       `json:"ref"`
+	UpdatedAt string    `json:"updated_at,omitempty"`
+	Comments  int       `json:"comments,omitempty"`
+	At        time.Time `json:"at"`
+	Entity    *Entity   `json:"entity,omitempty"`
+	Back      bool      `json:"back,omitempty"`
+	// From before #71gg D1 (the migration; gone in D2).
 	Praxis      json.RawMessage `json:"praxis,omitempty"`
 	PraxisBody  string          `json:"praxis_body,omitempty"`
 	PraxisSeen  string          `json:"praxis_seen,omitempty"`
 	PraxisTitle string          `json:"praxis_title,omitempty"`
 	Render      int             `json:"render,omitempty"`
-	Back        bool            `json:"back,omitempty"`
 }
 
-// IdleIssueMargin is the state headroom an issue's retirement keeps (#71gg,
-// strategist ruling (b), 12-02): a retire is allowed when it does not grow
-// the state, or leaves at least this much under MaxState; never one past
-// MaxState itself (praxis in a record is not sheddable the way comment
-// hashes are). The register alarms (state-headroom) while less is left, or
-// when a retire was refused for it.
+// IdleIssueMargin is the state headroom the register alarms under
+// (state-headroom, #71gg): with D1 the state is an index, so this is a guard.
 const IdleIssueMargin = 2 * 1024
+
+// AlarmCacheLost is sync.alarm.cache-lost.cache on an entity form (#71gg D1):
+// its form's cache was not the one written.
+const AlarmCacheLost = "cache-lost"
 
 // AlarmStateHeadroom is sync.alarm.state-headroom.state on the register.
 const AlarmStateHeadroom = "state-headroom"
@@ -2033,7 +2052,7 @@ func idleCandidates(p Pass, ents map[string]*Entity, withForm []string, ours map
 	var out []string
 	for _, k := range withForm {
 		e := ents[k]
-		if _, mine := ours[k]; mine || e == nil || e.Kind == KindIssue || !e.AuthorOnly || e.Mine || mineNow[k] || !e.EndedAt.IsZero() || e.ended() || returning[k] {
+		if _, mine := ours[k]; mine || e == nil || e.cold || e.Kind == KindIssue || !e.AuthorOnly || e.Mine || mineNow[k] || !e.EndedAt.IsZero() || e.ended() || returning[k] {
 			continue
 		}
 		if e.Pend != nil || e.Redo || len(e.Alarms) > 0 || len(e.Conflicts) > 0 || len(e.CommentNew) > 0 {
@@ -2123,30 +2142,42 @@ func trackOf(ents map[string]*Entity) map[string]Track {
 func hasKey(m map[string]json.RawMessage, k string) bool { _, ok := m[k]; return ok }
 
 // MaxIdleIssues bounds State.IdleIssues (#71gg review I2): past it no issue
-// is retired (a record holds the only copy of its praxis: never trimmed).
+// is archived idle.
 const MaxIdleIssues = 50
 
-// evictIdleIssues retires up to need issues of ours for the PRs of ours the
-// cap leaves out (#71gg), idle the longest first: an issue the cache holds a
+// IdleLeaseWarn is how long before its archived form's lease ends an idle
+// issue of ours alarms (#71gg D1, strategist 12-03): its praxis goes with the
+// form, so the alarm comes first.
+const IdleLeaseWarn = 12 * time.Hour
+
+// AlarmIdleLease is sync.alarm.idle-lease.<key> on the register (#71gg D1):
+// an idle issue of ours whose archived form lapses soon, or has lapsed.
+const AlarmIdleLease = "idle-lease"
+
+// evictIdleIssues archives up to need issues of ours for the PRs of ours the
+// cap leaves out (#71gg; D1: archived whole, kept by the core until its lease
+// ends, never copied), idle the longest first: an issue the cache holds a
 // form for, open, nothing open on it (a pending write, a redo, an alarm, an
-// over-bound episode, a conflict, a comment create, a want, a gh edit not
-// yet written). Each goes to State.IdleIssues with its form's praxis and
-// render bookkeeping. A retire never leaves the state past MaxState, and
-// past MaxState - IdleIssueMargin only one that does not grow it (strategist
-// ruling (b)). It returns the keys retired (out of ents, retire set;
-// OurIssues drops them at the round's end) and the retires refused for room.
-func evictIdleIssues(p Pass, st *State, ents map[string]*Entity, marks map[string]Mark, explicit map[string]int, need int, retire map[string]bool, forPRs []string, now time.Time, logf func(string, ...any)) (out []string, refused int) {
+// over-bound episode, a conflict, a comment create, a want, a gh edit not yet
+// written). Each leaves ents for State.IdleIssues with its index line; its
+// cache goes to its form in this round's write ahead of the archive (idled).
+// It returns the keys archived (out of ents, retire set; OurIssues drops them
+// at the round's end).
+func evictIdleIssues(p Pass, st *State, ents map[string]*Entity, marks map[string]Mark, explicit map[string]int, need int, retire map[string]bool, idled map[string]*Entity, forPRs []string, now time.Time, logf func(string, ...any)) (out []string) {
 	var cands []string
 	for k, ref := range st.OurIssues {
 		e := ents[k]
-		if e == nil || !ref.Issue || e.Kind != KindIssue || !hasForm(p, k, e) || !e.EndedAt.IsZero() || e.ended() {
+		if e == nil || e.cold || !ref.Issue || e.Kind != KindIssue || !hasForm(p, k, e) || !e.EndedAt.IsZero() || e.ended() {
 			continue
 		}
+		if _, held := p.Children[k]; !held {
+			continue // only a form the core holds can be archived whole
+		}
 		if st.IdleIssues[k] != nil {
-			continue // back from idle, its praxis not yet written: its record is the only copy (review r2 B2)
+			continue // back from idle this round
 		}
 		if _, named := explicit[k]; named {
-			continue // an explicit rule asks for it by number: it would be re-created bare (review I4)
+			continue // an explicit rule asks for it by number (review I4)
 		}
 		if m, read := marks[k]; read && (m.UpdatedAt != e.Mark.UpdatedAt || m.Comments != e.Mark.Comments) {
 			continue // it moved this round: not idle (review I1)
@@ -2179,42 +2210,31 @@ func evictIdleIssues(p Pass, st *State, ents map[string]*Entity, marks map[strin
 			break
 		}
 		e := ents[k]
-		before := len(mustJSON(st)) + len(mustJSON(trackOf(ents)))
-		rec := &IdleIssue{Ref: st.OurIssues[k], UpdatedAt: e.Mark.UpdatedAt, Comments: e.Mark.Comments, At: now,
-			Praxis: p.Owned[k]["praxis"], PraxisBody: e.PraxisBody, PraxisSeen: e.PraxisSeen, PraxisTitle: e.PraxisTitle, Render: e.Render}
-		delete(ents, k)
 		if st.IdleIssues == nil {
 			st.IdleIssues = map[string]*IdleIssue{}
 		}
-		st.IdleIssues[k] = rec
-		// Never past MaxState; past MaxState - IdleIssueMargin only a retire
-		// that does not grow the state (strategist ruling (b), 12-02).
-		after := len(mustJSON(st)) + len(mustJSON(trackOf(ents)))
-		if ok := after <= MaxState && (after <= before || after <= MaxState-IdleIssueMargin); !ok {
-			refused++
-			delete(st.IdleIssues, k) // its record does not fit: it stays
-			ents[k] = e
-			logf("%s: issue of ours idle since %s kept: its record (%d B) would leave the state at %d B (max %d, headroom %d)", k,
-				idleSince(e).UTC().Format(time.RFC3339), len(mustJSON(rec)), after, MaxState, IdleIssueMargin)
-			continue
-		}
+		st.IdleIssues[k] = &IdleIssue{Ref: st.OurIssues[k], UpdatedAt: e.Mark.UpdatedAt, Comments: e.Mark.Comments, At: now, Entity: e}
+		idled[k] = e
+		delete(ents, k)
 		retire[k] = true
-		logf("%s: issue of ours idle since %s: retired for %s (back when it moves; state %+d B)", k,
-			idleSince(e).UTC().Format(time.RFC3339), forPRs[len(out)], after-before)
+		logf("%s: issue of ours idle since %s: archived for %s (back when it moves)", k, idleSince(e).UTC().Format(time.RFC3339), forPRs[len(out)])
 		out = append(out, k)
 	}
-	return out, refused
+	return out
 }
 
 // idleIssuesBack settles this round's marks of the idle issues of ours
 // (#71gg): one deleted, closed or transferred is forgotten; one whose
-// updatedAt or comment count moved is ours again (Back), its entity made
-// with the render bookkeeping it was retired with; an unmoved one stays out.
+// updatedAt or comment count moved is ours again (Back): its index line goes
+// back into ents to take a slot, and the round unarchives its form
+// (unarchiveBacks). A record from before #71gg D1 (its praxis in the state,
+// its form not kept) is back at once: the migration (its praxis is written
+// once into the form it mints, restoreIdleIssues).
 func idleIssuesBack(st *State, ents map[string]*Entity, marks map[string]Mark, missing map[string]bool, now time.Time, logf func(string, ...any)) {
 	for k, ii := range st.IdleIssues {
 		if ii.Back {
 			if ents[k] == nil {
-				ii.Back = false // came back, then dropped again before its form was written: idle again
+				ii.Back = false // came back, then left out again before its form was live: idle again
 			}
 			continue
 		}
@@ -2223,33 +2243,87 @@ func idleIssuesBack(st *State, ents map[string]*Entity, marks map[string]Mark, m
 			continue
 		}
 		m, ok := marks[k]
+		legacy := ii.Entity == nil
 		switch {
-		case !ok:
-		case m.State != "" && m.State != "OPEN":
+		case ok && m.State != "" && m.State != "OPEN":
 			delete(st.IdleIssues, k)
 			logf("%s: idle issue of ours %s: forgotten", k, strings.ToLower(m.State))
-		case m.UpdatedAt != ii.UpdatedAt || m.Comments != ii.Comments:
+		case legacy || (ok && (m.UpdatedAt != ii.UpdatedAt || m.Comments != ii.Comments)):
 			if st.OurIssues == nil {
 				st.OurIssues = map[string]Ref{}
 			}
 			st.OurIssues[k] = ii.Ref
-			ents[k] = &Entity{Kind: KindIssue, Repo: ii.Ref.Repo, N: ii.Ref.N, Tier: "hot", Since: now, Seen: now,
-				State: m.State, MarkAt: now, PraxisBody: ii.PraxisBody, PraxisSeen: ii.PraxisSeen, PraxisTitle: ii.PraxisTitle, Render: ii.Render}
+			if legacy {
+				ents[k] = &Entity{Kind: KindIssue, Repo: ii.Ref.Repo, N: ii.Ref.N, Tier: "hot", Since: now, Seen: now, State: m.State, MarkAt: now,
+					PraxisBody: ii.PraxisBody, PraxisSeen: ii.PraxisSeen, PraxisTitle: ii.PraxisTitle, Render: ii.Render}
+				logf("%s: idle issue of ours from before #71gg D1: enrolled again (its praxis written once into its new form)", k)
+			} else {
+				c := *ii.Entity
+				c.Redo, c.MarkAt = true, now
+				c.Digest = "" // no form held yet: it takes a slot as a fresh issue of ours (its cache is on the archived form)
+				ents[k] = &c
+				logf("%s: idle issue of ours moved (updated %s): back", k, m.UpdatedAt)
+			}
 			ii.Back = true
-			logf("%s: idle issue of ours moved (updated %s): back", k, m.UpdatedAt)
 		}
 	}
 }
 
-// restoreIdleIssues writes the praxis of each issue of ours back from idle
-// into its new form (#71gg: byte for byte, absent on the form as read): folded
-// into the write that mints the form, else (minted without it) its own write.
-// The record holds the only copy of that praxis: it goes only once the form
-// as the core reads it carries praxis (review B1), or, with no praxis to
-// restore, once the form is minted.
-func restoreIdleIssues(p Pass, st *State, forms []plugin.FormWrite) []plugin.FormWrite {
+// unarchiveBacks unarchives the form of each issue of ours back from idle
+// that the cap admitted (#71gg D1): it leaves ents for this round (its form is
+// not live yet: nothing to read or write) and is tracked again from its index
+// line once the core holds the form. An archived form the core no longer
+// keeps (its lease ended) is a loss, alarmed: the issue is tracked again with
+// a new form. The idle records still archived alarm IdleLeaseWarn before
+// their lease ends.
+func unarchiveBacks(p Pass, st *State, ents map[string]*Entity, idled map[string]*Entity, alarm func(key, detail string), now time.Time, logf func(string, ...any)) (out []plugin.FormWrite) {
+	for _, k := range slices.Sorted(maps.Keys(st.IdleIssues)) {
+		ii := st.IdleIssues[k]
+		if idled[k] != nil {
+			continue // archived this round: the core keeps it once the reply lands
+		}
+		a, kept := p.Archived[k]
+		_, held := p.Children[k]
+		switch {
+		case ii.Entity == nil:
+			// from before D1: minted with its praxis (restoreIdleIssues)
+		case ii.Back && ents[k] != nil:
+			if held {
+				continue
+			}
+			if !kept {
+				alarm(k, fmt.Sprintf("issue of ours %d came back from idle, but its archived form lapsed: its praxis is lost; tracked again with a new form", ii.Ref.N))
+				e := ents[k]
+				e.CacheHash = "" // a new form: nothing of its old cache
+				delete(st.IdleIssues, k)
+				continue
+			}
+			delete(ents, k)
+			out = append(out, plugin.FormWrite{Key: k, Unarchive: true})
+			logf("%s: unarchived (back from idle): tracked again once its form is live", k)
+		case !kept && held:
+			// its archive did not land (a write before it was kept back): the
+			// form is still live, archived again this round (retire, keep)
+		case !kept:
+			alarm(k, fmt.Sprintf("idle issue of ours %d: its archived form lapsed with its praxis; forgotten (found again as ours if it moves)", ii.Ref.N))
+			delete(st.IdleIssues, k)
+		case a.Until.Sub(now) < IdleLeaseWarn:
+			alarm(k, fmt.Sprintf("idle issue of ours %d: its archived form (and its praxis) lapses at %s; comment on the issue to bring it back, close it, or free a slot", ii.Ref.N, a.Until.UTC().Format(time.RFC3339)))
+		}
+	}
+	return out
+}
+
+// restoreIdleIssues writes the praxis of each issue of ours enrolled again
+// from a record from before #71gg D1 into its new form, once (byte for byte,
+// absent on the form as read): folded into the write that mints the form,
+// else (minted without it) its own write. The record holds the only copy of
+// that praxis: it goes only once the form as the core reads it carries praxis
+// (review B1), or, with no praxis to restore, once the form is minted. The
+// migration of D1; gone in D2.
+func restoreIdleIssues(p Pass, st *State, forms []plugin.FormWrite, alarm func(key, detail string)) []plugin.FormWrite {
 	for k, ii := range st.IdleIssues {
-		if !ii.Back {
+		if !ii.Back || ii.Entity != nil {
 			continue
 		}
 		owned, read := p.Owned[k]
@@ -2266,7 +2340,7 @@ func restoreIdleIssues(p Pass, st *State, forms []plugin.FormWrite) []plugin.For
 		}
 		folded := false
 		for i := range forms {
-			if forms[i].Key != k || forms[i].Retire {
+			if forms[i].Key != k || forms[i].Retire || forms[i].Unarchive {
 				continue
 			}
 			if forms[i].Set == nil {
@@ -2278,7 +2352,10 @@ func restoreIdleIssues(p Pass, st *State, forms []plugin.FormWrite) []plugin.For
 			break
 		}
 		if !folded && held && read {
-			forms = append(forms, plugin.FormWrite{Key: k, Set: map[string]json.RawMessage{"praxis": ii.Praxis}, ExpectAbsent: []string{"praxis"}})
+			// Minted without it: praxis is set only by the write that mints a
+			// form (the core refuses it after), so the record keeps the only
+			// copy and says so.
+			alarm(k, fmt.Sprintf("issue of ours %d came back from idle with a form minted without its praxis; the praxis is kept in the cache's state (idle_issues) until a seat sets it", ii.Ref.N))
 		}
 	}
 	return forms

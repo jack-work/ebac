@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
 	"sort"
 	"strings"
@@ -278,14 +279,22 @@ func TestOursDeepInALongThreadIsReadWholeOncePerCount(t *testing.T) {
 	gh := &fakeGH{t: t, failLand: -1, children: map[string]string{}, search: map[string][]int{}, prs: map[string]map[int]*PR{"example/repo": {7: pr}},
 		whole: map[string][]Comment{"PRRT_7_1": all}}
 	c, ttl := cfg(t, `{"repos":["example/repo"],"rules":[{"repo":"example/repo","prs":[7]}]}`)
+	kids, caches := map[string]string{}, map[string]map[string]json.RawMessage{}
 	run := func(st State, at time.Time) Result {
 		t.Helper()
-		r, err := Run(context.Background(), gh, st, Pass{Config: c, ClosedTTL: ttl, Now: at, Children: map[string]string{}, Ours: "ours"})
+		r, err := Run(context.Background(), gh, st, Pass{Config: c, ClosedTTL: ttl, Now: at, Children: maps.Clone(kids), Ours: "ours"})
 		if err != nil {
 			t.Fatal(err)
 		}
+		for _, f := range r.Forms { // the core mints and lands each write; the form keeps its cache (#71gg D1)
+			kids[f.Key] = "@" + f.Key
+			if v, ok := f.Set["cache"]; ok {
+				caches[f.Key] = map[string]json.RawMessage{"cache": storeReencode(v)}
+			}
+		}
 		var back State
 		_ = json.Unmarshal(mustJSON(r.State), &back)
+		hydrate(Pass{Children: kids, Owned: caches}, back.Entities, func(string, ...any) {})
 		r.State = back
 		return r
 	}

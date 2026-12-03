@@ -95,6 +95,12 @@ type Agreed struct {
 	// stored twice (#71bb: every deep round copied each entity's resolved
 	// thread ids into its pend, at the round's peak); landing keeps the base's.
 	SameResolved bool `json:"same_resolved,omitempty"`
+	// Landed: its write landed; it waits in the index until the entity's
+	// cache is next written, the base it makes not yet there (#71gg D1).
+	Landed bool `json:"landed,omitempty"`
+	// Kept: its write did not land, seen while the entity was cold: dropped
+	// (its pushed fields kept) once the entity is read again (#71gg D1).
+	Kept bool `json:"kept,omitempty"`
 }
 
 // landed is the base a landed pend makes, old the base it was agreed on.

@@ -193,6 +193,7 @@ func (p *Poller) pollRound(ctx context.Context, name string) error {
 		// Keel branches cite their child forms and read each one's
 		// holder-owned keys (code_ready, ready) and holder; the GitHub cache
 		// reads each entity form's gh and sync, where seats edit (DESIGN 2).
+		pruneArchived(w, time.Now().UTC()) // the plugin sees only what it can still unarchive
 		req.Children, req.Owned = w.Runtime.Children, p.readOwned(ctx, w)
 	}
 	if err == nil && w.SourceName() == model.SourceScout {

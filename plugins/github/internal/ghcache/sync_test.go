@@ -264,6 +264,8 @@ type writeWorld struct {
 	moveFn  func()          // when set, the seat's edit at moveAt (instead of moveKey's)
 	wake    map[string]bool // the next round is write-only for these (A3); cleared after it
 	ours    string          // the trusted ours login the core passes ("" none)
+	unread  map[string]bool // the next round the core cannot read these forms (#71gg D1: cold); cleared after it
+	raw     []byte          // the last round's state as the core keeps it (JSON)
 }
 
 func newWriteWorld(t *testing.T, config string) *writeWorld {
@@ -286,8 +288,26 @@ const explicitPRs = `{"repos":["acme/widget"],"rules":[{"repo":"acme/widget","pr
 // (each only while its Expect holds; it stops at the first that does not), and keeps the state through JSON.
 func (w *writeWorld) round() Result {
 	w.t.Helper()
+	if len(w.unread) > 0 {
+		// The state as the core keeps it (through JSON), each form read back but the unread ones (#71gg D1).
+		var back State
+		if err := json.Unmarshal(w.raw, &back); err != nil {
+			w.t.Fatal(err)
+		}
+		read := map[string]map[string]json.RawMessage{}
+		for k := range w.gh.children {
+			if !w.unread[k] {
+				read[k] = map[string]json.RawMessage{"cache": w.forms[k]["cache"]}
+			}
+		}
+		hydrate(Pass{Children: w.gh.children, Owned: read}, back.Entities, func(string, ...any) {})
+		w.st = back
+	}
 	owned := map[string]map[string]json.RawMessage{}
 	for k := range w.gh.children {
+		if w.unread[k] {
+			continue
+		}
 		m := map[string]json.RawMessage{}
 		for _, key := range model.GHCacheChildReadKeys {
 			if v, ok := w.forms[k][key]; ok {
@@ -306,7 +326,7 @@ func (w *writeWorld) round() Result {
 	if err != nil {
 		w.t.Fatalf("round at %s: %v", w.now, err)
 	}
-	w.wake = nil
+	w.wake, w.unread = nil, nil
 	w.gh.landed = 0
 	for _, f := range r.Forms {
 		if f.Key == w.moveAt {
@@ -338,14 +358,27 @@ func (w *writeWorld) round() Result {
 			w.forms[f.Key] = map[string]json.RawMessage{}
 		}
 		for k, v := range f.Set {
+			if k == "cache" {
+				v = storeReencode(v) // as the core reads it back (#71gg D1 review B1)
+			}
 			w.forms[f.Key][k] = v
 		}
 		w.gh.children[f.Key] = "@" + f.Key
 		w.gh.landed++
 	}
 	var back State
-	if err := json.Unmarshal(mustJSON(r.State), &back); err != nil {
+	w.raw = mustJSON(r.State)
+	if err := json.Unmarshal(w.raw, &back); err != nil {
 		w.t.Fatal(err)
+	}
+	// #71gg D1: the state is an index; each entity's bookkeeping is its form's cache, read back as the next round
+	// reads it (the assertions see the entity whole).
+	landed := map[string]map[string]json.RawMessage{}
+	for k := range w.gh.children {
+		landed[k] = map[string]json.RawMessage{"cache": w.forms[k]["cache"]}
+	}
+	if h := hydrate(Pass{Children: w.gh.children, Owned: landed}, back.Entities, func(string, ...any) {}); len(h.lost) > 0 {
+		w.t.Fatalf("a cache written this round does not read back: %v", h.lost)
 	}
 	w.st, w.r = back, r
 	w.now = w.now.Add(HotEvery)

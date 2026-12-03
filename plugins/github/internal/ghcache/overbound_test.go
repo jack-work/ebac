@@ -2,7 +2,6 @@ package ghcache
 
 import (
 	"fmt"
-	"sort"
 	"strings"
 	"testing"
 )
@@ -88,74 +87,6 @@ func TestAnAckedOverBoundIsNotRaisedAgainWhileStillOver(t *testing.T) {
 	}
 }
 
-// #71v (#71u item 6): a round that fits only because an entity's comment hashes were dropped does not clear its
-// over-bound.state: the hashes are still gone, so an edit of its comments is still not written. RED on 723de8f4:
-// the fitting round clears it.
-func TestAFittingRoundKeepsOverBoundStateUntilTheHashesReturn(t *testing.T) {
-	w, prs := worstCaseWorld(t)
-	w.round()
-	w.round()
-	for _, pr := range prs {
-		bump(pr)
-	}
-	w.round() // the cut
-	var cut []string
-	for k, e := range w.st.Entities {
-		if _, ok := e.Alarms["over-bound.state"]; ok {
-			cut = append(cut, k)
-		}
-	}
-	if len(cut) == 0 {
-		t.Fatalf("no entity cut")
-	}
-	r := w.round() // nothing moves: the state fits, the cut entities' hashes are still dropped
-	for _, k := range cut {
-		e := w.st.Entities[k]
-		if _, ok := e.Alarms["over-bound.state"]; !ok {
-			t.Fatalf("%s: its hashes are still dropped (base %v), yet over-bound.state cleared", k, e.Base != nil && len(e.Base.Comments) > 0)
-		}
-	}
-	for _, p := range r.Pings {
-		if strings.Contains(p.Text, "over-bound.state") {
-			t.Fatalf("a fitting round with nothing read pinged: %q", p.Text)
-		}
-	}
-	// All but five of the cut ones close (shed: their episodes end quietly); the five are read deep again: their
-	// hashes return and fit; each of their episodes ends with a cleared ping.
-	sort.Strings(cut)
-	cut = cut[:min(5, len(cut))]
-	isCut := map[string]bool{}
-	for _, k := range cut {
-		isCut[k] = true
-	}
-	for n, pr := range prs {
-		if !isCut[keyOf(KindPR, "acme/widget", n)] {
-			pr.State = "CLOSED"
-		}
-		bump(pr)
-	}
-	cleared, raisedAgain := 0, 0
-	for i := 0; i < 3; i++ {
-		for _, p := range w.round().Pings {
-			switch {
-			case strings.Contains(p.Text, "over-bound.state cleared") || strings.Contains(p.Text, "over-bound.state: cleared"):
-				cleared++
-			case strings.Contains(p.Text, "over-bound.state"):
-				raisedAgain++
-			}
-		}
-	}
-	for _, k := range cut {
-		e := w.st.Entities[k]
-		if _, ok := e.Alarms["over-bound.state"]; ok || e.Over != nil {
-			t.Fatalf("%s: read deep again and fitting, yet still over (alarms %v)", k, e.Alarms)
-		}
-	}
-	if cleared == 0 || raisedAgain != 0 {
-		t.Fatalf("leaving: %d cleared ping(s) (want some), %d raising over-bound.state again (want 0)", cleared, raisedAgain)
-	}
-}
-
 // Review r1 B1: cut at N, read deep and cut again at N+1, then a fitting round N+2 that does not read it: its
 // hashes are still dropped, so the episode must stand (it ends only on a deep read after the LAST cut).
 func TestAStateEpisodeEndsOnlyAfterADeepReadPastItsLastCut(t *testing.T) {
@@ -189,28 +120,5 @@ func TestASheddedEntityEndsItsEpisodesQuietly(t *testing.T) {
 	e.shed()
 	if len(e.Alarms) != 0 || e.Over != nil || len(sy.pings("ghc")) != 0 {
 		t.Fatalf("shed: alarms %v, episodes %v, pings %v", e.Alarms, e.Over, sy.pings("ghc"))
-	}
-}
-
-// An over round keeps the episode of an entity read deep since its last cut and not cut again: an episode ends
-// only on a round the whole state fits (<= MaxState, #71bb2); was #71v review r3's early leave.
-func TestAnOverRoundKeepsTheEpisodeOfAnEntityReadAndNotCut(t *testing.T) {
-	sy := &syncer{now: t0, logf: func(string, ...any) {}, p: Pass{Maintainer: "@maint"}}
-	a := &Entity{DeepAt: t0, Base: &Base{Comments: map[string]string{"IC_A": "h"}}}
-	sy.overEnter("a", a, "state", "cut") // cut at t0
-	big := &Base{Comments: map[string]string{}}
-	for i := 0; i < MaxState/20; i++ { // ~32 B a hash: well past MaxState
-		big.Comments[fmt.Sprintf("IC_%08d", i)] = "0123456789ab"
-	}
-	b := &Entity{Base: big}
-	t1 := t0.Add(HotEvery)
-	sy.now, a.DeepAt, b.DeepAt = t1, t1, t1 // both read deep this round; b alone is over
-	r := &Result{State: State{Entities: map[string]*Entity{"a": a, "b": b}}}
-	boundState(r, sy)
-	if _, ok := b.Alarms["over-bound.state"]; !ok {
-		t.Fatalf("b holds past MaxState alone, yet not cut")
-	}
-	if a.Over["state"] == nil {
-		t.Fatalf("the round is over the bound, yet a's episode ended (alarms %v)", a.Alarms)
 	}
 }
