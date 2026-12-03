@@ -21,12 +21,14 @@ type Telemetry struct {
 	Search  bool   `json:"search"`
 	// Searched are the PRs the searches answered; AnsweredTwice those also
 	// asked by their own alias in the same marks call.
-	Searched      int        `json:"searched"`
-	AnsweredTwice int        `json:"answered_twice"`
-	Deep          []DeepRec  `json:"deep"`
-	FormsWritten  int        `json:"forms_written"`
-	Retired       int        `json:"retired"`
-	Writes        []WriteRec `json:"writes,omitempty"`
+	Searched      int       `json:"searched"`
+	AnsweredTwice int       `json:"answered_twice"`
+	Deep          []DeepRec `json:"deep"`
+	// ChecksLeft counts the CHECK-only mark moves left unread this round while CI runs (#71gg D4).
+	ChecksLeft   int        `json:"checks_left,omitempty"`
+	FormsWritten int        `json:"forms_written"`
+	Retired      int        `json:"retired"`
+	Writes       []WriteRec `json:"writes,omitempty"`
 	// PRBodyEdits are the round's PR body writes by seat (the form's holder).
 	PRBodyEdits map[string]int `json:"prbody_edits,omitempty"`
 	Alarms      []string       `json:"alarms,omitempty"` // "<key> <kind>.<field>"
@@ -38,7 +40,9 @@ type Telemetry struct {
 
 // DeepRec is one PR read in full and why: first (never read deep), head (a
 // head moved over ls-refs), mark (its mark moved: Moved names the fields),
-// unknown-backoff (the hourly re-read of UNKNOWN mergeability), epoch (last
+// unknown-backoff (the hourly re-read of UNKNOWN mergeability), checks-settled
+// (only CHECK fields moved and CI has settled, #71gg D4), checks-unsettled (only
+// CHECK fields moved, CI unsettled for ChecksStuckEvery: the hourly guard), epoch (last
 // read deep by an older deep read, #71ee), or a redo
 // reason (retry, unlanded, unminted, ack, unparseable, no-base,
 // pending-write, form-edit).

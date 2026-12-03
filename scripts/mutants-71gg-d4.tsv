@@ -1,0 +1,12 @@
+# #71gg D4 check-only marks mutants: id file line old new package test-regex
+F1-updated-is-check	plugins/github/internal/ghcache/d4.go	11	a.Head != b.Head || a.UpdatedAt != b.UpdatedAt || a.State != b.State	a.Head != b.Head || a.State != b.State	./plugins/github/internal/ghcache	^TestD4AFormFieldMoveIsReadOnce$
+F2-state-is-check	plugins/github/internal/ghcache/d4.go	11	a.UpdatedAt != b.UpdatedAt || a.State != b.State || a.Draft != b.Draft	a.UpdatedAt != b.UpdatedAt || a.Draft != b.Draft	./plugins/github/internal/ghcache	^TestD4AFormFieldMoveIsReadOnce$
+F3-draft-is-check	plugins/github/internal/ghcache/d4.go	11	a.State != b.State || a.Draft != b.Draft ||	a.State != b.State ||	./plugins/github/internal/ghcache	^TestD4AFormFieldMoveIsReadOnce$
+F4-mergeable-is-check	plugins/github/internal/ghcache/d4.go	12	a.Mergeable != b.Mergeable || a.Comments != b.Comments	a.Comments != b.Comments	./plugins/github/internal/ghcache	^TestD4AFormFieldMoveIsReadOnce$
+S1-never-pending	plugins/github/internal/ghcache/d4.go	24	if StateOf[state] == "pending" {	if StateOf[state] == "never" {	./plugins/github/internal/ghcache	^(TestD4ChecksChurnCostsNoDeepRead|TestD4BudgetThirtyChurningPRsCostOnlyTheMarks)$
+S2-settle-ignored	plugins/github/internal/ghcache/ghcache.go	922	case checksSettled(m.Checks):	case false:	./plugins/github/internal/ghcache	^TestD4ARequiredCheckSettlingGreenIsReadOnce$
+H1-no-hourly-guard	plugins/github/internal/ghcache/ghcache.go	924	case !now.Before(e.DeepAt.Add(ChecksStuckEvery)):	case false:	./plugins/github/internal/ghcache	^TestD4ANeverSettlingCIIsReadHourly$
+H2-guard-every-round	plugins/github/internal/ghcache/ghcache.go	924	case !now.Before(e.DeepAt.Add(ChecksStuckEvery)):	case true:	./plugins/github/internal/ghcache	^(TestD4ChecksChurnCostsNoDeepRead|TestD4ANeverSettlingCIIsReadHourly)$
+H3-guard-unnamed	plugins/github/internal/ghcache/ghcache.go	937	logf("%s#%d: checks unsettled since	_ = fmt.Sprintf("%s#%d: checks unsettled since	./plugins/github/internal/ghcache	^TestD4ANeverSettlingCIIsReadHourly$
+M1-old-trigger	plugins/github/internal/ghcache/ghcache.go	928	(!checksOnly || checksWhy != "")	true	./plugins/github/internal/ghcache	^(TestD4ChecksChurnCostsNoDeepRead|TestD4BudgetThirtyChurningPRsCostOnlyTheMarks)$
+W1-why-mark	plugins/github/internal/ghcache/ghcache.go	933	switch rec.Why = checksWhy; checksWhy {	switch checksWhy {	./plugins/github/internal/ghcache	^TestD4ARequiredCheckSettlingGreenIsReadOnce$
