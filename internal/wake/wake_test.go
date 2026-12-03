@@ -41,13 +41,16 @@ func TestPathsOfLiveDeltas(t *testing.T) {
 }
 
 type fakeFollow struct {
-	mu    sync.Mutex
-	on    map[string]func(json.RawMessage)
-	done  map[string]chan struct{}
-	fail  map[string]bool
-	hang  map[string]bool // a dial that never answers until ctx ends
-	stops map[string]int
-	n     int
+	mu   sync.Mutex
+	on   map[string]func(json.RawMessage)
+	done map[string]chan struct{}
+	fail map[string]bool
+	hang map[string]bool // a dial that never answers until ctx ends (or its release closes)
+	// release: closing it makes every dial of that hung form answer "refused"
+	release map[string]chan struct{}
+	cancels map[string]int // hung dials ended by their ctx
+	stops   map[string]int
+	n       int
 }
 
 func (f *fakeFollow) setFail(id string, v bool) { f.mu.Lock(); f.fail[id] = v; f.mu.Unlock() }
@@ -55,16 +58,24 @@ func (f *fakeFollow) tries() int                { f.mu.Lock(); defer f.mu.Unlock
 func (f *fakeFollow) stopped(id string) int     { f.mu.Lock(); defer f.mu.Unlock(); return f.stops[id] }
 
 func newFakeFollow() *fakeFollow {
-	return &fakeFollow{on: map[string]func(json.RawMessage){}, done: map[string]chan struct{}{}, fail: map[string]bool{}, stops: map[string]int{}}
+	return &fakeFollow{on: map[string]func(json.RawMessage){}, done: map[string]chan struct{}{}, fail: map[string]bool{}, cancels: map[string]int{}, stops: map[string]int{}}
 }
 
 func (f *fakeFollow) follow(ctx context.Context, id string, on func(json.RawMessage)) (func(), <-chan struct{}, error) {
 	f.mu.Lock()
 	f.n++
 	if f.hang[id] {
+		rel := f.release[id] // nil: never released
 		f.mu.Unlock()
-		<-ctx.Done()
-		return nil, nil, ctx.Err()
+		select {
+		case <-ctx.Done():
+			f.mu.Lock()
+			f.cancels[id]++
+			f.mu.Unlock()
+			return nil, nil, ctx.Err()
+		case <-rel:
+			return nil, nil, errors.New("dial refused")
+		}
 	}
 	defer f.mu.Unlock()
 	if f.fail[id] {
@@ -213,23 +224,46 @@ func TestADroppedOrRefusedFollowIsFollowedAgain(t *testing.T) {
 }
 
 // Review B2: a follow that never answers blocks neither Sync nor the other
-// follows, at most Parallel dial at once, and Close cancels the stuck ones.
+// follow, and a Sync while it is still dialling does not dial it again. The
+// dials are counted after every dial either Sync started has reached the fake
+// and settled (A released, then w.Wait), never after scheduler yields: #133,
+// the yield-gated count read 1 dial on a loaded node (A's dial not yet at the
+// fake). RED if Sync re-dials a form that is still dialling (3 dials).
 func TestAStuckFollowBlocksNeitherSyncNorOthers(t *testing.T) {
+	ff := newFakeFollow()
+	release := make(chan struct{})
+	ff.hang = map[string]bool{formA: true}
+	ff.release = map[string]chan struct{}{formA: release}
+	w := &Watcher{Follow: ff.follow, Wake: func(string, string) {}, Parallel: 2}
+	defer w.Close()
+	ws := []*model.Critic{cacheCritic("cache", map[string]string{"a": formA, "b": formB})}
+	w.Sync(context.Background(), ws)
+	waitFor(t, "B up beside A's stuck dial", func() bool { return ff.tries() == 2 && w.Following() == 1 && ff.has(formB) })
+	w.Sync(context.Background(), ws) // returns though A is still dialling
+	close(release)                   // A's dial, and any second one, now answers: refused
+	w.Wait()                         // every dial either Sync started has reached the fake and settled
+	if n := ff.tries(); n != 2 {
+		t.Fatalf("%d dial(s), want 2 (A dialled once while stuck, B once)", n)
+	}
+	if w.Following() != 1 || !ff.has(formB) {
+		t.Fatalf("following %d, B followed %v; want B alone", w.Following(), ff.has(formB))
+	}
+}
+
+// Review B2: Close cancels a dial that never answers, returns, and leaves
+// nothing followed.
+func TestCloseCancelsAStuckDial(t *testing.T) {
 	ff := newFakeFollow()
 	ff.hang = map[string]bool{formA: true}
 	w := &Watcher{Follow: ff.follow, Wake: func(string, string) {}, Parallel: 2}
-	w.Sync(context.Background(), []*model.Critic{cacheCritic("cache", map[string]string{"a": formA, "b": formB})})
-	waitFor(t, "B up beside the stuck A", func() bool { return w.Following() == 1 && ff.has(formB) })
-	w.Sync(context.Background(), []*model.Critic{cacheCritic("cache", map[string]string{"a": formA, "b": formB})}) // returns: A is still dialling, not dialled twice
-	for i := 0; i < 1000; i++ {
-		runtime.Gosched() // let any dial this Sync started reach the fake
-	}
-	if n := ff.tries(); n != 2 {
-		t.Fatalf("%d dial(s), want 2 (A not dialled twice while stuck)", n)
-	}
-	w.Close() // cancels A's dial and returns
-	if w.Following() != 0 {
-		t.Fatalf("following %d after Close", w.Following())
+	w.Sync(context.Background(), []*model.Critic{cacheCritic("cache", map[string]string{"a": formA})})
+	waitFor(t, "A's dial at the fake", func() bool { return ff.tries() == 1 })
+	w.Close() // returns only once A's dial has ended
+	ff.mu.Lock()
+	cancels := ff.cancels[formA]
+	ff.mu.Unlock()
+	if cancels != 1 || w.Following() != 0 {
+		t.Fatalf("A's dial cancelled %d time(s), following %d after Close; want 1, 0", cancels, w.Following())
 	}
 }
 

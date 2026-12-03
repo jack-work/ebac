@@ -1,0 +1,3 @@
+# #133 wake watcher dial mutants: id file line old new package test-regex
+D1-redial-while-dialling	internal/wake/wake.go	135	if w.follows[id] == nil {	if w.follows[id] == nil || w.follows[id].stop == nil {	./internal/wake	^TestAStuckFollowBlocksNeitherSyncNorOthers$
+D2-close-cannot-cancel-a-dial	internal/wake/wake.go	162	stop, done, err := w.Follow(w.ctx, id	stop, done, err := w.Follow(context.Background(), id	./internal/wake	^TestCloseCancelsAStuckDial$
