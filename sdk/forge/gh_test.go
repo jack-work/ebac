@@ -90,6 +90,14 @@ func TestHelperProcess(t *testing.T) {
 		// The measured GHE shape of an aliased read naming a missing PR: null data, a NOT_FOUND on its path.
 		os.Stdout.WriteString(`{"data":{"rateLimit":{"cost":1,"remaining":4888,"resetAt":"2026-11-20T05:00:00Z"},"r0":{"p1":{"number":1},"p99999999":null}},` +
 			`"errors":[{"type":"NOT_FOUND","path":["r0","p99999999"],"locations":[{"line":1,"column":2}],"message":"Could not resolve to a PullRequest with the number of 99999999."}]}`)
+	case "files":
+		// GHE's pulls/<n>/files (#135), as measured on GHE 12-03: an
+		// explicit &page=N on the repos/ path answers that page; `gh api --paginate` follows GHE's Link
+		// rel=next to /repositories/<id>/..., which answers 403, so --paginate over more than one page fails.
+		// State (the parent's env, which GH.run passes on): FAKE_FILES_DIR holds calls.log (one argv per
+		// call) and per-page failure counters; FAKE_FILES_TOTAL the PR's file count; FAKE_FILES_FAIL
+		// "<page>:<times>" fails that page with a 403 the first <times> calls.
+		os.Exit(fakeFiles(rest))
 	case "compare":
 		// gh api repos/R/compare/BASE...HEAD -q '<jq>': HEAD names the answer; stdout is what the jq prints.
 		var head string

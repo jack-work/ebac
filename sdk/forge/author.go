@@ -143,6 +143,10 @@ func (r authoredRow) pr(repo string) AuthoredPR {
 		Draft: r.IsDraft, Head: head, Created: r.CreatedAt, Updated: r.UpdatedAt, Merged: merged, Closed: closed}
 }
 
+// prFilesBackoff is the wait before a page's second try (doubled before its
+// third); tests set it to 0.
+var prFilesBackoff = 2 * time.Second
+
 // PRFiles lists every file a pull request changes (paginated, so a PR of any
 // size is complete).
 func (g *GH) PRFiles(ctx context.Context, repo string, number int) ([]string, error) {
