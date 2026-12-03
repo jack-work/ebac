@@ -235,6 +235,10 @@ func cfg(t *testing.T, raw string) (*Config, time.Duration) {
 
 var t0 = time.Date(2026, 11, 20, 4, 0, 0, 0, time.UTC)
 
+// roundSchemas are the PR body schemas round() passes (nil: none, every round fixture's default); a test that
+// needs merge rules sets it and restores it (#71gg D4).
+var roundSchemas map[string]json.RawMessage
+
 func round(t *testing.T, gh *fakeGH, st State, c *Config, ttl time.Duration, at time.Time) (Result, int) {
 	t.Helper()
 	before := len(gh.calls)
@@ -242,7 +246,7 @@ func round(t *testing.T, gh *fakeGH, st State, c *Config, ttl time.Duration, at 
 	for k, v := range gh.children {
 		kids[k] = v
 	}
-	r, err := Run(context.Background(), gh, st, Pass{Config: c, ClosedTTL: ttl, Now: at, Children: kids, Landed: gh.landed})
+	r, err := Run(context.Background(), gh, st, Pass{Config: c, ClosedTTL: ttl, Now: at, Children: kids, Landed: gh.landed, Schemas: roundSchemas})
 	if err != nil {
 		t.Fatalf("round at %s: %v", at, err)
 	}
