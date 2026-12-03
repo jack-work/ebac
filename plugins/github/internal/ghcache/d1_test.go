@@ -394,39 +394,27 @@ func TestAnIdleIssueAlarmsBeforeItsArchivedFormLapses(t *testing.T) {
 	}
 }
 
-// RED (today's code) if a record written before #71gg D1 (its praxis only in the state) waits for its issue to move
-// (its archived form may lapse first, the praxis with it). GREEN: the migration enrols it at once and writes its
-// praxis ONCE, byte for byte, into the write that mints its new form (expect-absent praxis); the round after reads
-// the form with it: the record goes, praxis is not written again.
-func TestALegacyIdleRecordIsEnrolledAtOnceWithItsPraxisWrittenOnce(t *testing.T) {
+// #71gg D2: the D1 migration is gone (it ran once, live 12-03): an idle record with no index line is dropped with a
+// log line, and nothing is minted for it.
+func TestALegacyIdleRecordIsDropped(t *testing.T) {
 	now := time.Date(2026, 12, 2, 3, 0, 0, 0, time.UTC)
 	w := evWorld(t, now, evOurs)
 	w.run(t, now, false) // #501 archived (D1)
 	k := IssueKey(capRepo, 777)
 	w.gh.fakeGH.issues[capRepo][777] = synthIssue(777, evOurs, "b")
-	px := json.RawMessage(evPraxis(777))
-	w.st.IdleIssues[k] = &IdleIssue{Ref: Ref{Repo: capRepo, N: 777, Issue: true}, UpdatedAt: "2026-11-20T04:00:00Z", At: now.Add(-24 * time.Hour),
-		Praxis: px, PraxisSeen: hash12(evPraxis(777)), Render: RenderEpoch}
-	writes := 0
-	for i := 0; i < 3; i++ {
-		r := w.run(t, now.Add(time.Duration(i+1)*30*time.Minute), false)
-		for _, f := range r.Forms {
-			if v, ok := f.Set["praxis"]; ok && f.Key == k {
-				writes++
-				if string(v) != string(px) || !slices.Contains(f.ExpectAbsent, "praxis") {
-					t.Fatalf("praxis write %s expect-absent %v, want %s byte for byte, expect-absent praxis", v, f.ExpectAbsent, px)
-				}
-			}
-		}
-	}
-	if writes != 1 {
-		t.Fatalf("praxis written %d times, want exactly once: idle %v", writes, w.st.IdleIssues[k])
-	}
+	w.st.IdleIssues[k] = &IdleIssue{Ref: Ref{Repo: capRepo, N: 777, Issue: true}, UpdatedAt: "2026-11-20T04:00:00Z", At: now.Add(-24 * time.Hour)}
+	r := w.run(t, now.Add(30*time.Minute), false)
 	if w.st.IdleIssues[k] != nil {
-		t.Fatalf("the form carries its praxis, yet the legacy record stays")
+		t.Fatalf("legacy record kept: %+v", w.st.IdleIssues[k])
 	}
-	if _, ok := w.kids[k]; !ok {
-		t.Fatalf("#777 not tracked")
+	if _, ok := w.kids[k]; ok {
+		t.Fatalf("#777 minted from a legacy record")
+	}
+	if a := idleLeaseAlarm(w, k); a != nil {
+		t.Fatalf("idle-lease alarm %v: a legacy record is dropped, not alarmed as a lapsed archive", a)
+	}
+	if !strings.Contains(strings.Join(r.Log, "\n"), k+": idle issue record from before #71gg D1: dropped") {
+		t.Fatalf("no drop line: %v", r.Log)
 	}
 }
 

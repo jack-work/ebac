@@ -1,5 +1,2 @@
 # #71z explicit-rule demand mutants: id file line old new package test-regex
-Z1-explicit-not-demand	plugins/github/internal/ghcache/ghcache.go	911	over > 0 && waiting+len(freshOurs)+back+len(freshExplicit) > 0	over > 0 && waiting+len(freshOurs)+back > 0	./plugins/github/internal/ghcache	TestIdleAnExplicitRuleEntityTakesAnIdleSlot
-Z2-explicit-no-room	plugins/github/internal/ghcache/ghcache.go	969	admitE := max(min(roomAll, len(freshExplicit)), 0)	admitE := 0	./plugins/github/internal/ghcache	TestIdleAnExplicitRuleEntityTakesAnIdleSlot
-Z3-no-explicit-alarm	plugins/github/internal/ghcache/ghcache.go	1371	cr.regAlarm(AlarmExplicitWaiting, k, map[string]any{"max": limit,	cr.regAlarm(AlarmExplicitWaiting+"-off", k, map[string]any{"max": limit,	./plugins/github/internal/ghcache	TestIdleAnExplicitRuleEntityWithNoIdleSlotAlarms
-Z4-explicit-past-cap	plugins/github/internal/ghcache/ghcache.go	969	admitE := max(min(roomAll, len(freshExplicit)), 0)	admitE := len(freshExplicit)	./plugins/github/internal/ghcache	TestIdleAnExplicitRuleEntityWithNoIdleSlotAlarms
+Z3-no-explicit-alarm	plugins/github/internal/ghcache/ghcache.go	1174	cr.regAlarm(AlarmExplicitWaiting, k, map[string]any{"max": limit,	cr.regAlarm(AlarmExplicitWaiting+"-off", k, map[string]any{"max": limit,	./plugins/github/internal/ghcache	TestIdleAnExplicitRuleEntityWithNoIdleSlotAlarms

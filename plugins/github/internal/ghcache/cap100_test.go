@@ -63,7 +63,7 @@ func itoa(n int) string {
 // self-trims to max and the core still accepts the reply: never a refused round.
 func TestAtMax100TheLiveShapeIsAdmittedAndTheCoreAcceptsTheReply(t *testing.T) {
 	now := time.Date(2026, 12, 2, 3, 0, 0, 0, time.UTC)
-	w := newCapWorld(t, capCase{live: seq(1, 33), fresh: seq(200, 6), ours: seq(500, 57), creates: 2, max: 100, reserve: 30, ttl: 24 * time.Hour}, now)
+	w := newCapWorld(t, capCase{live: seq(1, 33), fresh: seq(200, 6), ours: seq(500, 57), creates: 2, max: 100, ttl: 24 * time.Hour}, now)
 	r := w.run(t, now, false) // run fails the test if the core refuses the reply or the kids pass max
 	for _, n := range seq(200, 6) {
 		if _, ok := w.kids[ChildKey(capRepo, n)]; !ok {
@@ -73,7 +73,7 @@ func TestAtMax100TheLiveShapeIsAdmittedAndTheCoreAcceptsTheReply(t *testing.T) {
 	if len(w.cg.mutations) != 2 || len(w.kids) != 98 {
 		t.Fatalf("creates posted %d (want 2), forms %d (want 98)", len(w.cg.mutations), len(w.kids))
 	}
-	over := newCapWorld(t, capCase{live: seq(1, 33), fresh: seq(200, 12), ours: seq(500, 57), creates: 3, max: 100, reserve: 30, ttl: 24 * time.Hour}, now)
+	over := newCapWorld(t, capCase{live: seq(1, 33), fresh: seq(200, 12), ours: seq(500, 57), creates: 3, max: 100, ttl: 24 * time.Hour}, now)
 	r = over.run(t, now, false)
 	if len(over.kids) != 100 || !strings.Contains(strings.Join(r.Log, "\n"), "not tracked") {
 		t.Fatalf("overflow: forms %d (want exactly 100), log %v", len(over.kids), r.Log)

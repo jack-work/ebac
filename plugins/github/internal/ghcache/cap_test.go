@@ -28,7 +28,7 @@ type capCase struct {
 	explicit           []int // issues an explicit rule asks for by number, not yet held (#71z)
 	ours               []int // our created issues, held and open
 	creates            int   // creates recorded "creating" (they post this round)
-	max, reserve       int
+	max                int
 	ttl                time.Duration
 	endedAt            time.Time // when the ended PRs were first seen merged
 }
@@ -83,8 +83,8 @@ func newCapWorld(t *testing.T, cc capCase, now time.Time) *capWorld {
 	}
 	cg := &createGH{now: now}
 	w := &capWorld{gh: comboGH{fakeGH: fg, c: cg}, cg: cg, kids: map[string]string{}, asks: map[string]json.RawMessage{}, ttl: cc.ttl}
-	raw := fmt.Sprintf(`{"repos":[%q],"max":%d,"reserve_ours":%d,"rules":[%s],"ttl":{"closed":%q}}`,
-		capRepo, cc.max, cc.reserve, rules, cc.ttl.String())
+	raw := fmt.Sprintf(`{"repos":[%q],"max":%d,"rules":[%s],"ttl":{"closed":%q}}`,
+		capRepo, cc.max, rules, cc.ttl.String())
 	w.cfg, w.ttl = cfg(t, raw)
 	w.st = State{Entities: map[string]*Entity{}, Creates: map[string]*Create{}, OurIssues: map[string]Ref{}}
 	recent := now.Add(-time.Minute) // marks just read: nothing is due but what this round searches
@@ -228,7 +228,7 @@ func TestCapAWaitingCreateEvictsTheLongestEndedForm(t *testing.T) {
 	for _, wake := range []bool{false, true} {
 		t.Run(fmt.Sprintf("write-only=%v", wake), func(t *testing.T) {
 			now := time.Date(2026, 11, 28, 2, 0, 0, 0, time.UTC)
-			w := newCapWorld(t, capCase{live: seq(1, 55), ended: seq(100, 5), ours: seq(500, 30), creates: 1, max: 90, reserve: 30,
+			w := newCapWorld(t, capCase{live: seq(1, 55), ended: seq(100, 5), ours: seq(500, 30), creates: 1, max: 90,
 				ttl: 6 * time.Hour, endedAt: now.Add(-time.Hour)}, now)
 			r := w.run(t, now, wake)
 			if len(w.cg.mutations) != 1 {
@@ -246,7 +246,7 @@ func TestCapAWaitingCreateEvictsTheLongestEndedForm(t *testing.T) {
 // (the same value every round: the register is not rewritten for it).
 func TestCapAFullCapOfLiveFormsAlarmsOnceAndSpendsNothing(t *testing.T) {
 	now := time.Date(2026, 11, 28, 2, 0, 0, 0, time.UTC)
-	w := newCapWorld(t, capCase{live: seq(1, 60), ours: seq(500, 30), creates: 1, max: 90, reserve: 30, ttl: 6 * time.Hour}, now)
+	w := newCapWorld(t, capCase{live: seq(1, 60), ours: seq(500, 30), creates: 1, max: 90, ttl: 6 * time.Hour}, now)
 	var alarms []string
 	var wrote []int
 	for i := range 3 {
@@ -272,7 +272,7 @@ func TestCapAFullCapOfLiveFormsAlarmsOnceAndSpendsNothing(t *testing.T) {
 // new PRs are not admitted (logged), the cap and the round's reply hold.
 func TestCapACreateOutranksANewPR(t *testing.T) {
 	now := time.Date(2026, 11, 28, 2, 0, 0, 0, time.UTC)
-	w := newCapWorld(t, capCase{live: seq(1, 59), fresh: seq(200, 2), ours: seq(500, 30), creates: 1, max: 90, reserve: 30, ttl: 6 * time.Hour}, now)
+	w := newCapWorld(t, capCase{live: seq(1, 59), fresh: seq(200, 2), ours: seq(500, 30), creates: 1, max: 90, ttl: 6 * time.Hour}, now)
 	r := w.run(t, now, false)
 	if len(w.cg.mutations) != 1 {
 		t.Fatalf("creates posted %d (want 1): log %v", len(w.cg.mutations), r.Log)
@@ -287,10 +287,12 @@ func TestCapACreateOutranksANewPR(t *testing.T) {
 	}
 }
 
-// PR tracking stops at max - reserve_ours: the reserve stays for our issues.
-func TestCapPRTrackingLeavesTheReserve(t *testing.T) {
+// #71gg D2: no reserve for our issues: PRs take every free slot (70 PRs + 5
+// issues of ours under max 90 are all tracked; under the old reserve of 30
+// only 60 PRs were).
+func TestCapPRsTakeEveryFreeSlot(t *testing.T) {
 	now := time.Date(2026, 11, 28, 2, 0, 0, 0, time.UTC)
-	w := newCapWorld(t, capCase{live: seq(1, 50), fresh: seq(200, 20), ours: seq(500, 5), max: 90, reserve: 30, ttl: 6 * time.Hour}, now)
+	w := newCapWorld(t, capCase{live: seq(1, 50), fresh: seq(200, 20), ours: seq(500, 5), max: 90, ttl: 6 * time.Hour}, now)
 	w.run(t, now, false)
 	prs := 0
 	for k := range w.kids {
@@ -298,8 +300,8 @@ func TestCapPRTrackingLeavesTheReserve(t *testing.T) {
 			prs++
 		}
 	}
-	if prs != 60 {
-		t.Fatalf("%d PR forms after admission (want max 90 - reserve 30 = 60)", prs)
+	if prs != 70 {
+		t.Fatalf("%d PR forms after admission (want all 70: no reserve)", prs)
 	}
 }
 
@@ -307,7 +309,7 @@ func TestCapPRTrackingLeavesTheReserve(t *testing.T) {
 // issue of ours retire at the first full round past it, never before.
 func TestCapEndedFormsRetireAtTTLAcrossWriteOnlyRounds(t *testing.T) {
 	now := time.Date(2026, 11, 28, 2, 0, 0, 0, time.UTC)
-	w := newCapWorld(t, capCase{live: seq(1, 3), ended: []int{100}, ours: []int{500}, max: 90, reserve: 30, ttl: time.Hour, endedAt: now}, now)
+	w := newCapWorld(t, capCase{live: seq(1, 3), ended: []int{100}, ours: []int{500}, max: 90, ttl: time.Hour, endedAt: now}, now)
 	w.st.Entities[IssueKey(capRepo, 500)].State, w.st.Entities[IssueKey(capRepo, 500)].EndedAt = "CLOSED", now
 	at := now
 	for i := range 5 { // write-only rounds through the hour
@@ -327,15 +329,11 @@ func TestCapEndedFormsRetireAtTTLAcrossWriteOnlyRounds(t *testing.T) {
 	}
 }
 
-func TestCapReserveOursIsBounded(t *testing.T) {
-	for _, raw := range []string{`{"repos":["a/b"],"max":40,"reserve_ours":41,"rules":[{"author":["x"]}]}`,
-		`{"repos":["a/b"],"reserve_ours":-1,"rules":[{"author":["x"]}]}`} {
-		if _, _, err := ParseConfig(json.RawMessage(raw)); err == nil {
-			t.Fatalf("accepted %s", raw)
-		}
-	}
-	c, _ := cfg(t, `{"repos":["a/b"],"max":90,"rules":[{"author":["x"]}]}`)
-	if reserveOurs(c) != DefaultReserveOurs {
-		t.Fatalf("unset reserve_ours is %d (want %d)", reserveOurs(c), DefaultReserveOurs)
+// #71gg D2: reserve_ours is gone; a config still naming it is refused (not
+// silently ignored).
+func TestCapReserveOursIsRefused(t *testing.T) {
+	raw := `{"repos":["a/b"],"max":40,"reserve_ours":10,"rules":[{"author":["x"]}]}`
+	if _, _, err := ParseConfig(json.RawMessage(raw)); err == nil || !strings.Contains(err.Error(), "reserve_ours") {
+		t.Fatalf("ParseConfig(%s) = %v, want an error naming reserve_ours", raw, err)
 	}
 }

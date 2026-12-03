@@ -7,8 +7,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/gluck/ebac/sdk/plugin"
 )
 
 // #71gg (12-01, 10:16 PM ET): at max 100 the cache was full again (58 issues
@@ -29,12 +27,11 @@ func evPraxis(n int) string {
 }
 
 // evWorld: 5 held PRs, 4 issues of ours (#500-#503), 2 fresh PRs (#200,
-// #201), max 10 with reserve 3: PR room 2, total room 1, so one fresh PR is
-// cut. The issues were last read deep 10, 30, 20 and 5 hours ago: #501 is
+// #201), max 10: room 1, so one fresh PR needs a slot. The issues were last read deep 10, 30, 20 and 5 hours ago: #501 is
 // the longest idle, then #502.
 func evWorld(t *testing.T, now time.Time, ours string, explicit ...int) *capWorld {
 	t.Helper()
-	w := newCapWorld(t, capCase{live: seq(1, 5), fresh: seq(200, 2), ours: seq(500, 4), explicit: explicit, max: 10, reserve: 3, ttl: 6 * time.Hour}, now)
+	w := newCapWorld(t, capCase{live: seq(1, 5), fresh: seq(200, 2), ours: seq(500, 4), explicit: explicit, max: 10, ttl: 6 * time.Hour}, now)
 	w.ours = ours
 	fg := w.gh.fakeGH
 	fg.issues = map[string]map[int]*Issue{capRepo: {}}
@@ -69,7 +66,7 @@ func TestAtTheCapAPROfOursRetiresTheLongestIdleIssueOfOurs(t *testing.T) {
 		t.Fatalf("PRs of ours #200 tracked %v, #201 tracked %v: want both", evTracked(w, 200), evTracked(w, 201))
 	}
 	ii := w.st.IdleIssues[IssueKey(capRepo, 501)]
-	if ii == nil || ii.Entity == nil || len(ii.Praxis) != 0 {
+	if ii == nil || ii.Entity == nil {
 		t.Fatalf("idle record %+v, want #501's index line and no praxis copy (#71gg D1: its form keeps it)", ii)
 	}
 	for _, f := range r.Forms {
@@ -106,7 +103,7 @@ func TestAnIssueOfOursWithAnythingOpenIsNeverRetired(t *testing.T) {
 			w.gh.fakeGH.issues[capRepo][501].UpdatedAt = "2026-12-02T02:59:00Z"
 		},
 		"back from idle, praxis not yet written": func(w *capWorld) { // review r2 B2
-			w.st.IdleIssues = map[string]*IdleIssue{k501: {Ref: Ref{Repo: capRepo, N: 501, Issue: true}, Praxis: json.RawMessage(evPraxis(501)), Back: true}}
+			w.st.IdleIssues = map[string]*IdleIssue{k501: {Ref: Ref{Repo: capRepo, N: 501, Issue: true}, Entity: &Entity{Kind: KindIssue, Repo: capRepo, N: 501}, Back: true}}
 		},
 		"want": func(w *capWorld) {
 			w.owned[k501]["want"] = json.RawMessage(`{"comments":{"new":{"x":{"body":"hi"}}}}`)
@@ -123,23 +120,27 @@ func TestAnIssueOfOursWithAnythingOpenIsNeverRetired(t *testing.T) {
 	}
 }
 
-// RED if a PR NOT of ours (its author search is for another login) retires
-// an issue of ours.
-func TestAPRNotOfOursRetiresNoIssue(t *testing.T) {
+// #71gg D2: a PR NOT of ours (tier 5) outranks an idle issue of ours (tier
+// 6): both fresh PRs are tracked and the longest-idle clean issue (#501) is
+// archived for the one with no free slot. RED on 21f5458c: one PR waited and
+// nothing was archived.
+func TestAPRNotOfOursTakesAnIdleIssuesSlot(t *testing.T) {
 	now := time.Date(2026, 12, 2, 3, 0, 0, 0, time.UTC)
 	w := evWorld(t, now, "someone-else")
 	r := w.run(t, now, false)
-	if got := retires(r); len(got) != 0 {
-		t.Fatalf("retires %v, want none: the fresh PRs are not ours", got)
+	if got := retires(r); !slices.Equal(got, []string{IssueKey(capRepo, 501)}) {
+		t.Fatalf("retires %v, want only %s (the longest-idle issue of ours): log %s", got, IssueKey(capRepo, 501), evLog(r))
 	}
-	if evTracked(w, 200) == evTracked(w, 201) {
-		t.Fatalf("#200 tracked %v, #201 tracked %v: want exactly one admitted (room 1)", evTracked(w, 200), evTracked(w, 201))
+	if !evTracked(w, 200) || !evTracked(w, 201) {
+		t.Fatalf("#200 tracked %v, #201 tracked %v: want both", evTracked(w, 200), evTracked(w, 201))
 	}
 }
 
-// RED if, with no issue of ours to retire, the PR of ours is admitted anyway
-// or left out without its number in the log.
-func TestWithNoIssueToRetireThePROfOursWaitsNamed(t *testing.T) {
+// #71gg D2 overflow: every issue of ours has work open (fixed) and the held
+// PRs are ours (tier 1, fixed): the one fresh PR of ours with no slot is
+// never admitted past the cap and never dropped silently: it is logged and
+// the register carries AlarmCapOurs naming it.
+func TestWithNoSlotThePROfOursWaitsWithANamedAlarm(t *testing.T) {
 	now := time.Date(2026, 12, 2, 3, 0, 0, 0, time.UTC)
 	w := evWorld(t, now, evOurs)
 	for _, n := range seq(500, 4) {
@@ -149,12 +150,17 @@ func TestWithNoIssueToRetireThePROfOursWaitsNamed(t *testing.T) {
 	if got := retires(r); len(got) != 0 {
 		t.Fatalf("retires %v, want none", got)
 	}
-	cut := 201
-	if !evTracked(w, 200) {
-		cut = 200
+	if !evTracked(w, 201) || evTracked(w, 200) {
+		t.Fatalf("#200 tracked %v, #201 tracked %v: want #201 (newer number) in, #200 out", evTracked(w, 200), evTracked(w, 201))
 	}
-	if evTracked(w, cut) || !strings.Contains(evLog(r), fmt.Sprintf("PR(s) of ours wait: no issue of ours to retire (idle, nothing open, its record within the state bound): %s", ChildKey(capRepo, cut))) {
-		t.Fatalf("#%d tracked %v, log %s: want it untracked and named", cut, evTracked(w, cut), evLog(r))
+	k := ChildKey(capRepo, 200)
+	if !strings.Contains(evLog(r), "cap 10 forms: 1 open PR(s) of ours wait: the PRs of ours and the forms with work open fill the cap: "+k) {
+		t.Fatalf("log does not name %s: %s", k, evLog(r))
+	}
+	al, _ := w.reg["alarm"].(map[string]any)
+	co, _ := al[AlarmCapOurs].(map[string]any)
+	if len(co) != 1 || co[k] == nil {
+		t.Fatalf("cap-ours alarm %v, want exactly one naming %s", al[AlarmCapOurs], k)
 	}
 }
 
@@ -166,49 +172,5 @@ func TestAnIssueOfOursAnExplicitRuleNamesIsNotRetired(t *testing.T) {
 	r := w.run(t, now, false)
 	if got := retires(r); !slices.Equal(got, []string{IssueKey(capRepo, 502)}) {
 		t.Fatalf("retires %v, want only %s (#501 is named by a rule): log %s", got, IssueKey(capRepo, 502), evLog(r))
-	}
-}
-
-// RED if the only copy of a returning issue's praxis goes before its form
-// carries it (review B1): planned but not landed, the next round writes it
-// again; minted without it, a named alarm and the record kept (the core refuses praxis after the mint: #71gg D1
-// review N3); landed, the record goes.
-func TestARestoreKeepsThePraxisUntilTheFormCarriesIt(t *testing.T) {
-	k := IssueKey(capRepo, 501)
-	px := json.RawMessage(evPraxis(501))
-	var alarms []string
-	alarm := func(key, detail string) { alarms = append(alarms, key) }
-	st := &State{IdleIssues: map[string]*IdleIssue{k: {Ref: Ref{Repo: capRepo, N: 501, Issue: true}, Praxis: px, Back: true}}}
-	// Round A: the mint is planned (a gh write for k): praxis folded, record kept.
-	fs := restoreIdleIssues(Pass{Owned: map[string]map[string]json.RawMessage{}}, st,
-		[]plugin.FormWrite{{Key: k, Set: map[string]json.RawMessage{"gh": json.RawMessage(`{}`)}}}, alarm)
-	if string(fs[0].Set["praxis"]) != string(px) || !slices.Equal(fs[0].ExpectAbsent, []string{"praxis"}) || st.IdleIssues[k] == nil {
-		t.Fatalf("round A: write %+v, record %v: want praxis folded expect-absent, record kept", fs[0], st.IdleIssues[k])
-	}
-	// Round B: the mint did not land; no write for k this round, the form is
-	// not held: nothing to write into, record kept.
-	fs = restoreIdleIssues(Pass{Owned: map[string]map[string]json.RawMessage{}, Children: map[string]string{}}, st, nil, alarm)
-	if len(fs) != 0 || st.IdleIssues[k] == nil {
-		t.Fatalf("round B: writes %+v, record %v: want none, record kept", fs, st.IdleIssues[k])
-	}
-	// Round C: the form is held and read without praxis: no write the core would refuse (praxis is mint-only), a
-	// named alarm, the record kept.
-	fs = restoreIdleIssues(Pass{Owned: map[string]map[string]json.RawMessage{k: {"gh": json.RawMessage(`{}`)}}, Children: map[string]string{k: "@x"}}, st, nil, alarm)
-	if len(fs) != 0 || !slices.Equal(alarms, []string{k}) || st.IdleIssues[k] == nil {
-		t.Fatalf("round C: writes %+v, alarms %v, record %v: want none, one for %s, record kept", fs, alarms, st.IdleIssues[k], k)
-	}
-	// A seat set praxis to {} or null meanwhile: present, so the seat's; the
-	// record goes and no expect-absent write fails every round (review r2 B1).
-	for _, v := range []string{`{}`, `null`} {
-		st2 := &State{IdleIssues: map[string]*IdleIssue{k: {Ref: Ref{Repo: capRepo, N: 501, Issue: true}, Praxis: px, Back: true}}}
-		fs = restoreIdleIssues(Pass{Owned: map[string]map[string]json.RawMessage{k: {"praxis": json.RawMessage(v)}}, Children: map[string]string{k: "@x"}}, st2, nil, alarm)
-		if len(fs) != 0 || st2.IdleIssues[k] != nil {
-			t.Fatalf("praxis %s on the form: writes %+v, record %v: want none, record gone", v, fs, st2.IdleIssues[k])
-		}
-	}
-	// Round D: the form carries praxis: the record goes, nothing written.
-	fs = restoreIdleIssues(Pass{Owned: map[string]map[string]json.RawMessage{k: {"praxis": px}}, Children: map[string]string{k: "@x"}}, st, nil, alarm)
-	if len(fs) != 0 || st.IdleIssues[k] != nil {
-		t.Fatalf("round D: writes %+v, record %v: want none, record gone", fs, st.IdleIssues[k])
 	}
 }

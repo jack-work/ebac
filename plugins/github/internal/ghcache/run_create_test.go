@@ -165,19 +165,24 @@ func TestRunAHugeAskIsRefusedAndTheStateStaysSmall(t *testing.T) {
 func TestRunTheChildBudgetHoldsWithFreshMintsAndCreates(t *testing.T) {
 	t0 := time.Date(2026, 11, 25, 6, 0, 0, 0, time.UTC)
 	prs := map[int]*PR{}
-	var nums []string
 	for n := 1; n <= 90; n++ {
 		prs[n] = synthPR(t, n, "our-author", nil, false, 0)
-		nums = append(nums, fmt.Sprint(n))
 	}
-	fg := &fakeGH{t: t, failLand: -1, children: map[string]string{}, search: map[string][]int{}, prs: map[string]map[int]*PR{"acme/widget": prs}}
+	all := make([]int, 0, 90)
+	for n := 1; n <= 90; n++ {
+		all = append(all, n)
+	}
+	fg := &fakeGH{t: t, failLand: -1, children: map[string]string{}, search: map[string][]int{"repo:acme/widget is:pr is:open author:our-author": all},
+		prs: map[string]map[int]*PR{"acme/widget": prs}}
 	kids := map[string]string{}
 	for n := 1; n <= 70; n++ {
 		kids[ChildKey("acme/widget", n)] = fmt.Sprintf("@%08d", n)
 	}
 	cg := &createGH{now: t0}
 	gh := comboGH{fakeGH: fg, c: cg}
-	c, _ := cfg(t, `{"repos":["acme/widget"],"max":90,"rules":[{"repo":"acme/widget","prs":[`+strings.Join(nums, ",")+`]}]}`)
+	// #71gg D2: an author rule's PRs not ours (tier 5) rank below the waiting creates (tier 3); an explicit number
+	// (tier 2) would rank above them.
+	c, _ := cfg(t, `{"repos":["acme/widget"],"max":90,"rules":[{"repo":"acme/widget","author":["our-author"]}]}`)
 	st := State{Creates: map[string]*Create{}, Entities: map[string]*Entity{}}
 	for n := 1; n <= 70; n++ { // the held forms are the cache's own tracked PRs
 		st.Entities[ChildKey("acme/widget", n)] = &Entity{Repo: "acme/widget", N: n, Tier: "hot", Since: t0, Seen: t0, Digest: "d"}

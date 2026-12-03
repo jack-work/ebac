@@ -2,11 +2,11 @@
 X1-exit1-reply-a-failure	sdk/forge/gql.go	118	if err != nil && !answeredWithErrors(out) {	if err != nil {	./sdk/forge	TestAReplyWithAliasErrorsIsAnAnswer
 X2-null-data-an-answer	sdk/forge/gql.go	82	return len(d) > 0 && string(d) != "null"	return len(d) > 0	./sdk/forge	TestARefusedCallIsAFailure
 X3-no-either-alias	plugins/github/internal/ghcache/query.go	218	if ref.Either {	if false {	./plugins/github/internal/ghcache	TestAPRNumberListedAmongARulesIssues
-X4-listed-not-moved	plugins/github/internal/ghcache/ghcache.go	732	resolveListed(ents, explicit, repo, t.Number, k, logf)	_ = t.Number	./plugins/github/internal/ghcache	TestAPRNumberListedAmongARulesIssues
-X5-config-churns-back	plugins/github/internal/ghcache/ghcache.go	581	k = pk // resolved as a PR (#124)	_ = pk	./plugins/github/internal/ghcache	TestAPRNumberListedAmongARulesIssues
-X6-unresolved-not-alarmed	plugins/github/internal/ghcache/ghcache.go	650	unresolved[listed] = explicit[listed]	_ = listed	./plugins/github/internal/ghcache	TestANonexistentListedNumber
-X7-unresolved-not-dropped	plugins/github/internal/ghcache/ghcache.go	649	miss[listed] = true	_ = listed	./plugins/github/internal/ghcache	TestANonexistentListedNumber
-X9-no-not-found-streak	plugins/github/internal/ghcache/ghcache.go	1928	if e.NotFound < NotFoundAfter {	if false {	./plugins/github/internal/ghcache	TestATrackedPRNotFoundIsKeptTwiceThenRetired|TestANotFoundStreakResets
-X10-never-answered-kept	plugins/github/internal/ghcache/ghcache.go	1924	if e == nil || e.MarkAt.IsZero() {	if e == nil {	./plugins/github/internal/ghcache	TestANotFoundPRDoesNotWedgeTheRound|TestANonexistentListedNumber|TestAMissingIssueIsDropped
-X11-streak-not-reset	plugins/github/internal/ghcache/ghcache.go	752	e.MarkAt, e.State, e.NotFound = now, m.State, 0	e.MarkAt, e.State = now, m.State	./plugins/github/internal/ghcache	TestANotFoundStreakResets
-X8-due-not-either	plugins/github/internal/ghcache/ghcache.go	606	_, ref.Either = explicit[k]	ref.Either = false	./plugins/github/internal/ghcache	TestAPRNumberListedAmongARulesIssues
+X4-listed-not-moved	plugins/github/internal/ghcache/ghcache.go	723	resolveListed(ents, explicit, repo, t.Number, k, logf)	_ = t.Number	./plugins/github/internal/ghcache	TestAPRNumberListedAmongARulesIssues
+X5-config-churns-back	plugins/github/internal/ghcache/ghcache.go	572	k = pk // resolved as a PR (#124)	_ = pk	./plugins/github/internal/ghcache	TestAPRNumberListedAmongARulesIssues
+X6-unresolved-not-alarmed	plugins/github/internal/ghcache/ghcache.go	641	unresolved[listed] = explicit[listed]	_ = listed	./plugins/github/internal/ghcache	TestANonexistentListedNumber
+X7-unresolved-not-dropped	plugins/github/internal/ghcache/ghcache.go	640	miss[listed] = true	_ = listed	./plugins/github/internal/ghcache	TestANonexistentListedNumber
+X9-no-not-found-streak	plugins/github/internal/ghcache/ghcache.go	1740	if e.NotFound < NotFoundAfter {	if false {	./plugins/github/internal/ghcache	TestATrackedPRNotFoundIsKeptTwiceThenRetired|TestANotFoundStreakResets
+X10-never-answered-kept	plugins/github/internal/ghcache/ghcache.go	1736	if e == nil || e.MarkAt.IsZero() {	if e == nil {	./plugins/github/internal/ghcache	TestANotFoundPRDoesNotWedgeTheRound|TestANonexistentListedNumber|TestAMissingIssueIsDropped
+X11-streak-not-reset	plugins/github/internal/ghcache/ghcache.go	743	e.MarkAt, e.State, e.NotFound = now, m.State, 0	e.MarkAt, e.State = now, m.State	./plugins/github/internal/ghcache	TestANotFoundStreakResets
+X8-due-not-either	plugins/github/internal/ghcache/ghcache.go	597	_, ref.Either = explicit[k]	ref.Either = false	./plugins/github/internal/ghcache	TestAPRNumberListedAmongARulesIssues
