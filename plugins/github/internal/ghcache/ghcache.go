@@ -765,8 +765,12 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 	for k := range r.State.OurIssues {
 		if _, ok := matched[k]; !ok && ents[k] != nil {
 			// ours: tracked without a rule, at OursIssueTier (#71gg D4b: one
-			// held from before, hot, is re-tiered here in its first round)
-			ents[k].Seen, ents[k].Tier = now, OursIssueTier
+			// held from before, hot, is re-tiered here in its first round). A
+			// write-only round matched no rule: a rule-named one keeps its tier.
+			ents[k].Seen = now
+			if _, named := explicit[k]; !named {
+				ents[k].Tier = OursIssueTier
+			}
 		}
 	}
 	if doSearch && complete {
@@ -910,11 +914,13 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 
 	// 5. Deep reads: new entities, moved FORM fields of the mark, moved heads
 	// and redos (a pending write among them). A CHECK-only move (digest,
-	// rollup, merge_state) is read once CI settles, or hourly while it never
-	// does (#71gg D4).
+	// rollup, or merge_state turning BLOCKED/UNSTABLE from another computed
+	// value) is read once CI settles, or hourly while it never does (#71gg D4,
+	// D4b). mergeable / merge_state otherwise follow the mark (d4.go).
 	var deep []Ref
-	var epochDue []string // read deep last at a lower DeepEpoch or judged by an older renderer, nothing else due (#71ee, #71dd2)
-	checksLeft := 0       // CHECK-only moves left unread this round (CI still running)
+	var epochDue []string                  // read deep last at a lower DeepEpoch or judged by an older renderer, nothing else due (#71ee, #71dd2)
+	checksLeft := 0                        // CHECK-only moves left unread this round (CI still running)
+	markWrites := map[string]pendingMark{} // this round's writes from the marks alone (#71gg D4b), by form
 	for k, e := range ents {
 		if e.cold {
 			continue // its cache is unknown this round (#71gg D1)
@@ -931,7 +937,8 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 		// since the deep read), or CI is unsettled (the hourly guard runs on
 		// the clock, moved or not).
 		settled := !ok || checksSettled(m.Checks)
-		checksOnly, checksWhy := ok && !e.DeepAt.IsZero() && !formMoved(e.Mark, m) && (checksMoved(e.Mark, m) || e.ChecksMoved || !settled), ""
+		trig := ok && checkTrigger(e.Mark, m)
+		checksOnly, checksWhy := ok && !e.DeepAt.IsZero() && !formMoved(e.Mark, m) && (trig || e.ChecksMoved || !settled), ""
 		if checksOnly {
 			switch {
 			case settled:
@@ -956,14 +963,15 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 			r.Telemetry.Deep = append(r.Telemetry.Deep, rec)
 			continue
 		}
-		// mergeable / merge_state: followed from the mark, never a deep read (#71gg D4b); one write per form
+		// mergeable / merge_state: followed from the mark, never a deep read (#71gg D4b). The write (folded with a
+		// merge-down) waits until this round's deep set is final: a form read deep this round (an epoch read) is
+		// written once, by its deep read (review B3).
 		var markWrite *plugin.FormWrite
+		var markApply func()
 		if ok {
-			if fw, wrote := sy.mergeFromMark(p, k, e, m); wrote {
-				markWrite = &fw
-			}
+			markWrite, markApply = sy.mergeFromMark(p, k, e, m)
 		}
-		if checksOnly && checksMoved(e.Mark, m) {
+		if checksOnly && trig {
 			checksLeft++
 			if !e.ChecksMoved && checksSettled(e.Mark.Checks) && !settled {
 				// settled -> unsettled (a re-run, a late check): the mark alone
@@ -979,7 +987,7 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 			e.ChecksMoved = true
 		}
 		if markWrite != nil {
-			r.Forms = append(r.Forms, *markWrite)
+			markWrites[k] = pendingMark{fw: *markWrite, apply: markApply}
 		}
 		if !wakeOnly && !e.DeepAt.IsZero() && (e.Epoch < DeepEpoch || renderDue[k]) {
 			epochDue = append(epochDue, k)
@@ -997,6 +1005,14 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 		}
 		deep = append(deep, refOf(ents[k]))
 		r.Telemetry.Deep = append(r.Telemetry.Deep, DeepRec{PR: ents[k].N, Repo: ents[k].Repo, Why: why})
+		delete(markWrites, k) // its deep read writes the form (one write per form)
+	}
+	for _, k := range slices.Sorted(maps.Keys(markWrites)) {
+		mw := markWrites[k]
+		if mw.apply != nil {
+			mw.apply()
+		}
+		r.Forms = append(r.Forms, mw.fw)
 	}
 	if len(r.Telemetry.Deep) > 0 {
 		logf("deep reasons: %s (#71gg D4b)", deepReasons(r.Telemetry.Deep))

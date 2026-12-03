@@ -101,7 +101,7 @@ func markMoved(a, b Mark) []string {
 	}{
 		{"head", a.Head, b.Head}, {"updated_at", a.UpdatedAt, b.UpdatedAt}, {"state", a.State, b.State},
 		{"draft", a.Draft, b.Draft}, {"rollup", a.Rollup, b.Rollup}, {"mergeable", a.Mergeable, b.Mergeable},
-		{"merge_state", a.MergeState, b.MergeState}, {"checks", a.Checks, b.Checks},
+		{"merge_state", a.MergeState, b.MergeState}, {"checks", a.Checks, b.Checks}, {"comments", a.Comments, b.Comments},
 	} {
 		if f.x != f.y {
 			out = append(out, f.name)
