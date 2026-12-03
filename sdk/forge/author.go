@@ -143,23 +143,64 @@ func (r authoredRow) pr(repo string) AuthoredPR {
 		Draft: r.IsDraft, Head: head, Created: r.CreatedAt, Updated: r.UpdatedAt, Merged: merged, Closed: closed}
 }
 
+// PRFiles reads a pull request's changed files page by page (#135).
+const (
+	// prFilesPerPage: the most files a page lists.
+	prFilesPerPage = 100
+	// prFilesMaxPages: GitHub lists at most 3000 files of a pull request.
+	prFilesMaxPages = 30
+	// prFilesTries: reads of one page before PRFiles gives up.
+	prFilesTries = 3
+)
+
 // prFilesBackoff is the wait before a page's second try (doubled before its
 // third); tests set it to 0.
 var prFilesBackoff = 2 * time.Second
 
-// PRFiles lists every file a pull request changes (paginated, so a PR of any
-// size is complete).
+// PRFiles lists every file a pull request changes, read by explicit page
+// number on the repos/ path: never `gh api --paginate`, which on GHE follows
+// Link rel=next to /repositories/<id>/... and answers 403, so a PR of more
+// than 100 files failed (#135). A page is tried prFilesTries times; a page
+// still unread, or more than prFilesMaxPages full pages, is an error and no
+// list at all, never a partial one (a path filter judging part of a PR's
+// files would judge it wrongly).
 func (g *GH) PRFiles(ctx context.Context, repo string, number int) ([]string, error) {
-	out, err := g.run(ctx, []string{"api", "--paginate", fmt.Sprintf("repos/%s/pulls/%d/files?per_page=100", repo, number),
-		"--jq", ".[].filename"}, nil)
-	if err != nil {
-		return nil, err
-	}
 	var files []string
-	for _, l := range strings.Split(string(out), "\n") {
-		if l = strings.TrimSpace(l); l != "" {
-			files = append(files, l)
+	for page := 1; page <= prFilesMaxPages; page++ {
+		got, err := g.prFilesPage(ctx, repo, number, page)
+		if err != nil {
+			return nil, err
+		}
+		files = append(files, got...)
+		if len(got) < prFilesPerPage {
+			return files, nil
 		}
 	}
-	return files, nil
+	return nil, fmt.Errorf("files of %s#%d: more than %d pages of %d", repo, number, prFilesMaxPages, prFilesPerPage)
+}
+
+// prFilesPage reads one page of a pull request's files, retrying it.
+func (g *GH) prFilesPage(ctx context.Context, repo string, number, page int) ([]string, error) {
+	path := fmt.Sprintf("repos/%s/pulls/%d/files?per_page=%d&page=%d", repo, number, prFilesPerPage, page)
+	var err error
+	for try := 1; try <= prFilesTries; try++ {
+		if try > 1 {
+			select {
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			case <-time.After(prFilesBackoff << (try - 2)):
+			}
+		}
+		var out []byte
+		if out, err = g.run(ctx, []string{"api", path, "--jq", ".[].filename"}, nil); err == nil {
+			var files []string
+			for _, l := range strings.Split(string(out), "\n") {
+				if l = strings.TrimSpace(l); l != "" {
+					files = append(files, l)
+				}
+			}
+			return files, nil
+		}
+	}
+	return nil, fmt.Errorf("files of %s#%d: page %d unread after %d tries: %w", repo, number, page, prFilesTries, err)
 }
