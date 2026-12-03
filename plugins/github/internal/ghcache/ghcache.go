@@ -900,10 +900,13 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 		}
 	}
 
-	// 5. Deep reads: new entities, moved marks (mergeability and the checks
-	// digest included), moved heads and redos (a pending write among them).
+	// 5. Deep reads: new entities, moved FORM fields of the mark, moved heads
+	// and redos (a pending write among them). A CHECK-only move (digest,
+	// rollup, merge_state) is read once CI settles, or hourly while it never
+	// does (#71gg D4).
 	var deep []Ref
 	var epochDue []string // read deep last at a lower DeepEpoch or judged by an older renderer, nothing else due (#71ee, #71dd2)
+	checksLeft := 0       // CHECK-only moves left unread this round (CI still running)
 	for k, e := range ents {
 		if e.cold {
 			continue // its cache is unknown this round (#71gg D1)
@@ -913,12 +916,41 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 		}
 		m, ok := marks[k]
 		stuck := e.Unsettled && !now.Before(e.DeepAt.Add(UnknownEvery))
-		if moved[k] || e.Redo || (ok && (e.DeepAt.IsZero() || m != e.Mark || stuck)) {
+		checksOnly, checksWhy := ok && !e.DeepAt.IsZero() && m != e.Mark && !formMoved(e.Mark, m), ""
+		if checksOnly {
+			switch {
+			case checksSettled(m.Checks):
+				checksWhy = "checks-settled"
+			case !now.Before(e.DeepAt.Add(ChecksStuckEvery)):
+				checksWhy = "checks-unsettled"
+			}
+		}
+		markDue := ok && m != e.Mark && (!checksOnly || checksWhy != "")
+		if moved[k] || e.Redo || (ok && (e.DeepAt.IsZero() || markDue || stuck)) {
 			deep = append(deep, refOf(e))
-			r.Telemetry.Deep = append(r.Telemetry.Deep, deepWhy(k, e, moved[k], why[k], ok, m, stuck))
-		} else if !wakeOnly && !e.DeepAt.IsZero() && (e.Epoch < DeepEpoch || renderDue[k]) {
+			rec := deepWhy(k, e, moved[k], why[k], ok, m, stuck)
+			if checksOnly && rec.Why == "mark" {
+				switch rec.Why = checksWhy; checksWhy {
+				case "":
+					rec.Why = "unknown-backoff" // only the UNKNOWN backoff reads a CHECK-only move mid-run
+				case "checks-unsettled":
+					logf("%s#%d: checks unsettled since the deep read at %s (%s): read deep (hourly guard, #71gg D4)",
+						e.Repo, e.N, e.DeepAt.Format(time.RFC3339), m.Checks)
+				}
+			}
+			r.Telemetry.Deep = append(r.Telemetry.Deep, rec)
+			continue
+		}
+		if checksOnly {
+			checksLeft++
+		}
+		if !wakeOnly && !e.DeepAt.IsZero() && (e.Epoch < DeepEpoch || renderDue[k]) {
 			epochDue = append(epochDue, k)
 		}
+	}
+	if checksLeft > 0 {
+		logf("checks-only mark moves left unread while CI runs: %d (#71gg D4)", checksLeft)
+		r.Telemetry.ChecksLeft = checksLeft
 	}
 	sort.Strings(epochDue)
 	for _, k := range epochDue[:min(len(epochDue), EpochPerRound)] {
