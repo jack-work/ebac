@@ -33,8 +33,6 @@ func TestAQuietIdlePROfOursComesBackAndTakesAnIdleIssuesSlot(t *testing.T) {
 	idleOurs(w, 200, now.Add(-5*time.Hour)) // unmoved since it was parked
 	// A held PR of someone else's, held only by its author search and idle
 	// the longest of all: the one a #71y retire would take.
-	reserve := 2
-	w.cfg.ReserveOurs = &reserve
 	w.cfg.Rules[0].Author = append(w.cfg.Rules[0].Author, "someone-else")
 	fg := w.gh.fakeGH
 	fg.prs[capRepo][6] = synthPR(t, 6, "someone-else", nil, false, 0)
@@ -42,7 +40,7 @@ func TestAQuietIdlePROfOursComesBackAndTakesAnIdleIssuesSlot(t *testing.T) {
 	k6 := ChildKey(capRepo, 6)
 	w.kids[k6] = fmt.Sprintf("@%08d", 999)
 	w.st.Entities[k6] = &Entity{Repo: capRepo, N: 6, State: "OPEN", Digest: "d", MarkAt: now.Add(-time.Minute), Since: now.Add(-100 * time.Hour),
-		Seen: now.Add(-time.Minute), Tier: "hot", AuthorOnly: true}
+		Seen: now.Add(-time.Minute), Tier: "hot"}
 	r := w.run(t, now, false)
 	if !evTracked(w, 200) || !evTracked(w, 201) || !evTracked(w, 6) {
 		t.Fatalf("#200 %v, #201 %v, #6 %v tracked: want all three (log %s)", evTracked(w, 200), evTracked(w, 201), evTracked(w, 6), evLog(r))
@@ -59,7 +57,7 @@ func TestAQuietIdlePROfOursComesBackAndTakesAnIdleIssuesSlot(t *testing.T) {
 // (#71y may idle only a PR that is not ours).
 func TestAWaitingCreateNeverIdlesAPROfOurs(t *testing.T) {
 	now := time.Date(2026, 12, 2, 6, 0, 0, 0, time.UTC)
-	w := newCapWorld(t, capCase{live: seq(1, 60), ours: seq(500, 30), creates: 1, max: 90, reserve: 30, ttl: 6 * time.Hour}, now)
+	w := newCapWorld(t, capCase{live: seq(1, 60), ours: seq(500, 30), creates: 1, max: 90, ttl: 6 * time.Hour}, now)
 	w.ours = evOurs // the live PRs' author ("our-author") is ours
 	iss := map[int]*Issue{}
 	for _, n := range seq(500, 30) {

@@ -33,7 +33,6 @@ MUTANTS=(
   "F3|$G/ghcache.go|searchEvery := max(fastest, HotEvery)|searchEvery := fastest|./$G/"
   "F4|$G/config.go|case \"front\":|case \"frontier\":|./$G/"
   "N1|$G/ghcache.go|if len(e.Path) == 2 && e.Type == \"NOT_FOUND\" {|if len(e.Path) == 2 && e.Type == \"NOT_FOUND\" && false {|./$G/"
-  "N2|$G/ghcache.go|evict(min(len(freshPRs), prsHeld+len(freshPRs)-prLimit), true)|evict(0, true)|./$G/"
   "N3|$G/ghcache.go|if p.Landed < len(prev.Wrote) {|if p.Landed < len(prev.Wrote) && false {|./$G/"
   "N4|$G/ghcache.go|for k := range p.Children {|for k := range map[string]string{} {|./$G/"
   "N5|$G/ghcache.go|if c.want > c.got {|if c.want > c.got && false {|./$G/"

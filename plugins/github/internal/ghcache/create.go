@@ -379,8 +379,8 @@ func (c *creator) finish(id string, cr *Create) ([]plugin.FormWrite, bool) {
 		}
 		c.s.logf("praxis_new %s: no form slot this round (max %d): created when one is free", id, maxForms(c.p.Config))
 		if cr.Waits >= 2 {
-			c.regAlarm(AlarmCreateWaiting, id, map[string]any{"max": maxForms(c.p.Config), "reserve_ours": reserveOurs(c.p.Config),
-				"since": cr.At.UTC().Format(time.RFC3339), "detail": "every form slot holds a live PR or issue: raise config.max (at most 90) or reserve_ours"})
+			c.regAlarm(AlarmCreateWaiting, id, map[string]any{"max": maxForms(c.p.Config),
+				"since": cr.At.UTC().Format(time.RFC3339), "detail": "every form slot holds a PR of ours, an explicit number or a form with work open (#71gg D2 tiers): raise config.max or close PRs"})
 		}
 		keep()
 		return nil, false
