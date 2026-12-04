@@ -6,7 +6,12 @@ B4-why-not-required	internal/praxis/validate.go	141	"why":            strings.Tr
 B5-risks-not-required	internal/praxis/validate.go	149	"risks":          nonEmpty(i.Risks) > 0,	"risks":          true,	./internal/praxis	^TestNewLeafNeedsItsSections$
 B6-verify-not-required	internal/praxis/validate.go	145	"verify":         nonEmpty(i.Verify) > 0,	"verify":         true,	./internal/praxis	^TestNewLeafNeedsItsSections$
 B7-new-skips-leaf-check	internal/praxis/validate.go	117	return ValidateUpdate(i, parent)	return Validate(i, parent)	./internal/praxis	^TestNewLeafNeedsItsSections$
-B8-mutation-not-rendered	internal/praxis/render.go	231	b.WriteString("Red mutation: " + m +	b.WriteString("" + m +	./internal/praxis	^TestLeafSectionsRender$
-B9-needs-not-rendered	internal/praxis/render.go	217	list("Needs", i.Needs, false)	list("Needs", nil, false)	./internal/praxis	^TestLeafSectionsRender$
+B8-mutation-not-rendered	internal/praxis/render.go	253	b.WriteString("Red mutation: " + m +	b.WriteString("" + m +	./internal/praxis	^TestLeafSectionsRender$
+B9-needs-not-rendered	internal/praxis/render.go	239	list("Needs", i.Needs, false)	list("Needs", nil, false)	./internal/praxis	^TestLeafSectionsRender$
 B10-adopt-skips-leaf-check	cmd/praxis/app.go	587	if err := praxis.ValidateUpdate(is, ps); err != nil {	if err := praxis.Validate(is, ps); err != nil {	./cmd/praxis	^TestAdoptOfABareLeafIsRefusedWritingNothing$
 B11-split-no-prevalidate	cmd/praxis/app.go	437	if err := praxis.ValidateNew(*child, ps); err != nil {	if err := error(nil); err != nil {	./cmd/praxis	^TestSplitWithABareChildIsRefusedBeforeAnyWrite$
+C1-split-piece-no-stack	internal/praxis/render.go	86	if i.K == 0 || len(i.Children) > 0 {	if i.K == 0 {	./internal/praxis	^TestASplitPieceRendersItsStack$
+C2-stack-n-from-own-n	internal/praxis/render.go	36	return len(i.Children)	return i.N	./internal/praxis	^TestASplitPieceRendersItsStack$
+C3-stack-lines-drop-path	internal/praxis/render.go	43	for _, st := range i.Path {	for _, st := range i.Path[:0] {	./internal/praxis	^TestStackLinesCarryTheWholePath$
+C4-stack-lines-drop-own-place	internal/praxis/render.go	46	if i.K > 0 {	if false {	./internal/praxis	^TestASplitPieceRendersItsStack$
+C5-no-epoch-3	plugins/github/internal/ghcache/config.go	60	const RenderEpoch = 3	const RenderEpoch = 2	./plugins/github/internal/ghcache	^TestRenderEpochIsBumpedForSplitPieceStacks$

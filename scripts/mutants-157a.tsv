@@ -1,6 +1,6 @@
 # #157 part A whole-path titles (fork c0602b8c): id file line old new package test-regex
 A1-title-drops-path	internal/praxis/render.go	17	for _, s := range i.Path {	for _, s := range i.Path[:0] {	./internal/praxis	^TestTitleCarriesWholePath$
-A2-issue0-joins-path	internal/praxis/praxis.go	101	if a := chain[n]; a.K >= 1 {	if a := chain[n]; a.K >= 0 {	./internal/praxis	^TestAncestorPath$
+A2-issue0-joins-path	internal/praxis/praxis.go	110	if a := chain[n]; a.K >= 1 {	if a := chain[n]; a.K >= 0 {	./internal/praxis	^TestAncestorPath$
 A3-broken-chain-guesses	plugins/github/internal/ghcache/body_edit.go	109	r.Title = ""	_ = r	./plugins/github/internal/ghcache	^TestTitleFromTheParentChain$
 A5-chain-ignored	plugins/github/internal/ghcache/body_edit.go	103	is.Path = praxisstd.AncestorPath(chain)	_ = chain	./plugins/github/internal/ghcache	^TestTitleFromTheParentChain$
-A6-no-epoch-bump	plugins/github/internal/ghcache/config.go	59	const RenderEpoch = 2	const RenderEpoch = 1	./plugins/github/internal/ghcache	^TestRenderEpochIsBumpedForWholePathTitles$
+A6-no-epoch-bump	plugins/github/internal/ghcache/config.go	60	const RenderEpoch = 3	const RenderEpoch = 1	./plugins/github/internal/ghcache	^TestRenderEpochIsBumpedForWholePathTitles$
