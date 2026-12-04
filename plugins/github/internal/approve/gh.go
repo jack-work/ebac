@@ -150,7 +150,7 @@ func (s Spend) Budget() []model.Spend {
 	if s.Calls == 0 {
 		return nil
 	}
-	return []model.Spend{{Limit: "graphql", N: float64(s.Points), Remaining: s.Remaining}}
+	return []model.Spend{{Limit: "graphql", N: float64(s.Points), Remaining: s.Remaining, Calls: s.Calls}}
 }
 
 // Spent is the GraphQL spend so far.
