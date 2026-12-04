@@ -1534,6 +1534,9 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 	for _, f := range r.Forms {
 		r.State.Wrote = append(r.State.Wrote, f.Key)
 	}
+	// The queue writes last (#165): never counted among the child writes (State.Wrote), and a child write
+	// that does not land stops them too; queueStep writes each again until the core answers it.
+	r.Forms = append(r.Forms, cr.queued...)
 	logf("%s", stateLine(&r, p))
 	// The register, last: its state-headroom alarm reads the round's
 	// completed state (#71gg review r2 B3), raised while less than the

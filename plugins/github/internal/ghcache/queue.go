@@ -1,6 +1,93 @@
 package ghcache
 
-// #165 red: the sync posts no work entry yet.
+import (
+	"encoding/json"
+	"fmt"
+	"strings"
+	"time"
 
-// AlarmQueue is sync.alarm.queue.<praxis id> (#165).
+	"github.com/gluck/ebac/sdk/model"
+	"github.com/gluck/ebac/sdk/plugin"
+)
+
+// August auto-requeue (#165): an issue created from an ask naming a queue
+// (praxis.queue, inherited from its parent by the praxis CLI) gets one work
+// entry on that regiment queue form, posted, so it is claimable with no
+// manual post. The core judges and lands the write (the critic's trusted
+// queue_write; set-if-absent) and answers next round in QueueResults.
+
+// AlarmQueue is sync.alarm.queue.<praxis id>: the core refused the work
+// entry (the detail says why) or could not write it yet. The issue is
+// created either way.
 const AlarmQueue = "queue"
+
+// QueuePriority is a sync-posted entry's priority: the queue's owner reorders it.
+const QueuePriority = 5
+
+// queueCreated builds cr's work entry the round its issue is created, and
+// writes it (no queue named: nothing).
+func (c *creator) queueCreated(cr *Create, px map[string]any) {
+	if cr.Queue == "" {
+		return
+	}
+	by, _ := px["by"].(string)
+	if by == "" {
+		by = c.p.Maintainer
+	}
+	e := map[string]any{"kind": "work", "state": "posted", "state_at": cr.At.UTC().Format(time.RFC3339), "title": cr.Title,
+		"praxis_id": cr.ID, "issue": cr.Issue, "url": cr.URL, "repo": cr.Repo,
+		"source": fmt.Sprintf("praxis sync: %s#%d", cr.Repo, cr.Issue), "owner": by, "requested_by": by,
+		"priority": QueuePriority, "by": "sync"}
+	if d, _ := px["delivers"].(string); d != "" {
+		e["acceptance"] = d
+	}
+	if p, _ := px["parent"].(float64); p != 0 {
+		e["parent"] = fmt.Sprintf("%s#%d", cr.Repo, int(p))
+	}
+	cr.QEntry = mustJSON(e)
+	c.queued = append(c.queued, queueWrite(cr))
+}
+
+func queueWrite(cr *Create) plugin.FormWrite {
+	return plugin.FormWrite{Queue: cr.Queue, Set: map[string]json.RawMessage{model.QueueEntryKey(cr.ID): cr.QEntry}}
+}
+
+// queueStep follows a created issue's work entry: the core's answer to the
+// last write ends it (landed or exists: done) or refuses it (an alarm every
+// round the record stays); no answer (the write never reached the core, or
+// the store failed) writes it again.
+func (c *creator) queueStep(id string, cr *Create) {
+	if cr.Queue == "" || len(cr.QEntry) == 0 || cr.QState == "done" {
+		return
+	}
+	if cr.QState == "" {
+		res := c.p.QueueResults[id]
+		switch {
+		case res == model.QueueLanded || res == model.QueueExists:
+			cr.QState = "done"
+			return
+		case strings.HasPrefix(res, model.QueueRefused):
+			cr.QState, cr.QWhy = "refused", strings.TrimPrefix(res, model.QueueRefused)
+			c.s.logf("praxis_new %s: work entry on %s refused: %s", id, cr.Queue, cr.QWhy)
+		default:
+			if why, failed := strings.CutPrefix(res, model.QueueError); failed {
+				c.regAlarm(AlarmQueue, id, map[string]any{"form": cr.Queue, "key": model.QueueEntryKey(cr.ID), "issue": cr.Issue, "error": why,
+					"detail": "the work entry could not be written yet (the queue form unreadable?): written again next round"})
+			}
+			c.queued = append(c.queued, queueWrite(cr))
+			return
+		}
+	}
+	c.regAlarm(AlarmQueue, id, map[string]any{"form": cr.Queue, "key": model.QueueEntryKey(cr.ID), "issue": cr.Issue, "why": cr.QWhy,
+		"detail": queueDetail(cr.QWhy)})
+}
+
+func queueDetail(why string) string {
+	switch why {
+	case model.QueueNoGrant, model.QueueNotListed:
+		return "the cache may not post on this queue form (trusted queue_write): post the entry by hand, or declare the form"
+	case model.QueueCollision:
+		return "the entry's key holds another entry: post this one by hand under another id"
+	}
+	return "the core refused the work entry: post it by hand"
+}

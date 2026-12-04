@@ -150,7 +150,7 @@ func TestEveryDefinedFlagIsNamedInItsVerbsUsage(t *testing.T) {
 		fs    *flag.FlagSet
 		count int
 	}{
-		{"new", newFlagSet(&newFlags{}), 24},
+		{"new", newFlagSet(&newFlags{}), 25},
 		{"split", splitFlagSet(new([]string), new(string)), 2},
 		{"adopt", adoptFlagSet(new(string)), 1},
 	}
