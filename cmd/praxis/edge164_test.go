@@ -32,23 +32,29 @@ const childArgs = "<two child files>"
 var doneKids = []map[string]any{{"number": 5001, "k": 1, "summary": "a", "status": "done"}, {"number": 5002, "k": 2, "summary": "b", "status": "done"}}
 
 // RED on master for every "praxis: bad_edge" row; RED with the edge check removed from setStatus
-// (mutant M15) or from split (M16).
+// (mutant M15) or from split (M16), or with a ruled edge dropped: in-progress -> pr-open (M4b),
+// handoff -> in-progress (M5b), pr-open -> handoff (M6b).
 func TestHandVerbsMoveOnlyAlongTheEdgeTable(t *testing.T) {
 	cases := []edgeVerbCase{
 		{"done -> split by hand is refused", edgeSeed("done", map[string]any{"children": doneKids}),
 			"issue status 1300 split", "praxis: bad_edge: done -> split: done is terminal; no edge leaves it", ""},
 		{"claimed -> pr-open by hand is refused", edgeSeed("claimed", nil),
 			"issue status 1300 pr-open --pr 1500", "praxis: bad_edge: claimed -> pr-open: from claimed the legal next statuses are split, in-progress, resolved", ""},
-		{"in-progress -> pr-open skips the handoff and is refused", edgeSeed("in-progress", nil),
-			"issue status 1300 pr-open --pr 1500", "praxis: bad_edge: in-progress -> pr-open: from in-progress the legal next statuses are handoff, resolved", ""},
+		{"in-progress -> done skips the PR and is refused", edgeSeed("in-progress", nil),
+			"issue done 1300 --pr 1500", "praxis: bad_edge: in-progress -> done: from in-progress the legal next statuses are handoff, pr-open, resolved", ""},
 		{"resolved -> claimed is refused", edgeSeed("resolved", map[string]any{"reason": "obsolete"}),
 			"issue status 1300 claimed", "praxis: bad_edge: resolved -> claimed: resolved is terminal; no edge leaves it", ""},
 		{"claimed -> done by the done verb is refused", edgeSeed("claimed", nil),
 			"issue done 1300 --pr 1500", "praxis: bad_edge: claimed -> done: from claimed the legal next statuses are split, in-progress, resolved", ""},
 		{"an in-progress issue is not split; no child is created", edgeSeed("in-progress", nil),
-			"issue split 1300 --live-change no " + childArgs, "praxis: bad_edge: in-progress -> split: from in-progress the legal next statuses are handoff, resolved", ""},
+			"issue split 1300 --live-change no " + childArgs, "praxis: bad_edge: in-progress -> split: from in-progress the legal next statuses are handoff, pr-open, resolved", ""},
 		{"claimed -> in-progress", edgeSeed("claimed", nil), "issue status 1300 in-progress", "ok", "in-progress"},
 		{"in-progress -> handoff", edgeSeed("in-progress", nil), "issue status 1300 handoff", "ok", "handoff"},
+		{"in-progress -> pr-open by hand (until piece 4 sets it from the PR)", edgeSeed("in-progress", nil), "issue status 1300 pr-open --pr 1500", "ok", "pr-open"},
+		{"handoff -> in-progress: the implementer bounced it", edgeSeed("handoff", nil), "issue status 1300 in-progress", "ok", "in-progress"},
+		{"pr-open -> handoff: the PR closed unmerged", edgeSeed("pr-open", map[string]any{"prs": []int{1500}}), "issue status 1300 handoff", "ok", "handoff"},
+		{"handoff -> claimed is refused", edgeSeed("handoff", nil),
+			"issue status 1300 claimed", "praxis: bad_edge: handoff -> claimed: from handoff the legal next statuses are pr-open, in-progress, resolved", ""},
 		{"handoff -> pr-open with its PR", edgeSeed("handoff", nil), "issue status 1300 pr-open --pr 1500", "ok", "pr-open"},
 		{"pr-open -> done by the done verb", edgeSeed("pr-open", map[string]any{"prs": []int{1500}}), "issue done 1300", "ok", "done"},
 		{"pr-open -> pr-open adds a PR (same status)", edgeSeed("pr-open", map[string]any{"prs": []int{1500}}), "issue status 1300 pr-open --pr 1501", "ok", "pr-open"},

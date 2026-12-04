@@ -85,6 +85,9 @@ example:
 
 const wantAdoptUsage = `usage: praxis issue adopt <n> --spec FILE
 
+A REPAIR TOOL: writes the whole praxis group from FILE, any status, with NO transition check
+(the standard's validator still runs). Move a status with status, done or split instead.
+
 flags:
   --spec string
         JSON object: the praxis group (file)

@@ -1,0 +1,389 @@
+{
+ "source": "August design 2026-12-04 section 1 with the planner's 12-04 rulings (in-progress -> pr-open until piece 4; back edges handoff -> in-progress, pr-open -> handoff); one row per (from, to) over foreign + every status, then adversarial rows",
+ "cases": [
+  {
+   "description": "foreign -> claimed: legal (E1 a non-August issue becomes a root)",
+   "from": "",
+   "to": "claimed",
+   "expected": "ok"
+  },
+  {
+   "description": "foreign -> split: refused, the edge named",
+   "from": "",
+   "to": "split",
+   "expected": "praxis: bad_edge: foreign -> split: from foreign the legal next statuses are claimed"
+  },
+  {
+   "description": "foreign -> in-progress: refused, the edge named",
+   "from": "",
+   "to": "in-progress",
+   "expected": "praxis: bad_edge: foreign -> in-progress: from foreign the legal next statuses are claimed"
+  },
+  {
+   "description": "foreign -> handoff: refused, the edge named",
+   "from": "",
+   "to": "handoff",
+   "expected": "praxis: bad_edge: foreign -> handoff: from foreign the legal next statuses are claimed"
+  },
+  {
+   "description": "foreign -> pr-open: refused, the edge named",
+   "from": "",
+   "to": "pr-open",
+   "expected": "praxis: bad_edge: foreign -> pr-open: from foreign the legal next statuses are claimed"
+  },
+  {
+   "description": "foreign -> done: refused, the edge named",
+   "from": "",
+   "to": "done",
+   "expected": "praxis: bad_edge: foreign -> done: from foreign the legal next statuses are claimed"
+  },
+  {
+   "description": "foreign -> resolved: refused, the edge named",
+   "from": "",
+   "to": "resolved",
+   "expected": "praxis: bad_edge: foreign -> resolved: from foreign the legal next statuses are claimed"
+  },
+  {
+   "description": "claimed -> claimed: same status allowed",
+   "from": "claimed",
+   "to": "claimed",
+   "expected": "ok"
+  },
+  {
+   "description": "claimed -> split: legal (E2 split)",
+   "from": "claimed",
+   "to": "split",
+   "expected": "ok"
+  },
+  {
+   "description": "claimed -> in-progress: legal (E4 the planner starts)",
+   "from": "claimed",
+   "to": "in-progress",
+   "expected": "ok"
+  },
+  {
+   "description": "claimed -> handoff: refused, the edge named",
+   "from": "claimed",
+   "to": "handoff",
+   "expected": "praxis: bad_edge: claimed -> handoff: from claimed the legal next statuses are split, in-progress, resolved"
+  },
+  {
+   "description": "claimed -> pr-open: refused, the edge named",
+   "from": "claimed",
+   "to": "pr-open",
+   "expected": "praxis: bad_edge: claimed -> pr-open: from claimed the legal next statuses are split, in-progress, resolved"
+  },
+  {
+   "description": "claimed -> done: refused, the edge named",
+   "from": "claimed",
+   "to": "done",
+   "expected": "praxis: bad_edge: claimed -> done: from claimed the legal next statuses are split, in-progress, resolved"
+  },
+  {
+   "description": "claimed -> resolved: legal (E3 resolve)",
+   "from": "claimed",
+   "to": "resolved",
+   "expected": "ok"
+  },
+  {
+   "description": "split -> claimed: refused, the edge named",
+   "from": "split",
+   "to": "claimed",
+   "expected": "praxis: bad_edge: split -> claimed: from split the legal next statuses are done, resolved"
+  },
+  {
+   "description": "split -> split: same status allowed",
+   "from": "split",
+   "to": "split",
+   "expected": "ok"
+  },
+  {
+   "description": "split -> in-progress: refused, the edge named",
+   "from": "split",
+   "to": "in-progress",
+   "expected": "praxis: bad_edge: split -> in-progress: from split the legal next statuses are done, resolved"
+  },
+  {
+   "description": "split -> handoff: refused, the edge named",
+   "from": "split",
+   "to": "handoff",
+   "expected": "praxis: bad_edge: split -> handoff: from split the legal next statuses are done, resolved"
+  },
+  {
+   "description": "split -> pr-open: refused, the edge named",
+   "from": "split",
+   "to": "pr-open",
+   "expected": "praxis: bad_edge: split -> pr-open: from split the legal next statuses are done, resolved"
+  },
+  {
+   "description": "split -> done: legal (every child terminal)",
+   "from": "split",
+   "to": "done",
+   "expected": "ok"
+  },
+  {
+   "description": "split -> resolved: legal (E3 resolve)",
+   "from": "split",
+   "to": "resolved",
+   "expected": "ok"
+  },
+  {
+   "description": "in-progress -> claimed: refused, the edge named",
+   "from": "in-progress",
+   "to": "claimed",
+   "expected": "praxis: bad_edge: in-progress -> claimed: from in-progress the legal next statuses are handoff, pr-open, resolved"
+  },
+  {
+   "description": "in-progress -> split: refused, the edge named",
+   "from": "in-progress",
+   "to": "split",
+   "expected": "praxis: bad_edge: in-progress -> split: from in-progress the legal next statuses are handoff, pr-open, resolved"
+  },
+  {
+   "description": "in-progress -> in-progress: same status allowed",
+   "from": "in-progress",
+   "to": "in-progress",
+   "expected": "ok"
+  },
+  {
+   "description": "in-progress -> handoff: legal (E4 integrated, queued to open the PR)",
+   "from": "in-progress",
+   "to": "handoff",
+   "expected": "ok"
+  },
+  {
+   "description": "in-progress -> pr-open: legal (by hand until piece 4)",
+   "from": "in-progress",
+   "to": "pr-open",
+   "expected": "ok"
+  },
+  {
+   "description": "in-progress -> done: refused, the edge named",
+   "from": "in-progress",
+   "to": "done",
+   "expected": "praxis: bad_edge: in-progress -> done: from in-progress the legal next statuses are handoff, pr-open, resolved"
+  },
+  {
+   "description": "in-progress -> resolved: legal (E3 resolve)",
+   "from": "in-progress",
+   "to": "resolved",
+   "expected": "ok"
+  },
+  {
+   "description": "handoff -> claimed: refused, the edge named",
+   "from": "handoff",
+   "to": "claimed",
+   "expected": "praxis: bad_edge: handoff -> claimed: from handoff the legal next statuses are pr-open, in-progress, resolved"
+  },
+  {
+   "description": "handoff -> split: refused, the edge named",
+   "from": "handoff",
+   "to": "split",
+   "expected": "praxis: bad_edge: handoff -> split: from handoff the legal next statuses are pr-open, in-progress, resolved"
+  },
+  {
+   "description": "handoff -> in-progress: legal (back: bounced)",
+   "from": "handoff",
+   "to": "in-progress",
+   "expected": "ok"
+  },
+  {
+   "description": "handoff -> handoff: same status allowed",
+   "from": "handoff",
+   "to": "handoff",
+   "expected": "ok"
+  },
+  {
+   "description": "handoff -> pr-open: legal (the PR with Fixes opened)",
+   "from": "handoff",
+   "to": "pr-open",
+   "expected": "ok"
+  },
+  {
+   "description": "handoff -> done: refused, the edge named",
+   "from": "handoff",
+   "to": "done",
+   "expected": "praxis: bad_edge: handoff -> done: from handoff the legal next statuses are pr-open, in-progress, resolved"
+  },
+  {
+   "description": "handoff -> resolved: legal (E3 resolve)",
+   "from": "handoff",
+   "to": "resolved",
+   "expected": "ok"
+  },
+  {
+   "description": "pr-open -> claimed: refused, the edge named",
+   "from": "pr-open",
+   "to": "claimed",
+   "expected": "praxis: bad_edge: pr-open -> claimed: from pr-open the legal next statuses are done, handoff, resolved"
+  },
+  {
+   "description": "pr-open -> split: refused, the edge named",
+   "from": "pr-open",
+   "to": "split",
+   "expected": "praxis: bad_edge: pr-open -> split: from pr-open the legal next statuses are done, handoff, resolved"
+  },
+  {
+   "description": "pr-open -> in-progress: refused, the edge named",
+   "from": "pr-open",
+   "to": "in-progress",
+   "expected": "praxis: bad_edge: pr-open -> in-progress: from pr-open the legal next statuses are done, handoff, resolved"
+  },
+  {
+   "description": "pr-open -> handoff: legal (back: PR closed unmerged)",
+   "from": "pr-open",
+   "to": "handoff",
+   "expected": "ok"
+  },
+  {
+   "description": "pr-open -> pr-open: same status allowed",
+   "from": "pr-open",
+   "to": "pr-open",
+   "expected": "ok"
+  },
+  {
+   "description": "pr-open -> done: legal (the PR merged)",
+   "from": "pr-open",
+   "to": "done",
+   "expected": "ok"
+  },
+  {
+   "description": "pr-open -> resolved: legal (E3 resolve)",
+   "from": "pr-open",
+   "to": "resolved",
+   "expected": "ok"
+  },
+  {
+   "description": "done -> claimed: refused, the edge named",
+   "from": "done",
+   "to": "claimed",
+   "expected": "praxis: bad_edge: done -> claimed: done is terminal; no edge leaves it"
+  },
+  {
+   "description": "done -> split: refused, the edge named",
+   "from": "done",
+   "to": "split",
+   "expected": "praxis: bad_edge: done -> split: done is terminal; no edge leaves it"
+  },
+  {
+   "description": "done -> in-progress: refused, the edge named",
+   "from": "done",
+   "to": "in-progress",
+   "expected": "praxis: bad_edge: done -> in-progress: done is terminal; no edge leaves it"
+  },
+  {
+   "description": "done -> handoff: refused, the edge named",
+   "from": "done",
+   "to": "handoff",
+   "expected": "praxis: bad_edge: done -> handoff: done is terminal; no edge leaves it"
+  },
+  {
+   "description": "done -> pr-open: refused, the edge named",
+   "from": "done",
+   "to": "pr-open",
+   "expected": "praxis: bad_edge: done -> pr-open: done is terminal; no edge leaves it"
+  },
+  {
+   "description": "done -> done: same status allowed",
+   "from": "done",
+   "to": "done",
+   "expected": "ok"
+  },
+  {
+   "description": "done -> resolved: refused, the edge named",
+   "from": "done",
+   "to": "resolved",
+   "expected": "praxis: bad_edge: done -> resolved: done is terminal; no edge leaves it"
+  },
+  {
+   "description": "resolved -> claimed: refused, the edge named",
+   "from": "resolved",
+   "to": "claimed",
+   "expected": "praxis: bad_edge: resolved -> claimed: resolved is terminal; no edge leaves it"
+  },
+  {
+   "description": "resolved -> split: refused, the edge named",
+   "from": "resolved",
+   "to": "split",
+   "expected": "praxis: bad_edge: resolved -> split: resolved is terminal; no edge leaves it"
+  },
+  {
+   "description": "resolved -> in-progress: refused, the edge named",
+   "from": "resolved",
+   "to": "in-progress",
+   "expected": "praxis: bad_edge: resolved -> in-progress: resolved is terminal; no edge leaves it"
+  },
+  {
+   "description": "resolved -> handoff: refused, the edge named",
+   "from": "resolved",
+   "to": "handoff",
+   "expected": "praxis: bad_edge: resolved -> handoff: resolved is terminal; no edge leaves it"
+  },
+  {
+   "description": "resolved -> pr-open: refused, the edge named",
+   "from": "resolved",
+   "to": "pr-open",
+   "expected": "praxis: bad_edge: resolved -> pr-open: resolved is terminal; no edge leaves it"
+  },
+  {
+   "description": "resolved -> done: refused, the edge named",
+   "from": "resolved",
+   "to": "done",
+   "expected": "praxis: bad_edge: resolved -> done: resolved is terminal; no edge leaves it"
+  },
+  {
+   "description": "resolved -> resolved: same status allowed",
+   "from": "resolved",
+   "to": "resolved",
+   "expected": "ok"
+  },
+  {
+   "description": "to the empty status (foreign) is not a status",
+   "from": "claimed",
+   "to": "",
+   "expected": "praxis: bad_status: status \"\" is not one of [claimed split in-progress handoff pr-open done resolved]"
+  },
+  {
+   "description": "to an upper-case status is refused, never folded",
+   "from": "claimed",
+   "to": "In-Progress",
+   "expected": "praxis: bad_status: status \"In-Progress\" is not one of [claimed split in-progress handoff pr-open done resolved]"
+  },
+  {
+   "description": "to a status with a trailing space is refused",
+   "from": "pr-open",
+   "to": "done ",
+   "expected": "praxis: bad_status: status \"done \" is not one of [claimed split in-progress handoff pr-open done resolved]"
+  },
+  {
+   "description": "to an underscore spelling is refused",
+   "from": "handoff",
+   "to": "pr_open",
+   "expected": "praxis: bad_status: status \"pr_open\" is not one of [claimed split in-progress handoff pr-open done resolved]"
+  },
+  {
+   "description": "to a unicode look-alike (Cyrillic o) is refused",
+   "from": "pr-open",
+   "to": "dоne",
+   "expected": "praxis: bad_status: status \"dоne\" is not one of [claimed split in-progress handoff pr-open done resolved]"
+  },
+  {
+   "description": "unknown stored from-status, same text: refused",
+   "from": "started",
+   "to": "started",
+   "expected": "praxis: bad_status: from-status \"started\" is not one of [claimed split in-progress handoff pr-open done resolved]"
+  },
+  {
+   "description": "from an unknown stored status to a real one",
+   "from": "a]b[c",
+   "to": "claimed",
+   "expected": "praxis: bad_status: from-status \"a]b[c\" is not one of [claimed split in-progress handoff pr-open done resolved]"
+  },
+  {
+   "description": "foreign to foreign is not a change of status",
+   "from": "",
+   "to": "",
+   "expected": "praxis: bad_status: status \"\" is not one of [claimed split in-progress handoff pr-open done resolved]"
+  }
+ ]
+}

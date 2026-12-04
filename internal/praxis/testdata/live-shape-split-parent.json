@@ -1,0 +1,65 @@
+{
+ "praxis": {
+  "assignee": "Xxxx-Xxxxxxxx",
+  "children": [
+   {
+    "k": 1,
+    "number": 9001,
+    "status": "claimed",
+    "summary": "Xxxxx xxx_xxxx: xxx xxxx xxx xxxxxx-xxxxxx xxxxxx"
+   },
+   {
+    "k": 2,
+    "number": 9002,
+    "status": "claimed",
+    "summary": "Xxxx xxx xxxx xxxxx xxxxxxx xxx_xxxx"
+   },
+   {
+    "k": 3,
+    "number": 9003,
+    "status": "claimed",
+    "summary": "Xxx xxxxxx xxxx xx xxxxxxx xxxxxxx xxx_xxxx"
+   },
+   {
+    "k": 4,
+    "number": 9004,
+    "status": "claimed",
+    "summary": "XXX xxxxxxx xxxxxxx xxx_xxxx, x xxxx xxx xxx xxxx"
+   }
+  ],
+  "contract": "Xxxxxxx xx #999999.\n- Xxx xxxxx xxxxx xxx xxxxx xxxxxxx xxxxx xx xxx xxxxxx xxxxxx; xx xxxxxx xxxxxx xxx xxx xxxx xxxxxx Xxxxx xxxxxxxxxxxx.\n- Xx x xxxx xxxx, xxx xxxxxx xxxx xxx xxx xxxx'x xxxxxx xxx XXX xxxxx.\n- X xxxxx xxxx xxxx xxx xxxxxx xxxxxx xxx xxxxx'x xxxx xxxxx (999 xx) xxxxx xxx xxxxxx xx xx xxxxx (xx xxxxxxx xx xxxxx); xxx xxxxx'x xxxxx xxxx-xxx xxxxxxx xxxxxx xx xxxx xxxxxx xx xxxxxx.\n- Xxxxxx xxx xxx xxxxx xxxx xxx xxxx xxxxx xx xxxx.",
+  "delivers": "xxxxx xxxxx xx x xxxxxxxxxxxx'x xxxxxx xxxxxx (xxx xxxx'x xxxxxx, xxx xxxxxx'x xxx xxxx, xxxxx, xxxx, XXX xxxxxxx) xxxx xxxxxxx xxx `xxx_xxxx` xxxx xxxx xxxxxx Xxxxx xxxxx (xxxxxxx-xxx-xxx xx xxx xxxxxx'x xxx) xxx xxxx xxxx xxxxxxx xxx xxx'x xxxx xxx xxxxx xxx xxxx xxxx xxxxxxx xx xx; xx xxxxx xxx xxxxxxx xxx xxxx xxxxxx xxx xx xxxxxxxxx xxxx xxxxx xxxxxxx x xxxx xxx xxxxxxxx.",
+  "evidence": {
+   "counts": "xxxxxx XXX x99 ~9 xx, x99 ~9 xx, 9 xx 99,999 > 999 xx, XXX xxxx ~9/x; 9.999 xxxxx-xxx xxxxx xxx xxxxxxxxxxxx-xxxx, xxxxxxxx xxx xxxxxxx xxxxx x9 9.9 x",
+   "query": "xxxxxx XXX xxxxxxx xxx xxxxx-xxx xxxxx xxxx xxx xxxxxx xxxx'x xxxxx xxxx (xxxxxxxxxx xxxxxxxxx)",
+   "window": "xxxxxx-xxxx-xxx 9 x; xxx99 9 x"
+  },
+  "k": 0,
+  "live_change": "yes",
+  "must_not_break": [
+   "Xxx xxxxxx'x xxxx-xxxx xxx xxxxxxxx xx Xxxxxxxxxx / xxxxxxxxx (xxxx `xxxxxx`).",
+   "Xxx xxxx xx x xxxxxxx xxxx'x xxxxxx xxx xxx XXX xxxxxxx xxxxxxxxx.",
+   "Xxx 99 x xxxxxx xxxxxxx xxx xxx XXXXXX xxxxxxxxx."
+  ],
+  "n": 4,
+  "parent": 9000,
+  "prs": [],
+  "repro": "Xx x xxxx xxxxxxx, x xxxx xx xxx xxxxxx xxxx xxxxxxx xxx xxx'x xxxx xxxxxx Xxxxx xxxxxxxxxxxx xxx xxxxx; xxxx xxx xxxxxxxxxxxx'x xxxx xxxx xxxx xx xxxxxxx xxx (xxxxx xxxx, 9.999 xxxxx xxx xxxxxxxxxxxx-xxxx xx xxx99), xxxx xxx xxxxx xxx xxxxx xxxxxx xxx xxxxxxx x xxxxxxxxx xxxxxx xxxx xxx xxxxx xxx xxxx.",
+  "risks": [
+   "+9 xx x99 / +9 xx x99 xx xxxxx xxxx xxxxx xxxxx xxxxxx-xxxxx; xxxxxxxx xxxxx xxxxxx xx xxx xxxxxxx xxxxxx.",
+   "X Xxxxx xxxxxx xxxxxxx xxxxxx xxxxxx xxx xxx xxxx-xxx xxxxxx (xxx xxxx xxxxx xxx xxxxxx xx xx xxxxx)."
+  ],
+  "status": "split",
+  "summary": "Xxx xxx_xxxx xxxx: xxxxx xxxxxx-xxxxxx xxxxx xxxx xx Xxxxx xxxxx",
+  "topic": "Xxxxxx xxxxxx xxxx",
+  "verify": [
+   "X xxxx xxxx xxxxxxx xxx xxxxxx xx xx Xxxxx xxxxxx xxx xxxx xxxx xx xxx xxxxxxxxxxxx xx xxxx (xxxxxx: xxxxx xxx xxxxx xxxxx xxx xxxxxx xxxxxx: xxx).",
+   "XX X'x xxxxxx xxxx xx xx Xxxxx xxxxxx xxx xxxx xxxx xxxxxxx xx xx xxxx; x xxxxx xxx xxxxxxx xxx xxxxxx xxxxxxx xxxx xxxx (xxxxxx: xxxxxx-xxxxx: xxx).",
+   "Xxxx xxxx xxxx x xxxxxx xxxx xxx x xxxxxx: xxxxxxx xxx Xxxxx xxxxx (xxxxx xxxxxx; xxxxxx: xxx xxxxxx: xxx).",
+   "X xxxxx xxxx xxx 999 xx xxxxx: xxx xxxx xxxxx xxx xxxxxx xx xx xxxxx xxx xxx xxx xxxx xx xxxxxxxxx (xxxxxx: xxxx xxxxxxx xxxxxx xxx xxx: xxx).",
+   "Xxxxx xx xxxxx xxxx-xxx: xxx xxxxx xx xxxxxxx xx xxxx, xxx xxxx'x xxxx xx xxxxx 9 xx (xxxxxx: xxxx xxx xxx xxxxx: xxx).",
+   "Xxxxxx xxx xxx: xxxxxxx xxxxx xxxxx xxxx'x (xxxx xxxxxxxxxx).",
+   "X xxxxx xxxxx xxxx xx xxx xxxxx (xxxxx xxx) xx Xxxxxxxxxx xxx xxx xxxxx xxxxx xxx xxxxx xxxxxx (xxxxxxxx XXX xxxxxxxx, xxxxxx xx xxx xxx xxxxx xxxxx)."
+  ]
+ }
+}

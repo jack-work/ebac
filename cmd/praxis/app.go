@@ -397,6 +397,10 @@ func (a *App) cmdSplit(ctx context.Context, args []string) error {
 		// review B2: n counts every child; a second split would leave the first children past it
 		return fmt.Errorf("parent #%d already has %d children: split once, add a piece with praxis issue new", parent, len(p.Children))
 	}
+	// #164: only a claimed issue splits (the transition table), refused before any child file is read or created
+	if err := praxis.ValidateEdge(p.Status, praxis.Split); err != nil {
+		return err
+	}
 	// #157: a child is created with every leaf section, so each comes as a JSON file
 	specs := make([]praxis.Issue, len(kids))
 	for i, path := range kids {
@@ -481,6 +485,10 @@ func (a *App) setStatus(ctx context.Context, n int, st praxis.Status, prs []int)
 	is, _, err := a.loadIssue(ctx, n)
 	if err != nil {
 		return fmt.Errorf("issue #%d: %w", n, err)
+	}
+	// #164: only an edge of the transition table, refused before any write
+	if err := praxis.ValidateEdge(is.Status, st); err != nil {
+		return err
 	}
 	is.Status = st
 	for _, p := range prs {

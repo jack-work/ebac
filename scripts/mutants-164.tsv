@@ -1,0 +1,23 @@
+# #164 August piece 1 (edge table + 12-04 rulings, resolved/handoff, validator rules, adopt note): id file line old new package test-regex
+M1-foreign-gains-split	internal/praxis/validate.go	124	Foreign:    {Claimed},	Foreign:    {Claimed, Split},	./internal/praxis	^TestEdgeTable$
+M2-claimed-loses-in-progress	internal/praxis/validate.go	125	Claimed:    {Split, InProgress, Resolved},	Claimed:    {Split, Resolved},	./internal/praxis	^TestEdgeTable$
+M3-split-gains-in-progress	internal/praxis/validate.go	126	Split:      {Done, Resolved},	Split:      {Done, Resolved, InProgress},	./internal/praxis	^(TestEdgeTable|TestLiveShapeSplitParentEdges)$
+M4-in-progress-loses-pr-open	internal/praxis/validate.go	127	InProgress: {Handoff, PROpen, Resolved},	InProgress: {Handoff, Resolved},	./internal/praxis	^TestEdgeTable$
+M4b-in-progress-pr-open-by-hand-gone	internal/praxis/validate.go	127	InProgress: {Handoff, PROpen, Resolved},	InProgress: {Handoff, Resolved},	./cmd/praxis	^TestHandVerbsMoveOnlyAlongTheEdgeTable$
+M5-handoff-loses-pr-open	internal/praxis/validate.go	128	Handoff:    {PROpen, InProgress, Resolved},	Handoff:    {InProgress, Resolved},	./internal/praxis	^TestEdgeTable$
+M5b-handoff-loses-bounce	internal/praxis/validate.go	128	Handoff:    {PROpen, InProgress, Resolved},	Handoff:    {PROpen, Resolved},	./cmd/praxis	^TestHandVerbsMoveOnlyAlongTheEdgeTable$
+M6-pr-open-loses-resolved	internal/praxis/validate.go	129	PROpen:     {Done, Handoff, Resolved},	PROpen:     {Done, Handoff},	./internal/praxis	^TestEdgeTable$
+M6b-pr-open-loses-closed-unmerged	internal/praxis/validate.go	129	PROpen:     {Done, Handoff, Resolved},	PROpen:     {Done, Resolved},	./cmd/praxis	^TestHandVerbsMoveOnlyAlongTheEdgeTable$
+M7-done-gains-split	internal/praxis/validate.go	130	Done:       nil,	Done:       {Split},	./internal/praxis	^TestEdgeTable$
+M8-same-status-refused	internal/praxis/validate.go	147	if to == from {	if false {	./internal/praxis	^TestEdgeTable$
+M9-unknown-from-accepted	internal/praxis/validate.go	141	if from != Foreign && !from.valid() {	if false {	./internal/praxis	^TestEdgeTable$
+M10-unknown-to-accepted	internal/praxis/validate.go	144	if !to.valid() {	if false {	./internal/praxis	^TestEdgeTable$
+M11-any-reason	internal/praxis/validate.go	192	case r == ReasonObsolete, r == ReasonWontDo, r == ReasonProblem, supersededRe.MatchString(r):	case true:	./internal/praxis	^TestValidateResolvedAndHandoff$
+M12-superseded-hash-optional	internal/praxis/validate.go	180	^superseded:#[1-9][0-9]*$	^superseded:#?[0-9]*$	./internal/praxis	^TestValidateResolvedAndHandoff$
+M12b-superseded-unanchored	internal/praxis/validate.go	180	[1-9][0-9]*$`	[1-9][0-9]*`	./internal/praxis	^TestValidateResolvedAndHandoff$
+M13-resolved-child-not-terminal	internal/praxis/validate.go	117	return s == Done || s == Resolved	return s == Done	./internal/praxis	^TestValidateResolvedAndHandoff$
+M14-reason-on-any-status	internal/praxis/validate.go	186	if i.Reason != "" {	if false {	./internal/praxis	^TestValidateResolvedAndHandoff$
+M15-status-verb-unchecked	cmd/praxis/app.go	454	praxis.ValidateEdge(is.Status, st); err != nil {	praxis.ValidateEdge(is.Status, st); false && err != nil {	./cmd/praxis	^TestHandVerbsMoveOnlyAlongTheEdgeTable$
+M16-split-verb-unchecked	cmd/praxis/app.go	391	praxis.ValidateEdge(p.Status, praxis.Split); err != nil {	praxis.ValidateEdge(p.Status, praxis.Split); false && err != nil {	./cmd/praxis	^TestHandVerbsMoveOnlyAlongTheEdgeTable$
+M17-resolved-dropped-from-statuses	internal/praxis/praxis.go	34	InProgress, Handoff, PROpen, Done, Resolved}	InProgress, Handoff, PROpen, Done}	./internal/praxis	^TestEdgeCasesCoverEveryPair$
+M18-adopt-note-dropped	cmd/praxis/usage.go	104	if h.note != "" {	if false {	./cmd/praxis	^TestHelpOnEachVerbPrintsItsUsageAndExitsZero$
