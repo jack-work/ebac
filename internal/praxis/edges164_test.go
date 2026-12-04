@@ -213,3 +213,24 @@ func TestLiveShapeSplitParentEdges(t *testing.T) {
 		t.Fatalf("done with 4 claimed pieces: %v", err)
 	}
 }
+
+// Review r1 WN1 (#164): a resolved parent takes no new child, as a done one does not. RED at d678e89
+// (only done was checked); RED with the terminal check narrowed back to done (M22).
+func TestAChildOfAResolvedParentIsRefused(t *testing.T) {
+	for _, tc := range []struct {
+		parent Status
+		want   string
+	}{
+		{Resolved, "praxis: parent_done: parent #1000 is resolved"},
+		{Done, "praxis: parent_done: parent #1000 is done"},
+		{Split, "ok"},
+	} {
+		got := "ok"
+		if err := Validate(childIssue(), &ParentState{Number: 1000, Open: true, Status: tc.parent}); err != nil {
+			got = err.Error()
+		}
+		if got != tc.want {
+			t.Errorf("parent %s: Validate = %q, want %q", tc.parent, got, tc.want)
+		}
+	}
+}

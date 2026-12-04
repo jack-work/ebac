@@ -2,8 +2,12 @@ package main
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/gluck/ebac/internal/praxis"
 )
 
 // #164 (August piece 1): the hand verbs (status, done, split) move an issue only along an edge
@@ -95,5 +99,52 @@ func TestHandVerbsMoveOnlyAlongTheEdgeTable(t *testing.T) {
 				t.Fatalf("%s: status = %v, want %s", tc.description, m["praxis.status"], tc.status)
 			}
 		})
+	}
+}
+
+// Review r1 B1 (#164): adopt stores a resolved issue's reason, and adopting it back to an open status
+// removes the stored reason, so neither form trips bad_reason. RED at d678e89 (praxisKeys had no
+// reason); RED with the reason write dropped (M19) or the stale-reason delete dropped (M20); RED with
+// the delete made unconditional (M21: deleting an absent key fails, as in figaro).
+func TestAdoptResolvedKeepsItsReasonAndAdoptBackClearsIt(t *testing.T) {
+	f := newFake()
+	seedIssue(f, 1300, edgeSeed("claimed", nil))
+	app, _ := testApp(f)
+	ctx := context.Background()
+	ref := "@ebac-gh-cache-repo-issue-1300"
+	adopt := func(spec string) error {
+		p := filepath.Join(t.TempDir(), "spec.json")
+		if err := os.WriteFile(p, []byte(spec), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return app.Dispatch(ctx, []string{"issue", "adopt", "1300", "--spec", p})
+	}
+	stored := func() praxis.Issue {
+		is, err := praxis.FromForm(nested(f.forms[ref]))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return is
+	}
+	if err := adopt(`{"topic":"Effort ledger live","k":0,"n":2,"summary":"P","delivers":"PD","status":"resolved","reason":"superseded:#9001"}`); err != nil {
+		t.Fatalf("adopt resolved: %v", err)
+	}
+	if is := stored(); is.Status != praxis.Resolved || is.Reason != "superseded:#9001" {
+		t.Fatalf("stored status %q reason %q, want resolved, superseded:#9001", is.Status, is.Reason)
+	}
+	if err := praxis.Validate(stored(), nil); err != nil {
+		t.Fatalf("the stored resolved form does not validate: %v", err)
+	}
+	if err := adopt(`{"topic":"Effort ledger live","k":0,"n":2,"summary":"P","delivers":"PD","status":"claimed"}`); err != nil {
+		t.Fatalf("adopt back to claimed: %v", err)
+	}
+	if _, ok := f.forms[ref]["praxis.reason"]; ok {
+		t.Fatalf("praxis.reason = %v survived the adopt back to claimed", f.forms[ref]["praxis.reason"])
+	}
+	if err := praxis.Validate(stored(), nil); err != nil {
+		t.Fatalf("the stored claimed form does not validate: %v", err)
+	}
+	if err := adopt(`{"topic":"Effort ledger live","k":0,"n":2,"summary":"P","delivers":"PD","status":"claimed"}`); err != nil {
+		t.Fatalf("a second adopt with no reason stored: %v", err)
 	}
 }
