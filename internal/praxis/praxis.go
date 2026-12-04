@@ -111,6 +111,11 @@ type Step struct {
 	N int `json:"n"`
 }
 
+// PositionN is piece i's n in the stack it sits in (red: not yet taken from its issue 0).
+func PositionN(i Issue, parent *Issue) int {
+	return i.N
+}
+
 // AncestorPath is the path of an issue whose ancestors, nearest first, are chain: each ancestor
 // piece (k >= 1) contributes its own [k-n], root first; an issue 0 contributes nothing.
 func AncestorPath(chain []Issue) []Step {
