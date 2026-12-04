@@ -57,7 +57,8 @@ const deepSel = `id number url title body state isDraft mergeable mergeStateStat
  ready: timelineItems(itemTypes:[READY_FOR_REVIEW_EVENT], last:1){nodes{... on ReadyForReviewEvent{createdAt}}}
  commits(last:1){nodes{commit{tree{oid} statusCheckRollup{state contexts(first:60){totalCount ` + countsSel + ` nodes{__typename ... on CheckRun{name conclusion status detailsUrl completedAt} ... on StatusContext{context state targetUrl}}}}}}}
  closingIssuesReferences(first:10){nodes{number}}
- reviews(last:30){totalCount nodes{author{login} state submittedAt body commit{oid tree{oid}}}}
+ reviews(last:30){totalCount nodes{id author{login} state submittedAt body commit{oid tree{oid}}}}
+ pending: reviews(states:PENDING, first:5){nodes{id databaseId createdAt author{login} comments{totalCount}}}
  reviewDecision latestOpinionatedReviews(first:20){totalCount nodes{author{login} state body submittedAt commit{oid}}}
  comments(last:30){totalCount nodes{` + commentSel + `}}
  reviewThreads(first:50){totalCount pageInfo{hasNextPage endCursor} nodes{` + threadSel + `}}`
@@ -445,6 +446,7 @@ func (is *Issue) asPR() *PR {
 
 // Review is a review submission.
 type Review struct {
+	ID          string `json:"id"`
 	Author      *Login `json:"author"`
 	State       string `json:"state"`
 	SubmittedAt string `json:"submittedAt"`
@@ -455,6 +457,17 @@ type Review struct {
 			Oid string `json:"oid"`
 		} `json:"tree"`
 	} `json:"commit"`
+}
+
+// PendingNode is one unsubmitted review of the reader's.
+type PendingNode struct {
+	ID         string `json:"id"`
+	DatabaseID int64  `json:"databaseId"`
+	CreatedAt  string `json:"createdAt"`
+	Author     *Login `json:"author"`
+	Comments   struct {
+		TotalCount int `json:"totalCount"`
+	} `json:"comments"`
 }
 
 // Context is one check: a CheckRun or a StatusContext.
@@ -539,6 +552,11 @@ type PR struct {
 		Nodes      []Comment `json:"nodes"`
 	} `json:"comments"`
 	Threads Threads `json:"reviewThreads"`
+	// Pending are the reader's own unsubmitted reviews (GitHub shows no one
+	// else's): a reply posted while one stands lands in it, unseen.
+	Pending struct {
+		Nodes []PendingNode `json:"nodes"`
+	} `json:"pending"`
 }
 
 // Threads is a PR's reviewThreads connection: the threads read so far and how many there are (#116).

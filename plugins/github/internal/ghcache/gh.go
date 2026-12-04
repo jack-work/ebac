@@ -47,6 +47,45 @@ type GH struct {
 	// ReviewDecision is GitHub's verdict on the reviews (APPROVED,
 	// CHANGES_REQUESTED, REVIEW_REQUIRED, or none).
 	ReviewDecision string `json:"review_decision,omitempty"`
+	// ReviewList is every review the deep read saw (the newest 30, COMMENTED
+	// included), by node id; nil (the key absent) on a form written before it
+	// existed or trimmed to fit, {} for a PR with none.
+	ReviewList *map[string]SeenReview `json:"review_list,omitempty"`
+	// Pending are the reader's own unsubmitted reviews; nil (absent) as
+	// ReviewList, [] for none.
+	Pending *[]Pending `json:"pending,omitempty"`
+}
+
+// SeenReview is one review as read: login (lower case), state, when, the
+// commit it was on, its body's first ReviewHead bytes (Cut: the body was
+// longer) and the digest of the WHOLE body (an edit moves it).
+type SeenReview struct {
+	Login  string `json:"login"`
+	State  string `json:"state"`
+	At     string `json:"at"`
+	Sha    string `json:"sha,omitempty"`
+	Body   string `json:"body"`
+	Cut    bool   `json:"cut,omitempty"`
+	Digest string `json:"digest"`
+}
+
+// ReviewHead caps a review body on the form.
+const ReviewHead = 120
+
+// Pending is one unsubmitted review of the reader's.
+type Pending struct {
+	ID         string `json:"id"`
+	DatabaseID int64  `json:"database_id"`
+	Author     string `json:"author"`
+	CreatedAt  string `json:"created_at"`
+	Comments   int    `json:"comments"`
+}
+
+// BodyDigest fingerprints a body as the forge read does (sha256, first 8
+// bytes, hex), so a view and a forge read agree on an unedited body.
+func BodyDigest(body string) string {
+	sum := sha256.Sum256([]byte(body))
+	return hex.EncodeToString(sum[:8])
 }
 
 // CachedComment is one conversation or review-thread comment as read. Cut:
@@ -313,6 +352,28 @@ func GHOf(pr *PR) GH {
 		g.Reviews[who] = RevAt{State: o.State, Sha: sha, At: o.SubmittedAt}
 	}
 	g.ReviewDecision = pr.ReviewDecision
+	list := map[string]SeenReview{}
+	for _, r := range pr.Reviews.Nodes {
+		if r.ID == "" {
+			continue // nothing could name it
+		}
+		who := strings.ToLower(login(r.Author))
+		if who == "" {
+			who = "ghost"
+		}
+		sha := ""
+		if r.Commit != nil {
+			sha = r.Commit.Oid
+		}
+		list[r.ID] = SeenReview{Login: who, State: r.State, At: r.SubmittedAt, Sha: sha,
+			Body: cut(r.Body, ReviewHead), Cut: len(r.Body) > ReviewHead, Digest: BodyDigest(r.Body)}
+	}
+	pend := []Pending{}
+	for _, n := range pr.Pending.Nodes {
+		pend = append(pend, Pending{ID: n.ID, DatabaseID: n.DatabaseID, Author: strings.ToLower(login(n.Author)),
+			CreatedAt: n.CreatedAt, Comments: n.Comments.TotalCount})
+	}
+	_, _ = list, pend // red: not on the form yet
 	for _, t := range pr.Threads.Nodes {
 		if g.Threads == nil {
 			g.Threads = map[string]Thread{}

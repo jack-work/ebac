@@ -86,7 +86,8 @@
     "body": "Two findings inline.",
     "commit": {
      "oid": "13881bf31c3cba399c4701f47b891685a8b02979"
-    }
+    },
+    "id": "PRR_r1"
    },
    {
     "author": {
@@ -97,7 +98,8 @@
     "body": "",
     "commit": {
      "oid": "13881bf31c3cba399c4701f47b891685a8b02979"
-    }
+    },
+    "id": "PRR_r2"
    },
    {
     "author": {
@@ -108,7 +110,8 @@
     "body": "Blocking: the cap is off by one.",
     "commit": {
      "oid": "e2a78215a9fac9860ad392929d89044d880b1642"
-    }
+    },
+    "id": "PRR_r3"
    }
   ]
  },
@@ -202,6 +205,21 @@
        "url": "https://github.example/acme/widget/pull/7#discussion_r5"
       }
      ]
+    }
+   }
+  ]
+ },
+ "pending": {
+  "nodes": [
+   {
+    "id": "PRR_pend1",
+    "databaseId": 901,
+    "createdAt": "2026-12-01T09:00:00Z",
+    "author": {
+     "login": "me"
+    },
+    "comments": {
+     "totalCount": 1
     }
    }
   ]

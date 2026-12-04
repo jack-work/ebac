@@ -1578,6 +1578,8 @@ func entityWrite(key string, pr *PR, g GH, errs []string, e *Entity, now time.Ti
 			g.Threads = nil
 		}},
 		{"body.sections", func() { g.Body.Sections = nil }},
+		// Others' reviews as listed go before the per-login verdicts (a view falls back to those).
+		{"review_list", func() { g.ReviewList = nil }},
 		{"reviews", func() { g.Reviews = nil }},
 		{"checks.jobs_failed", func() {
 			for _, c := range g.Checks {
