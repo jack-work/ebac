@@ -1586,7 +1586,7 @@ func entityWrite(key string, pr *PR, g GH, errs []string, e *Entity, now time.Ti
 			}
 			for id, r := range *g.ReviewList {
 				if r.Body != "" {
-					r.Body, r.Cut = r.Body, r.Cut
+					r.Body, r.Cut = "", true
 					(*g.ReviewList)[id] = r
 				}
 			}

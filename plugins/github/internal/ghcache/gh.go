@@ -329,7 +329,7 @@ func GHOf(pr *PR) GH {
 		if r.Commit != nil {
 			sha = r.Commit.Oid
 		}
-		g.Reviews[who] = RevAt{State: r.State, Sha: sha, At: r.SubmittedAt}
+		g.Reviews[who] = RevAt{State: r.State, Sha: sha, At: r.SubmittedAt, ID: r.ID}
 	}
 	// #71ee: each reviewer's newest decisive review, however old (the newest
 	// 30 above dropped a standing CHANGES_REQUESTED on a live PR).
@@ -351,7 +351,7 @@ func GHOf(pr *PR) GH {
 		if o.Commit != nil {
 			sha = o.Commit.Oid
 		}
-		g.Reviews[who] = RevAt{State: o.State, Sha: sha, At: o.SubmittedAt}
+		g.Reviews[who] = RevAt{State: o.State, Sha: sha, At: o.SubmittedAt, ID: o.ID}
 	}
 	g.ReviewDecision = pr.ReviewDecision
 	list := map[string]SeenReview{}

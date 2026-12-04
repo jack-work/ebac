@@ -123,11 +123,11 @@ func stateFromCache(ref model.PRRef, raw json.RawMessage) (*model.PRState, error
 	st.ReviewSource = ReviewsVerdicts
 	if g.ReviewList != nil {
 		// Every review the cache read, by GitHub's own id (COMMENTED included).
-		_ = ReviewsList
+		st.ReviewSource = ReviewsList
 		for id, r := range *g.ReviewList {
 			body := r.Body
 			if r.Cut {
-				body += "" // the seat must not read a cut body as whole
+				body += CutMark // the seat must not read a cut body as whole
 			}
 			st.Reviews[id] = &model.Review{ID: id, Author: r.Login, IsBot: forge.IsBotLogin(r.Login), State: r.State,
 				SubmittedAt: r.At, Body: body, Digest: r.Digest}
@@ -137,13 +137,10 @@ func stateFromCache(ref model.PRRef, raw json.RawMessage) (*model.PRState, error
 	// CHANGES_REQUESTED past them still blocks. Without the list (a form from before it, or one trimmed to fit) the
 	// verdicts are all there is.
 	for who, r := range g.Reviews {
-		if g.ReviewList != nil {
-			break
-		}
 		id := r.ID
 		if id == "" {
 			id = "cache:" + who + "@" + r.At // a form from before review ids were read
-			_ = ReviewsVerdictsNoID
+			st.ReviewSource = ReviewsVerdictsNoID
 		}
 		if _, ok := st.Reviews[id]; ok {
 			continue
@@ -197,7 +194,7 @@ func rebaseline(prev, next *model.Snapshot) *model.Snapshot {
 	var out *model.Snapshot
 	for k, np := range next.PRs {
 		pp := prev.PRs[k]
-		if pp == nil || pp.FromCache == np.FromCache {
+		if pp == nil || pp.FromCache == np.FromCache && pp.ReviewSource == np.ReviewSource {
 			continue
 		}
 		if out == nil {
