@@ -67,7 +67,26 @@ func proseLines(body string) (raw, norm []string) {
 // Unmapped returns the prose lines of body that rendered does not carry,
 // each as it reads in body (trimmed), in body order, once each.
 func Unmapped(body, rendered string) []string {
-	return nil // #92s red: nothing is named
+	_, rn := proseLines(rendered)
+	held := map[string]bool{}
+	for _, n := range rn {
+		held[n] = true
+		if h, b, a, ok := splitBA(n); ok {
+			held[strings.TrimSpace(h)], held[b], held[a] = true, true, true
+		}
+	}
+	raw, norm := proseLines(body)
+	var out []string
+	for i, n := range norm {
+		if held[n] {
+			continue
+		}
+		if h, b, a, ok := splitBA(n); ok && held[strings.TrimSpace(h)] && held[b] && held[a] {
+			continue
+		}
+		out = append(out, raw[i])
+	}
+	return out
 }
 
 // ProseLines are the prose lines of body that Unmapped would judge: raw
