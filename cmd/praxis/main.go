@@ -44,7 +44,7 @@ func main() {
 		Sleep:    time.Sleep,
 		Out:      os.Stdout,
 	}
-	// The repository comes from --repo or PRAXIS_REPO (Dispatch refuses neither); there is no default (#146b).
+	// The repository comes from --repo or PRAXIS_REPO; Dispatch refuses a command line with neither: no default (#146b).
 	os.Exit(run(ctx, app, os.Args[1:], os.Stderr))
 }
 
