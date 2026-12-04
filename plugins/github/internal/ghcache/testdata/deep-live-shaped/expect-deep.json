@@ -10,11 +10,22 @@
    "bob-review": "PRR_fake0005"
   }
  },
+ "widget-pr-7-pending": {
+  "derived": "DERIVED, not live: a pending node added to a live read (no live non-empty pending exists)",
+  "pending": 1,
+  "ref": "acme/widget#7",
+  "review_ids": [
+   "PRR_fake0005",
+   "PRR_fake0006"
+  ],
+  "verdict_ids": {
+   "bob-review": "PRR_fake0005"
+  }
+ },
  "widget-pr-8": {
   "pending": 0,
   "ref": "acme/widget#8",
   "review_ids": [
-   "PRR_fake0008",
    "PRR_fake0009",
    "PRR_fake0010",
    "PRR_fake0011",
@@ -26,13 +37,14 @@
    "PRR_fake0017",
    "PRR_fake0018",
    "PRR_fake0019",
-   "PRR_fake0020"
+   "PRR_fake0020",
+   "PRR_fake0021"
   ],
   "verdict_ids": {
-   "user-2": "PRR_fake0011",
-   "user-3": "PRR_fake0020",
-   "user-4": "PRR_fake0013",
-   "user-5": "PRR_fake0012"
+   "user-2": "PRR_fake0012",
+   "user-3": "PRR_fake0021",
+   "user-4": "PRR_fake0014",
+   "user-5": "PRR_fake0013"
   }
  }
 }
