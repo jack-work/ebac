@@ -8,4 +8,4 @@ U6-help-needs-repo	cmd/praxis/main.go	67	if isHelpArg(a) {	if false && isHelpArg
 U7-short-h-not-help	cmd/praxis/usage.go	17	case "-h", "-help", "--h", "--help":	case "-help", "--h", "--help":	./cmd/praxis	TestAHelpRequestNeedsNoRepoAndAnythingElseDoes
 U8-a-flag-left-out	cmd/praxis/usage.go	100	fs.VisitAll(func(f *flag.Flag) {	fs.VisitAll(func(f *flag.Flag) {\n\t\tif f.Name == "risk" {\n\t\t\treturn\n\t\t}	./cmd/praxis	TestEveryDefinedFlagIsNamedInItsVerbsUsage
 U9-empty-repo-runs	cmd/praxis/app.go	40	if a.Repo == "" {	if false {	./cmd/praxis	TestWithNoRepoHelpPrintsAndAnyOtherCommandIsRefusedWritingNothing
-U10-any-help-looking-line-is-help	cmd/praxis/usage.go	81	return errors.Is(fs.Parse(rest), flag.ErrHelp)	return true	./cmd/praxis	TestWithNoRepoHelpPrintsAndAnyOtherCommandIsRefusedWritingNothing
+U10-any-help-looking-line-is-help	cmd/praxis/usage.go	81	return errors.Is(fs.Parse(rest), flag.ErrHelp)	return true || errors.Is(fs.Parse(rest), flag.ErrHelp)	./cmd/praxis	TestWithNoRepoHelpPrintsAndAnyOtherCommandIsRefusedWritingNothing
