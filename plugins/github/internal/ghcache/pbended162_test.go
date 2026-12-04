@@ -337,3 +337,34 @@ func TestA162CommentCreatesThatWaitAreHeld(t *testing.T) {
 		}
 	})
 }
+
+// #162 review r2 B1': a PR's field writes that wait for the next round with the round's budget NOT spent are
+// recorded as held: two writes asked with one left (the counter stays below the cap), or the PR's node id not read.
+// RED if the hold in that branch goes (such a PR is judged futile and never retried).
+func TestA162AFieldWriteThatWaitsIsHeld(t *testing.T) {
+	for _, c := range []struct {
+		name   string
+		writes int
+		id     string
+	}{
+		{"two label writes with one left in the round", MaxWrites - 1, "PR_00000007"},
+		{"the PR's node id not read", 0, ""},
+	} {
+		gh := &commentGH{t: t, comments: map[string]*fakeComment{}}
+		G := GH{Number: 7, Author: "ours"}
+		b := baseOf(&G)
+		e := &Entity{Repo: "example/repo", N: 7, Base: &b}
+		F := G
+		F.Labels = []string{"area:core", "blocked"}
+		fv := readForm(map[string]json.RawMessage{"gh": mustJSON(F)})
+		s := &syncer{ctx: context.Background(), gh: gh, now: time.Unix(1794000000, 0), logf: func(string, ...any) {}, writes: c.writes,
+			p: Pass{Reviewers: testRV, Config: &Config{}, Ours: "ours", Maintainer: "@maint", Auth: func(ent model.GHEntity, field string) string {
+				w := &model.Critic{Write: true, GHWrite: &model.GHWrite{Scope: model.GHScope{Repos: []string{"example/repo"}, Authors: []string{"ours"}}, Fields: []string{model.FieldLabels}}}
+				return model.AuthorizeGHWrite(w, ent, field)
+			}}}
+		s.entity("k", e, &PR{ID: c.id, Number: 7}, G, fv)
+		if len(gh.mutations) != 0 || !s.held["k"] {
+			t.Errorf("%s: mutations %v, held %v: want nothing written and k held", c.name, gh.mutations, s.held)
+		}
+	}
+}
