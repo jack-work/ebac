@@ -101,7 +101,7 @@ func checkName(n string) string {
 }
 
 // filesBy says whether a PR by author may carry fs: one of FilesAuthor, else
-// the first of Authors (ours: a Chiqun PR under one of our tags is not ours).
+// the first of Authors (ours: a UserQ PR under one of our tags is not ours).
 func filesBy(w model.ScoutWatch, author string) bool {
 	by := w.FilesAuthor
 	if len(by) == 0 && len(w.Authors) > 0 {

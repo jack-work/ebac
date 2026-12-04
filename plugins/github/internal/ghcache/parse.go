@@ -145,7 +145,7 @@ type Whitten struct {
 	At      string `json:"at"`
 }
 
-// Lair is one of Akshay's reviewers' latest ruling (pr-body-evidence peer_line).
+// Lair is one of UserA2's reviewers' latest ruling (pr-body-evidence peer_line).
 type Lair struct {
 	Ruling string `json:"ruling"`
 	Sha    string `json:"sha"`

@@ -21,8 +21,8 @@ import (
 func cmdAddScout(ctx context.Context, g globals, args []string) error {
 	fs := newFlagSet("add-scout")
 	name := fs.String("name", "effort-github", "critic name; the role form is ebac-<name>")
-	authors := fs.String("authors", "", "GitHub logins whose PRs and issues are read, comma-separated (e.g. John-Kelliher,Chiqun-Zhang)")
-	repo := fs.String("repo", "", "owner/repo on the forge host (e.g. bic/aether)")
+	authors := fs.String("authors", "", "GitHub logins whose PRs and issues are read, comma-separated (e.g. user-o,user-q)")
+	repo := fs.String("repo", "", "owner/repo on the forge host (e.g. example-org/example-repo)")
 	board := fs.String("board", "", "the board form (@id), read-only: owner marks for the merge checklist")
 	inputs := fs.String("inputs", "", "the inputs form (@id): rule, ledger_ack read; ledger_outbox written")
 	labels := fs.String("labels", "", "relevance: labels, comma-separated (e.g. effort-router)")

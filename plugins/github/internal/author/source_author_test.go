@@ -19,7 +19,7 @@ import (
 )
 
 func apr(n int, state string, draft bool, head string) forge.AuthoredPR {
-	return forge.AuthoredPR{Repo: "bic/aether", Number: n, URL: "https://x/pull/" + head, Title: "t", State: state, Draft: draft, Head: head}
+	return forge.AuthoredPR{Repo: "example-org/example-repo", Number: n, URL: "https://x/pull/" + head, Title: "t", State: state, Draft: draft, Head: head}
 }
 
 func authorKinds(ev []model.Event) map[string]model.Tier {
@@ -45,11 +45,11 @@ func TestAuthorDiff(t *testing.T) {
 	}, time.Time{}, nil)
 	got := authorKinds(ev)
 	want := map[string]model.Tier{
-		"bic/aether#1 author_pr_merged": model.TierWake,
-		"bic/aether#2 author_pr_new":    model.TierWake,
-		"bic/aether#4 author_pr_new":    model.TierWake,
-		"bic/aether#5 author_pr_draft":  model.TierRecord,
-		"bic/aether#6 author_pr_merged": model.TierWake,
+		"example-org/example-repo#1 author_pr_merged": model.TierWake,
+		"example-org/example-repo#2 author_pr_new":    model.TierWake,
+		"example-org/example-repo#4 author_pr_new":    model.TierWake,
+		"example-org/example-repo#5 author_pr_draft":  model.TierRecord,
+		"example-org/example-repo#6 author_pr_merged": model.TierWake,
 	}
 	if len(got) != len(want) {
 		t.Fatalf("events %v; want %v", got, want)
@@ -64,14 +64,14 @@ func TestAuthorDiff(t *testing.T) {
 		apr(4, "CLOSED", false, "d"), apr(5, "OPEN", true, "e"), apr(6, "MERGED", false, "f"),
 	}, time.Time{}, nil)
 	got = authorKinds(ev)
-	if got["bic/aether#2 author_pr_head_moved"] != model.TierRecord || got["bic/aether#4 author_pr_closed"] != model.TierRecord || len(got) != 2 {
+	if got["example-org/example-repo#2 author_pr_head_moved"] != model.TierRecord || got["example-org/example-repo#4 author_pr_closed"] != model.TierRecord || len(got) != 2 {
 		t.Fatalf("head move + close must be recorded only: %v", got)
 	}
 	if (&model.Delta{Events: ev}).WakeWorthy() {
 		t.Fatal("a round of closes and head moves woke the seat")
 	}
 	ev = authorDiff(st, []forge.AuthoredPR{apr(4, "OPEN", false, "d")}, time.Time{}, nil)
-	if authorKinds(ev)["bic/aether#4 author_pr_reopened"] != model.TierRecord {
+	if authorKinds(ev)["example-org/example-repo#4 author_pr_reopened"] != model.TierRecord {
 		t.Fatalf("reopen: %v", authorKinds(ev))
 	}
 }
@@ -81,7 +81,7 @@ func TestListAuthoredPRsArgsAndParse(t *testing.T) {
 	g := forgetest.FakeGH(t, "author")
 	since := time.Date(2026, 10, 15, 0, 0, 0, 0, time.UTC)
 	closedSince := time.Date(2026, 11, 12, 6, 0, 0, 0, time.UTC)
-	prs, err := g.ListAuthoredPRs(context.Background(), "bic/aether", "Chiqun-Zhang", since, closedSince)
+	prs, err := g.ListAuthoredPRs(context.Background(), "example-org/example-repo", "user-q", since, closedSince)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -94,8 +94,8 @@ func TestListAuthoredPRsArgsAndParse(t *testing.T) {
 		t.Fatalf("want ONE gh call (both searches aliased in one GraphQL query: one point), got %d:\n%s", n, b)
 	}
 	for _, want := range []string{"api graphql", "rateLimit{cost remaining resetAt}",
-		`s0: search(type:ISSUE, first:100, query:"repo:bic/aether is:pr author:Chiqun-Zhang is:open updated:>=2026-10-15T00:00:00Z sort:updated-desc")`,
-		`s1: search(type:ISSUE, first:100, query:"repo:bic/aether is:pr author:Chiqun-Zhang is:closed closed:>=2026-11-12T06:00:00Z updated:>=2026-10-15T00:00:00Z sort:updated-desc")`,
+		`s0: search(type:ISSUE, first:100, query:"repo:example-org/example-repo is:pr author:user-q is:open updated:>=2026-10-15T00:00:00Z sort:updated-desc")`,
+		`s1: search(type:ISSUE, first:100, query:"repo:example-org/example-repo is:pr author:user-q is:closed closed:>=2026-11-12T06:00:00Z updated:>=2026-10-15T00:00:00Z sort:updated-desc")`,
 	} {
 		if !strings.Contains(string(b), want) {
 			t.Fatalf("the call lacks %q: %s", want, b)
@@ -104,14 +104,14 @@ func TestListAuthoredPRsArgsAndParse(t *testing.T) {
 }
 
 func TestAuthorBrief(t *testing.T) {
-	w := &model.Critic{Name: "author-x", FormID: "@f", Author: &model.AuthorRef{Login: "Chiqun-Zhang"}}
+	w := &model.Critic{Name: "author-x", FormID: "@f", Author: &model.AuthorRef{Login: "user-q"}}
 	w.Runtime.Round = 7
 	b := authorBrief(w, []model.Event{
-		{Kind: EvAuthorNew, Tier: model.TierWake, PR: "bic/aether#4", URL: "u4", Detail: "new one"},
-		{Kind: EvAuthorMerged, Tier: model.TierWake, PR: "bic/aether#1", URL: "u1", Detail: "merged one"},
-		{Kind: EvAuthorHead, Tier: model.TierRecord, PR: "bic/aether#2"},
+		{Kind: EvAuthorNew, Tier: model.TierWake, PR: "example-org/example-repo#4", URL: "u4", Detail: "new one"},
+		{Kind: EvAuthorMerged, Tier: model.TierWake, PR: "example-org/example-repo#1", URL: "u1", Detail: "merged one"},
+		{Kind: EvAuthorHead, Tier: model.TierRecord, PR: "example-org/example-repo#2"},
 	})
-	for _, want := range []string{"- NEW bic/aether#4 u4 new one", "- MERGED bic/aether#1 u1 merged one", "(1 background change(s)", "ebac ack --critic author-x --round 7"} {
+	for _, want := range []string{"- NEW example-org/example-repo#4 u4 new one", "- MERGED example-org/example-repo#1 u1 merged one", "(1 background change(s)", "ebac ack --critic author-x --round 7"} {
 		if !strings.Contains(b, want) {
 			t.Fatalf("brief lacks %q:\n%s", want, b)
 		}
@@ -133,7 +133,7 @@ func TestLiveAuthorWatchRoundsAndWindowEnd(t *testing.T) {
 	livetest.Remove(t, f, id)
 	w := &model.Critic{Name: "livetest-author-" + strings.TrimPrefix(id, "@")[:8], Mode: model.ModeAuthor, Source: "github-author",
 		Host: "microsoft.ghe.com", CreatedAt: time.Now().UTC(), FormID: id,
-		Author: &model.AuthorRef{Login: "Chiqun-Zhang", Since: time.Now().Add(-time.Hour), Repos: []string{"bic/aether"}}}
+		Author: &model.AuthorRef{Login: "user-q", Since: time.Now().Add(-time.Hour), Repos: []string{"example-org/example-repo"}}}
 	if err := st.SaveCriticRecordingForTest(ctx, w); err != nil {
 		t.Fatal(err)
 	}
@@ -152,7 +152,7 @@ func TestLiveAuthorWatchRoundsAndWindowEnd(t *testing.T) {
 		t.Fatal(err)
 	}
 	raw, _ := json.Marshal(form["authored"])
-	if !strings.Contains(string(raw), `"bic/aether#61586"`) || !strings.Contains(string(raw), `"MERGED"`) {
+	if !strings.Contains(string(raw), `"example-org/example-repo#61586"`) || !strings.Contains(string(raw), `"MERGED"`) {
 		t.Fatalf("authored key: %s", raw)
 	}
 	c, _ := st.LoadCritic(ctx, w.Name)
@@ -182,16 +182,16 @@ func TestAuthorDiffReentryIsNotNews(t *testing.T) {
 	fresh.Created = "2026-11-09T12:30:00Z"
 	oldMerge := apr(12, "MERGED", false, "z")
 	oldMerge.Created, oldMerge.Merged = "2026-09-01T00:00:00Z", "2026-09-02T00:00:00Z"
-	st := &model.AuthorState{Seen: map[string]model.AuthorSeen{"bic/aether#1": {State: "OPEN"}}}
+	st := &model.AuthorState{Seen: map[string]model.AuthorSeen{"example-org/example-repo#1": {State: "OPEN"}}}
 	got := authorKinds(authorDiff(st, []forge.AuthoredPR{old, fresh, oldMerge}, prev, nil))
-	if len(got) != 1 || got["bic/aether#11 author_pr_new"] != model.TierWake {
+	if len(got) != 1 || got["example-org/example-repo#11 author_pr_new"] != model.TierWake {
 		t.Fatalf("re-entry: %v; want only #11 new", got)
 	}
-	if _, ok := st.Seen["bic/aether#10"]; !ok {
+	if _, ok := st.Seen["example-org/example-repo#10"]; !ok {
 		t.Fatal("a re-entered PR must still be adopted into seen")
 	}
-	st = &model.AuthorState{Seen: map[string]model.AuthorSeen{"bic/aether#1": {State: "OPEN"}}}
-	if got := authorKinds(authorDiff(st, []forge.AuthoredPR{old}, time.Time{}, nil)); got["bic/aether#10 author_pr_new"] != model.TierWake {
+	st = &model.AuthorState{Seen: map[string]model.AuthorSeen{"example-org/example-repo#1": {State: "OPEN"}}}
+	if got := authorKinds(authorDiff(st, []forge.AuthoredPR{old}, time.Time{}, nil)); got["example-org/example-repo#10 author_pr_new"] != model.TierWake {
 		t.Fatalf("control: with no cutoff an unseen PR is news: %v", got)
 	}
 }
@@ -215,21 +215,21 @@ func authoredLen(t *testing.T, raw json.RawMessage) int {
 	return len(m)
 }
 
-// author-chiqun: 200 PRs (133 open, 67 merged long ago) is a set of 50 and no failure: the 50 most recently updated
+// author-userq: 200 PRs (133 open, 67 merged long ago) is a set of 50 and no failure: the 50 most recently updated
 // OPEN PRs (over the cap, closed/merged go first), no long-merged PR; the fetch is two calls by state; an unchanged
 // set writes no key. A form written before (200 seen) is pruned on its first round.
 func TestAuthorSetByStateCapped(t *testing.T) {
 	log := t.TempDir() + "/calls"
 	t.Setenv("EBAC_FAKE_LOG", log)
 	w := &model.Critic{Name: "author-x", FormID: "@x", Source: "github-author", Host: "microsoft.ghe.com",
-		Author: &model.AuthorRef{Login: "Chiqun-Zhang", Since: time.Date(2026, 8, 1, 0, 0, 0, 0, time.UTC), Repos: []string{"bic/aether"}}}
+		Author: &model.AuthorRef{Login: "user-q", Since: time.Date(2026, 8, 1, 0, 0, 0, 0, time.UTC), Repos: []string{"example-org/example-repo"}}}
 	w.Runtime.Author = &model.AuthorState{Seen: map[string]model.AuthorSeen{}}
 	for i := 0; i < 200; i++ {
 		state := "OPEN"
 		if i%3 == 0 {
 			state = "MERGED"
 		}
-		w.Runtime.Author.Seen[fmt.Sprintf("bic/aether#%d", 70000+i)] = model.AuthorSeen{State: state, Head: fmt.Sprintf("%040d", i)[:12]}
+		w.Runtime.Author.Seen[fmt.Sprintf("example-org/example-repo#%d", 70000+i)] = model.AuthorSeen{State: state, Head: fmt.Sprintf("%040d", i)[:12]}
 	}
 	w.Runtime.LastSuccess = time.Date(2026, 11, 9, 13, 0, 0, 0, time.UTC)
 
@@ -250,7 +250,7 @@ func TestAuthorSetByStateCapped(t *testing.T) {
 		}
 	}
 	// 70001 is the newest open PR, 70000 is merged long ago (outside ClosedKeep): in, out.
-	if view["bic/aether#70001"] == nil || view["bic/aether#70000"] != nil {
+	if view["example-org/example-repo#70001"] == nil || view["example-org/example-repo#70000"] != nil {
 		t.Fatal("not the newest open PRs, or a long-merged PR kept")
 	}
 	if n := len(rep.Critic.Runtime.Author.Seen); n != model.DefaultAuthorRecent {
@@ -268,21 +268,21 @@ func TestAuthorSetByStateCapped(t *testing.T) {
 		t.Fatalf("an unchanged set wrote authored again (error %q)", again.Error)
 	}
 	w2 := *rep.Critic
-	w2.Author = &model.AuthorRef{Login: "Chiqun-Zhang", Since: w.Author.Since, Repos: []string{"bic/aether"}, Recent: 7}
+	w2.Author = &model.AuthorRef{Login: "user-q", Since: w.Author.Since, Repos: []string{"example-org/example-repo"}, Recent: 7}
 	if n := authoredLen(t, authorRound(t, &w2, "author200").Set["authored"]); n != 7 {
 		t.Fatalf("--recent 7 gave %d", n)
 	}
 }
 
 // The flap: a quiet open PR stays on the key while 60 newer PRs move (the recency window dropped it and re-added it
-// on its next update: author-chiqun 299 removals for 15 live entries a day). Positive control: the same PR merged
+// on its next update: author-userq 299 removals for 15 live entries a day). Positive control: the same PR merged
 // past ClosedKeep does leave, so the check can see a removal.
 func TestByStateKeepsQuietOpenPR(t *testing.T) {
 	now := time.Date(2026, 11, 13, 6, 0, 0, 0, time.UTC)
-	quiet := forge.AuthoredPR{Repo: "bic/aether", Number: 1, State: "OPEN", Updated: "2026-11-02T00:00:00Z"}
+	quiet := forge.AuthoredPR{Repo: "example-org/example-repo", Number: 1, State: "OPEN", Updated: "2026-11-02T00:00:00Z"}
 	var prs []forge.AuthoredPR
 	for i := 0; i < 60; i++ {
-		prs = append(prs, forge.AuthoredPR{Repo: "bic/aether", Number: 100 + i, State: "MERGED",
+		prs = append(prs, forge.AuthoredPR{Repo: "example-org/example-repo", Number: 100 + i, State: "MERGED",
 			Updated: now.Add(-time.Duration(i) * time.Minute).Format(time.RFC3339), Merged: now.Add(-48 * time.Hour).Format(time.RFC3339)})
 	}
 	got := byState(append(prs, quiet), now, 50)
@@ -333,17 +333,17 @@ func TestLiveAuthoredFormPrunedOnFirstRound(t *testing.T) {
 	livetest.Remove(t, f, id)
 	w := &model.Critic{Name: "livetest-authprune-" + strings.TrimPrefix(id, "@")[:8], Mode: model.ModeAuthor, Source: "github-author",
 		Host: "microsoft.ghe.com", CreatedAt: time.Now().UTC(), FormID: id,
-		Author: &model.AuthorRef{Login: "Chiqun-Zhang", Since: time.Date(2026, 8, 1, 0, 0, 0, 0, time.UTC), Repos: []string{"bic/aether"}}}
+		Author: &model.AuthorRef{Login: "user-q", Since: time.Date(2026, 8, 1, 0, 0, 0, 0, time.UTC), Repos: []string{"example-org/example-repo"}}}
 	w.Runtime.Author = &model.AuthorState{Seen: map[string]model.AuthorSeen{}}
 	old := map[string]forge.AuthoredPR{}
 	for i := 0; i < 200; i++ {
-		k := fmt.Sprintf("bic/aether#%d", 70000+i)
+		k := fmt.Sprintf("example-org/example-repo#%d", 70000+i)
 		state := "OPEN"
 		if i%3 == 0 {
 			state = "MERGED" // as the fixture has it: no transitions, so no news on the first round
 		}
 		w.Runtime.Author.Seen[k] = model.AuthorSeen{State: state, Head: fmt.Sprintf("%040d", i)[:12]}
-		old[k] = forge.AuthoredPR{Repo: "bic/aether", Number: 70000 + i, Title: strings.Repeat("t", 80), State: "OPEN"}
+		old[k] = forge.AuthoredPR{Repo: "example-org/example-repo", Number: 70000 + i, Title: strings.Repeat("t", 80), State: "OPEN"}
 	}
 	w.Runtime.LastSuccess = time.Now().UTC()
 	if err := st.SaveCriticRecordingForTest(ctx, w); err != nil {

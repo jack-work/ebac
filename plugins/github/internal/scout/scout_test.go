@@ -373,7 +373,7 @@ const (
 	headB = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 	headC = "cccccccccccccccccccccccccccccccccccccccc"
 	ours  = "John-Kelliher"
-	his   = "Chiqun-Zhang"
+	his   = "user-q"
 )
 
 type world struct {
@@ -411,7 +411,7 @@ func (f *fakeRefs) PullHeads(_ context.Context, _ string, prs []int) (map[int]st
 	return out, nil
 }
 
-// newWorld: 101 ours (title tag), 102 ours draft (label), 201 Chiqun's (path hit), 103 ours unrelated (no hit), 301 an
+// newWorld: 101 ours (title tag), 102 ours draft (label), 201 UserQ's (path hit), 103 ours unrelated (no hit), 301 an
 // issue of ours with the label, 302 an unrelated issue of ours.
 func newWorld(t *testing.T) *world {
 	now := time.Date(2026, 11, 11, 1, 0, 0, 0, time.UTC)
@@ -558,7 +558,7 @@ func TestSearchPagesPerAlias(t *testing.T) {
 	if got := strings.Join(setKeys(r), " "); got != "issue:301 pr:101 pr:102 pr:201" {
 		t.Fatalf("paged entries: %s (%d calls)", got, r.GHCalls)
 	}
-	// ours: 101 102 103 301 302 (5, 3 pages); Chiqun's: 201 (1 page). Calls 2 and 3 name only a0.
+	// ours: 101 102 103 301 302 (5, 3 pages); UserQ's: 201 (1 page). Calls 2 and 3 name only a0.
 	if r.GHCalls != 3 || strings.Contains(w.gh.queries[1], "a1:") || !strings.Contains(w.gh.queries[2], `after:"4"`) {
 		t.Fatalf("%d calls: %q", r.GHCalls, w.gh.queries)
 	}
@@ -963,12 +963,12 @@ func TestCheckNiCratesChecked(t *testing.T) {
 }
 
 // Owner marks are read from the board (read-only): a mark landing re-reads the PR and moves merge_state. Only the
-// not-ours proofs are marks now: a retired mark (chiqun_notified) re-reads nothing.
+// not-ours proofs are marks now: a retired mark (userq_notified) re-reads nothing.
 func TestBoardMarksMoveMergeState(t *testing.T) {
 	w := newWorld(t)
 	w.board = map[string]json.RawMessage{"prs": model.MustJSON(map[string]any{})}
 	w.pass(0)
-	w.board["prs"] = model.MustJSON(map[string]any{"cache-1": map[string]any{"pr": 101, "chiqun_notified": map[string]any{"at": "x"}}})
+	w.board["prs"] = model.MustJSON(map[string]any{"cache-1": map[string]any{"pr": 101, "userq_notified": map[string]any{"at": "x"}}})
 	if r := w.pass(2 * time.Minute); r.GHCalls != 1 {
 		t.Fatalf("a retired mark re-read: %d calls", r.GHCalls)
 	}

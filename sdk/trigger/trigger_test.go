@@ -34,8 +34,8 @@ func tierOf(rs Rules, e model.Event) string {
 
 var (
 	boss    = model.Event{Kind: "teams_new", Author: "Jack Kelliher", AuthorID: OperatorSender, Text: "boss note"}
-	akshay  = model.Event{Kind: "teams_new", Author: "Akshay", AuthorID: "8:orgid:00000000-0000-0000-0000-00000000000a", Text: "Please LOOK at the build"}
-	comment = model.Event{Kind: model.EvCommentNew, Author: "chiqun", Text: "first line\nsecond line says SHIP", Tier: model.TierRecord}
+	usera2  = model.Event{Kind: "teams_new", Author: "UserA2", AuthorID: "8:orgid:00000000-0000-0000-0000-00000000000a", Text: "Please LOOK at the build"}
+	comment = model.Event{Kind: model.EvCommentNew, Author: "userq", Text: "first line\nsecond line says SHIP", Tier: model.TierRecord}
 )
 
 func TestFromMatchesNameIDGuidAndOperator(t *testing.T) {
@@ -45,20 +45,20 @@ func TestFromMatchesNameIDGuidAndOperator(t *testing.T) {
 		if got := tierOf(rs, boss); got != "record" {
 			t.Errorf("from %q: boss -> %s; want record", from, got)
 		}
-		if got := tierOf(rs, akshay); got != "wake" {
-			t.Errorf("from %q: control akshay -> %s; want wake", from, got)
+		if got := tierOf(rs, usera2); got != "wake" {
+			t.Errorf("from %q: control usera2 -> %s; want wake", from, got)
 		}
 	}
 }
 
 func TestFromListAndNotFrom(t *testing.T) {
-	rs := mustParse(t, `[{"from":["nobody","Akshay"],"action":"drop"},{"default":true,"action":"record"}]`)
-	if tierOf(rs, akshay) != "drop" || tierOf(rs, boss) != "record" {
-		t.Fatalf("from list: akshay %s boss %s", tierOf(rs, akshay), tierOf(rs, boss))
+	rs := mustParse(t, `[{"from":["nobody","UserA2"],"action":"drop"},{"default":true,"action":"record"}]`)
+	if tierOf(rs, usera2) != "drop" || tierOf(rs, boss) != "record" {
+		t.Fatalf("from list: usera2 %s boss %s", tierOf(rs, usera2), tierOf(rs, boss))
 	}
 	rs = mustParse(t, `[{"not_from":"operator","action":"wake"},{"default":true,"action":"record"}]`)
-	if tierOf(rs, akshay) != "wake" || tierOf(rs, boss) != "record" {
-		t.Fatalf("not_from: akshay %s boss %s", tierOf(rs, akshay), tierOf(rs, boss))
+	if tierOf(rs, usera2) != "wake" || tierOf(rs, boss) != "record" {
+		t.Fatalf("not_from: usera2 %s boss %s", tierOf(rs, usera2), tierOf(rs, boss))
 	}
 }
 
@@ -67,7 +67,7 @@ func TestContainsIsCaseInsensitiveOverFullText(t *testing.T) {
 	if got := tierOf(rs, comment); got != "wake" {
 		t.Fatalf("contains on the SECOND line -> %s; want wake (full text, not the first line)", got)
 	}
-	if got := tierOf(rs, akshay); got != "record" {
+	if got := tierOf(rs, usera2); got != "record" {
 		t.Fatalf("control: no word -> %s; want record", got)
 	}
 	// Detail stands in when a source gave no Text.
@@ -78,10 +78,10 @@ func TestContainsIsCaseInsensitiveOverFullText(t *testing.T) {
 
 func TestRegexAndKind(t *testing.T) {
 	rs := mustParse(t, `[{"regex":"(?i)\\blook\\b","kind":"teams_new","action":"wake"},{"default":true,"action":"drop"}]`)
-	if got := tierOf(rs, akshay); got != "wake" {
+	if got := tierOf(rs, usera2); got != "wake" {
 		t.Fatalf("regex+kind -> %s", got)
 	}
-	other := akshay
+	other := usera2
 	other.Kind = "teams_edited"
 	if got := tierOf(rs, other); got != "drop" {
 		t.Fatalf("kind must also match (AND): -> %s", got)
@@ -92,7 +92,7 @@ func TestRegexAndKind(t *testing.T) {
 }
 
 func TestFirstMatchWinsAndKeep(t *testing.T) {
-	rs := mustParse(t, `[{"from":"chiqun","action":"keep"},{"contains":"ship","action":"wake"},{"default":true,"action":"drop"}]`)
+	rs := mustParse(t, `[{"from":"userq","action":"keep"},{"contains":"ship","action":"wake"},{"default":true,"action":"drop"}]`)
 	if got := tierOf(rs, comment); got != "record" {
 		t.Fatalf("keep must leave the source tier (record) and stop there: -> %s", got)
 	}
@@ -120,10 +120,10 @@ func TestTeamsDefaultsDisclosureBeatsOperator(t *testing.T) {
 	if got := tierOf(rs, boss); got != "record" {
 		t.Fatalf("boss -> %s; want record", got)
 	}
-	if got := tierOf(rs, akshay); got != "wake" {
-		t.Fatalf("akshay -> %s; want wake", got)
+	if got := tierOf(rs, usera2); got != "wake" {
+		t.Fatalf("usera2 -> %s; want wake", got)
 	}
-	del := akshay
+	del := usera2
 	del.Kind = "teams_deleted"
 	if got := tierOf(rs, del); got != "record" {
 		t.Fatalf("deletion -> %s; want record", got)
@@ -168,12 +168,12 @@ func TestMigrateQuietDropsOperatorKeepsOthers(t *testing.T) {
 	if strings.Contains(b, "Jack") || strings.Contains(b, "bc3cb0f4") {
 		t.Fatalf("operator survived migration: %s", b)
 	}
-	liang := akshay
+	liang := usera2
 	liang.Author, liang.AuthorID = "Liang Shi", ""
 	if got := tierOf(rs, liang); got != "record" {
 		t.Fatalf("migrated quiet sender -> %s: %s", got, b)
 	}
-	if tierOf(rs, boss) != "record" || tierOf(rs, akshay) != "wake" {
+	if tierOf(rs, boss) != "record" || tierOf(rs, usera2) != "wake" {
 		t.Fatalf("migrated set lost the defaults: %s", b)
 	}
 	if len(MigrateQuiet([]string{"Jack Kelliher"}, "Jack Kelliher")) != len(Teams()) {

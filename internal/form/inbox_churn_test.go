@@ -20,7 +20,7 @@ func boxOf(t *testing.T, items map[string]model.InboxItem) json.RawMessage {
 
 func held() map[string]model.InboxItem {
 	return map[string]model.InboxItem{
-		"teams-1": {Kind: "teams_new", By: "Akshay", At: "2026-11-13T01:00:00Z", Time: "t1", Body: "first", FromID: "8:orgid:a"},
+		"teams-1": {Kind: "teams_new", By: "UserA2", At: "2026-11-13T01:00:00Z", Time: "t1", Body: "first", FromID: "8:orgid:a"},
 	}
 }
 
@@ -28,7 +28,7 @@ func held() map[string]model.InboxItem {
 func TestInboxOldEntryAtNeverRetouched(t *testing.T) {
 	cur := boxOf(t, held())
 	got := mergeInbox(cur, map[string]model.InboxItem{
-		"teams-1": {Kind: "teams_edited", By: "Akshay", At: "2026-11-13T02:00:00Z", Body: "first, edited"},
+		"teams-1": {Kind: "teams_edited", By: "UserA2", At: "2026-11-13T02:00:00Z", Body: "first, edited"},
 	})
 	if got["teams-1"].At != "2026-11-13T01:00:00Z" || got["teams-1"].Kind != "teams_new" || got["teams-1"].FromID != "8:orgid:a" {
 		t.Fatalf("edit re-touched the entry: %+v", got["teams-1"])
@@ -65,9 +65,9 @@ func TestInboxTeamsDeletedOnce(t *testing.T) {
 func TestInboxUnchangedRepostWritesNothing(t *testing.T) {
 	cur := boxOf(t, held())
 	for name, fresh := range map[string]model.InboxItem{
-		"resend": {Kind: "teams_new", By: "Akshay", At: "2026-11-13T03:00:00Z", Body: "first"},
-		"edit":   {Kind: "teams_edited", By: "Akshay", At: "2026-11-13T03:00:00Z", Body: "first"},
-		"other":  {Kind: "teams_new", By: "Akshay", At: "2026-11-13T03:00:00Z", Body: "", Time: "t9"},
+		"resend": {Kind: "teams_new", By: "UserA2", At: "2026-11-13T03:00:00Z", Body: "first"},
+		"edit":   {Kind: "teams_edited", By: "UserA2", At: "2026-11-13T03:00:00Z", Body: "first"},
+		"other":  {Kind: "teams_new", By: "UserA2", At: "2026-11-13T03:00:00Z", Body: "", Time: "t9"},
 	} {
 		got := mergeInbox(cur, map[string]model.InboxItem{"teams-1": fresh})
 		if string(model.MustJSON(got)) != string(cur) {

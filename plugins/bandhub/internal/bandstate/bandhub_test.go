@@ -205,7 +205,7 @@ func TestDupes(t *testing.T) {
 
 func TestSuperseded(t *testing.T) {
 	h := fixture(t)
-	br := "jokellih/stack/effort-egress/effort-reco" // job 4246's branch prefix; read the real one
+	br := "user-o/stack/effort-egress/effort-reco" // job 4246's branch prefix; read the real one
 	for _, b := range Branches(h.Live) {
 		if strings.HasPrefix(b, br) {
 			br = b

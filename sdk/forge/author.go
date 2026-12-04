@@ -37,7 +37,7 @@ const AuthorListLimit = 200
 // every OPEN PR updated since a time, plus every PR closed or merged since
 // closedSince. Membership then changes only on a real transition; a window of
 // the N most recently updated PRs dropped a quiet open PR whenever N others
-// moved and re-added it on its next update (author-chiqun: 299 entries removed
+// moved and re-added it on its next update (author-userq: 299 entries removed
 // for 15 live in a day, 2026-11-13). Both searches ride ONE aliased GraphQL
 // query (one point; it was two `gh pr list` calls), deduplicated by PR, at
 // most AuthorListLimit each.

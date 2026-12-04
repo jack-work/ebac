@@ -14,15 +14,15 @@ import (
 func elevenOurs(t *testing.T) *fakeGH {
 	t.Helper()
 	gh := world(t)
-	base := gh.prs["bic/aether"][127740]
+	base := gh.prs["example-org/example-repo"][905200]
 	var ns []int
 	for i := 1; i <= 11; i++ {
 		pr := *base
 		pr.Number = 200000 + i
-		gh.prs["bic/aether"][pr.Number] = &pr
+		gh.prs["example-org/example-repo"][pr.Number] = &pr
 		ns = append(ns, pr.Number)
 	}
-	gh.search["repo:bic/aether is:pr is:open author:John-Kelliher"] = ns
+	gh.search["repo:example-org/example-repo is:pr is:open author:user-o"] = ns
 	return gh
 }
 
@@ -77,15 +77,15 @@ func TestOneEntityTruncatedAloneIsNamedAndTheRestWritten(t *testing.T) {
 		t.Fatalf("%d writes, want 10; log:\n%s", len(r.Forms), log)
 	}
 	for _, f := range r.Forms {
-		if f.Key == "aether-pr-200003" {
+		if f.Key == "example-repo-pr-200003" {
 			t.Fatal("the truncated PR was written")
 		}
 	}
-	if want := "deep read of 1 PR(s): aether-pr-200003: reply truncated (read again next round)"; !strings.Contains(log, want) {
+	if want := "deep read of 1 PR(s): example-repo-pr-200003: reply truncated (read again next round)"; !strings.Contains(log, want) {
 		t.Fatalf("log lacks %q:\n%s", want, log)
 	}
-	if e := r.State.Entities["aether-pr-200003"]; e == nil || !e.Redo {
-		t.Fatalf("aether-pr-200003: %+v, want Redo", e)
+	if e := r.State.Entities["example-repo-pr-200003"]; e == nil || !e.Redo {
+		t.Fatalf("example-repo-pr-200003: %+v, want Redo", e)
 	}
 }
 

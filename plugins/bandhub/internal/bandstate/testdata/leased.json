@@ -191,7 +191,7 @@
   "node_lost": 0,
   "payload": {
    "params": {
-    "branch": "jokellih/stack/effort-egress/effort-record",
+    "branch": "user-o/stack/effort-egress/effort-record",
     "sha": "1c93d0cbdb78231be750c9e188777b9b47124a9d"
    },
    "template": "aether.clippy-pr"

@@ -42,7 +42,7 @@ func TestAFrontPRIsReadEveryTwoMinutesWithoutASearch(t *testing.T) {
 	gh := world(t)
 	c, ttl := cfg(t, frontAuthor)
 	r, _ := round(t, gh, State{}, c, ttl, t0) // first round: search + deep reads + forms
-	if tr := r.Track[fmt.Sprintf("%s#%d", fixRepo, 127740)]; tr.Tier != "front" {
+	if tr := r.Track[fmt.Sprintf("%s#%d", fixRepo, 905200)]; tr.Tier != "front" {
 		t.Fatalf("track tier %q, want front", tr.Tier)
 	}
 
@@ -53,14 +53,14 @@ func TestAFrontPRIsReadEveryTwoMinutesWithoutASearch(t *testing.T) {
 	r, calls = round(t, gh, r.State, c, ttl, t0.Add(FrontEvery))
 	last := gh.calls[len(gh.calls)-1]
 	if calls != 1 || len(r.Forms) != 0 || strings.Contains(last, "search(") ||
-		!strings.Contains(last, "p127740: pullRequest(number:127740)") || !strings.Contains(last, "p116018: pullRequest(number:116018)") {
+		!strings.Contains(last, "p905200: pullRequest(number:905200)") || !strings.Contains(last, "p903800: pullRequest(number:903800)") {
 		t.Fatalf("front tick, nothing moved: %d calls, writes %q, query %.200q", calls, keys(r), last)
 	}
 
-	gh.prs[fixRepo][127740].UpdatedAt = "2026-11-20T04:03:00Z"
+	gh.prs[fixRepo][905200].UpdatedAt = "2026-11-20T04:03:00Z"
 	r, calls = round(t, gh, r.State, c, ttl, t0.Add(2*FrontEvery))
 	last = gh.calls[len(gh.calls)-1]
-	if calls != 2 || keys(r) != "aether-pr-127740" || !strings.Contains(last, "p127740: pullRequest(number:127740){...D}") || strings.Contains(last, "p116018") {
+	if calls != 2 || keys(r) != "example-repo-pr-905200" || !strings.Contains(last, "p905200: pullRequest(number:905200){...D}") || strings.Contains(last, "p903800") {
 		t.Fatalf("front tick, one moved: %d calls, writes %q, deep %.160q", calls, keys(r), last)
 	}
 }

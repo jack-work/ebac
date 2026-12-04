@@ -17,7 +17,7 @@ func TestRoundLockIsExclusiveAndReleased(t *testing.T) {
 	if _, held2, err := lockRound(dir, "author-jack"); err != nil || !held2 {
 		t.Fatalf("second take while held: held=%v err=%v, want held", held2, err)
 	}
-	if _, heldOther, _ := lockRound(dir, "author-chiqun"); heldOther {
+	if _, heldOther, _ := lockRound(dir, "author-userq"); heldOther {
 		t.Fatal("another critic's lock was held")
 	}
 	unlock()

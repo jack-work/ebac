@@ -41,7 +41,7 @@ func TestBotApproval(t *testing.T) {
 		{"lukas approved the head, Runtime CI pending", func(c *In) { c.Facts.Reviews = []Review{rev(Lukas, "APPROVED", head, tree)} }, "ready"},
 		{"automaton review", func(c *In) { c.Facts.Reviews = []Review{rev(Automaton, "APPROVED", head, "")} }, "ready"},
 		{"Ilya review", func(c *In) { c.Facts.Reviews = []Review{rev(Ilya, "APPROVED", head, "")} }, "ready"},
-		{"a human approval is not a bot's", func(c *In) { c.Facts.Reviews = []Review{rev("Chiqun-Zhang", "APPROVED", head, tree)} }, "waiting: bot approval"},
+		{"a human approval is not a bot's", func(c *In) { c.Facts.Reviews = []Review{rev("user-q", "APPROVED", head, tree)} }, "waiting: bot approval"},
 		{"bot changes requested", func(c *In) { c.Facts.Reviews = []Review{rev(Lukas, "CHANGES_REQUESTED", head, tree)} }, "waiting: bot approval"},
 		// A written verdict counts whatever GitHub records (the architect's comment; the automaton's marker).
 		{"architect written APPROVE", func(c *In) { c.Arch = &Arch{Verdict: "APPROVE", Sha: head[:8]} }, "ready"},

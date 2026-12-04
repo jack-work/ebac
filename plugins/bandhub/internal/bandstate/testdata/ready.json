@@ -293,7 +293,7 @@
     "label": "ebac: author watch limit 1000",
     "needs_go": "",
     "sha": "5f4ddf1ba4ad8a5a55b8de45b2d6c06aec8ae5a4",
-    "why": "author-chiqun fails every round (209 PRs > 200 limit). Boss-quiet dropped from this pin: W7 item 1 supersedes it. Replaces 4256. Lock pin only.",
+    "why": "author-userq fails every round (209 PRs > 200 limit). Boss-quiet dropped from this pin: W7 item 1 supersedes it. Replaces 4256. Lock pin only.",
     "worker_change": false
    },
    "template": "gate.change"

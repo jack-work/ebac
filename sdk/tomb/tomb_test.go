@@ -68,7 +68,7 @@ func TestTombHelperProcess(t *testing.T) {
 		os.Exit(0)
 	case "ok2":
 		os.Stdout.WriteString(`{"messages":[{"id":"1","messagetype":"RichText/Html","imdisplayname":"A","content":"<p>x</p>"},` +
-			`{"id":"2","messagetype":"RichText/Html","imdisplayname":"Akshay","content":"<p>please look</p>"}]}`)
+			`{"id":"2","messagetype":"RichText/Html","imdisplayname":"UserA2","content":"<p>please look</p>"}]}`)
 		os.Exit(0)
 	case "gone404":
 		os.Stderr.WriteString("Error: chat API returned 404\n")

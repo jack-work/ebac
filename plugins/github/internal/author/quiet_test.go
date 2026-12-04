@@ -101,8 +101,8 @@ func TestAuthoredKeyMovesOnlyOnTransitions(t *testing.T) {
 	if writes != 0 {
 		t.Fatalf("5 pushes to 2 open PRs wrote authored %d times; want 0", writes)
 	}
-	if w.Runtime.Author.Seen["bic/aether#101"].Head != "c0ffee000500" {
-		t.Fatalf("the runtime lost the head: %+v", w.Runtime.Author.Seen["bic/aether#101"])
+	if w.Runtime.Author.Seen["example-org/example-repo#101"].Head != "c0ffee000500" {
+		t.Fatalf("the runtime lost the head: %+v", w.Runtime.Author.Seen["example-org/example-repo#101"])
 	}
 
 	// Merge: one write, that PR's line, and the wake event the PEZ trigger reads.
@@ -115,14 +115,14 @@ func TestAuthoredKeyMovesOnlyOnTransitions(t *testing.T) {
 	if err := json.Unmarshal(r.Set["authored"], &view); err != nil {
 		t.Fatalf("merge did not write authored: %v (%s)", err, r.Set["authored"])
 	}
-	m := view["bic/aether#101"]
+	m := view["example-org/example-repo#101"]
 	if m["state"] != "MERGED" || m["merged"] != mergedAt || m["n"] != float64(101) || m["url"] != "https://x/pull/101" || m["title"] != "feat: one" {
 		t.Fatalf("merged line: %v", m)
 	}
 	if _, ok := m["closed"]; ok {
 		t.Fatalf("a merged PR carries closed: %v", m)
 	}
-	if got := authorKinds(plugin.Unwire(r.Events)); got["bic/aether#101 author_pr_merged"] != model.TierWake {
+	if got := authorKinds(plugin.Unwire(r.Events)); got["example-org/example-repo#101 author_pr_merged"] != model.TierWake {
 		t.Fatalf("merge event: %v", got)
 	}
 	if r := call(); r.Set["authored"] != nil {
@@ -132,7 +132,7 @@ func TestAuthoredKeyMovesOnlyOnTransitions(t *testing.T) {
 	// draft -> ready: one write; close: one write with the closed instant.
 	l.rows[1].IsDraft = false
 	l.write()
-	if r := call(); r.Set["authored"] == nil || authorKinds(plugin.Unwire(r.Events))["bic/aether#102 author_pr_new"] != model.TierWake {
+	if r := call(); r.Set["authored"] == nil || authorKinds(plugin.Unwire(r.Events))["example-org/example-repo#102 author_pr_new"] != model.TierWake {
 		t.Fatalf("draft -> ready: set %v events %v", r.Set, authorKinds(plugin.Unwire(r.Events)))
 	}
 	closedAt := time.Now().UTC().Add(-30 * time.Minute).Truncate(time.Second).Format(time.RFC3339)
@@ -184,7 +184,7 @@ func TestLiveAuthorPushesWriteNothingStudied(t *testing.T) {
 		t.Fatalf("baseline: %v\n%s", err, out.String())
 	}
 	before := studied()
-	if !strings.Contains(before, "bic/aether#101") {
+	if !strings.Contains(before, "example-org/example-repo#101") {
 		t.Fatalf("baseline authored missing: %s", before)
 	}
 	for n := 1; n <= 3; n++ {

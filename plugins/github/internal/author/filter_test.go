@@ -21,16 +21,16 @@ import (
 )
 
 // The author filter, as the leader's order encodes the relevance rule (2026-11-09).
-const chiqunTitle = `(?i)^(\[(Effort router|Effort retire|Effort tagged-only|MD1 early start|MD1 subagent router|Effort dispatch[^\]]*)\]|(fix|feat|refactor|docs)\(effort\))`
+const userqTitle = `(?i)^(\[(Effort router|Effort retire|Effort tagged-only|MD1 early start|MD1 subagent router|Effort dispatch[^\]]*)\]|(fix|feat|refactor|docs)\(effort\))`
 
-var chiqunPaths = []string{
+var userqPaths = []string{
 	"**/decision_judge/**", "**/effort_*", "**/history_effort*", "**/system1*",
 	"aether_rust/crates/aether_routing/src/llm_handler/reasoning_effort.rs",
 	"aether_rust/crates/aether_flight_defaults_kit/**/aether.reasoning_effort*",
 }
 
-func chiqunKeys() map[string]json.RawMessage {
-	return map[string]json.RawMessage{model.AuthorPathsKey: model.MustJSON(chiqunPaths), model.AuthorTitleKey: model.MustJSON(chiqunTitle)}
+func userqKeys() map[string]json.RawMessage {
+	return map[string]json.RawMessage{model.AuthorPathsKey: model.MustJSON(userqPaths), model.AuthorTitleKey: model.MustJSON(userqTitle)}
 }
 
 func mustFilter(t *testing.T, keys map[string]json.RawMessage) *relevance.Filter {
@@ -46,10 +46,10 @@ func mustFilter(t *testing.T, keys map[string]json.RawMessage) *relevance.Filter
 	return f
 }
 
-// Titles from author-chiqun's live window (2026-11-09): the tagged series and the conventional effort scopes are
+// Titles from author-userq's live window (2026-11-09): the tagged series and the conventional effort scopes are
 // tracked by title; the explicit skips (docs cite re-points, [quality-slices daily], [chat-ref record cites]) are not.
-func TestChiqunTitles(t *testing.T) {
-	f := mustFilter(t, chiqunKeys())
+func TestUserQTitles(t *testing.T) {
+	f := mustFilter(t, userqKeys())
 	for title, want := range map[string]bool{
 		"[MD1 subagent router][4-15][2-3] feat(aether_services): validate the MD1 sub-agent router": true,
 		"[MD1 early start][2-6][2-2] feat(reasoning-effort): start the ask at the pickup":           true,
@@ -77,8 +77,8 @@ func TestChiqunTitles(t *testing.T) {
 	}
 }
 
-func TestChiqunPaths(t *testing.T) {
-	f := mustFilter(t, chiqunKeys())
+func TestUserQPaths(t *testing.T) {
+	f := mustFilter(t, userqKeys())
 	for file, want := range map[string]bool{
 		"aether_rust/crates/aether_services/src/decision_judge/effort_router.rs": true,
 		"aether_rust/crates/aether_services/src/decision_judge/mod.rs":           true,
@@ -147,7 +147,7 @@ func (ff *fakeFiles) list(_ context.Context, repo string, n int) ([]string, erro
 
 func authorWatch() model.Critic {
 	return model.Critic{Name: "author-x", Mode: model.ModeAuthor, Source: "github-author", Host: "microsoft.ghe.com",
-		FormID: "@f", Author: &model.AuthorRef{Login: "Chiqun-Zhang", Since: time.Now().Add(-time.Hour), Repos: []string{"bic/aether"}}}
+		FormID: "@f", Author: &model.AuthorRef{Login: "user-q", Since: time.Now().Add(-time.Hour), Repos: []string{"example-org/example-repo"}}}
 }
 
 // Through the wire: the filter keys arrive in Request.Keys; the authored key and Seen hold only tracked PRs, the
@@ -180,14 +180,14 @@ func TestRoundFilter(t *testing.T) {
 	}
 
 	w = authorWatch()
-	keys := chiqunKeys()
+	keys := userqKeys()
 	r1 := call(w, keys)
 	plugin.Adopt(&w, r1.Critic)
 	st := w.Runtime.Author
 	if a := string(r1.Set["authored"]); !strings.Contains(a, "#61586") || strings.Contains(a, "#61434") {
 		t.Fatalf("authored %s; want only #61586", a)
 	}
-	if len(st.Seen) != 1 || st.Skip["bic/aether#61434"] != "ce1bd297dddd" || st.Hit["bic/aether#61586"] != "ffff8f68aaaa" || ff.calls.Load() != 2 {
+	if len(st.Seen) != 1 || st.Skip["example-org/example-repo#61434"] != "ce1bd297dddd" || st.Hit["example-org/example-repo#61586"] != "ffff8f68aaaa" || ff.calls.Load() != 2 {
 		t.Fatalf("state seen %v skip %v hit %v, %d file calls", st.Seen, st.Skip, st.Hit, ff.calls.Load())
 	}
 	if _, ok := r1.Set[model.AuthorFilterErr]; ok || len(r1.Unset) != 0 {
@@ -202,7 +202,7 @@ func TestRoundFilter(t *testing.T) {
 	}
 
 	// A broken regex: the last good filter stays in force (same verdicts, no relisting) and filter_error says so.
-	bad := chiqunKeys()
+	bad := userqKeys()
 	bad[model.AuthorTitleKey] = model.MustJSON("(unclosed")
 	r3 := call(w, bad)
 	plugin.Adopt(&w, r3.Critic)
@@ -223,23 +223,23 @@ func TestRoundFilter(t *testing.T) {
 // A skipped PR whose new head touches a tracked path is news (NEW, wakes) even though it was created long ago: it
 // was never shown. Control: the same PR first seen tracked in a later round with no skip history is a re-entry.
 func TestPromotedPRIsNews(t *testing.T) {
-	f := mustFilter(t, chiqunKeys())
-	spec, _ := specFromKeys(chiqunKeys())
+	f := mustFilter(t, userqKeys())
+	spec, _ := specFromKeys(userqKeys())
 	prev := time.Date(2026, 11, 9, 12, 0, 0, 0, time.UTC)
-	pr := forge.AuthoredPR{Repo: "bic/aether", Number: 7, Title: "docs: x", State: "OPEN", Head: "aaaa", Created: "2026-10-01T00:00:00Z"}
+	pr := forge.AuthoredPR{Repo: "example-org/example-repo", Number: 7, Title: "docs: x", State: "OPEN", Head: "aaaa", Created: "2026-10-01T00:00:00Z"}
 	ff := &fakeFiles{by: map[int][]string{7: {"docs/x.md"}}}
 	st := &model.AuthorState{Seen: map[string]model.AuthorSeen{}}
 	tracked, _, err := relevant(context.Background(), st, f, spec, []forge.AuthoredPR{pr}, ff.list)
-	if err != nil || len(tracked) != 0 || st.Skip["bic/aether#7"] != "aaaa" {
+	if err != nil || len(tracked) != 0 || st.Skip["example-org/example-repo#7"] != "aaaa" {
 		t.Fatalf("round 1: tracked %v skip %v err %v", tracked, st.Skip, err)
 	}
 	pr.Head = "bbbb"
 	ff.by[7] = []string{"aether_rust/crates/s/src/decision_judge/new.rs"}
 	tracked, promoted, err := relevant(context.Background(), st, f, spec, []forge.AuthoredPR{pr}, ff.list)
-	if err != nil || len(tracked) != 1 || !promoted["bic/aether#7"] {
+	if err != nil || len(tracked) != 1 || !promoted["example-org/example-repo#7"] {
 		t.Fatalf("round 2: tracked %v promoted %v err %v", tracked, promoted, err)
 	}
-	if got := authorKinds(authorDiff(st, tracked, prev, promoted)); got["bic/aether#7 author_pr_new"] != model.TierWake {
+	if got := authorKinds(authorDiff(st, tracked, prev, promoted)); got["example-org/example-repo#7 author_pr_new"] != model.TierWake {
 		t.Fatalf("promoted PR not news: %v", got)
 	}
 	st2 := &model.AuthorState{Seen: map[string]model.AuthorSeen{}}
@@ -256,7 +256,7 @@ func TestFilesFailureFailsTheRound(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(rep.Error, "files of bic/aether#61434") || rep.Set["authored"] != nil || rep.Critic.Runtime.ConsecutiveFailures != 1 {
+	if !strings.Contains(rep.Error, "files of example-org/example-repo#61434") || rep.Set["authored"] != nil || rep.Critic.Runtime.ConsecutiveFailures != 1 {
 		t.Fatalf("error %q set %v failures %d", rep.Error, rep.Set, rep.Critic.Runtime.ConsecutiveFailures)
 	}
 }
@@ -281,10 +281,10 @@ func TestLiveFilterKeysThroughTheCore(t *testing.T) {
 	if err := st.SaveCriticRecordingForTest(ctx, &w); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.SetJSON(ctx, id, model.AuthorPathsKey, chiqunPaths); err != nil {
+	if err := f.SetJSON(ctx, id, model.AuthorPathsKey, userqPaths); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.SetJSON(ctx, id, model.AuthorTitleKey, chiqunTitle); err != nil {
+	if err := f.SetJSON(ctx, id, model.AuthorTitleKey, userqTitle); err != nil {
 		t.Fatal(err)
 	}
 	ff := &fakeFiles{by: map[int][]string{

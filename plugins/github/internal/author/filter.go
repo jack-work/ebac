@@ -14,7 +14,7 @@ import (
 )
 
 // The relevance filter (ops work order 2026-11-09, Boss via the Lead:
-// only Chiqun's PRs related to the effort work). A PR in the recent window is
+// only UserQ's PRs related to the effort work). A PR in the recent window is
 // TRACKED when its title matches title_match OR any file it changes matches
 // one of paths; neither key tracks every PR. An untracked PR never wakes and
 // leaves only its number and head in the skip list.

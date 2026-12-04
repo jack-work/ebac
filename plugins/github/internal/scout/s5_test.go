@@ -23,7 +23,7 @@ func who(l string) map[string]any { return map[string]any{"__typename": "User", 
 func bot(l string) map[string]any { return map[string]any{"__typename": "Bot", "login": l} }
 
 // s5World: issue 301 (ours, labelled) is linked from 101 (ours -> the Builder), 104 (ours, ledger -> the ledger lead),
-// 201 (Chiqun's -> the Secretary) and 105 (ours, merged: never pinged).
+// 201 (UserQ's -> the Secretary) and 105 (ours, merged: never pinged).
 func s5World(t *testing.T) *world {
 	w := newWorld(t)
 	w.watch.Owners = []model.OwnerRule{{Author: ours, TitleMatch: `(?i)ledger`, Role: lead}, {Author: ours, Role: builder}, {Author: his, Role: secretary}}
@@ -247,7 +247,7 @@ func TestOwnerRules(t *testing.T) {
 		t.Fatalf("other PR -> %q", r)
 	}
 	if r := ghcfg.RoleOf(o, his, "ledger"); r != "" {
-		t.Fatalf("Chiqun's PR with no rule -> %q", r)
+		t.Fatalf("UserQ's PR with no rule -> %q", r)
 	}
 }
 

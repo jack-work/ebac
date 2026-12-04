@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-// test-data: testdata/deep-6.json (a deep read of six bic/aether PRs, 2026-11-20; comment and review bodies cut at
+// test-data: testdata/deep-6.json (a deep read of six example-org/example-repo PRs, 2026-11-20; comment and review bodies cut at
 // 3000 B and threads at 12 in the fixture only), testdata/golden-ref.json (gen-goldens.py: the Python reference over it).
 
 //go:embed testdata/deep-6.json
@@ -89,26 +89,26 @@ func TestBotsEqualThePythonReference(t *testing.T) {
 	}
 }
 
-// Every other parser's output on the fixture, written down literally from the bodies (checked by hand, 2026-11-20).
+// Every other parser's output on the fixture, written down literally from the bodies (checked by hand, 2026-11-20; re-derived on the synthetic fixture, #147).
 func TestParsedGoldens(t *testing.T) {
 	prs := fixturePRs(t)
 	for _, c := range []struct {
 		n    int
 		want func(p Parsed) string // "" when the parse is as written
 	}{
-		{116018, func(p Parsed) string {
+		{903800, func(p Parsed) string {
 			return diff(
-				eq("topics", p.Topics, []string{"Effort ledger"}),
-				eq("stack", p.Stack, &Stack{Series: "opt10", K: 9, N: 10}),
-				eq("type/scope", p.Type+"/"+p.Scope, "feat/runtime"),
-				eq("links", p.Links, Links{Fixes: []int{127551}, PartOf: []int{107264}, Design: []int{107997}}),
-				eq("evidence.premerge", p.Evidence.Premerge, "not run at 56be9b24."),
-				eq("evidence.peer prefix", p.Evidence.Peer[:47], "architect review approved at 56be9b24; Ken peer"),
-				eq("evidence.hold prefix", p.Evidence.Hold[:6], "none. "),
-				eq("agent", p.Agent, &Agent{Tool: "figaro", Ver: "0.59.0", Model: "claude-opus-5.5"}),
-				eq("written", p.Written, &Agent{Tool: "figaro", Ver: "0.71.1", Model: "claude-opus-5.5"}),
+				eq("topics", p.Topics, []string{"aliquip"}),
+				eq("stack", p.Stack, &Stack{Series: "dolore10", K: 9, N: 10}),
+				eq("type/scope", p.Type+"/"+p.Scope, "feat/cillum"),
+				eq("links", p.Links, Links{Fixes: []int{904900}, PartOf: []int{900800}, Design: []int{901000}}),
+				eq("evidence.premerge", p.Evidence.Premerge, "mollit nulla ad excepteur 592cbeae."),
+				eq("evidence.peer prefix", p.Evidence.Peer[:47], "ut approved cillum 592cbeae; aliquip veniam off"),
+				eq("evidence.hold prefix", p.Evidence.Hold[:6], "cillum"),
+				eq("agent", p.Agent, &Agent{Tool: "est", Ver: "0.59.0", Model: "incididunt-5.5"}),
+				eq("written", p.Written, &Agent{Tool: "figaro", Ver: "0.71.1", Model: "tempor-5.5"}),
 				eq("created", p.Created, ""),
-				eq("fido", p.Bots.FIDO, &FIDO{Verdict: "request_changes", Head: "56be9b24", AtHead: true, BlocksMerge: true,
+				eq("fido", p.Bots.FIDO, &FIDO{Verdict: "request_changes", Head: "592cbeae", AtHead: true, BlocksMerge: true,
 					Counts: map[string]int{"blocking": 1, "not_blocking": 10}, At: "2026-11-19T02:06:34Z"}),
 				eq("autoeng", p.Bots.AutoEng.Verdict+"/"+strconv.Itoa(p.Bots.AutoEng.Confidence)+"/"+p.Bots.AutoEng.At, "Approve/65/2026-11-19T01:37:21Z"),
 				eq("autoeng counts", p.Bots.AutoEng.Counts, map[string]int{"P0": 0, "P1": 0, "P2": 3, "NIT": 0}),
@@ -118,44 +118,44 @@ func TestParsedGoldens(t *testing.T) {
 				eq("errors", p.Errors, []string(nil)),
 			)
 		}},
-		{131611, func(p Parsed) string {
+		{908100, func(p Parsed) string {
 			return diff(
-				eq("topics", p.Topics, []string{"Security Judge MD1"}),
+				eq("topics", p.Topics, []string{"cupidatat anim ea dolor1"}),
 				eq("stack", p.Stack, &Stack{K: 5, N: 10}),
-				eq("type/scope", p.Type+"/"+p.Scope, "feat/security-judge"),
-				eq("links", p.Links, Links{Fixes: []int{130984}, PartOf: []int{130874}}),
+				eq("type/scope", p.Type+"/"+p.Scope, "feat/magna"),
+				eq("links", p.Links, Links{Fixes: []int{907500}, PartOf: []int{907000}}),
 				eq("evidence", p.Evidence, (*Evidence)(nil)),
-				eq("agent", p.Agent, &Agent{Tool: "claude-code", Ver: "2.1.328", Model: "claude-opus-5-5"}),
+				eq("agent", p.Agent, &Agent{Tool: "ad", Ver: "2.1.328", Model: "ullamco-5-5"}),
 				eq("written", p.Written, (*Agent)(nil)),
 				eq("created", p.Created, "Praxis"),
 				eq("automaton", p.Bots.Automaton.State+"/"+strconv.FormatBool(p.Bots.Automaton.AtHead), "CHANGES_REQUESTED/false"),
 				eq("whitten", p.Bots.Whitten.Verdict, "COMMENT"),
-				eq("whitten tally", p.Bots.Whitten.Tally, "0 blocker · 0 important · 4 minor · 2 nit (claude 6, copilot 0, both 0)"),
-				eq("fido", p.Bots.FIDO, &FIDO{Verdict: "approve_with_suggestions", Head: "39b37d84", AtHead: false,
+				eq("whitten tally", p.Bots.Whitten.Tally, "0 blocker · 0 adipiscing · 4 sint · 2 consequat (et 6, voluptate 0, do 0)"),
+				eq("fido", p.Bots.FIDO, &FIDO{Verdict: "approve_with_suggestions", Head: "9cc60ad0", AtHead: false,
 					Counts: map[string]int{"blocking": 0, "not_blocking": 2}, At: "2026-11-19T08:02:05Z"}),
 			)
 		}},
-		{130950, func(p Parsed) string {
+		{907100, func(p Parsed) string {
 			return diff(
 				eq("topics", p.Topics, []string(nil)),
 				eq("stack", p.Stack, (*Stack)(nil)),
-				eq("type/scope", p.Type+"/"+p.Scope, "feat/effort-router"),
+				eq("type/scope", p.Type+"/"+p.Scope, "feat/nostrud"),
 				eq("whitten", p.Bots.Whitten.Verdict, "REQUEST_CHANGES"),
 			)
 		}},
-		{127740, func(p Parsed) string {
+		{905200, func(p Parsed) string {
 			return diff(
-				eq("topics", p.Topics, []string{"Effort codeowners"}),
+				eq("topics", p.Topics, []string{"consequat"}),
 				eq("stack", p.Stack, &Stack{K: 0, N: 1}),
-				eq("links", p.Links, Links{Fixes: []int{127666}}),
-				eq("lair", len(p.Bots.Lair), 0), // "Peer review (yugo) at head" is not the ## header form
+				eq("links", p.Links, Links{Fixes: []int{905100}}),
+				eq("lair", len(p.Bots.Lair), 0), // a lair name outside the ## header form is no lair ruling
 			)
 		}},
-		{107698, func(p Parsed) string {
+		{900900, func(p Parsed) string {
 			return diff(
 				eq("topics", p.Topics, []string(nil)),
-				eq("type", p.Type, ""), // "rust-crate-split: ..." is not type(scope):
-				eq("agent", p.Agent, &Agent{Tool: "factory", Ver: "0.1.0", Model: "claude-opus-5.5"}),
+				eq("type", p.Type, ""), // a title with no lowercase type(scope): prefix has no type
+				eq("agent", p.Agent, &Agent{Tool: "proident", Ver: "0.1.0", Model: "ex-5.5"}),
 				eq("autoeng", p.Bots.AutoEng.Verdict+"/"+p.Bots.AutoEng.State, "Request changes/CHANGES_REQUESTED"),
 				eq("fido", p.Bots.FIDO.Verdict+"/"+strconv.FormatBool(p.Bots.FIDO.BlocksMerge), "approve_with_suggestions/false"),
 				eq("hold", p.Bots.ArchitectHold, (*Hold)(nil)), // the verdicts are newer than the hold

@@ -1,5 +1,5 @@
 // Package mergecheck is the PR merge checklist of the Commander's rule.merge_ready (role form @000000a6, Boss
-// 11-16; it replaced RULE-chiqun-merge-criteria.md): one row per step, each evaluated from facts, and one state per
+// 11-16; it replaced RULE-userq-merge-criteria.md): one row per step, each evaluated from facts, and one state per
 // PR (draft, "waiting: <label>" of the first unmet step, ready, merged, closed, unknown, or the architect's
 // "blocked: architect RC at <h8>").
 //

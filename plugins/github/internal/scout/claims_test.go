@@ -111,11 +111,11 @@ func TestFilesOnTaggedPRs(t *testing.T) {
 	if r := w.pass(2 * time.Minute); entry(t, r, "pr:101")["fs"] != nil {
 		t.Fatal("an untagged PR with files carries fs")
 	}
-	// A tagged PR by Chiqun is not ours: no fs, unless files_author names him.
+	// A tagged PR by UserQ is not ours: no fs, unless files_author names him.
 	w.gh.items[205] = &item{n: 205, author: his, title: "[Effort retire][9-12][3-3] refactor: delete", state: "OPEN", head: headA, mergeable: "MERGEABLE",
 		updated: w.now.Add(time.Minute), files: []string{"aether_rust/crates/aether_services/src/decision_judge/x.rs"}}
 	if r := w.pass(2 * time.Minute); r.Set["pr:205"] == nil || entry(t, r, "pr:205")["fs"] != nil {
-		t.Fatalf("Chiqun's tagged PR: %s", r.Set["pr:205"])
+		t.Fatalf("UserQ's tagged PR: %s", r.Set["pr:205"])
 	}
 	w.pass(2 * time.Minute)
 	w.pass(2 * time.Minute)                   // #205 now older than the cursor

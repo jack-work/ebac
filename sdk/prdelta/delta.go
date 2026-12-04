@@ -321,7 +321,7 @@ func diffPR(d *model.Delta, pp, np *model.PRState, me string) {
 // automatonAckMarker identifies a pure "you're in the queue" status ping
 // from the Automaton review bot. Observed live in production use/#23654
 // round 61: Automaton posts through a real, named human account ("bob" /
-// Lukas Stankiewicz, GraphQL __typename "User", not "Bot") rather than a
+// the lukas reviewer, GraphQL __typename "User", not "Bot") rather than a
 // GitHub Bot identity, so isBot() -- which only ever looks at author login
 // and __typename -- cannot catch it by identity. Content is the only signal
 // available. The marker is distinct from the one on an actual verdict

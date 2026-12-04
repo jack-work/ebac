@@ -129,8 +129,8 @@ func TestD4BAConflictIsWrittenFromTheMarkAndUnknownIsNot(t *testing.T) {
 	gh.owned = map[string]map[string]json.RawMessage{}
 	c, ttl := cfg(t, hotAuthor)
 	r, _ := round(t, gh, State{}, c, ttl, t0)
-	pr := gh.prs[c.Repos[0]][127740]
-	k := ChildKey(c.Repos[0], 127740)
+	pr := gh.prs[c.Repos[0]][905200]
+	k := ChildKey(c.Repos[0], 905200)
 	pr.Mergeable, pr.MergeSt = "CONFLICTING", "DIRTY"
 	r, calls := round(t, gh, r.State, c, ttl, t0.Add(HotEvery))
 	if calls != 1 || keys(r) != k {
@@ -166,7 +166,7 @@ func TestD4BTheRoundLogNamesDeepReasons(t *testing.T) {
 	if !strings.Contains(evLog(r), "deep reasons: first=2 (#71gg D4b)") {
 		t.Fatalf("first round log: %s", evLog(r))
 	}
-	gh.prs[c.Repos[0]][127740].UpdatedAt = "2026-11-20T04:03:00Z"
+	gh.prs[c.Repos[0]][905200].UpdatedAt = "2026-11-20T04:03:00Z"
 	r, _ = round(t, gh, r.State, c, ttl, t0.Add(HotEvery))
 	if !strings.Contains(evLog(r), "deep reasons: mark:updated_at=1 (#71gg D4b)") {
 		t.Fatalf("updatedAt round log: %s", evLog(r))
@@ -185,7 +185,7 @@ func TestD4BAComputedMarkEndsTheUnknownBackoff(t *testing.T) {
 	gh := world(t)
 	gh.owned = map[string]map[string]json.RawMessage{}
 	c, ttl := cfg(t, hotAuthor)
-	pr := gh.prs[c.Repos[0]][116018]
+	pr := gh.prs[c.Repos[0]][903800]
 	pr.Mergeable, pr.MergeSt = "UNKNOWN", "UNKNOWN"
 	r, _ := round(t, gh, State{}, c, ttl, t0)
 	pr.Mergeable, pr.MergeSt = "MERGEABLE", "BLOCKED"
@@ -193,7 +193,7 @@ func TestD4BAComputedMarkEndsTheUnknownBackoff(t *testing.T) {
 	for at := HotEvery; at <= 70*time.Minute; at += HotEvery {
 		before := len(gh.calls)
 		r, _ = round(t, gh, r.State, c, ttl, t0.Add(at))
-		if deepOf(gh.calls[before:], 116018) > 0 {
+		if deepOf(gh.calls[before:], 903800) > 0 {
 			deepAt = append(deepAt, at)
 		}
 	}
@@ -201,7 +201,7 @@ func TestD4BAComputedMarkEndsTheUnknownBackoff(t *testing.T) {
 		t.Fatalf("deep reads of the PR at %v, want none (computed from 5 min on)", deepAt)
 	}
 	var g GH
-	if err := json.Unmarshal(gh.owned[ChildKey(c.Repos[0], 116018)]["gh"], &g); err != nil || g.Mergeable != "MERGEABLE" || g.MergeState != "BLOCKED" {
+	if err := json.Unmarshal(gh.owned[ChildKey(c.Repos[0], 903800)]["gh"], &g); err != nil || g.Mergeable != "MERGEABLE" || g.MergeState != "BLOCKED" {
 		t.Fatalf("form: %q %q (%v), want MERGEABLE BLOCKED", g.Mergeable, g.MergeState, err)
 	}
 }
@@ -214,9 +214,9 @@ func TestD4BAMarkWriteExpectsTheFormItRead(t *testing.T) {
 	gh.owned = map[string]map[string]json.RawMessage{}
 	c, ttl := cfg(t, hotAuthor)
 	r, _ := round(t, gh, State{}, c, ttl, t0)
-	k := ChildKey(c.Repos[0], 127740)
+	k := ChildKey(c.Repos[0], 905200)
 	read := append(json.RawMessage(nil), gh.owned[k]["gh"]...)
-	gh.prs[c.Repos[0]][127740].Mergeable, gh.prs[c.Repos[0]][127740].MergeSt = "CONFLICTING", "DIRTY"
+	gh.prs[c.Repos[0]][905200].Mergeable, gh.prs[c.Repos[0]][905200].MergeSt = "CONFLICTING", "DIRTY"
 	r, _ = round(t, gh, r.State, c, ttl, t0.Add(HotEvery))
 	if keys(r) != k {
 		t.Fatalf("writes %q, want %s", keys(r), k)
@@ -275,9 +275,9 @@ func TestD4BAnEpochReadAndAMarkMoveWriteTheFormOnce(t *testing.T) {
 	gh.owned = map[string]map[string]json.RawMessage{}
 	c, ttl := cfg(t, hotAuthor)
 	r, _ := round(t, gh, State{}, c, ttl, t0)
-	k := ChildKey(c.Repos[0], 127740)
+	k := ChildKey(c.Repos[0], 905200)
 	r.State.Entities[k].Epoch = DeepEpoch - 1
-	gh.prs[c.Repos[0]][127740].Mergeable, gh.prs[c.Repos[0]][127740].MergeSt = "CONFLICTING", "DIRTY"
+	gh.prs[c.Repos[0]][905200].Mergeable, gh.prs[c.Repos[0]][905200].MergeSt = "CONFLICTING", "DIRTY"
 	r, _ = round(t, gh, r.State, c, ttl, t0.Add(HotEvery))
 	n := 0
 	for _, f := range r.Forms {
@@ -285,7 +285,7 @@ func TestD4BAnEpochReadAndAMarkMoveWriteTheFormOnce(t *testing.T) {
 			n++
 		}
 	}
-	if n != 1 || whys(r)[127740] != "epoch" {
+	if n != 1 || whys(r)[905200] != "epoch" {
 		t.Fatalf("writes for %s: %d (whys %v), want 1 (the epoch read)", k, n, whys(r))
 	}
 }
@@ -298,10 +298,10 @@ func TestD4BAMarkMoveOnAnUnreadFormIsWrittenOnceRead(t *testing.T) {
 	gh.owned = map[string]map[string]json.RawMessage{}
 	c, ttl := cfg(t, hotAuthor)
 	r, _ := round(t, gh, State{}, c, ttl, t0)
-	k := ChildKey(c.Repos[0], 127740)
+	k := ChildKey(c.Repos[0], 905200)
 	kept := gh.owned[k]
 	gh.owned[k] = map[string]json.RawMessage{} // the core could not read it this round
-	gh.prs[c.Repos[0]][127740].Mergeable, gh.prs[c.Repos[0]][127740].MergeSt = "CONFLICTING", "DIRTY"
+	gh.prs[c.Repos[0]][905200].Mergeable, gh.prs[c.Repos[0]][905200].MergeSt = "CONFLICTING", "DIRTY"
 	r, _ = round(t, gh, r.State, c, ttl, t0.Add(HotEvery))
 	if len(r.Forms) != 0 {
 		t.Fatalf("unread form: writes %q, want none", keys(r))
@@ -336,13 +336,13 @@ func TestD4BAClosedPRGetsNoMarkWrite(t *testing.T) {
 	gh.owned = map[string]map[string]json.RawMessage{}
 	c, ttl := cfg(t, hotAuthor)
 	r, _ := round(t, gh, State{}, c, ttl, t0)
-	pr := gh.prs[c.Repos[0]][127740]
+	pr := gh.prs[c.Repos[0]][905200]
 	pr.State = "CLOSED"
 	r, _ = round(t, gh, r.State, c, ttl, t0.Add(HotEvery)) // read deep: its state moved
 	pr.Mergeable, pr.MergeSt = "CONFLICTING", "DIRTY"
 	r, _ = round(t, gh, r.State, c, ttl, t0.Add(ColdEvery+HotEvery))
 	for _, f := range r.Forms {
-		if f.Key == ChildKey(c.Repos[0], 127740) && !f.Retire {
+		if f.Key == ChildKey(c.Repos[0], 905200) && !f.Retire {
 			t.Fatalf("closed PR: a write %v, want none", f.Set)
 		}
 	}

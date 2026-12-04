@@ -66,7 +66,7 @@ var (
 )
 
 // GraphQLPartial answers as GHE does: a missing PR is null data plus a NOT_FOUND error on [rN, pN] (measured on
-// bic/aether, 2026-11-20; forge's TestGraphQLPartialKeepsTheAnsweredAliases pins the decoding).
+// example-org/example-repo, 2026-11-20; forge's TestGraphQLPartialKeepsTheAnsweredAliases pins the decoding).
 func (f *fakeGH) GraphQLPartial(_ context.Context, q string) (json.RawMessage, []forge.GQLError, error) {
 	f.calls = append(f.calls, q)
 	if f.failGQL != nil {
@@ -248,13 +248,13 @@ func (f *fakeGH) Spent() forge.Spend {
 	return forge.Spend{All: len(f.calls) + f.lsrefs, Calls: len(f.calls), Points: len(f.calls), Remaining: 4000}
 }
 
-// world: three fixture PRs in bic/aether, numbers kept; search author:John-Kelliher answers 116018 and 127740.
+// world: three fixture PRs in example-org/example-repo, numbers kept; search author:user-o answers 903800 and 905200.
 func world(t *testing.T) *fakeGH {
 	prs := fixturePRs(t)
-	// 116018 was merged at the capture: open it again here so both search hits are live PRs.
-	prs[116018].State, prs[116018].Mergeable, prs[116018].MergeSt = "OPEN", "MERGEABLE", "BLOCKED"
-	w := &fakeGH{t: t, failLand: -1, children: map[string]string{}, prs: map[string]map[int]*PR{"bic/aether": {116018: prs[116018], 127740: prs[127740], 131611: prs[131611]}},
-		search: map[string][]int{"repo:bic/aether is:pr is:open author:John-Kelliher": {116018, 127740}}}
+	// 903800 was merged at the capture: open it again here so both search hits are live PRs.
+	prs[903800].State, prs[903800].Mergeable, prs[903800].MergeSt = "OPEN", "MERGEABLE", "BLOCKED"
+	w := &fakeGH{t: t, failLand: -1, children: map[string]string{}, prs: map[string]map[int]*PR{"example-org/example-repo": {903800: prs[903800], 905200: prs[905200], 908100: prs[908100]}},
+		search: map[string][]int{"repo:example-org/example-repo is:pr is:open author:user-o": {903800, 905200}}}
 	return w
 }
 
@@ -363,7 +363,7 @@ func keys(r Result) string {
 	return strings.Join(ks, ",")
 }
 
-const hotAuthor = `{"repos":["bic/aether"],"rules":[{"author":["John-Kelliher"]}]}`
+const hotAuthor = `{"repos":["example-org/example-repo"],"rules":[{"author":["user-o"]}]}`
 
 // The round's cost shape on one hot rule: the first round is one marks call and one deep call writing both PRs; a
 // round inside the tier reads ls-refs only (0 GraphQL); the next due round is one marks call and nothing deep when no
@@ -372,18 +372,18 @@ func TestRoundReadsDeepOnlyOnMove(t *testing.T) {
 	gh := world(t)
 	c, ttl := cfg(t, hotAuthor)
 	r, calls := round(t, gh, State{}, c, ttl, t0)
-	if calls != 2 || keys(r) != "aether-pr-116018,aether-pr-127740" {
+	if calls != 2 || keys(r) != "example-repo-pr-903800,example-repo-pr-905200" {
 		t.Fatalf("first round: %d calls, writes %q; want 2, both", calls, keys(r))
 	}
 	f := r.Forms[0]
 	var g GH
-	if err := json.Unmarshal(f.Set["gh"], &g); err != nil || g.Number != 116018 || g.Head != "56be9b2414f0cb6edafebcddb8db624fbbcfc34a" || g.Author != "john-kelliher" {
+	if err := json.Unmarshal(f.Set["gh"], &g); err != nil || g.Number != 903800 || g.Head != "592cbeae4671d353d85e5435eb8d372a7ed3056a" || g.Author != "user-o" {
 		t.Fatalf("gh: %+v %v", g, err)
 	}
 	if len(f.Set) != 4 || f.Set["parsed"] == nil || f.Set["sync"] == nil || f.Set["cache"] == nil { // cache: #71gg D1
 		t.Fatalf("form keys: %v", f.Set)
 	}
-	if tr := r.Track["bic/aether#116018"]; tr != (Track{Form: "aether-pr-116018", Rule: 0, Tier: "hot", Since: "2026-11-20T04:00:00Z", State: "OPEN"}) {
+	if tr := r.Track["example-org/example-repo#903800"]; tr != (Track{Form: "example-repo-pr-903800", Rule: 0, Tier: "hot", Since: "2026-11-20T04:00:00Z", State: "OPEN"}) {
 		t.Fatalf("track: %+v", tr)
 	}
 	r, calls = round(t, gh, r.State, c, ttl, t0.Add(time.Minute))
@@ -395,10 +395,10 @@ func TestRoundReadsDeepOnlyOnMove(t *testing.T) {
 		t.Fatalf("due, nothing moved: %d calls, writes %q; want 1 marks call, none", calls, keys(r))
 	}
 	// One PR's updatedAt moves: one marks call, one deep read of that PR only, one write.
-	gh.prs["bic/aether"][127740].UpdatedAt = "2026-11-20T04:09:00Z"
+	gh.prs["example-org/example-repo"][905200].UpdatedAt = "2026-11-20T04:09:00Z"
 	r, calls = round(t, gh, r.State, c, ttl, t0.Add(2*HotEvery))
 	last := gh.calls[len(gh.calls)-1]
-	if calls != 2 || keys(r) != "aether-pr-127740" || !strings.Contains(last, "p127740: pullRequest(number:127740){...D}") || strings.Contains(last, "p116018") {
+	if calls != 2 || keys(r) != "example-repo-pr-905200" || !strings.Contains(last, "p905200: pullRequest(number:905200){...D}") || strings.Contains(last, "p903800") {
 		t.Fatalf("one moved: %d calls, writes %q, deep %q", calls, keys(r), last[:120])
 	}
 }
@@ -423,9 +423,9 @@ func TestHotTierIsFiveMinutes(t *testing.T) {
 // A warm rule searches every 30 min, not every 5. RED if the search ignores the rule's tier.
 func TestWarmRuleSearchesEveryThirtyMinutes(t *testing.T) {
 	gh := world(t)
-	c, ttl := cfg(t, `{"repos":["bic/aether"],"rules":[{"author":["John-Kelliher"],"tier":"warm"}]}`)
+	c, ttl := cfg(t, `{"repos":["example-org/example-repo"],"rules":[{"author":["user-o"],"tier":"warm"}]}`)
 	r, _ := round(t, gh, State{}, c, ttl, t0)
-	if r.Track["bic/aether#127740"].Tier != "warm" {
+	if r.Track["example-org/example-repo#905200"].Tier != "warm" {
 		t.Fatalf("tier: %+v", r.Track)
 	}
 	r, calls := round(t, gh, r.State, c, ttl, t0.Add(29*time.Minute))
@@ -443,16 +443,16 @@ func TestAMovedHeadIsReadAtOnce(t *testing.T) {
 	gh := world(t)
 	c, ttl := cfg(t, hotAuthor)
 	r, _ := round(t, gh, State{}, c, ttl, t0)
-	gh.prs["bic/aether"][116018].Head = "1111111111111111111111111111111111111111"
+	gh.prs["example-org/example-repo"][903800].Head = "1111111111111111111111111111111111111111"
 	r, calls := round(t, gh, r.State, c, ttl, t0.Add(time.Minute))
-	if calls != 1 || keys(r) != "aether-pr-116018" || !strings.Contains(gh.calls[len(gh.calls)-1], "...D") {
+	if calls != 1 || keys(r) != "example-repo-pr-903800" || !strings.Contains(gh.calls[len(gh.calls)-1], "...D") {
 		t.Fatalf("moved head: %d calls, writes %q", calls, keys(r))
 	}
 	// ls-refs failing is not a failed round: the marks decide.
 	gh.failRefs = fmt.Errorf("HTTP 502")
-	gh.prs["bic/aether"][116018].Head = "2222222222222222222222222222222222222222"
+	gh.prs["example-org/example-repo"][903800].Head = "2222222222222222222222222222222222222222"
 	r, calls = round(t, gh, r.State, c, ttl, t0.Add(2*time.Minute))
-	if calls != 0 || !strings.Contains(strings.Join(r.Log, "\n"), "ls-refs bic/aether: HTTP 502 (marks decide this round)") {
+	if calls != 0 || !strings.Contains(strings.Join(r.Log, "\n"), "ls-refs example-org/example-repo: HTTP 502 (marks decide this round)") {
 		t.Fatalf("ls-refs down: %d calls, log %q", calls, r.Log)
 	}
 }
@@ -461,27 +461,27 @@ func TestAMovedHeadIsReadAtOnce(t *testing.T) {
 // (config ttl.closed), then retired and dropped from track. RED if the retire or the TTL goes.
 func TestAMergedPRRetiresAfterTheTTL(t *testing.T) {
 	gh := world(t)
-	c, ttl := cfg(t, `{"repos":["bic/aether"],"rules":[{"author":["John-Kelliher"]}],"ttl":{"closed":"1h"}}`)
+	c, ttl := cfg(t, `{"repos":["example-org/example-repo"],"rules":[{"author":["user-o"]}],"ttl":{"closed":"1h"}}`)
 	if ttl != time.Hour {
 		t.Fatalf("ttl %v", ttl)
 	}
 	r, _ := round(t, gh, State{}, c, ttl, t0)
-	gh.prs["bic/aether"][127740].State = "MERGED"
-	gh.search["repo:bic/aether is:pr is:open author:John-Kelliher"] = []int{116018}
+	gh.prs["example-org/example-repo"][905200].State = "MERGED"
+	gh.search["repo:example-org/example-repo is:pr is:open author:user-o"] = []int{903800}
 	at := t0.Add(HotEvery)
 	r, calls := round(t, gh, r.State, c, ttl, at)
-	if calls != 2 || keys(r) != "aether-pr-127740" || r.Track["bic/aether#127740"].State != "MERGED" {
-		t.Fatalf("merge seen: %d calls, writes %q, track %+v", calls, keys(r), r.Track["bic/aether#127740"])
+	if calls != 2 || keys(r) != "example-repo-pr-905200" || r.Track["example-org/example-repo#905200"].State != "MERGED" {
+		t.Fatalf("merge seen: %d calls, writes %q, track %+v", calls, keys(r), r.Track["example-org/example-repo#905200"])
 	}
 	r, _ = round(t, gh, r.State, c, ttl, at.Add(time.Hour-time.Second))
-	if _, ok := r.Track["bic/aether#127740"]; !ok || len(r.Forms) != 0 {
+	if _, ok := r.Track["example-org/example-repo#905200"]; !ok || len(r.Forms) != 0 {
 		t.Fatalf("1 s before the ttl: track %v, writes %q", r.Track, keys(r))
 	}
 	r, _ = round(t, gh, r.State, c, ttl, at.Add(time.Hour))
-	if keys(r) != "retire:aether-pr-127740" {
+	if keys(r) != "retire:example-repo-pr-905200" {
 		t.Fatalf("at the ttl: writes %q", keys(r))
 	}
-	if _, ok := r.Track["bic/aether#127740"]; ok || r.State.Entities["aether-pr-127740"] != nil {
+	if _, ok := r.Track["example-org/example-repo#905200"]; ok || r.State.Entities["example-repo-pr-905200"] != nil {
 		t.Fatal("retired PR still tracked")
 	}
 }
@@ -489,15 +489,15 @@ func TestAMergedPRRetiresAfterTheTTL(t *testing.T) {
 // An open PR no longer matching any rule is UNTRACKED, kept the TTL, then retired; it is not read deep again.
 func TestAnUnmatchedPRIsUntrackedThenRetired(t *testing.T) {
 	gh := world(t)
-	c, ttl := cfg(t, `{"repos":["bic/aether"],"rules":[{"author":["John-Kelliher"]}],"ttl":{"closed":"10m"}}`)
+	c, ttl := cfg(t, `{"repos":["example-org/example-repo"],"rules":[{"author":["user-o"]}],"ttl":{"closed":"10m"}}`)
 	r, _ := round(t, gh, State{}, c, ttl, t0)
-	gh.search["repo:bic/aether is:pr is:open author:John-Kelliher"] = []int{116018}
+	gh.search["repo:example-org/example-repo is:pr is:open author:user-o"] = []int{903800}
 	r, _ = round(t, gh, r.State, c, ttl, t0.Add(HotEvery))
-	if got := r.Track["bic/aether#127740"].State; got != "UNTRACKED" || len(r.Forms) != 0 {
+	if got := r.Track["example-org/example-repo#905200"].State; got != "UNTRACKED" || len(r.Forms) != 0 {
 		t.Fatalf("untracked: %q, writes %q", got, keys(r))
 	}
 	r, _ = round(t, gh, r.State, c, ttl, t0.Add(HotEvery+10*time.Minute))
-	if keys(r) != "retire:aether-pr-127740" {
+	if keys(r) != "retire:example-repo-pr-905200" {
 		t.Fatalf("retire: %q", keys(r))
 	}
 }
@@ -505,9 +505,9 @@ func TestAnUnmatchedPRIsUntrackedThenRetired(t *testing.T) {
 // Explicit PR numbers are tracked without a search alias, through the marks query. RED if rule.prs is ignored.
 func TestExplicitPRsAreTracked(t *testing.T) {
 	gh := world(t)
-	c, ttl := cfg(t, `{"repos":["bic/aether"],"rules":[{"repo":"bic/aether","prs":[131611],"tier":"cold"}]}`)
+	c, ttl := cfg(t, `{"repos":["example-org/example-repo"],"rules":[{"repo":"example-org/example-repo","prs":[908100],"tier":"cold"}]}`)
 	r, calls := round(t, gh, State{}, c, ttl, t0)
-	if calls != 2 || keys(r) != "aether-pr-131611" || r.Track["bic/aether#131611"].Tier != "cold" {
+	if calls != 2 || keys(r) != "example-repo-pr-908100" || r.Track["example-org/example-repo#908100"].Tier != "cold" {
 		t.Fatalf("explicit: %d calls, writes %q, track %+v", calls, keys(r), r.Track)
 	}
 	if strings.Contains(gh.calls[0], "search(") {
@@ -526,7 +526,7 @@ func TestASettlingMergeabilityMovesTheMark(t *testing.T) {
 	gh := world(t)
 	gh.owned = map[string]map[string]json.RawMessage{}
 	c, ttl := cfg(t, hotAuthor)
-	pr := gh.prs[c.Repos[0]][116018]
+	pr := gh.prs[c.Repos[0]][903800]
 	pr.Mergeable, pr.MergeSt = "UNKNOWN", "UNKNOWN"
 	r, _ := round(t, gh, State{}, c, ttl, t0)
 	r, calls := round(t, gh, r.State, c, ttl, t0.Add(HotEvery))
@@ -535,7 +535,7 @@ func TestASettlingMergeabilityMovesTheMark(t *testing.T) {
 	}
 	pr.Mergeable, pr.MergeSt = "MERGEABLE", "BLOCKED"
 	r, calls = round(t, gh, r.State, c, ttl, t0.Add(2*HotEvery))
-	if calls != 1 || keys(r) != ChildKey(c.Repos[0], 116018) {
+	if calls != 1 || keys(r) != ChildKey(c.Repos[0], 903800) {
 		t.Fatalf("settled: %d calls, writes %q; want 1 (marks only), the PR", calls, keys(r))
 	}
 	var g GH
@@ -553,10 +553,10 @@ func TestAMergeabilityMoveWithNoHeadMoveIsWrittenFromTheMark(t *testing.T) {
 	gh.owned = map[string]map[string]json.RawMessage{}
 	c, ttl := cfg(t, hotAuthor)
 	r, _ := round(t, gh, State{}, c, ttl, t0)
-	pr := gh.prs[c.Repos[0]][127740]
+	pr := gh.prs[c.Repos[0]][905200]
 	pr.Mergeable, pr.MergeSt = "CONFLICTING", "DIRTY"
 	r, calls := round(t, gh, r.State, c, ttl, t0.Add(HotEvery))
-	if calls != 1 || keys(r) != ChildKey(c.Repos[0], 127740) {
+	if calls != 1 || keys(r) != ChildKey(c.Repos[0], 905200) {
 		t.Fatalf("%d calls, writes %q; want 1, the PR", calls, keys(r))
 	}
 }
@@ -566,7 +566,7 @@ func TestAMergeabilityMoveWithNoHeadMoveIsWrittenFromTheMark(t *testing.T) {
 func TestACheckFlipUnderTheSameRollupIsRead(t *testing.T) {
 	gh := world(t)
 	c, ttl := cfg(t, hotAuthor)
-	pr := gh.prs[c.Repos[0]][127740]
+	pr := gh.prs[c.Repos[0]][905200]
 	roll := pr.Commits.Nodes[0].Commit.Rollup
 	if roll == nil {
 		t.Fatal("fixture: no rollup")
@@ -579,7 +579,7 @@ func TestACheckFlipUnderTheSameRollupIsRead(t *testing.T) {
 	}
 	roll.Contexts.Counts = Counts{Runs: []StateCount{{"QUEUED", 0}, {"SUCCESS", 5}}, Statuses: []StateCount{{"SUCCESS", 2}}}
 	_, calls = round(t, gh, r.State, c, ttl, t0.Add(2*HotEvery))
-	if last := gh.calls[len(gh.calls)-1]; calls != 2 || !strings.Contains(last, "p127740: pullRequest(number:127740){...D}") || strings.Contains(last, "p116018") {
+	if last := gh.calls[len(gh.calls)-1]; calls != 2 || !strings.Contains(last, "p905200: pullRequest(number:905200){...D}") || strings.Contains(last, "p903800") {
 		t.Fatalf("flipped: %d calls, want 2: the marks and a deep read of the PR alone", calls)
 	}
 }
@@ -604,7 +604,7 @@ func TestAStuckUnknownIsReadHourly(t *testing.T) {
 	}
 	gh := world(t)
 	c, ttl := cfg(t, hotAuthor)
-	pr := gh.prs[c.Repos[0]][116018]
+	pr := gh.prs[c.Repos[0]][903800]
 	pr.Mergeable, pr.MergeSt = "UNKNOWN", "UNKNOWN"
 	st := State{}
 	var deepAt []time.Duration
@@ -613,7 +613,7 @@ func TestAStuckUnknownIsReadHourly(t *testing.T) {
 		r, _ := round(t, gh, st, c, ttl, t0.Add(at))
 		st = r.State
 		for _, q := range gh.calls[before:] {
-			if strings.Contains(q, "p116018: pullRequest(number:116018){...D}") {
+			if strings.Contains(q, "p903800: pullRequest(number:903800){...D}") {
 				deepAt = append(deepAt, at)
 			}
 		}
@@ -650,7 +650,7 @@ func TestFailedReads(t *testing.T) {
 	}
 	gh.failGQL = nil
 	r, calls := round(t, gh, r.State, c, ttl, t0.Add(HotEvery))
-	if calls != 2 || keys(r) != "aether-pr-116018,aether-pr-127740" {
+	if calls != 2 || keys(r) != "example-repo-pr-903800,example-repo-pr-905200" {
 		t.Fatalf("retry: %d calls, writes %q", calls, keys(r))
 	}
 }
@@ -661,15 +661,15 @@ func TestDeepReadsBatchTen(t *testing.T) {
 		t.Fatalf("DeepBatch %d", DeepBatch)
 	}
 	gh := world(t)
-	base := gh.prs["bic/aether"][127740]
+	base := gh.prs["example-org/example-repo"][905200]
 	var ns []int
 	for i := 1; i <= 11; i++ {
 		pr := *base
 		pr.Number = 200000 + i
-		gh.prs["bic/aether"][pr.Number] = &pr
+		gh.prs["example-org/example-repo"][pr.Number] = &pr
 		ns = append(ns, pr.Number)
 	}
-	gh.search["repo:bic/aether is:pr is:open author:John-Kelliher"] = ns
+	gh.search["repo:example-org/example-repo is:pr is:open author:user-o"] = ns
 	c, ttl := cfg(t, hotAuthor)
 	r, calls := round(t, gh, State{}, c, ttl, t0)
 	if calls != 3 || len(r.Forms) != 11 {
@@ -684,7 +684,7 @@ func TestFormSizeCap(t *testing.T) {
 		t.Fatalf("MaxForm %d", MaxForm)
 	}
 	gh := world(t)
-	pr := gh.prs["bic/aether"][127740]
+	pr := gh.prs["example-org/example-repo"][905200]
 	big := *pr
 	big.Threads.Nodes = nil
 	for i := 0; i < 200; i++ {
@@ -693,9 +693,9 @@ func TestFormSizeCap(t *testing.T) {
 	}
 	big.Threads.TotalCount = 200
 	if big.ID == "" {
-		big.ID = "PR_kwSYNTH127740" // the paging query names the PR by node id
+		big.ID = "PR_kwSYNTH905200" // the paging query names the PR by node id
 	}
-	gh.prs["bic/aether"][127740] = &big
+	gh.prs["example-org/example-repo"][905200] = &big
 	old := MaxThreadBytes
 	MaxThreadBytes = 1 << 30 // #116: all 200 are paged in (the deep read returns the first 50), so the trim is what bounds
 	defer func() { MaxThreadBytes = old }()
@@ -737,7 +737,7 @@ func TestParseConfig(t *testing.T) {
 		{"pr 0", `{"repos":["a/b"],"rules":[{"repo":"a/b","prs":[0]}]}`, "config: rule 0: pr 0"},
 		{"rule repo not in repos", `{"repos":["a/b"],"rules":[{"repo":"a/c","prs":[1]}]}`, `config: rule 0: repo "a/c" is not in repos`},
 		{"prs without a repo", `{"repos":["a/b"],"rules":[{"prs":[1]}]}`, "config: rule 0: prs need a repo"},
-		{"a repo giving no child key", `{"repos":["bic/.github"],"rules":[{"author":["a"]}]}`, `config: repo bic/.github gives child key "-github-pr-9999999999", not [a-z0-9][a-z0-9-], 1-100`},
+		{"a repo giving no child key", `{"repos":["example-org/.github"],"rules":[{"author":["a"]}]}`, `config: repo example-org/.github gives child key "-github-pr-9999999999", not [a-z0-9][a-z0-9-], 1-100`},
 		{"max over the core's MaxChildren", `{"repos":["a/b"],"rules":[{"author":["a"]}],"max":` + itoa(model.MaxChildren+1) + `}`, "config: max " + itoa(model.MaxChildren+1) + " (want 1-" + itoa(model.MaxChildren) + ")"},
 		{"max negative", `{"repos":["a/b"],"rules":[{"author":["a"]}],"max":-1}`, "config: max -1 (want 1-" + itoa(model.MaxChildren) + ")"},
 		{"bad ttl", `{"repos":["a/b"],"rules":[{"repo":"a/b","prs":[1]}],"ttl":{"closed":"-1h"}}`, `config: ttl.closed "-1h" is not a positive duration`},
@@ -763,13 +763,13 @@ func TestParseConfig(t *testing.T) {
 // The search aliases: one per author (search ANDs author:), one OR-ed per label set and per title-tag set, quoted
 // for GraphQL. RED if two authors share one alias (GitHub would answer neither's PRs alone).
 func TestSearches(t *testing.T) {
-	c, _ := cfg(t, `{"repos":["bic/aether"],"rules":[{"author":["a","b"],"label":["x y","z"],"title_tag":["[Effort"]}]}`)
+	c, _ := cfg(t, `{"repos":["example-org/example-repo"],"rules":[{"author":["a","b"],"label":["x y","z"],"title_tag":["[Effort"]}]}`)
 	var got []string
 	for _, s := range Searches(c) {
 		got = append(got, s.Alias+"="+s.Query)
 	}
-	want := `s0=repo:bic/aether is:pr is:open author:a|s1=repo:bic/aether is:pr is:open author:b|` +
-		`s2=repo:bic/aether is:pr is:open label:\"x y\",\"z\"|s3=repo:bic/aether is:pr is:open in:title \"[Effort\"`
+	want := `s0=repo:example-org/example-repo is:pr is:open author:a|s1=repo:example-org/example-repo is:pr is:open author:b|` +
+		`s2=repo:example-org/example-repo is:pr is:open label:\"x y\",\"z\"|s3=repo:example-org/example-repo is:pr is:open in:title \"[Effort\"`
 	if strings.Join(got, "|") != want {
 		t.Fatalf("searches:\n got  %s\n want %s", strings.Join(got, "|"), want)
 	}

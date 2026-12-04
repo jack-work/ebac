@@ -46,11 +46,11 @@ const usage = `ebac — snapshot GitHub pull requests into figaro forms and wake
   ebac add-approve --name ahmed-approve --inputs @FORM --chat 19:... --chat-alias ahmed --ask-from 8:orgid:<guid>
               --grant ebac-approve.aether --principal PRINCIPAL --ping @ROLE [--every 1m]
                                             the approve path for a sandboxed principal: requests.<id> on the inputs
-                                            form -> APPROVE on bic/aether after grant, scope and Teams-ask checks;
+                                            form -> APPROVE on example-org/example-repo after grant, scope and Teams-ask checks;
                                             writes requests.<id>.result (plugin ebac-approve); no seat
   ebac add-org-approve --board @FORM --logins A[,B] [--name org-approve] [--ping @ROLE] [--every 15m]
               [--grant ebac-approve.org --principal org-approve --approver jack] [--known-breaks C[,C]]
-                                            ORG-APPROVE: one lean search per round over the org's open bic/aether
+                                            ORG-APPROVE: one lean search per round over the org's open example-org/example-repo
                                             PRs; each stall candidate is asked as q.oa-<pr>-<head7> on the board and
                                             filed as a band-grants request; its /grants/ approval by --approver is
                                             the tap: APPROVE at that head (plugin ebac-approve); no seat

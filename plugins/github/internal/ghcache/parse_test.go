@@ -118,9 +118,9 @@ func TestBotArms(t *testing.T) {
 	pr.Comments.Nodes = []Comment{
 		comment("architect-review", "2026-01-01T00:00:00Z", "<!-- architect-review -->\n## Architect review @ `abcdef0` no verdict word"),
 		comment("architect-review", "2026-01-02T00:00:00Z", "<!-- architect-review-hold -->\nHead: abcdef0123"),
-		comment("Chiqun-Zhang", "2026-01-03T00:00:00Z", "## Praxis merge gate — PR #8 @ abcdef0\n\n**SAFE**"),
-		comment("Chiqun-Zhang", "2026-01-04T00:00:00Z", "## Praxis merge gate - PR #7 @ abcdef0\n\nno verdict\n### Why NOT SAFE\n- one\n- two\n## next\n- three"),
-		comment("dangau", "2026-01-05T00:00:00Z", `<!-- review-verdict {"v":1,broken} -->`),
+		comment("user-q", "2026-01-03T00:00:00Z", "## Praxis merge gate — PR #8 @ abcdef0\n\n**SAFE**"),
+		comment("user-q", "2026-01-04T00:00:00Z", "## Praxis merge gate - PR #7 @ abcdef0\n\nno verdict\n### Why NOT SAFE\n- one\n- two\n## next\n- three"),
+		comment("user-d2", "2026-01-05T00:00:00Z", `<!-- review-verdict {"v":1,broken} -->`),
 	}
 	pr.Reviews.Nodes = []Review{
 		review("lukas", "CHANGES_REQUESTED", "2026-01-06T00:00:00Z", "abcdef0123", "a person's review"),
@@ -188,8 +188,8 @@ func TestSections(t *testing.T) {
 func TestThePraxisGateNewestByTimeWins(t *testing.T) {
 	pr := &PR{Number: 7, Head: "abcdef0123"}
 	pr.Comments.Nodes = []Comment{
-		comment("Chiqun-Zhang", "2026-01-05T00:00:00Z", "## Praxis merge gate — PR #7 @ abcdef0\n\n**SAFE TO MERGE**"),
-		comment("Chiqun-Zhang", "2026-01-04T00:00:00Z", "## Praxis merge gate — PR #7 @ 1111111\n\n**NOT SAFE**"),
+		comment("user-q", "2026-01-05T00:00:00Z", "## Praxis merge gate — PR #7 @ abcdef0\n\n**SAFE TO MERGE**"),
+		comment("user-q", "2026-01-04T00:00:00Z", "## Praxis merge gate — PR #7 @ 1111111\n\n**NOT SAFE**"),
 	}
 	got := Parse(pr).Bots.Praxis
 	if got == nil || got.Verdict != "safe" || got.At != "2026-01-05T00:00:00Z" || got.Head != "abcdef0" {

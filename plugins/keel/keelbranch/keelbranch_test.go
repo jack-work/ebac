@@ -188,8 +188,8 @@ type world struct {
 func newWorld(t *testing.T) *world {
 	w := &world{t: t, k: newFake(), now: time.Date(2026, 11, 11, 2, 0, 0, 0, time.UTC), children: map[string]string{},
 		owned: map[string]map[string]json.RawMessage{}, forms: map[string]map[string]json.RawMessage{}, critic: map[string]json.RawMessage{}}
-	w.k.push("work/John-Kelliher/effort-x", 1, "a.go")
-	w.k.push("work/chiqun/router", 1, "b.go", "c.go")
+	w.k.push("work/Jo-User/effort-x", 1, "a.go")
+	w.k.push("work/userq/router", 1, "b.go", "c.go")
 	return w
 }
 
@@ -255,8 +255,8 @@ func keysOf(m map[string]json.RawMessage) string {
 }
 
 const (
-	jk = "john-kelliher--effort-x"
-	cr = "chiqun--router"
+	jk = "jo-user--effort-x"
+	cr = "userq--router"
 )
 
 // One form per work branch, named by <owner>--<topic>, with every fact; a quiet pass is two keel calls (refs,
@@ -272,7 +272,7 @@ func TestFormsPerBranchAndQuietPass(t *testing.T) {
 		t.Fatalf("fact keys %s", got)
 	}
 	f := ws[jk].Set
-	if string(f["branch"]) != `"work/John-Kelliher/effort-x"` || string(f["head"]) != `"`+w.k.head("work/John-Kelliher/effort-x")+`"` ||
+	if string(f["branch"]) != `"work/Jo-User/effort-x"` || string(f["head"]) != `"`+w.k.head("work/Jo-User/effort-x")+`"` ||
 		string(f["merge_base"]) != `"`+mainSHA+`"` || string(f["base"]) != `"main"` || string(f["diffstat"]) != `{"files":1,"additions":1,"deletions":1}` {
 		t.Fatalf("facts %v", f)
 	}
@@ -287,7 +287,7 @@ func TestFormsPerBranchAndQuietPass(t *testing.T) {
 	r = w.pass()
 	var reg map[string]string
 	_ = json.Unmarshal(r.Set["branches"], &reg)
-	if len(r.Forms) != 0 || reg["work/John-Kelliher/effort-x"] != w.children[jk] || reg["work/chiqun/router"] != w.children[cr] || w.k.total() != 2 {
+	if len(r.Forms) != 0 || reg["work/Jo-User/effort-x"] != w.children[jk] || reg["work/userq/router"] != w.children[cr] || w.k.total() != 2 {
 		t.Fatalf("pass 2: forms %d registry %v calls %v", len(r.Forms), reg, w.k.calls)
 	}
 	r = w.pass()
@@ -301,7 +301,7 @@ func TestNewHeadRewritesOnlyWhatMoved(t *testing.T) {
 	w := newWorld(t)
 	w.pass()
 	w.pass()
-	w.k.push("work/chiqun/router", 2, "b.go", "c.go")
+	w.k.push("work/userq/router", 2, "b.go", "c.go")
 	r := w.pass()
 	ws := writes(r)
 	if len(ws) != 1 || w.k.calls["span"] != 1 || w.k.calls["log"] != 1 {
@@ -316,11 +316,11 @@ func TestNewHeadRewritesOnlyWhatMoved(t *testing.T) {
 // whether it is resolved; reviewers' verdict markers give each one's last verdict and the head it read.
 func TestThreadsAndReviewers(t *testing.T) {
 	w := newWorld(t)
-	hj, hc := w.k.head("work/John-Kelliher/effort-x"), w.k.head("work/chiqun/router")
+	hj, hc := w.k.head("work/Jo-User/effort-x"), w.k.head("work/userq/router")
 	at := w.now
 	w.k.thread("t1", hj, "", "a.go", 7, comment("c2", "rev-a", "<!-- keel-review verdict:approve head:"+hj[:12]+" -->", at.Add(time.Second)),
 		comment("c1", "rev-a", "older, listed later\n<!-- keel-review verdict:request_changes head:"+hj[:12]+" -->", at))
-	w.k.thread("t2", mainSHA, "main...work/John-Kelliher/effort-x", "a.go", 1, comment("c3", "rev-b", "<!-- keel-review verdict:comment head:"+hj[:8]+" -->", at))
+	w.k.thread("t2", mainSHA, "main...work/Jo-User/effort-x", "a.go", 1, comment("c3", "rev-b", "<!-- keel-review verdict:comment head:"+hj[:8]+" -->", at))
 	w.k.thread("t3", hc, "", "b.go", 2, comment("c4", "rev-a", "not this branch", at)).Resolved = true
 	w.k.thread("t4", mainSHA, "", "a.go", 3, comment("c5", "x", "on main", at))
 	w.k.thread("t5", "", "", "a.go", 4, comment("c6", "x", "no origin at all", at))
@@ -334,7 +334,7 @@ func TestThreadsAndReviewers(t *testing.T) {
 		t.Fatalf("reviewers %s", rv)
 	}
 	if th := string(writes(r)[cr].Set["threads"]); !strings.Contains(th, `"open":0,"resolved":1`) {
-		t.Fatalf("chiqun threads %s", th)
+		t.Fatalf("userq threads %s", th)
 	}
 }
 
@@ -342,7 +342,7 @@ func TestThreadsAndReviewers(t *testing.T) {
 // thread does not; a new branch's existing comments are a baseline.
 func TestNewCommentWakesTheHolder(t *testing.T) {
 	w := newWorld(t)
-	hj := w.k.head("work/John-Kelliher/effort-x")
+	hj := w.k.head("work/Jo-User/effort-x")
 	t1 := w.k.thread("t1", hj, "", "a.go", 7, comment("c1", "rev-a", "first", w.now))
 	if r := w.pass(); len(r.Pings) != 0 {
 		t.Fatalf("baseline pinged %v", r.Pings)
@@ -350,7 +350,7 @@ func TestNewCommentWakesTheHolder(t *testing.T) {
 	w.pass()
 	t1.Comments = append(t1.Comments, comment("c2", "rev-b", "second", w.now.Add(time.Minute)))
 	r := w.pass()
-	if len(r.Pings) != 1 || r.Pings[0].To != w.children[jk] || !strings.Contains(r.Pings[0].Text, "work/John-Kelliher/effort-x: 1 new comment(s): a.go:7@"+hj[:8]+" by rev-b") {
+	if len(r.Pings) != 1 || r.Pings[0].To != w.children[jk] || !strings.Contains(r.Pings[0].Text, "work/Jo-User/effort-x: 1 new comment(s): a.go:7@"+hj[:8]+" by rev-b") {
 		t.Fatalf("pings %v", r.Pings)
 	}
 	if r := w.pass(); len(r.Pings) != 0 {
@@ -367,25 +367,25 @@ func TestNewCommentWakesTheHolder(t *testing.T) {
 func TestReviewerPings(t *testing.T) {
 	w := newWorld(t)
 	w.pass()
-	w.k.push("work/John-Kelliher/effort-x", 2, "a.go")
+	w.k.push("work/Jo-User/effort-x", 2, "a.go")
 	if r := w.pass(); len(r.Pings) != 0 {
 		t.Fatalf("new head without code_ready pinged %v", r.Pings)
 	}
 	w.owned[jk] = map[string]json.RawMessage{"code_ready": json.RawMessage(`true`)}
 	r := w.pass()
-	if len(r.Pings) != 1 || r.Pings[0].To != reviewer || !strings.Contains(r.Pings[0].Text, "work/John-Kelliher/effort-x code_ready at") ||
+	if len(r.Pings) != 1 || r.Pings[0].To != reviewer || !strings.Contains(r.Pings[0].Text, "work/Jo-User/effort-x code_ready at") ||
 		!strings.Contains(r.Pings[0].Text, w.children[jk]) {
 		t.Fatalf("code_ready: %v", r.Pings)
 	}
 	if r := w.pass(); len(r.Pings) != 0 {
 		t.Fatalf("quiet pass pinged %v", r.Pings)
 	}
-	h := w.k.push("work/John-Kelliher/effort-x", 3, "a.go")
+	h := w.k.push("work/Jo-User/effort-x", 3, "a.go")
 	if r := w.pass(); len(r.Pings) != 1 || !strings.Contains(r.Pings[0].Text, "new head "+h[:8]+" (code_ready)") {
 		t.Fatalf("new head: %v", r.Pings)
 	}
 	w.owned[jk] = map[string]json.RawMessage{"code_ready": json.RawMessage(`false`)}
-	w.k.push("work/John-Kelliher/effort-x", 4, "a.go")
+	w.k.push("work/Jo-User/effort-x", 4, "a.go")
 	if r := w.pass(); len(r.Pings) != 0 {
 		t.Fatalf("code_ready off still pinged %v", r.Pings)
 	}
@@ -402,11 +402,11 @@ func TestGoneBranchRetires(t *testing.T) {
 	w := newWorld(t)
 	w.pass()
 	w.pass()
-	delete(w.k.branches, "work/chiqun/router")
+	delete(w.k.branches, "work/userq/router")
 	r := w.pass()
 	var reg map[string]string
 	_ = json.Unmarshal(r.Set["branches"], &reg)
-	if !writes(r)[cr].Retire || len(reg) != 1 || w.st.Branches["work/chiqun/router"] != nil {
+	if !writes(r)[cr].Retire || len(reg) != 1 || w.st.Branches["work/userq/router"] != nil {
 		t.Fatalf("retire: %v registry %v", writes(r), reg)
 	}
 }
@@ -418,20 +418,20 @@ func TestOverflow(t *testing.T) {
 	w.max = 2
 	w.pass()
 	w.k.push("work/loose", 1)
-	w.k.push("work/john-kelliher/Effort.X", 1)
+	w.k.push("work/jo-user/Effort.X", 1)
 	w.k.push("work/zed/newest", 9)
 	r := w.pass()
 	var of []string
 	_ = json.Unmarshal(r.Set["overflow"], &of)
 	got := strings.Join(of, "\n")
-	if len(of) != 3 || !strings.Contains(got, "work/loose: not work/<owner>/<topic>") || !strings.Contains(got, "work/john-kelliher/Effort.X: its form name collides with work/John-Kelliher/effort-x") ||
+	if len(of) != 3 || !strings.Contains(got, "work/loose: not work/<owner>/<topic>") || !strings.Contains(got, "work/jo-user/Effort.X: its form name collides with work/Jo-User/effort-x") ||
 		!strings.Contains(got, "work/zed/newest: over the 2-form cap") || !strings.Contains(strings.Join(r.Log, " "), "NOT FOLLOWED (3)") {
 		t.Fatalf("overflow %v log %v", of, r.Log)
 	}
 	if len(writes(r)) != 0 || len(w.st.Branches) != 2 {
 		t.Fatalf("an overflow branch got a form: %v", writes(r))
 	}
-	for _, b := range []string{"work/loose", "work/john-kelliher/Effort.X", "work/zed/newest"} {
+	for _, b := range []string{"work/loose", "work/jo-user/Effort.X", "work/zed/newest"} {
 		delete(w.k.branches, b)
 	}
 	if r := w.pass(); strings.Join(r.Unset, " ") != "overflow" {
@@ -470,7 +470,7 @@ func TestFailedReadKeepsLastSuccess(t *testing.T) {
 		now = now.Add(2 * time.Minute)
 		w.k.fail[what] = errors.New("keel 502")
 		if what == "span" {
-			w.k.push("work/chiqun/router", 5)
+			w.k.push("work/userq/router", 5)
 		}
 		rep, _ = pl.Handle(context.Background(), plugin.Request{Op: plugin.OpRound, Critic: c})
 		if !strings.Contains(rep.Error, "502") || !rep.Critic.Runtime.LastSuccess.Equal(c.Runtime.LastSuccess) ||
@@ -489,7 +489,7 @@ func TestFailedReadKeepsLastSuccess(t *testing.T) {
 
 func TestKeyOf(t *testing.T) {
 	for ref, want := range map[string]string{
-		"work/John-Kelliher/effort-x": jk, "work/a/b/c": "a--b-c", "work/A_B/x.y": "a-b--x-y",
+		"work/Jo-User/effort-x": jk, "work/a/b/c": "a--b-c", "work/A_B/x.y": "a-b--x-y",
 		"work/x": "", "work//t": "", "work/o/": "", "feat/a/b": "", "work/-o/t": "",
 	} {
 		got, ok := KeyOf("work/", ref)
@@ -529,7 +529,7 @@ func TestNoBaseFails(t *testing.T) {
 // baseline, not a flood of wakes.
 func TestLostStateIsABaseline(t *testing.T) {
 	w := newWorld(t)
-	w.k.thread("t1", w.k.head("work/John-Kelliher/effort-x"), "", "a.go", 7, comment("c1", "rev-a", "old", w.now))
+	w.k.thread("t1", w.k.head("work/Jo-User/effort-x"), "", "a.go", 7, comment("c1", "rev-a", "old", w.now))
 	w.pass()
 	w.pass()
 	w.st = State{}
@@ -543,7 +543,7 @@ func TestLostStateIsABaseline(t *testing.T) {
 // is refs and the feed. A thread on a file outside the diff is found by the sweep. A feed that fails reads every branch.
 func TestThreadsPerBranchAtItsHead(t *testing.T) {
 	w := newWorld(t)
-	hj, hc := w.k.head("work/John-Kelliher/effort-x"), w.k.head("work/chiqun/router")
+	hj, hc := w.k.head("work/Jo-User/effort-x"), w.k.head("work/userq/router")
 	w.k.thread("t0", hc, "", "b.go", 1, comment("c0", "rev-a", "before the first pass", w.now)) // history the feed already holds
 	w.pass()
 	revs := strings.Join(w.k.revs, " ")
@@ -555,7 +555,7 @@ func TestThreadsPerBranchAtItsHead(t *testing.T) {
 	if w.pass(); len(w.k.revs) != 0 {
 		t.Fatalf("old feed events re-read: %v", w.k.revs)
 	}
-	// A comment on a path the chiqun branch changes: only that branch is read, at its head.
+	// A comment on a path the userq branch changes: only that branch is read, at its head.
 	w.k.revs = nil
 	w.k.thread("t1", hc, "", "c.go", 2, comment("c1", "rev-a", "on c.go", w.now))
 	r := w.pass()
@@ -564,7 +564,7 @@ func TestThreadsPerBranchAtItsHead(t *testing.T) {
 	}
 	// A new head: that branch's threads are read at the new head.
 	w.k.revs = nil
-	h2 := w.k.push("work/John-Kelliher/effort-x", 2, "a.go")
+	h2 := w.k.push("work/Jo-User/effort-x", 2, "a.go")
 	w.pass()
 	if len(w.k.revs) != 1 || w.k.revs[0] != h2 {
 		t.Fatalf("moved: %v", w.k.revs)
@@ -683,7 +683,7 @@ func TestThreadReadsNonFatalAndCapped(t *testing.T) {
 		t.Fatalf("first pass: %d reads, log %v", len(w.k.revs), r.Log)
 	}
 	// The two read move on (due again now): the three waiting since the first pass go before them.
-	w.k.push("work/John-Kelliher/effort-x", 3, "a.go")
+	w.k.push("work/Jo-User/effort-x", 3, "a.go")
 	w.k.push("work/a/one", 3, "work/a/one.go")
 	w.k.revs = nil
 	w.pass()
@@ -709,21 +709,21 @@ func TestThreadReadsNonFatalAndCapped(t *testing.T) {
 		t.Fatalf("quiet pass read %v", w.k.revs)
 	}
 	// One branch's read fails: the pass succeeds, its threads stay as last known, it is retried later.
-	hj := w.k.push("work/John-Kelliher/effort-x", 2, "a.go")
-	w.k.push("work/chiqun/router", 2, "b.go", "c.go")
+	hj := w.k.push("work/Jo-User/effort-x", 2, "a.go")
+	w.k.push("work/userq/router", 2, "b.go", "c.go")
 	w.k.failRev = map[string]error{hj: errors.New("context deadline exceeded")}
 	w.k.revs = nil
 	r, err := w.try()
 	if err != nil || len(w.k.revs) != 2 || writes(r)[jk].Set["threads"] != nil || writes(r)[cr].Set["head"] == nil ||
-		w.st.Branches["work/John-Kelliher/effort-x"].Due == 0 || w.st.Branches["work/chiqun/router"].Due != 0 ||
+		w.st.Branches["work/Jo-User/effort-x"].Due == 0 || w.st.Branches["work/userq/router"].Due != 0 ||
 		!strings.Contains(strings.Join(r.Log, " "), "kept the last known, retried later") {
 		t.Fatalf("failed read: err %v revs %v writes %v log %v", err, w.k.revs, writes(r), r.Log)
 	}
 	w.k.failRev = nil
 	w.k.revs = nil
 	w.pass()
-	if len(w.k.revs) != 1 || w.k.revs[0] != hj || w.st.Branches["work/John-Kelliher/effort-x"].Due != 0 {
-		t.Fatalf("retry: revs %v due %d", w.k.revs, w.st.Branches["work/John-Kelliher/effort-x"].Due)
+	if len(w.k.revs) != 1 || w.k.revs[0] != hj || w.st.Branches["work/Jo-User/effort-x"].Due != 0 {
+		t.Fatalf("retry: revs %v due %d", w.k.revs, w.st.Branches["work/Jo-User/effort-x"].Due)
 	}
 }
 

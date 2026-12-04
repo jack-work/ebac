@@ -15,9 +15,9 @@ import (
 // RED if aliasErrs stops treating a [rN, pN] NOT_FOUND as missing (every round fails "marks read").
 func TestANotFoundPRDoesNotWedgeTheRound(t *testing.T) {
 	gh := world(t)
-	c, ttl := cfg(t, `{"repos":["bic/aether"],"rules":[{"repo":"bic/aether","prs":[131611,99999999]}]}`)
+	c, ttl := cfg(t, `{"repos":["example-org/example-repo"],"rules":[{"repo":"example-org/example-repo","prs":[908100,99999999]}]}`)
 	r, calls := round(t, gh, State{}, c, ttl, t0)
-	if calls != 2 || keys(r) != "aether-pr-131611" || !strings.Contains(strings.Join(r.Log, "\n"), "aether-pr-99999999: not found (deleted, transferred or not a PR): dropped") {
+	if calls != 2 || keys(r) != "example-repo-pr-908100" || !strings.Contains(strings.Join(r.Log, "\n"), "example-repo-pr-99999999: not found (deleted, transferred or not a PR): dropped") {
 		t.Fatalf("missing explicit PR: %d calls, writes %q, log %q", calls, keys(r), r.Log)
 	}
 	// A tracked PR with a form that stops resolving: TestATrackedPRNotFoundIsKeptTwiceThenRetired (#124).
@@ -27,20 +27,20 @@ func TestANotFoundPRDoesNotWedgeTheRound(t *testing.T) {
 		t.Fatalf("other error: %v", other)
 	}
 	// An error under a PR alias is that PR's, for its sync.errors.
-	_, per, other := aliasErrs([]forgeErr{{Type: "FORBIDDEN", Message: "x", Path: []string{"r0", "p7", "closingIssuesReferences"}}}, map[string]string{"r0": "bic/aether"})
-	if other != nil || strings.Join(per["aether-pr-7"], "|") != "closingIssuesReferences: FORBIDDEN x" {
+	_, per, other := aliasErrs([]forgeErr{{Type: "FORBIDDEN", Message: "x", Path: []string{"r0", "p7", "closingIssuesReferences"}}}, map[string]string{"r0": "example-org/example-repo"})
+	if other != nil || strings.Join(per["example-repo-pr-7"], "|") != "closingIssuesReferences: FORBIDDEN x" {
 		t.Fatalf("per-PR error: %v %v", per, other)
 	}
 }
 
-// Explicit numbers belong to their rule's repo only: with two repos, rule {repo: bic/aether, prs: [131611]} never asks
-// the other repo for 131611. RED if prs fan out to every repo again.
+// Explicit numbers belong to their rule's repo only: with two repos, rule {repo: example-org/example-repo, prs: [908100]} never asks
+// the other repo for 908100. RED if prs fan out to every repo again.
 func TestExplicitPRsAreScopedToTheirRepo(t *testing.T) {
 	gh := world(t)
-	gh.prs["bic/cowork"] = map[int]*PR{}
-	c, ttl := cfg(t, `{"repos":["bic/aether","bic/cowork"],"rules":[{"repo":"bic/aether","prs":[131611]}]}`)
+	gh.prs["example-org/cowork"] = map[int]*PR{}
+	c, ttl := cfg(t, `{"repos":["example-org/example-repo","example-org/cowork"],"rules":[{"repo":"example-org/example-repo","prs":[908100]}]}`)
 	r, _ := round(t, gh, State{}, c, ttl, t0)
-	if keys(r) != "aether-pr-131611" || strings.Contains(gh.calls[0], `name:"cowork"`) {
+	if keys(r) != "example-repo-pr-908100" || strings.Contains(gh.calls[0], `name:"cowork"`) {
 		t.Fatalf("writes %q, marks query %s", keys(r), gh.calls[0])
 	}
 }
@@ -49,33 +49,33 @@ func TestExplicitPRsAreScopedToTheirRepo(t *testing.T) {
 // of the first rule), the rest logged; an ended PR's form is retired before a new one is refused. RED if the cap goes.
 func TestTheFormCap(t *testing.T) {
 	gh := world(t)
-	base := gh.prs["bic/aether"][127740]
+	base := gh.prs["example-org/example-repo"][905200]
 	var ns []int
 	for i := 1; i <= 5; i++ {
 		pr := *base
 		pr.Number = 300000 + i
-		gh.prs["bic/aether"][pr.Number] = &pr
+		gh.prs["example-org/example-repo"][pr.Number] = &pr
 		ns = append(ns, pr.Number)
 	}
-	q := "repo:bic/aether is:pr is:open author:John-Kelliher"
+	q := "repo:example-org/example-repo is:pr is:open author:user-o"
 	gh.search[q] = ns
-	c, ttl := cfg(t, `{"repos":["bic/aether"],"rules":[{"author":["John-Kelliher"]}],"max":3,"ttl":{"closed":"1h"}}`)
+	c, ttl := cfg(t, `{"repos":["example-org/example-repo"],"rules":[{"author":["user-o"]}],"max":3,"ttl":{"closed":"1h"}}`)
 	// The core reads every form it holds: an ended form it could not read is never retired at the cap (#71gg D2 N6
 	// review B2), so this round test passes the forms as landed.
 	gh.owned = map[string]map[string]json.RawMessage{}
 	r, _ := round(t, gh, State{}, c, ttl, t0)
-	if keys(r) != "aether-pr-300003,aether-pr-300004,aether-pr-300005" ||
-		!strings.Contains(strings.Join(r.Log, "\n"), "cap 3 forms: 2 PR(s) not tracked: aether-pr-300002,aether-pr-300001") {
+	if keys(r) != "example-repo-pr-300003,example-repo-pr-300004,example-repo-pr-300005" ||
+		!strings.Contains(strings.Join(r.Log, "\n"), "cap 3 forms: 2 PR(s) not tracked: example-repo-pr-300002,example-repo-pr-300001") {
 		t.Fatalf("cap: writes %q log %q", keys(r), r.Log)
 	}
 	// 300005 merges; a new 300006 arrives: the merged form retires early (inside its ttl) to admit it.
-	gh.prs["bic/aether"][300005].State = "MERGED"
+	gh.prs["example-org/example-repo"][300005].State = "MERGED"
 	pr := *base
 	pr.Number = 300006
-	gh.prs["bic/aether"][300006] = &pr
+	gh.prs["example-org/example-repo"][300006] = &pr
 	gh.search[q] = []int{300003, 300004, 300006}
 	r, _ = round(t, gh, r.State, c, ttl, t0.Add(HotEvery))
-	if !strings.Contains(keys(r), "aether-pr-300006") || !strings.Contains(keys(r), "retire:aether-pr-300005") || len(gh.children) != 3 {
+	if !strings.Contains(keys(r), "example-repo-pr-300006") || !strings.Contains(keys(r), "retire:example-repo-pr-300005") || len(gh.children) != 3 {
 		t.Fatalf("evict ended: writes %q, children %v", keys(r), gh.children)
 	}
 	if DefaultMax != 80 || MaxMax != 160 { // #71gg D3: the core cap is 160
@@ -95,19 +95,19 @@ func TestUnlandedWritesAreRedone(t *testing.T) {
 	}
 	gh.failLand = -1
 	r, calls := round(t, gh, r.State, c, ttl, t0.Add(time.Minute))
-	if calls != 1 || keys(r) != "aether-pr-127740" || !strings.Contains(strings.Join(r.Log, "\n"), "1 of 2 form write(s) of the last round did not land: redone") {
+	if calls != 1 || keys(r) != "example-repo-pr-905200" || !strings.Contains(strings.Join(r.Log, "\n"), "1 of 2 form write(s) of the last round did not land: redone") {
 		t.Fatalf("redo: %d calls, writes %q, log %q", calls, keys(r), r.Log)
 	}
 	// A retire that does not land: the child is still held, so the next round retires it again.
-	gh.children["aether-pr-1"] = "@orphan"
+	gh.children["example-repo-pr-1"] = "@orphan"
 	gh.failLand = 0
 	r, _ = round(t, gh, r.State, c, ttl, t0.Add(2*time.Minute))
-	if keys(r) != "retire:aether-pr-1" {
+	if keys(r) != "retire:example-repo-pr-1" {
 		t.Fatalf("orphan retire: %q", keys(r))
 	}
 	gh.failLand = -1
 	r, _ = round(t, gh, r.State, c, ttl, t0.Add(3*time.Minute))
-	if keys(r) != "retire:aether-pr-1" || gh.children["aether-pr-1"] != "" {
+	if keys(r) != "retire:example-repo-pr-1" || gh.children["example-repo-pr-1"] != "" {
 		t.Fatalf("orphan retire again: %q, children %v", keys(r), gh.children)
 	}
 }
@@ -115,7 +115,7 @@ func TestUnlandedWritesAreRedone(t *testing.T) {
 // Review r1 blocking 4: reviews and comments are read newest 30; more on GitHub is named in sync.errors, as threads
 // are. RED if the totalCount check goes.
 func TestTruncatedReadsAreNamed(t *testing.T) {
-	pr := fixturePRs(t)[116018]
+	pr := fixturePRs(t)[903800]
 	// The capture predates totalCount in the query: the counts GitHub would give a PR this busy.
 	pr.Reviews.TotalCount, pr.Comments.TotalCount = 45, 40
 	if len(pr.Reviews.Nodes) != 30 || len(pr.Comments.Nodes) != 30 || len(pr.Threads.Nodes) != 12 {
@@ -145,12 +145,12 @@ func TestAnIncompleteSearchUntracksNothing(t *testing.T) {
 	gh := world(t)
 	c, ttl := cfg(t, hotAuthor)
 	r, _ := round(t, gh, State{}, c, ttl, t0)
-	q := "repo:bic/aether is:pr is:open author:John-Kelliher"
-	gh.search[q] = []int{116018}
+	q := "repo:example-org/example-repo is:pr is:open author:user-o"
+	gh.search[q] = []int{903800}
 	gh.searchTotal = 101
 	r, _ = round(t, gh, r.State, c, ttl, t0.Add(HotEvery))
-	if got := r.Track["bic/aether#127740"].State; got != "OPEN" {
-		t.Fatalf("127740 after an incomplete search: %q", got)
+	if got := r.Track["example-org/example-repo#905200"].State; got != "OPEN" {
+		t.Fatalf("905200 after an incomplete search: %q", got)
 	}
 }
 
@@ -165,16 +165,16 @@ func TestAnUnlandedUpdateOfAHeldChildIsRewritten(t *testing.T) {
 	if len(gh.children) != 2 {
 		t.Fatalf("children %v", gh.children)
 	}
-	gh.prs["bic/aether"][116018].UpdatedAt = "2026-11-20T04:04:00Z"
-	gh.prs["bic/aether"][127740].UpdatedAt = "2026-11-20T04:04:00Z"
+	gh.prs["example-org/example-repo"][903800].UpdatedAt = "2026-11-20T04:04:00Z"
+	gh.prs["example-org/example-repo"][905200].UpdatedAt = "2026-11-20T04:04:00Z"
 	gh.failLand = 0 // neither update lands
 	r, _ = round(t, gh, r.State, c, ttl, t0.Add(HotEvery))
-	if keys(r) != "aether-pr-116018,aether-pr-127740" || gh.landed != 0 {
+	if keys(r) != "example-repo-pr-903800,example-repo-pr-905200" || gh.landed != 0 {
 		t.Fatalf("updates: writes %q, landed %d", keys(r), gh.landed)
 	}
 	gh.failLand = -1
 	r, calls := round(t, gh, r.State, c, ttl, t0.Add(HotEvery+time.Minute))
-	if calls != 1 || keys(r) != "aether-pr-116018,aether-pr-127740" {
+	if calls != 1 || keys(r) != "example-repo-pr-903800,example-repo-pr-905200" {
 		t.Fatalf("rewrite: %d calls, writes %q", calls, keys(r))
 	}
 	var g GH

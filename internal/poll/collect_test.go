@@ -13,7 +13,7 @@ import (
 )
 
 func wakeEv(id string) model.Event {
-	return model.Event{Kind: "teams_new", Tier: model.TierWake, PR: "chat", Comment: id, Author: "Akshay"}
+	return model.Event{Kind: "teams_new", Tier: model.TierWake, PR: "chat", Comment: id, Author: "UserA2"}
 }
 
 // W7 item 2 proof, at the delivery seam: messages arriving between pings are held, not sent; the next ping tick

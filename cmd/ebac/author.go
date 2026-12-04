@@ -17,7 +17,7 @@ import (
 // cmdAddAuthor mints an author watch: role form, critic, optional seat, timer.
 func cmdAddAuthor(ctx context.Context, g globals, args []string) error {
 	fs := newFlagSet("add-author")
-	name := fs.String("name", "", "critic name, e.g. author-chiqun")
+	name := fs.String("name", "", "critic name, e.g. author-userq")
 	login := fs.String("login", "", "GitHub login whose PRs to watch")
 	since := fs.String("since", "", "window start, RFC 3339 (e.g. 2026-10-15T00:00:00Z)")
 	until := fs.String("until", "", "window end, RFC 3339 (optional; the watch stops after it)")

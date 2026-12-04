@@ -21,13 +21,13 @@ func TestTelemetryNamesWhyEachPRIsRead(t *testing.T) {
 	gh := world(t)
 	c, ttl := cfg(t, hotAuthor)
 	r, _ := round(t, gh, State{}, c, ttl, t0)
-	if got := whys(r); len(got) != 2 || got[116018] != "first" || got[127740] != "first" {
+	if got := whys(r); len(got) != 2 || got[903800] != "first" || got[905200] != "first" {
 		t.Fatalf("first round: %v", got)
 	}
 	if r.Telemetry.Tracked != 2 || r.Telemetry.Searched != 2 || r.Telemetry.AnsweredTwice != 0 || r.Telemetry.FormsWritten != 2 {
 		t.Fatalf("first round totals %+v", r.Telemetry)
 	}
-	pr := gh.prs[c.Repos[0]][127740]
+	pr := gh.prs[c.Repos[0]][905200]
 	pr.UpdatedAt = "2026-11-20T04:03:00Z"
 	r, _ = round(t, gh, r.State, c, ttl, t0.Add(HotEvery))
 	if len(r.Telemetry.Deep) != 1 || r.Telemetry.Deep[0].Why != "mark" || !slices.Equal(r.Telemetry.Deep[0].Moved, []string{"updated_at"}) {
@@ -36,12 +36,12 @@ func TestTelemetryNamesWhyEachPRIsRead(t *testing.T) {
 	if r.Telemetry.Due != 2 || r.Telemetry.AnsweredTwice != 2 {
 		t.Fatalf("due %d answered twice %d, want 2 and 2 (both searched and due)", r.Telemetry.Due, r.Telemetry.AnsweredTwice)
 	}
-	u := gh.prs[c.Repos[0]][116018]
+	u := gh.prs[c.Repos[0]][903800]
 	// a deep read that finds it UNKNOWN (#71gg D4b: UNKNOWN alone is never read; here its updatedAt moved too)
 	u.Mergeable, u.MergeSt, u.UpdatedAt = "UNKNOWN", "UNKNOWN", "2026-11-20T04:04:00Z"
 	r, _ = round(t, gh, r.State, c, ttl, t0.Add(2*HotEvery))
 	r, _ = round(t, gh, r.State, c, ttl, t0.Add(2*HotEvery+UnknownEvery))
-	if got := whys(r); got[116018] != "unknown-backoff" {
+	if got := whys(r); got[903800] != "unknown-backoff" {
 		t.Fatalf("backoff: %v", got)
 	}
 
