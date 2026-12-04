@@ -92,18 +92,20 @@ type liveExpect struct {
 	Error          string `json:"error"`
 }
 
-// The converter on LIVE cache records, copied verbatim from the cache's own
-// entity forms (each file's source is in testdata/view/live/SOURCE.txt).
-// Those records name a private forge, so they are not in this public
-// repository: the directory exists only in a private overlay of the tree,
-// and without it this test says so and skips. RED if a real PR entity is
-// refused or mis-read, or a real issue entity is accepted.
+// The converter on live-shaped cache records: testdata/view/live-shaped holds
+// shape-verbatim fakes of the cache's own entity forms (keys, nesting, types,
+// counts and string lengths as recorded; names, ids and prose replaced;
+// SOURCE.txt says so). EBAC_VIEW_LIVE points the same test at a directory of
+// VERBATIM live records of the same layout, which stay out of this public
+// repository (a private fleet check runs it there). RED if a real PR entity
+// is refused or mis-read, or a real issue entity is accepted.
 func TestStateFromCacheLiveRecords(t *testing.T) {
-	dir := filepath.Join("testdata", "view", "live")
-	raw, err := os.ReadFile(filepath.Join(dir, "expect.json"))
-	if os.IsNotExist(err) {
-		t.Skip("view-live: no testdata/view/live in this tree (live records are kept out of the public repository)")
+	dir := os.Getenv("EBAC_VIEW_LIVE")
+	if dir == "" {
+		dir = filepath.Join("testdata", "view", "live-shaped")
 	}
+	t.Logf("records: %s", dir)
+	raw, err := os.ReadFile(filepath.Join(dir, "expect.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

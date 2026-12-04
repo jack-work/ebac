@@ -1,0 +1,94 @@
+{
+ "author": "alice-dev",
+ "base": "main",
+ "body": {
+  "bytes": 941,
+  "hash": "c6f3d3dd2799",
+  "sections": [
+   {
+    "h": "",
+    "hash": "c6f3d3dd2799",
+    "head": "lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor \n\nincididunt ut labore lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore lo"
+   }
+  ],
+  "text": "lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor \n\nincididunt ut labore lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore lorem ipsum dolor sit amet consectetur adipiscing elit sed d\no eiusmod tempor incididunt ut labore lorem ipsum dolor sit amet consectetur adipisci\n\nng elit sed do eiusmod tempor incididunt ut labore lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt \n\nut \nlabore lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore lore\n\nm ipsum dolor sit amet consectetur adipisc\n"
+ },
+ "branch": "alice/stack/topic/part-11",
+ "checks": {
+  "Browser Container PR": {
+   "state": "fail"
+  },
+  "Browser Package PR": {
+   "state": "fail"
+  },
+  "GitOps/FileAffordance": {
+   "state": "pass"
+  },
+  "GitOps/OwnershipEnforcer": {
+   "state": "pass"
+  },
+  "Runtime PR Pipeline": {
+   "state": "fail"
+  },
+  "Rust PR Pipeline": {
+   "state": "fail"
+  },
+  "Supply Chain PR Gate": {
+   "state": "fail"
+  }
+ },
+ "comments_total": 0,
+ "created_at": "2026-11-10T19:48:09Z",
+ "draft": true,
+ "fixes": [
+  5
+ ],
+ "head": "dcb7f0d64dec7c669e19b4ab1bd0b191874f3ae9",
+ "kind": "pr",
+ "lines": [
+  631,
+  0
+ ],
+ "merge_state": "DIRTY",
+ "mergeable": "CONFLICTING",
+ "number": 7,
+ "review_decision": "REVIEW_REQUIRED",
+ "reviews": {
+  "bob-review": {
+   "at": "2026-11-12T11:24:40Z",
+   "sha": "234b9604a3d2becaf557d1358091a76edb269d06",
+   "state": "DISMISSED"
+  }
+ },
+ "rollup": "FAILURE",
+ "state": "OPEN",
+ "threads": {
+  "PRRT_fake0001": {
+   "comments": {
+    "PRRC_fake0002": {
+     "author": "bob-review",
+     "body": "lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incidid\nunt ut labore lorem ipsum do\nlor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore lorem i\npsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incidi\ndunt ut labore lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore lorem ipsum dolor\n\n sit amet consectetur ad",
+     "created_at": "2026-11-12T11:24:40Z",
+     "updated_at": "2026-11-12T11:24:40Z",
+     "url": "https://github.example/acme/widget/pull/7#discussion_r1"
+    },
+    "PRRC_fake0003": {
+     "author": "alice-dev",
+     "body": "lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod te\n\nmpor incididunt ut labore lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incidi",
+     "created_at": "2026-11-17T17:39:10Z",
+     "updated_at": "2026-11-17T17:39:10Z",
+     "url": "https://github.example/acme/widget/pull/7#discussion_r2"
+    }
+   },
+   "last_by": "alice-dev",
+   "n": 2,
+   "path": "src/pin.rs",
+   "resolved": true
+  }
+ },
+ "threads_total": 1,
+ "title": "lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor ",
+ "tree": "ca043818d2208092b2e68e46b4a96c66ce784468",
+ "updated_at": "2026-12-02T00:31:17Z",
+ "url": "https://github.example/acme/widget/pull/7"
+}
