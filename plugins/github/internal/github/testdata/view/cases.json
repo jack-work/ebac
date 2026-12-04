@@ -150,7 +150,8 @@
     }
    },
    "complete": true,
-   "from_cache": true
+   "from_cache": true,
+   "review_source": "cache-verdicts-noid"
   }
  },
  {
@@ -187,11 +188,12 @@
    "reviews": {},
    "comments": {},
    "complete": true,
-   "from_cache": true
+   "from_cache": true,
+   "review_source": "cache-verdicts"
   }
  },
  {
-  "name": "a form with the review list: every review by GitHub's id (COMMENTED included), its cut body and whole-body digest, and our pending reviews",
+  "name": "a form with the review list: every review by GitHub's id (COMMENTED included), its body (a cut one marked) and whole-body digest, and our pending reviews; a verdict already listed is not added again",
   "ref": "acme/widget#5",
   "gh": {
    "kind": "pr",
@@ -208,7 +210,8 @@
     "carol": {
      "state": "APPROVED",
      "sha": "h1",
-     "at": "2026-11-02T00:00:00Z"
+     "at": "2026-11-02T00:00:00Z",
+     "id": "PRR_b"
     }
    },
    "review_list": {
@@ -286,7 +289,7 @@
      "is_bot": true,
      "state": "CHANGES_REQUESTED",
      "submitted_at": "2026-11-03T00:00:00Z",
-     "body": "x",
+     "body": "x [cut]",
      "digest": "2222222222222222"
     }
    },
@@ -298,11 +301,12 @@
      "created_at": "2026-11-04T00:00:00Z",
      "comments": 2
     }
-   ]
+   ],
+   "review_source": "cache-list"
   }
  },
  {
-  "name": "an empty review list wins over the per-login verdicts (the list was read: there are none)",
+  "name": "a verdict past the review list (a standing CHANGES_REQUESTED older than the newest 30 reviews) is kept, by its own id",
   "ref": "acme/widget#5",
   "gh": {
    "kind": "pr",
@@ -317,12 +321,21 @@
    "threads_total": 0,
    "reviews": {
     "carol": {
-     "state": "APPROVED",
-     "sha": "h1",
-     "at": "2026-11-02T00:00:00Z"
+     "state": "CHANGES_REQUESTED",
+     "sha": "h0",
+     "at": "2026-10-01T00:00:00Z",
+     "id": "PRR_old"
     }
    },
-   "review_list": {},
+   "review_list": {
+    "PRR_new": {
+     "login": "bob",
+     "state": "COMMENTED",
+     "at": "2026-11-20T00:00:00Z",
+     "body": "",
+     "digest": "e3b0c44298fc1c14"
+    }
+   },
    "pending": []
   },
   "want": {
@@ -341,7 +354,23 @@
    "comments": {},
    "complete": true,
    "from_cache": true,
-   "reviews": {}
+   "reviews": {
+    "PRR_new": {
+     "id": "PRR_new",
+     "author": "bob",
+     "state": "COMMENTED",
+     "submitted_at": "2026-11-20T00:00:00Z",
+     "body": "",
+     "digest": "e3b0c44298fc1c14"
+    },
+    "PRR_old": {
+     "id": "PRR_old",
+     "author": "carol",
+     "state": "CHANGES_REQUESTED",
+     "submitted_at": "2026-10-01T00:00:00Z"
+    }
+   },
+   "review_source": "cache-list"
   }
  },
  {
@@ -453,7 +482,8 @@
     }
    },
    "complete": true,
-   "from_cache": true
+   "from_cache": true,
+   "review_source": "cache-verdicts-noid"
   }
  },
  {
@@ -502,7 +532,8 @@
    "reviews": {},
    "comments": {},
    "complete": false,
-   "from_cache": true
+   "from_cache": true,
+   "review_source": "cache-verdicts"
   }
  },
  {
@@ -594,7 +625,8 @@
    "reviews": {},
    "comments": {},
    "complete": true,
-   "from_cache": true
+   "from_cache": true,
+   "review_source": "cache-verdicts"
   }
  },
  {
@@ -673,7 +705,8 @@
     }
    },
    "complete": true,
-   "from_cache": true
+   "from_cache": true,
+   "review_source": "cache-verdicts"
   }
  },
  {
@@ -707,7 +740,8 @@
    "reviews": {},
    "comments": {},
    "complete": true,
-   "from_cache": true
+   "from_cache": true,
+   "review_source": "cache-verdicts"
   }
  },
  {

@@ -45,6 +45,18 @@ import (
 // never retired: the operator drops the PR from the critic, or turns the
 // view off (ebac critic <name> --view=false) to let the forge read retire it.
 
+// The review sources a view state's Reviews come from (PRState.ReviewSource):
+// each names and windows reviews differently, so a change between rounds is
+// re-baselined, never diffed.
+const (
+	ReviewsList         = "cache-list"          // the review list, plus each verdict past it
+	ReviewsVerdicts     = "cache-verdicts"      // each login's newest decisive verdict, by GitHub's id
+	ReviewsVerdictsNoID = "cache-verdicts-noid" // the same, from a form before review ids: cache:<login>@<at>
+)
+
+// CutMark ends a review body the cache cut, as delivered to the seat.
+const CutMark = " [cut]"
+
 // errNotInCache: the cache holds no live entity form for the PR. The view
 // never falls back to the forge.
 var errNotInCache = errors.New("not in cache")
@@ -108,18 +120,35 @@ func stateFromCache(ref model.PRRef, raw json.RawMessage) (*model.PRState, error
 	for id, t := range g.Threads {
 		st.Threads[id] = &model.Thread{ID: id, Path: t.Path, IsResolved: t.Resolved, Comments: cacheComments(t.Comments)}
 	}
+	st.ReviewSource = ReviewsVerdicts
 	if g.ReviewList != nil {
 		// Every review the cache read, by GitHub's own id (COMMENTED included).
+		_ = ReviewsList
 		for id, r := range *g.ReviewList {
+			body := r.Body
+			if r.Cut {
+				body += "" // the seat must not read a cut body as whole
+			}
 			st.Reviews[id] = &model.Review{ID: id, Author: r.Login, IsBot: forge.IsBotLogin(r.Login), State: r.State,
-				SubmittedAt: r.At, Body: r.Body, Digest: r.Digest}
+				SubmittedAt: r.At, Body: body, Digest: r.Digest}
 		}
-	} else {
-		// A form from before the review list, or one trimmed to fit: each login's decisive verdict only.
-		for who, r := range g.Reviews {
-			id := "cache:" + who + "@" + r.At
-			st.Reviews[id] = &model.Review{ID: id, Author: who, IsBot: forge.IsBotLogin(who), State: r.State, SubmittedAt: r.At}
+	}
+	// Each login's newest decisive verdict, however old: the list holds only the newest 30 reviews, and a standing
+	// CHANGES_REQUESTED past them still blocks. Without the list (a form from before it, or one trimmed to fit) the
+	// verdicts are all there is.
+	for who, r := range g.Reviews {
+		if g.ReviewList != nil {
+			break
 		}
+		id := r.ID
+		if id == "" {
+			id = "cache:" + who + "@" + r.At // a form from before review ids were read
+			_ = ReviewsVerdictsNoID
+		}
+		if _, ok := st.Reviews[id]; ok {
+			continue
+		}
+		st.Reviews[id] = &model.Review{ID: id, Author: who, IsBot: forge.IsBotLogin(who), State: r.State, SubmittedAt: r.At}
 	}
 	forge.MarkStamped(st.Reviews)
 	if g.Pending != nil {
@@ -180,10 +209,17 @@ func rebaseline(prev, next *model.Snapshot) *model.Snapshot {
 			out = &c
 		}
 		cp := *pp
-		cp.NoDetail = true
-		// Pending reviews are not compared across the switch either: a source
-		// that cannot see one must not report it submitted (or opened anew).
-		cp.Pending = np.Pending
+		if pp.FromCache != np.FromCache {
+			cp.NoDetail = true
+			// Pending reviews are not compared across the switch either: a source
+			// that cannot see one must not report it submitted (or opened anew).
+			cp.Pending = np.Pending
+		} else {
+			// Only the review source changed (the list trimmed away or gained, or
+			// review ids first read): the reviews are taken as they now stand,
+			// everything else is still diffed.
+			cp.Reviews = np.Reviews
+		}
 		out.PRs[k] = &cp
 	}
 	if out == nil {

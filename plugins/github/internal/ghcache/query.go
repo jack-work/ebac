@@ -59,7 +59,7 @@ const deepSel = `id number url title body state isDraft mergeable mergeStateStat
  closingIssuesReferences(first:10){nodes{number}}
  reviews(last:30){totalCount nodes{id author{login} state submittedAt body commit{oid tree{oid}}}}
  pending: reviews(states:PENDING, first:5){nodes{id databaseId createdAt author{login} comments{totalCount}}}
- reviewDecision latestOpinionatedReviews(first:20){totalCount nodes{author{login} state body submittedAt commit{oid}}}
+ reviewDecision latestOpinionatedReviews(first:20){totalCount nodes{id author{login} state body submittedAt commit{oid}}}
  comments(last:30){totalCount nodes{` + commentSel + `}}
  reviewThreads(first:50){totalCount pageInfo{hasNextPage endCursor} nodes{` + threadSel + `}}`
 
@@ -601,6 +601,7 @@ func (p *PR) Mark() Mark {
 
 // Opinion is one reviewer's newest decisive review.
 type Opinion struct {
+	ID          string `json:"id"`
 	Author      *Login `json:"author"`
 	State       string `json:"state"`
 	Body        string `json:"body"`

@@ -1,0 +1,286 @@
+{
+ "data": {
+  "rateLimit": {
+   "cost": 1,
+   "remaining": 4682
+  },
+  "repository": {
+   "pullRequest": {
+    "additions": 631,
+    "author": {
+     "login": "alice-dev"
+    },
+    "baseRefName": "main",
+    "body": "lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor \n\nincididunt ut labore lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore lorem ipsum dolor sit amet consectetur adipiscing elit sed d\no eiusmod tempor incididunt ut labore lorem ipsum dolor sit amet consectetur adipisci\n\nng elit sed do eiusmod tempor incididunt ut labore lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt \n\nut \nlabore lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore lore\n\nm ipsum dolor sit amet consectetur adipisc\n",
+    "closingIssuesReferences": {
+     "nodes": [
+      {
+       "number": 5
+      }
+     ]
+    },
+    "comments": {
+     "nodes": [],
+     "totalCount": 0
+    },
+    "commits": {
+     "nodes": [
+      {
+       "commit": {
+        "statusCheckRollup": {
+         "contexts": {
+          "checkRunCountsByState": [
+           {
+            "count": 5,
+            "state": "ACTION_REQUIRED"
+           },
+           {
+            "count": 0,
+            "state": "CANCELLED"
+           },
+           {
+            "count": 0,
+            "state": "COMPLETED"
+           },
+           {
+            "count": 0,
+            "state": "FAILURE"
+           },
+           {
+            "count": 0,
+            "state": "IN_PROGRESS"
+           },
+           {
+            "count": 0,
+            "state": "NEUTRAL"
+           },
+           {
+            "count": 0,
+            "state": "PENDING"
+           },
+           {
+            "count": 0,
+            "state": "QUEUED"
+           },
+           {
+            "count": 0,
+            "state": "SKIPPED"
+           },
+           {
+            "count": 0,
+            "state": "STALE"
+           },
+           {
+            "count": 0,
+            "state": "STARTUP_FAILURE"
+           },
+           {
+            "count": 2,
+            "state": "SUCCESS"
+           },
+           {
+            "count": 0,
+            "state": "TIMED_OUT"
+           },
+           {
+            "count": 0,
+            "state": "WAITING"
+           }
+          ],
+          "nodes": [
+           {
+            "__typename": "CheckRun",
+            "completedAt": "2026-11-23T19:02:29Z",
+            "conclusion": "ACTION_REQUIRED",
+            "detailsUrl": "https://github.example/acme/widget/pull/7",
+            "name": "Browser Container PR",
+            "status": "COMPLETED"
+           },
+           {
+            "__typename": "CheckRun",
+            "completedAt": "2026-11-23T19:02:29Z",
+            "conclusion": "ACTION_REQUIRED",
+            "detailsUrl": "https://github.example/acme/widget/pull/7",
+            "name": "Browser Package PR",
+            "status": "COMPLETED"
+           },
+           {
+            "__typename": "CheckRun",
+            "completedAt": "2026-11-23T19:02:29Z",
+            "conclusion": "ACTION_REQUIRED",
+            "detailsUrl": "https://github.example/acme/widget/pull/7",
+            "name": "Runtime PR Pipeline",
+            "status": "COMPLETED"
+           },
+           {
+            "__typename": "CheckRun",
+            "completedAt": "2026-11-23T19:02:29Z",
+            "conclusion": "ACTION_REQUIRED",
+            "detailsUrl": "https://github.example/acme/widget/pull/7",
+            "name": "Rust PR Pipeline",
+            "status": "COMPLETED"
+           },
+           {
+            "__typename": "CheckRun",
+            "completedAt": "2026-11-23T19:02:29Z",
+            "conclusion": "ACTION_REQUIRED",
+            "detailsUrl": "https://github.example/acme/widget/pull/7",
+            "name": "Supply Chain PR Gate",
+            "status": "COMPLETED"
+           },
+           {
+            "__typename": "CheckRun",
+            "completedAt": "2026-11-17T17:32:37Z",
+            "conclusion": "SUCCESS",
+            "detailsUrl": "https://status.example",
+            "name": "GitOps/FileAffordance",
+            "status": "COMPLETED"
+           },
+           {
+            "__typename": "CheckRun",
+            "completedAt": "2026-12-02T00:36:48Z",
+            "conclusion": "SUCCESS",
+            "detailsUrl": "https://status.example",
+            "name": "GitOps/OwnershipEnforcer",
+            "status": "COMPLETED"
+           }
+          ],
+          "statusContextCountsByState": [
+           {
+            "count": 0,
+            "state": "EXPECTED"
+           },
+           {
+            "count": 0,
+            "state": "ERROR"
+           },
+           {
+            "count": 0,
+            "state": "FAILURE"
+           },
+           {
+            "count": 0,
+            "state": "PENDING"
+           },
+           {
+            "count": 0,
+            "state": "SUCCESS"
+           }
+          ],
+          "totalCount": 7
+         },
+         "state": "FAILURE"
+        },
+        "tree": {
+         "oid": "ca043818d2208092b2e68e46b4a96c66ce784468"
+        }
+       }
+      }
+     ]
+    },
+    "createdAt": "2026-11-10T19:48:09Z",
+    "deletions": 0,
+    "headRefName": "alice/stack/topic/part-11",
+    "headRefOid": "dcb7f0d64dec7c669e19b4ab1bd0b191874f3ae9",
+    "id": "PR_fake0004",
+    "isDraft": true,
+    "labels": {
+     "nodes": [],
+     "totalCount": 0
+    },
+    "latestOpinionatedReviews": {
+     "nodes": [],
+     "totalCount": 0
+    },
+    "mergeStateStatus": "DIRTY",
+    "mergeable": "CONFLICTING",
+    "number": 7,
+    "pending": {
+     "nodes": []
+    },
+    "ready": {
+     "nodes": []
+    },
+    "reviewDecision": "REVIEW_REQUIRED",
+    "reviewThreads": {
+     "nodes": [
+      {
+       "comments": {
+        "nodes": [
+         {
+          "author": {
+           "login": "bob-review"
+          },
+          "body": "lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incidid\nunt ut labore lorem ipsum do\nlor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore lorem i\npsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incidi\ndunt ut labore lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore lorem ipsum dolor\n\n sit amet consectetur ad",
+          "createdAt": "2026-11-12T11:24:40Z",
+          "id": "PRRC_fake0002",
+          "updatedAt": "2026-11-12T11:24:40Z",
+          "url": "https://github.example/acme/widget/pull/7#discussion_r1"
+         },
+         {
+          "author": {
+           "login": "alice-dev"
+          },
+          "body": "lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod te\n\nmpor incididunt ut labore lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incidi",
+          "createdAt": "2026-11-17T17:39:10Z",
+          "id": "PRRC_fake0003",
+          "updatedAt": "2026-11-17T17:39:10Z",
+          "url": "https://github.example/acme/widget/pull/7#discussion_r2"
+         }
+        ],
+        "totalCount": 2
+       },
+       "id": "PRRT_fake0001",
+       "isResolved": true,
+       "path": "src/pin.rs"
+      }
+     ],
+     "pageInfo": {
+      "endCursor": "Y3Vyc29yOnYyOpK0MjAyNi0xMS0xMlQxMToyNDo0MFrOBQUQtA==",
+      "hasNextPage": false
+     },
+     "totalCount": 1
+    },
+    "reviews": {
+     "nodes": [
+      {
+       "author": {
+        "login": "bob-review"
+       },
+       "body": "lorem ipsum dolor sit amet c\n\nonsectetur adipiscing elit sed do eiusmod tempor inci\n\ndidunt ut labore lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore lorem ipsu\n\nm dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore lorem ipsum dolor sit am\n\net consectetur adipiscing elit sed do\n\n eiusmod tempor incididunt ut labore lorem ipsum dolor sit amet consectetur adi\npiscing elit sed do eius\n",
+       "commit": {
+        "oid": "234b9604a3d2becaf557d1358091a76edb269d06",
+        "tree": {
+         "oid": "414809143fbb8ccccebc1c673d431b3a44046c3f"
+        }
+       },
+       "id": "PRR_fake0005",
+       "state": "DISMISSED",
+       "submittedAt": "2026-11-12T11:24:40Z"
+      },
+      {
+       "author": {
+        "login": "alice-dev"
+       },
+       "body": "",
+       "commit": {
+        "oid": "dcb7f0d64dec7c669e19b4ab1bd0b191874f3ae9",
+        "tree": {
+         "oid": "ca043818d2208092b2e68e46b4a96c66ce784468"
+        }
+       },
+       "id": "PRR_fake0006",
+       "state": "COMMENTED",
+       "submittedAt": "2026-11-17T17:39:10Z"
+      }
+     ],
+     "totalCount": 2
+    },
+    "state": "OPEN",
+    "title": "lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor ",
+    "updatedAt": "2026-12-02T00:31:17Z",
+    "url": "https://github.example/acme/widget/pull/7"
+   }
+  }
+ }
+}

@@ -81,6 +81,11 @@ type PRState struct {
 	// reviews differently, so a PR whose source changed between rounds is
 	// re-baselined, not diffed.
 	FromCache bool `json:"from_cache,omitempty"`
+
+	// ReviewSource names how a view state's Reviews were keyed (the cache's
+	// review list or its per-login verdicts; "" for a forge read): a PR whose
+	// review source changed is re-baselined for reviews, not diffed.
+	ReviewSource string `json:"review_source,omitempty"`
 }
 
 type PendingReview struct {

@@ -83,6 +83,7 @@ type formPR struct {
 	Pending        []model.PendingReview  `json:"pending_reviews,omitempty"`
 	NoDetail       bool                   `json:"no_detail,omitempty"`
 	FromCache      bool                   `json:"from_cache,omitempty"`
+	ReviewSource   string                 `json:"review_source,omitempty"`
 	Threads        map[string]*formThread `json:"threads"`
 	Reviews        map[string]*formItem   `json:"reviews"`
 	Comments       map[string]*formItem   `json:"comments"`
