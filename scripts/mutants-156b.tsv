@@ -1,0 +1,6 @@
+# #156b critic lookup + orphan-twin census mutants: id file line old new package test-regex
+M1-orphans-not-claimed	internal/form/census.go	67	if isClaimed(r, claimed) || orphans[r.Name] {	if isClaimed(r, claimed) {	./internal/form	^TestACensusReadsOneOrphanPerName$
+M2-twins-do-not-wait	internal/form/census.go	76	if done[i] || first[cands[i].Name] != i || waitsOnParent(i, cands, done, claimed) {	if done[i] || waitsOnParent(i, cands, done, claimed) {	./internal/form	^TestACensusReadsOneOrphanPerName$
+M3-parent-not-required	internal/form/census.go	154	|| p == "" || !critics[p] {	|| p == "" {	./internal/form	^TestACensusReadsTwinsOfAnUnprovenName$
+M4-locator-skipped	internal/form/formstate.go	388	if f, err := s.locate(ctx, name); err != nil || f != nil {	if f, err := s.locate(ctx, name); false && (err != nil || f != nil) {	./internal/form	^TestFindCriticAsksTheLocatorFirst$
+M5-locator-trusts-a-wrong-critic	internal/form/formstate.go	436	if w, err := f.Critic(); err != nil || w.Name != name {	if _, err := f.Critic(); err != nil {	./internal/form	^TestFindCriticAsksTheLocatorFirst$
