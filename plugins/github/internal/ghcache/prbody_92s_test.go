@@ -57,6 +57,17 @@ func TestPB92sASeatEditOfAHeldLineIsWritten(t *testing.T) {
 	}
 }
 
+// A seat deleting a pulled line that carries a fact its read values held (#4242) is its edit, not a loss: the
+// read is narrowed to the lines its own values' render does not carry, so the edit is written, nothing named.
+func TestPB92sASeatEditOfAHeldFactLineIsWritten(t *testing.T) {
+	r := newPBRig(t, strings.Replace(ghOld, "- old change", "- old change in #4242", 1))
+	r.enrol()
+	r.settleThen(prbody.Values{"summary": []string{"a new change"}, "risk": "none - internal", "na": false})
+	if len(r.gh.mutations) != 1 || unmappedUp(r) || r.e.PB.Intake != nil {
+		t.Fatalf("mutations %v alarms %v intake %q", r.gh.mutations, alarms(r.e), r.e.PB.Intake)
+	}
+}
+
 // Once a slot holds the line, the body is written with it, and the intake and the alarm clear.
 func TestPB92sTheLineMovedIntoASlotIsWrittenWithIt(t *testing.T) {
 	r := newPBRig(t, ghLost)
