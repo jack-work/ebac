@@ -50,6 +50,11 @@ func (a *App) Dispatch(ctx context.Context, args []string) error {
 	default:
 		return fmt.Errorf("unknown verb %q (new|split|status|done|adopt)", verb)
 	}
+	// #146: -h / --help on new, split or adopt prints that verb's usage (every flag + an example) and succeeds.
+	if errors.Is(err, flag.ErrHelp) {
+		fmt.Fprint(a.Out, usage(verb))
+		return errHelp
+	}
 	return err
 }
 
@@ -330,6 +335,9 @@ func (a *App) cmdSplit(ctx context.Context, args []string) error {
 	if len(args) < 1 {
 		return errors.New("usage: praxis issue split <parent> --live-change yes|no --child 'summary|delivers' [--child ...]")
 	}
+	if isHelpArg(args[0]) {
+		return flag.ErrHelp
+	}
 	parent, err := strconv.Atoi(strings.TrimPrefix(args[0], "#"))
 	if err != nil {
 		return fmt.Errorf("parent %q: %w", args[0], err)
@@ -474,6 +482,9 @@ func (a *App) cmdDone(ctx context.Context, args []string) error {
 func (a *App) cmdAdopt(ctx context.Context, args []string) error {
 	if len(args) < 1 {
 		return errors.New("usage: praxis issue adopt <n> --spec FILE")
+	}
+	if isHelpArg(args[0]) {
+		return flag.ErrHelp
 	}
 	n, err := strconv.Atoi(strings.TrimPrefix(args[0], "#"))
 	if err != nil {
