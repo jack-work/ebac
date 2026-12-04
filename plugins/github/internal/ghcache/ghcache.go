@@ -959,8 +959,6 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 				case AlarmConflict + "." + FieldTitleAlarm:
 					// acked: the title as GitHub has it now is the one re-rendered over
 					e.PraxisTitle, e.PraxisSeen = "", PraxisAcked
-				default:
-					pbAcked(e, key)
 				}
 				_, field, _ := strings.Cut(key, ".")
 				delete(e.Conflicts, field)

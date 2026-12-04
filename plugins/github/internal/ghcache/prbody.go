@@ -30,10 +30,6 @@ import (
 //   - an edit made on GitHub while the form is at its base is read back into
 //     the form (GitHub's stands).
 //   - generator-only slots (evidence) refuse a seat's write: it is reverted.
-//   - a body taken in from outside (read into the form, or a foreign body a
-//     seat filled the form from) may carry prose no slot holds: each such
-//     line is named in an unmapped alarm and nothing renders until a slot
-//     holds it or a seat acks its loss (#92s: never dropped silently).
 //   - more than PBLoopMax writes of one PR in an hour is a render loop: an
 //     alarm, and no write until a seat acks it.
 
@@ -48,7 +44,6 @@ const PBLoopMax = 6
 const (
 	AlarmRenderLoop = "render-loop"
 	AlarmAmbiguous  = "ambiguous"
-	AlarmUnmapped   = "unmapped"
 	pbField         = "prbody"
 )
 
@@ -79,16 +74,6 @@ type PBState struct {
 	// PR the schema's style names, agreed below StyleEpoch, is rendered once
 	// more with no seat edit (#92g): its first readable body.
 	Style int `json:"style,omitempty"`
-	// Intake are the prose lines of a body taken in from outside (#92s: read
-	// into the form, or a body a seat first filled the form from). A render
-	// writes only when its body carries each (exactly, prbody.Unmapped);
-	// cleared when a render lands or a seat acks the unmapped alarm. A read
-	// into the form is narrowed once to the lines its own values' render
-	// does not carry (the rest are the seat's to edit). LostAt is the form
-	// (hash) last refused: the same form is not read from GitHub again.
-	Intake   []string `json:"intake,omitempty"`
-	LostAt   string   `json:"lost_at,omitempty"`
-	Narrowed bool     `json:"narrowed,omitempty"`
 }
 
 // proofOf is the evidence generator's value for the schema's proof slot
@@ -122,37 +107,6 @@ func proofOf(sc *prbody.Schema, g GH) (key, val string) {
 		out = append(out, fmt.Sprintf("%s: ADO run %d at %s, %s", name, c.RunID, head, c.State))
 	}
 	return key, strings.Join(out, "; ")
-}
-
-// pbAcked is a seat's ack of a renderer alarm: the unmapped one drops the
-// lines no slot holds (the next render writes the body without them).
-func pbAcked(e *Entity, key string) {
-	if key == AlarmUnmapped+"."+pbField && e.PB != nil {
-		e.PB.Intake, e.PB.LostAt = nil, ""
-	}
-}
-
-// MaxLostNamed bounds the lines an unmapped alarm names (the rest counted).
-const MaxLostNamed = 5
-
-// lose raises the unmapped alarm naming the lines a render would drop.
-func (s *syncer) lose(k string, e *Entity, lost []string) {
-	key := AlarmUnmapped + "." + pbField
-	named := lost
-	if len(named) > MaxLostNamed {
-		named = named[:MaxLostNamed]
-	}
-	q := make([]string, len(named))
-	for i, l := range named {
-		q[i] = fmt.Sprintf("%q", cut(l, 50))
-	}
-	more := ""
-	if n := len(lost) - len(named); n > 0 {
-		more = fmt.Sprintf(" and %d more", n)
-	}
-	delete(e.Alarms, key) // the detail names the lines still lost now
-	s.alarm(k, e, AlarmUnmapped, pbField, fmt.Sprintf("%d line(s) of the body no slot holds, not rendered until a slot holds each (or ack to drop them): %s%s",
-		len(lost), strings.Join(q, ", "), more), nil, nil, nil)
 }
 
 // StyleEpoch is the readable render's version (sdk/prbody style.go): raising
@@ -351,7 +305,6 @@ func (s *syncer) render(k string, e *Entity, pr *PR, g GH, fv *formView, sc *prb
 		}
 		// The form already holds slots (a create, or a seat first): they render.
 		e.PB.Body = ghHash
-		e.PB.Intake = prbody.ProseLines(pr.Body) // a create's own render is carried whole: it costs nothing
 	}
 	F, err := pbValues(formRaw)
 	if err != nil {
@@ -482,12 +435,6 @@ func (s *syncer) render(k string, e *Entity, pr *PR, g GH, fv *formView, sc *prb
 		}
 		deferred = mustJSON(D)
 	}
-	// The same form already refused for prose it drops: not read again.
-	if len(e.PB.Intake) > 0 && e.PB.LostAt == hF {
-		if _, up := e.Alarms[AlarmUnmapped+"."+pbField]; up {
-			return deferred
-		}
-	}
 	ent := model.GHEntity{Repo: e.Repo, Kind: KindPR, N: e.N}
 	if pr.Author != nil {
 		ent.Author = pr.Author.Login
@@ -529,34 +476,12 @@ func (s *syncer) render(k string, e *Entity, pr *PR, g GH, fv *formView, sc *prb
 				s.alarm(k, e, AlarmWriteRefused, pbAlarmField(r.Key), r.Rule, nil, nil, nil)
 			}
 		}
-		if _, up := e.Alarms[AlarmUnmapped+"."+pbField]; up {
-			keep = append(keep, AlarmUnmapped+"."+pbField)
-		}
 		clearPB(e, keep...)
 		return deferred
-	}
-	// Prose of a body taken in that this render would drop: not written
-	// until a slot holds each line, or a seat acks (#92s), judged on the
-	// final form, the exact body (review B2, B3).
-	if len(e.PB.Intake) > 0 {
-		if len(B) > 0 && !e.PB.Narrowed {
-			// a read into the form: the lines its own values carry are the seat's
-			if bb, br := prbody.Render(sc, prbody.Input{Values: B, ChangedPaths: fr.Paths, Author: fr.Author, FormID: formID, MainTemplateSHA: s.mainSHA(e.Repo), PR: e.N}); br == nil {
-				e.PB.Intake, e.PB.Narrowed = prbody.Unmapped(strings.Join(e.PB.Intake, "\n"), bb), true
-			}
-		}
-		if lost := prbody.Unmapped(strings.Join(e.PB.Intake, "\n"), body); len(lost) > 0 {
-			s.lose(k, e, lost)
-			e.PB.LostAt = hF
-			keep := append(slices.Clone(evidence), AlarmUnmapped+"."+pbField)
-			clearPB(e, keep...)
-			return deferred
-		}
 	}
 	clearPB(e, evidence...)
 	agree := func() {
 		e.PB.Base, e.PB.Body, e.PB.Seen, e.PB.SeenAt, e.PB.Ours = mustJSON(F), hash12(body), "", time.Time{}, true
-		e.PB.Intake, e.PB.LostAt, e.PB.Narrowed = nil, "", false
 		e.PB.Style = 0
 		if sc.Styled(e.N) {
 			e.PB.Style = StyleEpoch
@@ -613,7 +538,6 @@ func (s *syncer) pbPull(k string, e *Entity, sc *prbody.Schema, body, ghHash, wh
 	}
 	clearPB(e, keep...)
 	e.PB.Pull, e.PB.PullBody, e.PB.Seen, e.PB.SeenAt = mustJSON(p.Values), ghHash, "", time.Time{}
-	e.PB.Intake, e.PB.LostAt, e.PB.Narrowed = prbody.ProseLines(body), "", false
 	s.logf("%s: %s (the base moves when the form shows it)", k, why)
 	return mustJSON(p.Values)
 }
