@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/gluck/ebac/internal/form"
 	"github.com/gluck/ebac/plugins/github/internal/ghcache"
 	"github.com/gluck/ebac/sdk/forge/forgetest"
 	"github.com/gluck/ebac/sdk/model"
@@ -454,6 +455,44 @@ func TestAPRWhoseSourceChangedIsRebaselinedNotReportedNew(t *testing.T) {
 	}
 	if e := next.Events[0]; e.Author != "erin" || e.ReviewID != "cache:erin@2026-12-03T00:00:00Z" || e.Detail != "APPROVED" {
 		t.Fatalf("review_submitted %+v; want erin's APPROVED", e.Event)
+	}
+	if calls := d.calls(); len(calls) != 0 {
+		t.Fatalf("the view read the forge: %q", calls)
+	}
+}
+
+// A view's state goes through the store between rounds (the detail on disk,
+// the heads on the form) and the next view round still diffs it: a new
+// thread comment and a new review are reported, nothing is re-baselined.
+// The store must keep from_cache, or every view round looks like a cutover
+// and reports nothing. RED if the store drops from_cache (written or read).
+func TestAViewDiffsItsOwnStoredStateNextRound(t *testing.T) {
+	d := newPRDir(t)
+	gh := forgetest.FakeGH(t, "prs-dir")
+	v1 := `{"kind":"pr","number":7,"url":"https://github.example/acme/widget/pull/7","title":"t","state":"OPEN","author":"alice","head":"h1","base":"main","updated_at":"2026-12-01T00:00:00Z","threads_total":1,
+	  "threads":{"T1":{"path":"a.go","resolved":false,"last_by":"bob","n":1,"comments":{"C1":{"author":"bob","body":"fix","created_at":"2026-11-01T00:00:00Z","updated_at":"2026-11-01T00:00:00Z"}}}},
+	  "reviews":{"bob":{"state":"CHANGES_REQUESTED","sha":"h1","at":"2026-11-01T00:00:00Z"}}}`
+	v2 := `{"kind":"pr","number":7,"url":"https://github.example/acme/widget/pull/7","title":"t","state":"OPEN","author":"alice","head":"h1","base":"main","updated_at":"2026-12-02T00:00:00Z","threads_total":1,
+	  "threads":{"T1":{"path":"a.go","resolved":false,"last_by":"carol","n":2,"comments":{"C1":{"author":"bob","body":"fix","created_at":"2026-11-01T00:00:00Z","updated_at":"2026-11-01T00:00:00Z"},
+	    "C2":{"author":"carol","body":"and this","created_at":"2026-11-02T00:00:00Z","updated_at":"2026-11-02T00:00:00Z"}}}},
+	  "reviews":{"bob":{"state":"CHANGES_REQUESTED","sha":"h1","at":"2026-11-01T00:00:00Z"},"erin":{"state":"APPROVED","sha":"h1","at":"2026-11-03T00:00:00Z"}}}`
+	first := &plugin.Reply{}
+	round(context.Background(), gh, plugin.Request{Op: plugin.OpRound, Critic: viewCritic(7), Owned: cacheOwned(map[int]string{7: v1})}, "me", first)
+	stored, err := form.Stored(first.Snapshot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	next := &plugin.Reply{}
+	round(context.Background(), gh, plugin.Request{Op: plugin.OpRound, Critic: viewCritic(7),
+		Snapshot: &model.Snapshot{PRs: stored, Complete: true}, Owned: cacheOwned(map[int]string{7: v2})}, "me", next)
+	if got, want := strings.Join(kinds(next), " "), "comment_new review_submitted"; got != want {
+		t.Fatalf("second view round events %q, want %q (a re-baseline means the store lost from_cache)", got, want)
+	}
+	if e := next.Events[0]; e.Comment != "C2" || e.Author != "carol" {
+		t.Fatalf("comment_new %+v; want carol's C2", e.Event)
+	}
+	if e := next.Events[1]; e.ReviewID != "cache:erin@2026-11-03T00:00:00Z" {
+		t.Fatalf("review_submitted %+v; want erin's", e.Event)
 	}
 	if calls := d.calls(); len(calls) != 0 {
 		t.Fatalf("the view read the forge: %q", calls)

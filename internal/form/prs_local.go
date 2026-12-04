@@ -131,6 +131,13 @@ func roundPRs(snap *model.Snapshot) (json.RawMessage, *prsFile) {
 	return model.MustJSON(prsHeads(snap)), &prsFile{Round: snap.Round, PRs: model.MustJSON(prsTree(snap))}
 }
 
+// Stored is what the next round loads of snap's PRs: the form's heads and
+// the disk detail exactly as a save writes them and LoadSnapshot reads them.
+func Stored(snap *model.Snapshot) (map[model.PRKey]*model.PRState, error) {
+	heads, detail := roundPRs(snap)
+	return prsOf(heads, detail)
+}
+
 // prsOf is the previous round's PRs: the form's tree while it has one, else
 // the file's, else the form's heads marked NoDetail.
 func prsOf(form json.RawMessage, local *prsFile) (map[model.PRKey]*model.PRState, error) {
