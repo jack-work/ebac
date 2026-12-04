@@ -125,3 +125,23 @@ func TestD3BASearchThatMovesBetweenPagesIsIncomplete(t *testing.T) {
 		t.Fatalf("log lacks %q:\n%s", want, log)
 	}
 }
+
+// A search that reorders between pages with the same count: PR 1 moves to the end before page 2 is asked, so page 2
+// answers PR 1 again and PR 101 on no page. 130 nodes were read, but 129 distinct PRs: incomplete, nothing untracked.
+// RED if the search counts nodes, not distinct PRs (review F1): 130 read == 130 counts complete and PR 101 is untracked.
+func TestD3BASearchThatReordersBetweenPagesCountsDistinctPRs(t *testing.T) {
+	now := time.Date(2026, 12, 4, 6, 0, 0, 0, time.UTC)
+	w := newCapWorld(t, capCase{fresh: seq(1, 130), max: 160, ttl: 24 * time.Hour}, now)
+	w.run(t, now, false)
+	w.gh.fakeGH.beforePage = func() { // PR 1 moves to the end after page 1 is answered
+		w.gh.fakeGH.search[d3bQuery] = append(seq(2, 129), 1)
+	}
+	r := w.run(t, now.Add(HotEvery), false)
+	if got := r.Track[capRepo+"#101"].State; got != "OPEN" {
+		t.Fatalf("PR 101 (on no page after the reorder, still open): %q, want OPEN: log %v", got, r.Log)
+	}
+	want := "search s0 (" + d3bQuery + "): 130 PRs, 129 read in 2 page(s); nothing untracked this round"
+	if log := strings.Join(r.Log, "\n"); !strings.Contains(log, want) {
+		t.Fatalf("log lacks %q:\n%s", want, log)
+	}
+}
