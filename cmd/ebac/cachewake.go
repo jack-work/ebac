@@ -13,7 +13,7 @@ import (
 )
 
 // cacheWaker turns a moved GitHub-cache entity into wakes of the critics
-// that cache drives (#107): ebacd follows every entity form already
+// that cache drives (#107) and of the goal beats listing its PR (#137): ebacd follows every entity form already
 // (wake.Watcher); when the cache's own read keys change, each cache-driven
 // critic that takes the PR (model.Critic.CacheTakes) is woken for it, and
 // its round reads only that PR. It is the ONE place a cache-driven critic
@@ -49,7 +49,7 @@ func (c *cacheWaker) Sync(ws []*model.Critic) {
 	}
 	driven := map[string]bool{}
 	for _, w := range ws {
-		if w.CacheDriven() {
+		if w.CacheDriven() || (w.SourceName() == model.SourceGoalBeat && w.Cache != "") {
 			driven[w.Cache] = true
 		}
 	}
@@ -83,7 +83,7 @@ func (c *cacheWaker) Moved(cache, key string) {
 		if w.Name == cache {
 			formID = w.Runtime.Children[key]
 		}
-		if w.CacheDriven() && w.Cache == cache && !w.Runtime.Stopped && !w.Runtime.Archived && !w.NoAuthority {
+		if (w.CacheDriven() || w.SourceName() == model.SourceGoalBeat) && w.Cache == cache && !w.Runtime.Stopped && !w.Runtime.Archived && !w.NoAuthority {
 			driven = append(driven, w)
 		}
 	}

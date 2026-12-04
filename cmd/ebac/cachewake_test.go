@@ -108,3 +108,29 @@ func TestANewCacheChildWakesItsCriticsOnce(t *testing.T) {
 		t.Fatalf("woke %q, want %q (each child once, when first listed)", got, want)
 	}
 }
+
+// #137: a moved cache PR wakes a goal beat of that cache only when the PR is
+// on the goal list it last read; never a goal beat of another cache, one that
+// has not read a list yet, or for an unlisted PR. RED if any of these is wrong.
+func TestAMovedGoalPRWakesItsGoalBeatOnly(t *testing.T) {
+	cache := &model.Critic{Name: "gh-cache", Source: model.SourceGHCache}
+	cache.Runtime.Children = map[string]string{"widget-pr-101": "@e1", "widget-pr-202": "@e2"}
+	beat := &model.Critic{Name: "goal-beat-seat", Source: model.SourceGoalBeat, Cache: "gh-cache", Maintainer: "@000000a1", DiscoverRepo: "acme/widget"}
+	beat.Runtime.GoalBeat = &model.GoalBeatState{Listed: []int{101}}
+	fresh := &model.Critic{Name: "goal-beat-fresh", Source: model.SourceGoalBeat, Cache: "gh-cache", Maintainer: "@000000a2", DiscoverRepo: "acme/widget"}
+	other := &model.Critic{Name: "goal-beat-other", Source: model.SourceGoalBeat, Cache: "elsewhere", Maintainer: "@000000a3", DiscoverRepo: "acme/widget"}
+	other.Runtime.GoalBeat = &model.GoalBeatState{Listed: []int{101, 202}}
+	cw, l := cwRig(map[string]string{
+		"@e1": `{"kind":"pr","number":101,"url":"https://ghe.example.com/acme/widget/pull/101","author":"someone"}`,
+		"@e2": `{"kind":"pr","number":202,"url":"https://ghe.example.com/acme/widget/pull/202","author":"someone"}`,
+	})
+	cw.Sync([]*model.Critic{cache, beat, fresh, other}) // first listing: each child counts as moved once
+	cw.Wait()
+	cw.Moved("gh-cache", "widget-pr-101")
+	cw.Moved("gh-cache", "widget-pr-202")
+	cw.Wait()
+	want := []string{"goal-beat-seat acme/widget#101", "goal-beat-seat acme/widget#101"}
+	if got := l.got(); !slices.Equal(got, want) {
+		t.Fatalf("woke %q, want %q", got, want)
+	}
+}

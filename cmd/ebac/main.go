@@ -54,6 +54,13 @@ const usage = `ebac — snapshot GitHub pull requests into figaro forms and wake
                                             PRs; each stall candidate is asked as q.oa-<pr>-<head7> on the board and
                                             filed as a band-grants request; its /grants/ approval by --approver is
                                             the tap: APPROVE at that head (plugin ebac-approve); no seat
+  ebac add-goal-beat --name N --role @ROLE --repo OWNER/NAME [--cache gh-cache] [--every 2h]
+                                            a seat's goal beat: pings @ROLE only when a PR on that role form's
+                                            beat.goal_prs moves on the GitHub cache (head, state, draft, mergeable,
+                                            merge state, review decision, reviews at head), at most once per 5 min;
+                                            no forge credential; --every is the backstop round (plugin ebac-gh). It runs
+                                            only once registered in the trusted config (maintainer and inputs_form
+                                            = @ROLE): a creation record holds neither
   ebac set --critic N --logins A[,B] | --known-breaks C[,C]   an org-approve critic's org and known breaks
   ebac grant-request --credential C --ttl D --reason R [--socket S]
                                             file a band-grants request as ebac's principal; prints its id
@@ -190,6 +197,8 @@ func main() {
 		err = cmdAddApprove(ctx, g, args)
 	case "add-org-approve":
 		err = cmdAddOrgApprove(ctx, g, args)
+	case "add-goal-beat":
+		err = cmdAddGoalBeat(ctx, g, args)
 	case "grant-request":
 		err = cmdGrantRequest(ctx, args)
 	case "add-keel-branches":

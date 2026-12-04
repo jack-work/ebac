@@ -36,7 +36,7 @@ func For(source string) (string, error) {
 		return "bandhub", nil
 	case model.SourceRoster:
 		return "roster", nil
-	case model.SourceReleases, model.SourceScout, model.SourceGHCache:
+	case model.SourceReleases, model.SourceScout, model.SourceGHCache, model.SourceGoalBeat:
 		return "gh", nil
 	case model.SourceApprove, model.SourceOrgApprove:
 		return "approve", nil

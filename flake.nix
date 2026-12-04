@@ -32,6 +32,7 @@
             "github-releases"
             "github-scout"
             "github-cache"
+            "goal-beat"
           ];
         };
         approve = {
