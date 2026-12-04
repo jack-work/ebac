@@ -50,6 +50,9 @@ func boundArchived(w *model.Critic) {
 	}
 	sort.Slice(keys, func(i, j int) bool {
 		a, b := w.Runtime.ArchivedChildren[keys[i]], w.Runtime.ArchivedChildren[keys[j]]
+		if a.Kept != b.Kept {
+			return !a.Kept
+		}
 		if !a.Until.Equal(b.Until) {
 			return a.Until.Before(b.Until)
 		}
