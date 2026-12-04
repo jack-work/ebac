@@ -35,6 +35,15 @@ func (a *App) Dispatch(ctx context.Context, args []string) error {
 		return errors.New("usage: praxis issue new|split|status|done|adopt ...")
 	}
 	verb, rest := args[1], args[2:]
+	// #146: with no repo only a real help request runs (a verb's own flag parse says ErrHelp); anything else, even a
+	// command line where -h is a flag's value, is refused before it can write a form for an empty repo.
+	if a.Repo == "" {
+		if asksHelp(verb, rest) {
+			fmt.Fprint(a.Out, usage(verb))
+			return errHelp
+		}
+		return errors.New("PRAXIS_REPO is required (owner/name)")
+	}
 	var err error
 	switch verb {
 	case "new":
