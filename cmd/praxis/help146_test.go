@@ -54,6 +54,8 @@ flags:
         praxis topic, e.g. 'Effort ledger live'
   --verify value
         an exact command that proves it (repeatable)
+  --repo owner/name
+        the repository (else PRAXIS_REPO; one is required, there is no default)
 
 example:
   praxis issue new --topic 'Effort ledger live' --k 2 --n 3 --parent 1476 --summary 'cap the live pick' --delivers 'a capped pick' --live-change yes --repro-file repro.md --verify 'go test ./...' --risk 'a slow pick'
@@ -66,6 +68,8 @@ flags:
         'summary|delivers' of one child (repeatable; at least two)
   --live-change string
         yes|no for every child (required; a live child needs repro, verify and risks: create it with issue new)
+  --repo owner/name
+        the repository (else PRAXIS_REPO; one is required, there is no default)
 
 example:
   praxis issue split 1476 --live-change no --child 'docs first|the docs' --child 'code next|the code'
@@ -76,6 +80,8 @@ const wantAdoptUsage = `usage: praxis issue adopt <n> --spec FILE
 flags:
   --spec string
         JSON object: the praxis group (file)
+  --repo owner/name
+        the repository (else PRAXIS_REPO; one is required, there is no default)
 
 example:
   praxis issue adopt 1300 --spec praxis-1300.json
@@ -150,23 +156,6 @@ func TestEveryDefinedFlagIsNamedInItsVerbsUsage(t *testing.T) {
 	}
 }
 
-// Help needs no PRAXIS_REPO (main checks it before Dispatch); any other command line still does.
-func TestAHelpRequestNeedsNoRepoAndAnythingElseDoes(t *testing.T) {
-	for _, r := range []struct {
-		args []string
-		want bool
-	}{
-		{[]string{"issue", "new", "--help"}, true},
-		{[]string{"issue", "split", "-h"}, true},
-		{[]string{"issue", "new", "--topic", "Effort"}, false},
-		{[]string{"issue", "status", "1476", "done"}, false},
-	} {
-		if got := helpRequested(r.args); got != r.want {
-			t.Errorf("helpRequested(%q) = %v, want %v", r.args, got, r.want)
-		}
-	}
-}
-
 // A flag error that is not a help request still fails loudly (rc 1, the error on stderr, nothing on stdout).
 func TestAnUnknownFlagStillFails(t *testing.T) {
 	rc, out, errOut, _ := runHelp(t, "issue", "new", "--bogus")
@@ -175,7 +164,7 @@ func TestAnUnknownFlagStillFails(t *testing.T) {
 	}
 }
 
-// review edge (#146): with no PRAXIS_REPO, help still prints, but a command line that only LOOKS like help
+// review edge (#146, #146b): with no repo, help still prints, but a command line that only LOOKS like help
 // ('--summary -h' makes -h a value) must be refused before it writes anything, never run with an empty repo.
 func TestWithNoRepoHelpPrintsAndAnyOtherCommandIsRefusedWritingNothing(t *testing.T) {
 	rows := []struct {
@@ -189,8 +178,8 @@ func TestWithNoRepoHelpPrintsAndAnyOtherCommandIsRefusedWritingNothing(t *testin
 		{"split --help", []string{"issue", "split", "--help"}, 0, wantSplitUsage, ""},
 		{"a -h that is a flag's value", []string{"issue", "new", "--topic", "Effort", "--k", "0", "--n", "1",
 			"--summary", "-h", "--delivers", "D", "--live-change", "no"}, 1, "",
-			"praxis: PRAXIS_REPO is required (owner/name)\n"},
-		{"status", []string{"issue", "status", "1476", "done"}, 1, "", "praxis: PRAXIS_REPO is required (owner/name)\n"},
+			"praxis: --summary takes a value, but the next argument \"-h\" starts with '-': write --summary=-h if that is the value\n"},
+		{"status", []string{"issue", "status", "1476", "done"}, 1, "", "praxis: " + errNoRepo.Error() + "\n"},
 	}
 	for _, r := range rows {
 		t.Run(r.name, func(t *testing.T) {

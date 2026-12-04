@@ -104,6 +104,8 @@ func usage(verb string) string {
 		}
 		fmt.Fprintf(&b, "  --%s %s\n        %s\n", f.Name, arg, meaning)
 	})
+	// #146b: every verb takes --repo (taken before the verb's own flags parse, so it is not in fs).
+	fmt.Fprintf(&b, "  --repo owner/name\n        the repository (else PRAXIS_REPO; one is required, there is no default)\n")
 	fmt.Fprintf(&b, "\nexample:\n  %s\n", h.example)
 	return b.String()
 }
