@@ -1,0 +1,9 @@
+# title n (a piece under an issue 0 takes its n from it, live 12-04) mutants: id file line old new package test-regex
+N1-no-parent-n	internal/praxis/praxis.go	120	if i.K >= 1 && parent != nil && parent.K == 0 && parent.N >= 1 {	if false {	./internal/praxis	^TestPositionNUnderAnIssueZeroIsTheParentsN$
+N2-any-parent	internal/praxis/praxis.go	120	parent.K == 0 && parent.N >= 1	parent.N >= 1	./internal/praxis	^TestPositionNKeepsItsOwnUnderAPieceOrWithoutAParent$
+N3-zero-n-taken	internal/praxis/praxis.go	120	parent.K == 0 && parent.N >= 1	parent.K == 0	./internal/praxis	^TestPositionNKeepsItsOwnUnderAPieceOrWithoutAParent$
+N4-issue0-takes	internal/praxis/praxis.go	120	if i.K >= 1 && parent != nil	if parent != nil	./internal/praxis	^TestPositionNKeepsItsOwnUnderAPieceOrWithoutAParent$
+N5-path-own-n	internal/praxis/praxis.go	136	Step{K: a.K, N: PositionN(a, parent)}	Step{K: a.K, N: a.N}	./internal/praxis	^TestAncestorPathTakesEachPiecesNFromItsIssueZero$
+N6-path-no-parent	internal/praxis/praxis.go	134	parent = &chain[n+1]	parent = nil	./internal/praxis	^TestAncestorPathTakesEachPiecesNFromItsIssueZero$
+N7-own-n-kept	plugins/github/internal/ghcache/body_edit.go	108	is.N = praxisstd.PositionN(is, &chain[0])	_ = chain	./plugins/github/internal/ghcache	^TestWholePathTakesEachPiecesNFromItsIssueZero$
+N8-epoch	plugins/github/internal/ghcache/config.go	60	const RenderEpoch = 4	const RenderEpoch = 3	./plugins/github/internal/ghcache	^TestRenderEpochIsBumpedForPositionN$
