@@ -1,0 +1,1 @@
+{"board_form":"@00000000000000000000000000000001","inputs_form":"@00000000000000000000000000000002","mode":"","reviewers":{"agent":"person-a","approver":"person-b","architect":["person-c","person-b"],"automaton":"person-d","lair":["person-e","person-f","person-g"],"named":"person-h"},"source":"github-scout"}
