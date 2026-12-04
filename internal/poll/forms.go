@@ -235,15 +235,19 @@ func (p *Poller) commitForm(ctx context.Context, id string, set map[string]json.
 	if len(set) == 0 && len(unset) == 0 {
 		return nil
 	}
-	moved := false
+	moved, wrote := false, false
 	err := p.Store.Commit(ctx, id, func(cur map[string]json.RawMessage, _ form.EbacState) (map[string]json.RawMessage, []string) {
 		var out map[string]json.RawMessage
 		var gone []string
 		out, gone, moved = childPatch(cur, set, unset, expect, absent)
+		wrote = len(out) > 0 || len(gone) > 0
 		return out, gone
 	})
 	if err == nil && moved {
 		return errMoved
+	}
+	if err == nil && wrote && p.cost != nil {
+		p.cost.FormsWritten++
 	}
 	return err
 }
@@ -297,6 +301,9 @@ func (p *Poller) writeChild(ctx context.Context, w *model.Critic, fw plugin.Form
 			if id, err = p.Fig.FormNewLease(ctx, childName(w, fw.Key), model.ChildLease); err != nil {
 				return fmt.Errorf("mint: %w", err)
 			}
+			if p.cost != nil {
+				p.cost.Minted++
+			}
 			if w.Runtime.Children == nil {
 				w.Runtime.Children = map[string]string{}
 			}
@@ -327,6 +334,9 @@ func (p *Poller) writeChild(ctx context.Context, w *model.Critic, fw plugin.Form
 			return err
 		}
 		if fw.Retire {
+			if p.cost != nil {
+				p.cost.Retired++
+			}
 			delete(w.Runtime.Children, fw.Key)
 			if fw.Keep {
 				// Renewed now, so its Until is its lease's true end (it leaves
