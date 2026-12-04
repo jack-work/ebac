@@ -153,7 +153,9 @@ func (a Authority) Apply(w *Critic) []string {
 		ignored = append(ignored, "automated_markers")
 	}
 	w.ApprovePRs, w.AutomatedMarkers = slices.Clone(a.ApprovePRs), slices.Clone(a.AutomatedMarkers)
-	if string(MustJSON(w.Reviewers)) != string(MustJSON(a.Reviewers)) {
+	// A form with no reviewers (one saved before #147b) carries no value to ignore: only a set, differing one is
+	// named (#173). The trusted identities apply either way.
+	if w.Reviewers != nil && string(MustJSON(w.Reviewers)) != string(MustJSON(a.Reviewers)) {
 		ignored = append(ignored, "reviewers")
 	}
 	w.Reviewers = nil
