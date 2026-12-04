@@ -83,7 +83,7 @@ func TestValidateFormsKeelBranches(t *testing.T) {
 			t.Errorf("%s: %v (want %q)", name, err, c.in)
 		}
 	}
-	// The cap: 100 live children may be rewritten; the 101st is refused, unless one retires in the same reply.
+	// The cap: MaxChildren live children may be rewritten; one more is refused, unless one retires in the same reply.
 	full := &model.Critic{Name: "aether-work", Source: model.SourceKeelBranches, Runtime: model.Runtime{Children: map[string]string{}}}
 	for i := 0; i < model.MaxChildren; i++ {
 		full.Runtime.Children[fmt.Sprintf("o--t%d", i)] = "@x"
@@ -91,11 +91,28 @@ func TestValidateFormsKeelBranches(t *testing.T) {
 	if err := ValidateForms(full, &plugin.Reply{Forms: []plugin.FormWrite{{Key: "o--t5", Set: ok.Set}}}); err != nil {
 		t.Fatalf("a rewrite at the cap refused: %v", err)
 	}
-	if err := ValidateForms(full, &plugin.Reply{Forms: []plugin.FormWrite{ok}}); err == nil || !strings.Contains(err.Error(), "101 child forms") {
-		t.Fatalf("the 101st child: %v", err)
+	if err := ValidateForms(full, &plugin.Reply{Forms: []plugin.FormWrite{ok}}); err == nil || !strings.Contains(err.Error(), fmt.Sprintf("%d child forms", model.MaxChildren+1)) {
+		t.Fatalf("one child past the cap: %v", err)
 	}
 	if err := ValidateForms(full, &plugin.Reply{Forms: []plugin.FormWrite{{Key: "o--t5", Retire: true}, ok}}); err != nil {
 		t.Fatalf("a retire freeing a slot: %v", err)
+	}
+}
+
+// #71gg D3: the core admits 160 children (the gh-cache's raised cap): a reply that rewrites 160 live children is
+// accepted, the 161st is refused whole. RED at MaxChildren 100: the 160-child rewrite is refused.
+func TestD3TheCoreAdmits160Children(t *testing.T) {
+	ok := plugin.FormWrite{Key: "o--t5", Set: map[string]json.RawMessage{"head": raw(`"abc"`), "branch": raw(`"work/a/b"`)}}
+	full := &model.Critic{Name: "aether-work", Source: model.SourceKeelBranches, Runtime: model.Runtime{Children: map[string]string{}}}
+	for i := 0; i < 160; i++ {
+		full.Runtime.Children[fmt.Sprintf("o--t%d", i)] = "@x"
+	}
+	if err := ValidateForms(full, &plugin.Reply{Forms: []plugin.FormWrite{ok}}); err != nil {
+		t.Fatalf("a rewrite of 160 children refused: %v", err)
+	}
+	one := plugin.FormWrite{Key: "o--t160", Set: ok.Set}
+	if err := ValidateForms(full, &plugin.Reply{Forms: []plugin.FormWrite{one}}); err == nil || !strings.Contains(err.Error(), "161 child forms") {
+		t.Fatalf("the 161st child: %v (want refused, '161 child forms')", err)
 	}
 }
 
@@ -127,14 +144,14 @@ func TestValidateFormsGHCache(t *testing.T) {
 		}
 	}
 	full := &model.Critic{Name: "gh-cache", Source: model.SourceGHCache, Runtime: model.Runtime{Children: map[string]string{}}}
-	for i := 0; i < 100; i++ {
+	for i := 0; i < model.MaxChildren; i++ {
 		full.Runtime.Children[fmt.Sprintf("aether-pr-%d", i)] = "@x"
 	}
 	if err := ValidateForms(full, &plugin.Reply{Forms: []plugin.FormWrite{{Key: "aether-pr-5", Set: ok.Set}}}); err != nil {
 		t.Fatalf("a rewrite at the cap refused: %v", err)
 	}
-	if err := ValidateForms(full, &plugin.Reply{Forms: []plugin.FormWrite{ok}}); err == nil || err.Error() != "101 child forms after this round (max 100): reply refused" {
-		t.Fatalf("the 101st child: %v", err)
+	if err := ValidateForms(full, &plugin.Reply{Forms: []plugin.FormWrite{ok}}); err == nil || err.Error() != fmt.Sprintf("%d child forms after this round (max %d): reply refused", model.MaxChildren+1, model.MaxChildren) {
+		t.Fatalf("one child past the cap: %v", err)
 	}
 }
 
