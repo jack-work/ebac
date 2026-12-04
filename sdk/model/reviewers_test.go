@@ -1,6 +1,10 @@
 package model
 
 import (
+	_ "embed"
+	"encoding/json"
+	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 )
@@ -57,5 +61,69 @@ func TestApplySetsTheTrustedIdentities(t *testing.T) {
 	}
 	if got := AuthorityOf(ow); got.Self != "owner" || got.ApproveRepo != "trusted-org/repo" || got.OursLogin != "" {
 		t.Fatalf("org-approve AuthorityOf: %+v (Self must not become OursLogin: that makes a gh_write)", got)
+	}
+}
+
+// #173 replay: the live effort-github critic and its trusted authority (testdata/shape-*: the live records' every key
+// and value type, with ids, logins, hosts, repos, paths, regexes and timestamps replaced by synthetic values of the
+// same shape). The VERBATIM records live on the private side: the fleet runs this same test over them by setting
+// EBAC_LIVE_FIXTURES to a directory holding effort-github-critic.json and effort-github-trusted.json.
+//
+//go:embed testdata/shape-effort-github-critic.json
+var shapeEffortGithubCritic []byte
+
+//go:embed testdata/shape-effort-github-trusted.json
+var shapeEffortGithubTrusted []byte
+
+// A form saved before #147b carries no reviewers at all, and the trusted config supplies them (the live form at
+// 21:08Z on 12-04, before ebacd re-saved it: the record with its reviewers key removed). That is no form value, so it
+// is not "ignored": ebac ls said "form config ignored: reviewers" for a correct critic. The form as recorded (equal
+// to trusted) is not named either; a value that differs still is (the rejecting witness). Either way the critic runs
+// with the trusted identities.
+func TestApplyNilFormReviewersIsNotIgnored(t *testing.T) {
+	critic, trusted, source := shapeEffortGithubCritic, shapeEffortGithubTrusted, "embedded shape copy"
+	if dir := os.Getenv("EBAC_LIVE_FIXTURES"); dir != "" {
+		var err error
+		if critic, err = os.ReadFile(filepath.Join(dir, "effort-github-critic.json")); err != nil {
+			t.Fatal(err)
+		}
+		if trusted, err = os.ReadFile(filepath.Join(dir, "effort-github-trusted.json")); err != nil {
+			t.Fatal(err)
+		}
+		source = dir
+	}
+	t.Logf("records: %s", source)
+	var a Authority
+	if err := json.Unmarshal(trusted, &a); err != nil || a.Reviewers == nil || len(a.Reviewers.Missing()) != 0 {
+		t.Fatalf("trusted record: %v, reviewers %+v: not the incident's shape", err, a.Reviewers)
+	}
+	for _, c := range []struct {
+		name    string
+		edit    func(m map[string]any)
+		flagged bool
+	}{
+		{"nil (the incident: a pre-#147b form)", func(m map[string]any) { delete(m, "reviewers") }, false},
+		{"as recorded (equal to trusted)", func(map[string]any) {}, false},
+		{"differs", func(m map[string]any) { m["reviewers"].(map[string]any)["agent"] = "mallory" }, true},
+	} {
+		var m map[string]any
+		if err := json.Unmarshal(critic, &m); err != nil {
+			t.Fatal(err)
+		}
+		if m["source"] != SourceScout || m["reviewers"] == nil {
+			t.Fatalf("critic record: source %v reviewers %v: not the incident's shape", m["source"], m["reviewers"])
+		}
+		c.edit(m)
+		var w Critic
+		if err := json.Unmarshal(MustJSON(m), &w); err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		ign := a.Apply(&w)
+		if got := slices.Contains(ign, "reviewers"); got != c.flagged {
+			t.Errorf("%s: reviewers flagged %v, want %v (ignored %v)", c.name, got, c.flagged, ign)
+		}
+		if w.Reviewers == nil || string(MustJSON(w.Reviewers)) != string(MustJSON(a.Reviewers)) {
+			t.Errorf("%s: runs with %+v, want the trusted identities %+v", c.name, w.Reviewers, a.Reviewers)
+		}
 	}
 }
