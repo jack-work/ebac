@@ -78,6 +78,31 @@ type Issue struct {
 	Risks         []string       `json:"risks,omitempty"`
 	Assumptions   []Assumption   `json:"assumptions,omitempty"`
 	CriticalPaths []CriticalPath `json:"critical_paths,omitempty"`
+
+	// Path is where the node sits in its tree (#157): one step per ancestor PIECE, root first,
+	// each that piece's own [k-n]. A root-level node has none; an issue 0 under piece [2-5] and its
+	// own pieces carry [{2 5}]. The title renders every step before the node's own [k-n]
+	// ([topic][2-5][1-3] ...), so a reader tells a child from a sibling. The sync derives it from
+	// the parent chain (AncestorPath); a form may also carry it as praxis.path.
+	Path []Step `json:"path,omitempty"`
+}
+
+// Step is one ancestor piece's place in its stack: [k-n].
+type Step struct {
+	K int `json:"k"`
+	N int `json:"n"`
+}
+
+// AncestorPath is the path of an issue whose ancestors, nearest first, are chain: each ancestor
+// piece (k >= 1) contributes its own [k-n], root first; an issue 0 contributes nothing.
+func AncestorPath(chain []Issue) []Step {
+	var path []Step
+	for n := len(chain) - 1; n >= 0; n-- {
+		if a := chain[n]; a.K >= 1 {
+			path = append(path, Step{K: a.K, N: a.N})
+		}
+	}
+	return path
 }
 
 // Evidence is the measurement behind an issue: the query that finds the cases, its window and
