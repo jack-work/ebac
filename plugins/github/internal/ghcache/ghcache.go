@@ -662,13 +662,22 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 			} `json:"pageInfo"`
 			Nodes []MarkNode `json:"nodes"`
 		}
-		read := map[string]int{}     // PRs read so far, by search alias
-		counted := map[string]int{}  // the search's issueCount, by alias
-		after := map[string]string{} // the next page's cursor, by alias
-		pages := map[string]int{}    // pages read, by alias
+		// Cursors are offsets: a search that moves between two of its pages can
+		// skip a PR or answer one twice (review F1). So a search counts its
+		// DISTINCT PRs, and every page must give the first page's issueCount.
+		seen := map[string]map[int]bool{} // distinct PRs read so far, by search alias
+		counted := map[string]int{}       // the first page's issueCount, by alias
+		moved := map[string]int{}         // a later page's differing issueCount, by alias (-1: none)
+		after := map[string]string{}      // the next page's cursor, by alias
+		pages := map[string]int{}         // pages read, by alias
 		take := func(s Search, sp searchPage) {
-			read[s.Alias] += len(sp.Nodes)
-			counted[s.Alias] = sp.IssueCount
+			if pages[s.Alias] == 0 {
+				counted[s.Alias] = sp.IssueCount
+				moved[s.Alias] = -1
+				seen[s.Alias] = map[int]bool{}
+			} else if sp.IssueCount != counted[s.Alias] && moved[s.Alias] < 0 {
+				moved[s.Alias] = sp.IssueCount
+			}
 			pages[s.Alias]++
 			if sp.PageInfo.HasNext {
 				after[s.Alias] = sp.PageInfo.End
@@ -679,6 +688,7 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 				if n.Number == 0 {
 					continue
 				}
+				seen[s.Alias][n.Number] = true
 				k := ChildKey(s.Repo, n.Number)
 				inSearch[k] = true
 				marks[k] = n.Mark()
@@ -745,9 +755,12 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 			}
 		}
 		for _, s := range ss {
-			if _, more := after[s.Alias]; more || read[s.Alias] < counted[s.Alias] {
+			if m := moved[s.Alias]; m >= 0 {
 				complete = false
-				logf("search %s (%s): %d PRs, %d read in %d page(s); nothing untracked this round", s.Alias, s.Query, counted[s.Alias], read[s.Alias], pages[s.Alias])
+				logf("search %s (%s): moved between pages (%d PRs, then %d); nothing untracked this round", s.Alias, s.Query, counted[s.Alias], m)
+			} else if _, more := after[s.Alias]; more || len(seen[s.Alias]) < counted[s.Alias] {
+				complete = false
+				logf("search %s (%s): %d PRs, %d read in %d page(s); nothing untracked this round", s.Alias, s.Query, counted[s.Alias], len(seen[s.Alias]), pages[s.Alias])
 			}
 		}
 		if doSearch {
