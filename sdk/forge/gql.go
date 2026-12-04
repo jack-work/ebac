@@ -40,10 +40,10 @@ type Spend struct {
 func (s Spend) Budget() []model.Spend {
 	var out []model.Spend
 	if s.Calls > 0 {
-		out = append(out, model.Spend{Limit: "graphql", N: float64(s.Points), Remaining: s.Remaining, ResetAt: s.ResetAt})
+		out = append(out, model.Spend{Limit: "graphql", N: float64(s.Points), Remaining: s.Remaining, ResetAt: s.ResetAt, Calls: s.Calls})
 	}
 	if rest := s.All - s.Calls; rest > 0 {
-		out = append(out, model.Spend{Limit: "rest", N: float64(rest), Remaining: -1})
+		out = append(out, model.Spend{Limit: "rest", N: float64(rest), Remaining: -1, Calls: rest})
 	}
 	return out
 }

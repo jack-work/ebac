@@ -139,6 +139,10 @@ type Runtime struct {
 	// GHCache is a github-cache critic's state, opaque to the core (the
 	// plugin's ghcache.State): per entity marks, tier and next due time.
 	GHCache json.RawMessage `json:"gh_cache,omitempty"`
+	// CostLast is the critic's last finished round's cost;
+	// every round's line is in the cost log beside the backoff files.
+	// Core-owned.
+	CostLast *RoundCost `json:"cost_last,omitempty"`
 
 	// BandHub is a band-hub mirror's state, opaque to the core (the plugin's
 	// bandstate.State): the view it last wrote and its cached branch tips.

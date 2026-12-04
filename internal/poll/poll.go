@@ -67,6 +67,13 @@ type Poller struct {
 	RoleCheck func(ctx context.Context, caller, role string) (form, why string, err error)
 	// dir is this round's identity directory (Directory), read at most once.
 	dir *identity.Directory
+	// RSS replaces figarod's resident-memory reading in tests (nil: /proc).
+	RSS func() int64
+	// cost is the running round's cost record (cost.go); costCalled is set
+	// once the round called its plugin.
+	cost       *model.RoundCost
+	costStart  time.Time
+	costCalled bool
 }
 
 func (p *Poller) call(ctx context.Context, w *model.Critic, req plugin.Request) (*plugin.Reply, error) {
@@ -140,7 +147,7 @@ func orDefault(s, d string) string {
 	return s
 }
 
-func (p *Poller) pollRound(ctx context.Context, name string) error {
+func (p *Poller) pollRound(ctx context.Context, name string) (err error) {
 	p.dir = nil // identity is read fresh each round, at most once
 	w, err := p.Store.LoadCritic(ctx, name)
 	if err != nil {
@@ -502,7 +509,8 @@ func (p *Poller) commitKeys(ctx context.Context, w *model.Critic, set map[string
 	if len(set) == 0 && len(unset) == 0 {
 		return nil
 	}
-	return p.Store.Commit(ctx, w.FormID, func(cur map[string]json.RawMessage, _ form.EbacState) (map[string]json.RawMessage, []string) {
+	wrote := false
+	err := p.Store.Commit(ctx, w.FormID, func(cur map[string]json.RawMessage, _ form.EbacState) (map[string]json.RawMessage, []string) {
 		out := map[string]json.RawMessage{}
 		for k, v := range set {
 			if !jsonEqual(cur[k], v) {
@@ -515,8 +523,13 @@ func (p *Poller) commitKeys(ctx context.Context, w *model.Critic, set map[string
 				gone = append(gone, k)
 			}
 		}
+		wrote = len(out) > 0 || len(gone) > 0
 		return out, gone
 	})
+	if err == nil && wrote && p.cost != nil {
+		p.cost.FormsWritten++
+	}
+	return err
 }
 
 func jsonEqual(a, b json.RawMessage) bool {
