@@ -125,6 +125,19 @@ func (a *App) writePraxis(ctx context.Context, ref string, is praxis.Issue) erro
 			return err
 		}
 	}
+	// #164 r1 B1: an issue leaving resolved must not keep its stored reason (bad_reason); only a
+	// stored key is deleted (figaro refuses deleting an absent one)
+	if is.Reason == "" {
+		m, err := a.Forms.Get(ctx, ref)
+		if err != nil {
+			return err
+		}
+		if _, stale := lookup(m, "praxis.reason"); stale {
+			if err := a.Forms.Delete(ctx, ref, "praxis.reason"); err != nil {
+				return err
+			}
+		}
+	}
 	return nil
 }
 
@@ -150,6 +163,7 @@ func praxisKeys(is praxis.Issue) map[string]any {
 			m[k] = v
 		}
 	}
+	set("reason", is.Reason, is.Reason != "")
 	set("live_change", is.LiveChange, is.LiveChange != "")
 	set("repro", is.Repro, is.Repro != "")
 	set("evidence", is.Evidence, is.Evidence != nil)
