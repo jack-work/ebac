@@ -86,13 +86,13 @@ func TestLiveKeelBranchesThroughTheCore(t *testing.T) {
 		t.Fatalf("children %v\n%s", kids, out.String())
 	}
 	ck := keys(jkForm)
-	if string(ck["branch"]) != `"work/user-o/effort-x"` || string(ck["name"]) != `"ebac-`+name+`-`+jk+`"` || len(ck["files"]) == 0 {
+	if string(ck["branch"]) != `"work/Jo-User/effort-x"` || string(ck["name"]) != `"ebac-`+name+`-`+jk+`"` || len(ck["files"]) == 0 {
 		t.Fatalf("branch form %v", ck)
 	}
 	round("pass 2")
 	var reg map[string]string
 	_ = json.Unmarshal(keys(role)["branches"], &reg)
-	if reg["work/user-o/effort-x"] != jkForm || !load().Runtime.LastSuccess.Equal(now) {
+	if reg["work/Jo-User/effort-x"] != jkForm || !load().Runtime.LastSuccess.Equal(now) {
 		t.Fatalf("registry %v, last_success %v", reg, load().Runtime.LastSuccess)
 	}
 
@@ -100,11 +100,11 @@ func TestLiveKeelBranchesThroughTheCore(t *testing.T) {
 	if err := f.SetJSON(ctx, jkForm, "code_ready", true); err != nil {
 		t.Fatal(err)
 	}
-	wd.k.thread("t1", wd.k.head("work/user-o/effort-x"), "", "a.go", 3, comment("c1", "rev-a", "why?", now.Add(time.Minute)))
+	wd.k.thread("t1", wd.k.head("work/Jo-User/effort-x"), "", "a.go", 3, comment("c1", "rev-a", "why?", now.Add(time.Minute)))
 	round("pass 3")
 	got := strings.Join(sent, "\n")
-	if !strings.Contains(got, reviewer+" keel-branches: work/user-o/effort-x code_ready at") ||
-		!strings.Contains(got, jkForm+" keel-branches: work/user-o/effort-x: 1 new comment(s): a.go:3@") || len(sent) != 2 {
+	if !strings.Contains(got, reviewer+" keel-branches: work/Jo-User/effort-x code_ready at") ||
+		!strings.Contains(got, jkForm+" keel-branches: work/Jo-User/effort-x: 1 new comment(s): a.go:3@") || len(sent) != 2 {
 		t.Fatalf("sent %q", got)
 	}
 	if string(keys(jkForm)["code_ready"]) != "true" {

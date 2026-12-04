@@ -48,7 +48,7 @@ func mustFilter(t *testing.T, keys map[string]json.RawMessage) *relevance.Filter
 
 // Titles from author-userq's live window (2026-11-09): the tagged series and the conventional effort scopes are
 // tracked by title; the explicit skips (docs cite re-points, [quality-slices daily], [chat-ref record cites]) are not.
-func TestChiqunTitles(t *testing.T) {
+func TestUserQTitles(t *testing.T) {
 	f := mustFilter(t, userqKeys())
 	for title, want := range map[string]bool{
 		"[MD1 subagent router][4-15][2-3] feat(widget_services): validate the MD1 sub-agent router": true,
@@ -77,7 +77,7 @@ func TestChiqunTitles(t *testing.T) {
 	}
 }
 
-func TestChiqunPaths(t *testing.T) {
+func TestUserQPaths(t *testing.T) {
 	f := mustFilter(t, userqKeys())
 	for file, want := range map[string]bool{
 		"src/crates/widget_services/src/decision_judge/effort_router.rs": true,

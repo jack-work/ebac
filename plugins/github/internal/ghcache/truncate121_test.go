@@ -14,7 +14,7 @@ import (
 func elevenOurs(t *testing.T) *fakeGH {
 	t.Helper()
 	gh := world(t)
-	base := gh.prs["example-org/example-repo"][960600]
+	base := gh.prs["example-org/example-repo"][905200]
 	var ns []int
 	for i := 1; i <= 11; i++ {
 		pr := *base
@@ -77,15 +77,15 @@ func TestOneEntityTruncatedAloneIsNamedAndTheRestWritten(t *testing.T) {
 		t.Fatalf("%d writes, want 10; log:\n%s", len(r.Forms), log)
 	}
 	for _, f := range r.Forms {
-		if f.Key == "repo-pr-200003" {
+		if f.Key == "example-repo-pr-200003" {
 			t.Fatal("the truncated PR was written")
 		}
 	}
-	if want := "deep read of 1 PR(s): repo-pr-200003: reply truncated (read again next round)"; !strings.Contains(log, want) {
+	if want := "deep read of 1 PR(s): example-repo-pr-200003: reply truncated (read again next round)"; !strings.Contains(log, want) {
 		t.Fatalf("log lacks %q:\n%s", want, log)
 	}
-	if e := r.State.Entities["repo-pr-200003"]; e == nil || !e.Redo {
-		t.Fatalf("repo-pr-200003: %+v, want Redo", e)
+	if e := r.State.Entities["example-repo-pr-200003"]; e == nil || !e.Redo {
+		t.Fatalf("example-repo-pr-200003: %+v, want Redo", e)
 	}
 }
 

@@ -421,20 +421,20 @@ func TestALegacyIdleRecordIsDropped(t *testing.T) {
 // The core's side (#71gg D1): a keep needs a retire; an unarchive writes nothing else, of a kept child only, never a
 // live one; it counts against MaxChildren.
 func TestTheCoreValidatesKeepAndUnarchive(t *testing.T) {
-	kids := map[string]string{"repo-pr-1": "@a"}
+	kids := map[string]string{"example-repo-pr-1": "@a"}
 	c := ghcCritic(kids)
-	c.Runtime.ArchivedChildren = map[string]model.ArchivedChild{"repo-issue-9": {ID: "@z", Until: time.Now().Add(time.Hour)}}
-	ok := []plugin.FormWrite{{Key: "repo-pr-1", Retire: true, Keep: true}, {Key: "repo-issue-9", Unarchive: true}}
+	c.Runtime.ArchivedChildren = map[string]model.ArchivedChild{"example-repo-issue-9": {ID: "@z", Until: time.Now().Add(time.Hour)}}
+	ok := []plugin.FormWrite{{Key: "example-repo-pr-1", Retire: true, Keep: true}, {Key: "example-repo-issue-9", Unarchive: true}}
 	if err := validateFor(c, ok); err != nil {
 		t.Fatalf("valid keep and unarchive refused: %v", err)
 	}
 	for name, fw := range map[string]plugin.FormWrite{
-		"keep without retire":   {Key: "repo-pr-1", Keep: true, Set: map[string]json.RawMessage{"gh": json.RawMessage(`{}`)}},
-		"unarchive with a set":  {Key: "repo-issue-9", Unarchive: true, Set: map[string]json.RawMessage{"gh": json.RawMessage(`{}`)}},
-		"unarchive of a live":   {Key: "repo-pr-1", Unarchive: true},
-		"unarchive never kept":  {Key: "repo-issue-8", Unarchive: true},
-		"unarchive and retire":  {Key: "repo-issue-9", Unarchive: true, Retire: true},
-		"unarchive with expect": {Key: "repo-issue-9", Unarchive: true, ExpectAbsent: []string{"praxis"}},
+		"keep without retire":   {Key: "example-repo-pr-1", Keep: true, Set: map[string]json.RawMessage{"gh": json.RawMessage(`{}`)}},
+		"unarchive with a set":  {Key: "example-repo-issue-9", Unarchive: true, Set: map[string]json.RawMessage{"gh": json.RawMessage(`{}`)}},
+		"unarchive of a live":   {Key: "example-repo-pr-1", Unarchive: true},
+		"unarchive never kept":  {Key: "example-repo-issue-8", Unarchive: true},
+		"unarchive and retire":  {Key: "example-repo-issue-9", Unarchive: true, Retire: true},
+		"unarchive with expect": {Key: "example-repo-issue-9", Unarchive: true, ExpectAbsent: []string{"praxis"}},
 	} {
 		if err := validateFor(c, []plugin.FormWrite{fw}); err == nil {
 			t.Errorf("%s: accepted", name)
@@ -442,11 +442,11 @@ func TestTheCoreValidatesKeepAndUnarchive(t *testing.T) {
 	}
 	full := map[string]string{}
 	for i := 0; i < model.MaxChildren; i++ {
-		full[fmt.Sprintf("repo-pr-%d", i)] = "@x"
+		full[fmt.Sprintf("example-repo-pr-%d", i)] = "@x"
 	}
 	c = ghcCritic(full)
-	c.Runtime.ArchivedChildren = map[string]model.ArchivedChild{"repo-issue-9": {ID: "@z"}}
-	if err := validateFor(c, []plugin.FormWrite{{Key: "repo-issue-9", Unarchive: true}}); err == nil || !strings.Contains(err.Error(), "child forms after this round") {
+	c.Runtime.ArchivedChildren = map[string]model.ArchivedChild{"example-repo-issue-9": {ID: "@z"}}
+	if err := validateFor(c, []plugin.FormWrite{{Key: "example-repo-issue-9", Unarchive: true}}); err == nil || !strings.Contains(err.Error(), "child forms after this round") {
 		t.Fatalf("an unarchive past MaxChildren: %v", err)
 	}
 }

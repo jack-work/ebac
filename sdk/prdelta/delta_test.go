@@ -131,7 +131,7 @@ func TestOwnTopLevelPRCommentDoesNotWake(t *testing.T) {
 // Observed live in production use: the Automaton
 // review bot posts a pure queue-position ping ("expect it typically about
 // an hour and a half...") through a real human GitHub account ("bob" /
-// UserH2 person, __typename User, not Bot) -- isBot() cannot catch this
+// the user-h2 reviewer, __typename User, not Bot) -- isBot() cannot catch this
 // by author identity, only the embedded "automaton-ack" marker can. It woke
 // the seat for zero actionable content, twice in one round.
 func TestAutomatonAckDoesNotWakeButRealVerdictDoes(t *testing.T) {
@@ -383,7 +383,7 @@ func TestPendingReviewSubmittedLaterWakes(t *testing.T) {
 	}
 }
 
-// Observed live in production use: user-f2's review PRR_...Ktfe8
+// Observed live in production use: user-d2's review PRR_...Ktfe8
 // was submitted APPROVED at 06:56:14Z and dismissed by alice's next push
 // twelve seconds later; ebac's poll gap straddled both, so the review-diff
 // loop saw the ID for the first time already holding State "DISMISSED".
@@ -391,13 +391,13 @@ func TestPendingReviewSubmittedLaterWakes(t *testing.T) {
 // in shape to a review that was somehow *submitted* pre-dismissed -- which
 // GitHub's API cannot produce; DISMISSED is only ever reached by dismissing
 // an existing APPROVED or CHANGES_REQUESTED review. Read on its own the line
-// read "review_submitted by user-f2 — DISMISSED", which claims a fresh
+// read "review_submitted by user-d2 — DISMISSED", which claims a fresh
 // submission that never happened and omits the real one (an approval) that
 // did. The event must say so was collapsed rather than assert a fiction.
 func TestReviewBornDismissedFlagsTheCollapse(t *testing.T) {
 	prev := basePR()
 	next := basePR()
-	next.Reviews["r1"] = &model.Review{ID: "r1", Author: "user-f2", State: "DISMISSED", SubmittedAt: "t1"}
+	next.Reviews["r1"] = &model.Review{ID: "r1", Author: "user-d2", State: "DISMISSED", SubmittedAt: "t1"}
 
 	d := Diff(snapWith(prev), snapWith(next), "me")
 	if !d.WakeWorthy() {
@@ -422,7 +422,7 @@ func TestReviewBornDismissedFlagsTheCollapse(t *testing.T) {
 	// A review that really is new and non-terminal (e.g. a first-ever
 	// COMMENTED) must NOT be relabeled: this is the negative control.
 	next2 := basePR()
-	next2.Reviews["r2"] = &model.Review{ID: "r2", Author: "user-f2", State: "COMMENTED", SubmittedAt: "t1", Body: "looks fine"}
+	next2.Reviews["r2"] = &model.Review{ID: "r2", Author: "user-d2", State: "COMMENTED", SubmittedAt: "t1", Body: "looks fine"}
 	d2 := Diff(snapWith(prev), snapWith(next2), "me")
 	if kinds(d2)[0] != string(model.EvReviewSubmitted) {
 		t.Fatalf("want review_submitted, got %v", kinds(d2))
@@ -432,7 +432,7 @@ func TestReviewBornDismissedFlagsTheCollapse(t *testing.T) {
 	}
 }
 
-// Observed live in production use: user-f2 (an automated
+// Observed live in production use: user-d2 (an automated
 // reviewer, "review-bot:v1") holds one review ID across the whole
 // PR and EDITS ITS BODY IN PLACE as new commits land, while both State
 // (CHANGES_REQUESTED) and the pinned Commit field never change. Round 1184's
@@ -447,12 +447,12 @@ func TestReviewBornDismissedFlagsTheCollapse(t *testing.T) {
 func TestReviewEditedInPlaceStillWakes(t *testing.T) {
 	prev := basePR()
 	prev.Reviews["r1"] = &model.Review{
-		ID: "r1", Author: "user-f2", State: "CHANGES_REQUESTED", SubmittedAt: "t1",
+		ID: "r1", Author: "user-d2", State: "CHANGES_REQUESTED", SubmittedAt: "t1",
 		Body: "Blocking: identifiers logged without scrubbing.",
 	}
 	next := basePR()
 	next.Reviews["r1"] = &model.Review{
-		ID: "r1", Author: "user-f2", State: "CHANGES_REQUESTED", SubmittedAt: "t1",
+		ID: "r1", Author: "user-d2", State: "CHANGES_REQUESTED", SubmittedAt: "t1",
 		Body: "Blocking: tests assert against struct Debug format instead of emitted telemetry.",
 	}
 

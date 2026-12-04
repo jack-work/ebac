@@ -120,7 +120,7 @@ func TestBotArms(t *testing.T) {
 		comment("architect-review", "2026-01-02T00:00:00Z", "<!-- architect-review-hold -->\nHead: abcdef0123"),
 		comment("user-q", "2026-01-03T00:00:00Z", "## Praxis merge gate — PR #8 @ abcdef0\n\n**SAFE**"),
 		comment("user-q", "2026-01-04T00:00:00Z", "## Praxis merge gate - PR #7 @ abcdef0\n\nno verdict\n### Why NOT SAFE\n- one\n- two\n## next\n- three"),
-		comment("user-f2", "2026-01-05T00:00:00Z", `<!-- review-verdict {"v":1,broken} -->`),
+		comment("user-d2", "2026-01-05T00:00:00Z", `<!-- review-verdict {"v":1,broken} -->`),
 	}
 	pr.Reviews.Nodes = []Review{
 		review("user-h2", "CHANGES_REQUESTED", "2026-01-06T00:00:00Z", "abcdef0123", "a person's review"),

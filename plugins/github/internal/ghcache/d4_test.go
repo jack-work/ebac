@@ -14,7 +14,7 @@ import (
 // (head, updatedAt, state, draft) is read deep as before (#71gg D4b: mergeable / merge_state follow the mark). The planner's ruling (12-03): settle-once,
 // because merge readiness reads per-name gh.checks that only a deep read has.
 
-const d4PR = 960600
+const d4PR = 905200
 
 // d4Run sets the fixture PR's checks: one named CheckRun "Rust PR" in the given status/conclusion, and the counts.
 func d4Run(t *testing.T, pr *PR, status, conclusion string, counts Counts, rollup string) {
