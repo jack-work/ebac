@@ -88,6 +88,10 @@ func (f *fakeForms) Set(_ context.Context, ref, key string, value any) error {
 }
 
 func (f *fakeForms) Delete(_ context.Context, ref, key string) error {
+	// as figaro does (measured 12-04: 'remove "<key>": no such key'), deleting an absent key fails
+	if _, ok := f.ensure(ref)[key]; !ok {
+		return fmt.Errorf("figaro form delete %s %s: remove %q: no such key", ref, key, key)
+	}
 	delete(f.ensure(ref), key)
 	f.deletes = append(f.deletes, ref+" "+key)
 	return nil
