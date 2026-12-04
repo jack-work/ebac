@@ -139,8 +139,8 @@ func waitsOnParent(i int, cands []rpc.FigaroInfoResponse, done []bool, claimed m
 }
 
 // A critic's orphan children repeat one name (a critic that cannot record
-// its children re-mints them every round: work-branches, ~9.6k forms over ~93
-// names, 12-04). Census reads the first form of a name; when it proves to be
+// its children re-mints them every round: ~9.6k forms over ~93 names seen
+// 12-04). Census reads the first form of a name; when it proves to be
 // a read critic's child (orphanOf), its twins are never read (#156b). A
 // critic name is unique, so twins are never two live critics.
 

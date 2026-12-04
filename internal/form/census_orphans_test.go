@@ -12,7 +12,7 @@ import (
 )
 
 // orphanDoor is a fake figaro holding critic c1 (its runtime.children lists
-// NOTHING: its state write was refused, work-branches 12-04), `names` distinct
+// NOTHING: its state write was refused), `names` distinct
 // child names under it with `twins` forms each (kind ebac.child, parent c1),
 // and a critic c2 whose form has a stale twin (two forms claim c2).
 func orphanDoor(t *testing.T, names, twins int) (*figarotest.Angelus, map[string]string, []string) {
@@ -50,7 +50,7 @@ func orphanReads(fa *figarotest.Angelus, orphans []string) int {
 }
 
 // #156b: a critic that cannot record its children re-mints them under the
-// same names every round (work-branches: ~9.6k forms over ~93 names, 12-04), and
+// same names every round (~9.6k forms over ~93 names, 12-04), and
 // every census read each one (64 s). The census now reads ONE form per name
 // and, when it is that critic's child, none of its twins. RED at e0170d0:
 // 1000 orphan reads.

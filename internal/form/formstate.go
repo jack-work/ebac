@@ -416,8 +416,9 @@ func (s *Store) FindCritic(ctx context.Context, name string) (*CriticForm, error
 // request and ONE read instead of a census, which reads every ebac form (with
 // ~9.6k orphan children, 64 s; 12-04). nil, nil: no locator, the door is
 // down, the roster does not hold the name, or the form it names no longer
-// carries the critic: the caller lists figaro instead. A duplicate critic
-// form is not seen on this path: ebac ls and the census still report it.
+// carries the critic (or is archived): the caller lists figaro instead.
+// ebacd's roster never names a critic two forms claim (#156b review B3), so a
+// duplicate falls back to the census, which refuses with both ids.
 func (s *Store) locate(ctx context.Context, name string) (*CriticForm, error) {
 	if s.Locate == nil {
 		return nil, nil
@@ -433,11 +434,18 @@ func (s *Store) locate(ctx context.Context, name string) (*CriticForm, error) {
 	if err != nil {
 		return nil, err
 	}
-	if w, err := f.Critic(); err != nil || w.Name != name {
-		return nil, nil
+	if w, err := f.Critic(); err != nil || w.Name != name || w.Runtime.Archived || strings.HasPrefix(formName(f), model.ArchivedFormPrefix) {
+		return nil, nil // another critic, or an archived form a stale roster still names (#156b review B2)
 	}
 	s.setForm(name, f.ID)
 	return f, nil
+}
+
+// formName is a form's name key ("" when absent).
+func formName(f *CriticForm) string {
+	var n string
+	_ = json.Unmarshal(f.Keys["name"], &n)
+	return n
 }
 
 func (s *Store) LoadCritic(ctx context.Context, name string) (*model.Critic, error) {
