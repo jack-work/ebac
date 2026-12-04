@@ -135,8 +135,27 @@ func ValidateUpdate(i Issue, parent *ParentState) error {
 // LeafKeys are the sections a leaf carries (#157 part B, the leaf shape), in the body's order.
 var LeafKeys = []string{"why", "approach", "files", "needs", "verify", "mutation", "must_not_break", "size", "risks"}
 
-// leafMissing names the leaf sections i lacks (red: none yet).
-func leafMissing(i Issue) []string { return nil }
+// leafMissing names the leaf sections i lacks.
+func leafMissing(i Issue) []string {
+	has := map[string]bool{
+		"why":            strings.TrimSpace(i.Why) != "",
+		"approach":       strings.TrimSpace(i.Approach) != "",
+		"files":          nonEmpty(i.Files) > 0,
+		"needs":          nonEmpty(i.Needs) > 0,
+		"verify":         nonEmpty(i.Verify) > 0,
+		"mutation":       strings.TrimSpace(i.Mutation) != "",
+		"must_not_break": nonEmpty(i.MustNotBreak) > 0,
+		"size":           strings.TrimSpace(i.Size) != "",
+		"risks":          nonEmpty(i.Risks) > 0,
+	}
+	var missing []string
+	for _, k := range LeafKeys {
+		if !has[k] {
+			missing = append(missing, k)
+		}
+	}
+	return missing
+}
 
 // validateQuality checks the optional quality keys (#94).
 func validateQuality(i Issue) error {
