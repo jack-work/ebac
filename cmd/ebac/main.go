@@ -160,6 +160,7 @@ func main() {
 	}
 	cmd := rest[0]
 	args := rest[1:]
+	installLocator(cmd)
 	if err := mainGate(); err != nil {
 		fmt.Fprintf(os.Stderr, "ebac: %v\n", err)
 		os.Exit(2)
@@ -376,4 +377,22 @@ func resolveBin(name string) (string, error) {
 // newFlagSet keeps subcommand flag handling uniform.
 func newFlagSet(name string) *flag.FlagSet {
 	return flag.NewFlagSet(name, flag.ExitOnError)
+}
+
+// installLocator makes every verb but the daemon find a critic's form through
+// ebacd's roster door (#156b): ONE door request and one read, where a census
+// reads every ebac form (64 s with ~9.6k orphan children, 12-04, so stop/post/
+// ack timed out before writing). ebacd itself never asks its own door.
+func installLocator(cmd string) {
+	if cmd == "daemon" {
+		return
+	}
+	root, err := form.StateRoot()
+	if err != nil {
+		return
+	}
+	door := fleet.RosterSock(root)
+	form.DefaultLocate = func(ctx context.Context, critic string) (string, error) {
+		return fleet.AskForm(ctx, door, critic)
+	}
 }

@@ -385,6 +385,9 @@ func (s *Store) FindCritic(ctx context.Context, name string) (*CriticForm, error
 		}
 		s.setForm(name, "")
 	}
+	if f, err := s.locate(ctx, name); err != nil || f != nil {
+		return f, err
+	}
 	forms, err := s.criticForms(ctx)
 	if err != nil {
 		return nil, err
@@ -407,6 +410,34 @@ func (s *Store) FindCritic(ctx context.Context, name string) (*CriticForm, error
 		ids[i] = h.ID
 	}
 	return nil, fmt.Errorf("%d forms claim critic %q (%s): remove the stale ones", len(hits), name, strings.Join(ids, ", "))
+}
+
+// locate is critic name's form as ebacd's roster names it (#156b): one door
+// request and ONE read instead of a census, which reads every ebac form (with
+// ~9.6k orphan children, 64 s; 12-04). nil, nil: no locator, the door is
+// down, the roster does not hold the name, or the form it names no longer
+// carries the critic: the caller lists figaro instead. A duplicate critic
+// form is not seen on this path: ebac ls and the census still report it.
+func (s *Store) locate(ctx context.Context, name string) (*CriticForm, error) {
+	if s.Locate == nil {
+		return nil, nil
+	}
+	id, err := s.Locate(ctx, name)
+	if err != nil || id == "" {
+		return nil, nil
+	}
+	f, err := s.ReadForm(ctx, id)
+	if errors.Is(err, figaro.ErrFormGone) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if w, err := f.Critic(); err != nil || w.Name != name {
+		return nil, nil
+	}
+	s.setForm(name, f.ID)
+	return f, nil
 }
 
 func (s *Store) LoadCritic(ctx context.Context, name string) (*model.Critic, error) {

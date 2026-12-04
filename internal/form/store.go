@@ -1,6 +1,7 @@
 package form
 
 import (
+	"context"
 	"encoding/json"
 	"io"
 	"os"
@@ -33,7 +34,16 @@ type Store struct {
 	// it (ErrCensusOverCap). Zero: no cap (ebacd, the operator's verbs).
 	// ebac queue promote sets it (#156).
 	CensusReadCap int
+	// Locate, when set, names the form ebacd's roster holds for a critic
+	// (#156b): FindCritic asks it before a census, so an operator verb reads
+	// ONE form, not every ebac form. The CLI sets it (DefaultLocate); ebacd
+	// never does (it would ask its own door).
+	Locate func(ctx context.Context, critic string) (string, error)
 }
+
+// DefaultLocate is the Locate every NewStore gets; cmd/ebac sets it to
+// ebacd's roster door for every verb but the daemon (#156b).
+var DefaultLocate func(ctx context.Context, critic string) (string, error)
 
 // StateRoot is ebac's state directory: $EBAC_STATE, else
 // $XDG_STATE_HOME/ebac, else ~/.local/state/ebac.
@@ -65,7 +75,7 @@ func NewStore(fig *figaro.Figaro) (*Store, error) {
 	if authorityDir == "" {
 		authorityDir = filepath.Join(root, "authority")
 	}
-	return &Store{Root: root, Fig: fig, formOf: map[string]string{}}, nil
+	return &Store{Root: root, Fig: fig, formOf: map[string]string{}, Locate: DefaultLocate}, nil
 }
 
 // writeJSONAtomic writes via a temp file and rename. A critic definition
