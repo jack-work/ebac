@@ -3,13 +3,13 @@ package main
 import (
 	"errors"
 	"flag"
+	"fmt"
 	"io"
+	"strings"
 )
 
 // errHelp: the verb's usage was printed on request (-h, --help); run exits 0 on it (#146).
 var errHelp = errors.New("help printed")
-
-var _ = isHelpArg
 
 // isHelpArg: a help flag in a verb's positional slot (split <parent>, adopt <n>).
 func isHelpArg(s string) bool {
@@ -55,8 +55,29 @@ var verbHelp = map[string]struct{ synopsis, example string }{
 	},
 }
 
-// usage renders a verb's help (RED stub: nothing yet).
-func usage(verb string) string { return "" }
-
-// helpRequested (RED stub).
-func helpRequested(args []string) bool { return false }
+// usage renders a verb's help: synopsis, every flag the verb defines (name, argument, meaning), one example.
+func usage(verb string) string {
+	var fs *flag.FlagSet
+	switch verb {
+	case "new":
+		fs = newFlagSet(&newFlags{})
+	case "split":
+		fs = splitFlagSet(new([]string), new(string))
+	case "adopt":
+		fs = adoptFlagSet(new(string))
+	default:
+		return ""
+	}
+	h := verbHelp[verb]
+	var b strings.Builder
+	fmt.Fprintf(&b, "usage: %s\n\nflags:\n", h.synopsis)
+	fs.VisitAll(func(f *flag.Flag) {
+		arg, meaning := flag.UnquoteUsage(f)
+		if arg == "" {
+			arg = "value"
+		}
+		fmt.Fprintf(&b, "  --%s %s\n        %s\n", f.Name, arg, meaning)
+	})
+	fmt.Fprintf(&b, "\nexample:\n  %s\n", h.example)
+	return b.String()
+}

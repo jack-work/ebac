@@ -22,6 +22,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -42,7 +43,7 @@ func main() {
 		Sleep:    time.Sleep,
 		Out:      os.Stdout,
 	}
-	if app.Repo == "" {
+	if app.Repo == "" && !helpRequested(os.Args[1:]) {
 		fmt.Fprintln(os.Stderr, "praxis: PRAXIS_REPO is required (owner/name)")
 		os.Exit(2)
 	}
@@ -51,10 +52,23 @@ func main() {
 
 func run(ctx context.Context, app *App, args []string, errw io.Writer) int {
 	if err := app.Dispatch(ctx, args); err != nil {
+		if errors.Is(err, errHelp) {
+			return 0
+		}
 		fmt.Fprintln(errw, "praxis:", err)
 		return 1
 	}
 	return 0
+}
+
+// helpRequested: the command line asks a verb for its usage, which needs no PRAXIS_REPO (#146).
+func helpRequested(args []string) bool {
+	for _, a := range args {
+		if isHelpArg(a) {
+			return true
+		}
+	}
+	return false
 }
 
 func envOr(k, def string) string {
