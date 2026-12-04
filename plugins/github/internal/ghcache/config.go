@@ -224,22 +224,12 @@ func ParseConfig(raw json.RawMessage) (*Config, time.Duration, error) {
 	return &c, ttl, nil
 }
 
-// repoKey is a repo's part of a child key: its name, lower case, every byte
-// outside [a-z0-9-] a dash (example-org/example-repo -> example).
-func repoKey(repo string) string {
-	_, name, _ := strings.Cut(repo, "/")
-	b := []byte(strings.ToLower(name))
-	for i, c := range b {
-		if !(c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '-') {
-			b[i] = '-'
-		}
-	}
-	return string(b)
-}
+// repoKey is a repo's part of a child key (model.GHCacheRepoSlug).
+func repoKey(repo string) string { return model.GHCacheRepoSlug(repo) }
 
 // ChildKey is a tracked PR's child form key: <repo>-pr-<n> (the core names
 // the form ebac-<critic>-<key>).
-func ChildKey(repo string, n int) string { return fmt.Sprintf("%s-pr-%d", repoKey(repo), n) }
+func ChildKey(repo string, n int) string { return model.GHCachePRKey(repo, n) }
 
 // IssueKey is a tracked issue's child form key: <repo>-issue-<n> (#45).
 func IssueKey(repo string, n int) string { return fmt.Sprintf("%s-issue-%d", repoKey(repo), n) }

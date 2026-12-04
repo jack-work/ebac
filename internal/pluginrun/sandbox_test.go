@@ -318,6 +318,21 @@ func TestReleasesNeedNoGrant(t *testing.T) {
 	}
 }
 
+// #137: a goal beat's gh exec gets NO grant (no band-cred, no GHE socket):
+// its input arrives on stdin and it never reaches the forge. Control: the
+// cache it reads keeps band-cred.
+func TestAGoalBeatGetsNoGrant(t *testing.T) {
+	if g := Needs("gh", &model.Critic{Source: model.SourceGoalBeat}); len(g) != 0 {
+		t.Fatalf("goal beat grants: %v", g)
+	}
+	if g := Needs("gh", &model.Critic{Source: model.SourceGHCache}); len(g) == 0 || g[0] != GrantBandCred {
+		t.Fatalf("control: the GitHub cache lost band-cred: %v", g)
+	}
+	if name, err := For(model.SourceGoalBeat); err != nil || name != "gh" {
+		t.Fatalf("For(goal-beat) = %q, %v", name, err)
+	}
+}
+
 // Only org-approve sees band-grants' request socket.
 func TestBandGrantsOnlyForOrgApprove(t *testing.T) {
 	has := func(gs []Grant) bool {

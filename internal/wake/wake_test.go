@@ -352,3 +352,36 @@ func TestAReadKeyChangeReportsTheEntityMoved(t *testing.T) {
 		t.Fatalf("moved reports %+v, want exactly the two read-key changes of k", moved.all)
 	}
 }
+
+// #137 B3: a goal beat follows its seat's role form (its inputs form): an
+// edit of the goal list (the beat key) wakes the beat with GoalBeatListWake;
+// any other key of that form wakes nothing; a beat with no authority or no
+// inputs form is not followed. RED if a list edit does not wake, or another
+// key does.
+func TestAGoalListEditWakesTheGoalBeat(t *testing.T) {
+	w, ff, got := rig()
+	defer w.Close()
+	beat := &model.Critic{Name: "goal-beat-seat", Source: model.SourceGoalBeat, InputsForm: formB, Maintainer: formB}
+	noAuth := &model.Critic{Name: "goal-beat-x", Source: model.SourceGoalBeat, InputsForm: "@00000000000000000000000000000007", NoAuthority: true}
+	noForm := &model.Critic{Name: "goal-beat-y", Source: model.SourceGoalBeat}
+	w.Sync(context.Background(), []*model.Critic{beat, noAuth, noForm})
+	waitFor(t, "the follow", func() bool { return w.Following() == 1 })
+	if !ff.has(formB) || ff.has("@00000000000000000000000000000007") {
+		t.Fatalf("followed %v, want only the beat's inputs form", ff.on)
+	}
+	for _, raw := range []string{
+		`{"patch":{"object":{"Update":{"reminders":{"object":{"Set":{"role":"x"}}}}}}}`,
+		`{"patch":{"object":{"Set":{"mantra":"x"}}}}`,
+		`{"patch":{"object":{"Update":{"gh":{"object":{"Set":{"head":"x"}}}}}}}`,
+	} {
+		ff.push(formB, raw)
+	}
+	if got.n() != 0 {
+		t.Fatalf("a non-list edit woke the beat: %+v", got.all)
+	}
+	ff.push(formB, `{"patch":{"object":{"Update":{"beat":{"object":{"Set":{"goal_prs":"101 202"}}}}}}}`)
+	ff.push(formB, `{"patch":{"object":{"Set":{"beat":{"goal_prs":"101"}}}}}`)
+	if got.n() != 2 || got.all[0] != (woke{"goal-beat-seat", model.GoalBeatListWake}) || got.all[1] != (woke{"goal-beat-seat", model.GoalBeatListWake}) {
+		t.Fatalf("list edits reported %+v, want two wakes of the beat", got.all)
+	}
+}

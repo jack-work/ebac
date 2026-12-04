@@ -433,6 +433,15 @@ func ValidatePings(w *model.Critic, rep *plugin.Reply) error {
 	if src != model.SourceScout && src != model.SourceKeelBranches && src != model.SourceApprove && src != model.SourceOrgApprove && src != model.SourceGHCache {
 		return fmt.Errorf("source %s may not ping roles: reply refused", w.SourceName())
 	}
+	if src == model.SourceGoalBeat {
+		// A goal beat wakes only its seat's role, from the trusted config
+		// (maintainer): never a role named on a seat-writable form (#137).
+		for i, pg := range rep.Pings {
+			if w.Maintainer == "" || pg.To != w.Maintainer {
+				return fmt.Errorf("ping %d: a goal beat pings only its trusted maintainer: reply refused", i)
+			}
+		}
+	}
 	if src == model.SourceGHCache {
 		// Sync alarms wake only the trusted maintainer (DESIGN 8): never
 		// a role named on a seat-writable form.
@@ -491,6 +500,14 @@ func (p *Poller) sendPings(ctx context.Context, w *model.Critic, pings []plugin.
 	}
 }
 
+// deliverGoalBeat sends a goal beat's ping and settles its state (#137): a
+// delivered ping drops the deltas it carried; one that did not reach the
+// seat (no holder, a failed send) keeps them and clears pinged_at, and a
+// round is due again after the coalesce window. A dry run sends nothing.
+func (p *Poller) deliverGoalBeat(ctx context.Context, w *model.Critic, pings []plugin.Ping) {
+	// RED: not built yet
+}
+
 // BoardReadKeys are the board form keys the scout reads, read-only: the
 // owner marks the merge checklist needs (prs rows, then items).
 var BoardReadKeys = []string{"prs", "items", "pr", "snapshot_at"}
@@ -511,6 +528,61 @@ func (p *Poller) readBoard(ctx context.Context, w *model.Critic) (map[string]jso
 		}
 	}
 	return out, nil
+}
+
+// readGoalBeat is a goal beat's round input (#137): its seat's goal list
+// (the beat key of its inputs form, the seat's own role form; nothing else of
+// that form) and the gh key of each listed PR's form on the GitHub cache it
+// names (w.Cache), by cache child key. A listed PR the cache does not hold is
+// absent from owned. Local forms only: never the forge.
+func (p *Poller) readGoalBeat(ctx context.Context, w *model.Critic) (map[string]json.RawMessage, map[string]map[string]json.RawMessage, error) {
+	if w.InputsForm == "" {
+		return nil, nil, fmt.Errorf("%s: no inputs form (the seat's role form with %s.%s): set it in the trusted config", w.Name, model.GoalBeatListKey, model.GoalBeatListField)
+	}
+	if w.Cache == "" || w.GoalBeatRepo() == "" {
+		return nil, nil, fmt.Errorf("%s: no cache or no repo (the GitHub cache critic whose PR forms it reads, discover_repo)", w.Name)
+	}
+	f, err := p.Store.ReadForm(ctx, w.InputsForm)
+	if err != nil {
+		return nil, nil, fmt.Errorf("inputs form %s: %w", w.InputsForm, err)
+	}
+	inputs := goalBeatInputs(f.Keys)
+	list, _ := model.GoalList(inputs[model.GoalBeatListKey])
+	if len(list) == 0 {
+		return inputs, nil, nil
+	}
+	c, err := p.Store.LoadCritic(ctx, w.Cache)
+	if err != nil {
+		return nil, nil, fmt.Errorf("cache %s: %w", w.Cache, err)
+	}
+	if c.SourceName() != model.SourceGHCache {
+		return nil, nil, fmt.Errorf("cache %s is %s, not %s", w.Cache, c.SourceName(), model.SourceGHCache)
+	}
+	owned, err := goalBeatOwned(list, w.GoalBeatRepo(), c.Runtime.Children, func(id string) (map[string]json.RawMessage, error) {
+		cf, err := p.Store.ReadForm(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		return cf.Keys, nil
+	})
+	if err != nil {
+		return nil, nil, err
+	}
+	return inputs, owned, nil
+}
+
+// goalBeatInputs is the one member of the seat's role form a goal beat may
+// read: {"beat": {"goal_prs": ...}}; nothing else of the form (N5).
+func goalBeatInputs(keys map[string]json.RawMessage) map[string]json.RawMessage {
+	return keys // RED: not built yet
+}
+
+// goalBeatOwned is the gh key of each listed PR's cache form, by cache child
+// key: a PR with no child form, a form gone between the listing and the read,
+// or a form without gh is absent; the figaro daemon not answering fails the
+// round (never a silent empty diff).
+func goalBeatOwned(list []int, repo string, children map[string]string, read func(id string) (map[string]json.RawMessage, error)) (map[string]map[string]json.RawMessage, error) {
+	return map[string]map[string]json.RawMessage{}, nil // RED: not built yet
 }
 
 // readInputs is the critic's inputs form for the plugin: every top-level key

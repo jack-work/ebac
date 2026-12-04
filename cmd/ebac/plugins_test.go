@@ -346,7 +346,7 @@ func sameJSON(a, b []byte) bool {
 
 // pluginSources are what each built plugin says in its hello (its main's Info).
 var pluginSources = map[string][]string{
-	"gh":      {"github-pr", "github-author", model.SourceReleases, model.SourceScout, model.SourceGHCache},
+	"gh":      {"github-pr", "github-author", model.SourceReleases, model.SourceScout, model.SourceGHCache, model.SourceGoalBeat},
 	"tomb":    {"teams-chat"},
 	"keel":    {"keel-threads", model.SourceKeelBranches},
 	"bandhub": {model.SourceBandHub},

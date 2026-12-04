@@ -110,6 +110,8 @@ type Runtime struct {
 	ApprovePosts map[string]*PostRecord `json:"approve_posts,omitempty"`
 	// OrgApprove is an org-approve critic's scores and filed asks.
 	OrgApprove *OrgApproveState `json:"org_approve,omitempty"`
+	// GoalBeat is a goal beat's seen fields, goal list and coalesce state (#137).
+	GoalBeat *GoalBeatState `json:"goal_beat,omitempty"`
 	// LastPing is when a collect-mode critic last pinged its seat.
 	LastPing time.Time `json:"last_ping,omitempty"`
 

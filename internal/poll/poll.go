@@ -173,7 +173,7 @@ func (p *Poller) pollRound(ctx context.Context, name string) error {
 
 	w.Runtime.Round++
 	woken := roundWake(ctx, w)
-	if woken == nil || w.CacheDriven() {
+	if woken == nil || w.CacheDriven() || w.SourceName() == model.SourceGoalBeat {
 		// A write-only round is not a poll: the cadence a restart keeps
 		// (sched.firstDue) counts from the last full round.
 		w.Runtime.LastPolled = time.Now().UTC()
@@ -209,6 +209,12 @@ func (p *Poller) pollRound(ctx context.Context, name string) error {
 			}
 			sort.Strings(req.OwnKeys)
 		}
+	}
+	if err == nil && w.SourceName() == model.SourceGoalBeat {
+		// A goal beat reads its seat's goal list (one key of the seat's own
+		// role form, read only) and each listed PR's gh on the GitHub cache:
+		// local forms only, never the forge (#137).
+		req.Inputs, req.Owned, err = p.readGoalBeat(ctx, w)
 	}
 	if err == nil && w.SourceName() == model.SourceApprove {
 		// approve-requests decides the requests on its inputs form.
@@ -282,6 +288,8 @@ var SourceKeys = map[string][]string{
 	// The GitHub cache writes its index (one object: figaro#43) on its own
 	// role form; config is the holder's, read only.
 	model.SourceGHCache: {"track", model.GHCacheSyncKey},
+	// A goal beat writes no form key: its state is runtime, its output pings.
+	model.SourceGoalBeat: nil,
 }
 
 func keyAllowed(pattern, k string) bool {
@@ -896,10 +904,10 @@ func refuseNoAuthority(w *model.Critic) error {
 }
 
 // roundWake is the round's wake keys: only the GitHub cache has write-only
-// rounds, and a cache-driven critic its per-PR rounds (#107); any other
-// critic's round is ordinary (nil).
+// rounds, a cache-driven critic its per-PR rounds (#107) and a goal beat its
+// woken rounds (#137); any other critic's round is ordinary (nil).
 func roundWake(ctx context.Context, w *model.Critic) []string {
-	if w.SourceName() != model.SourceGHCache && !w.CacheDriven() {
+	if w.SourceName() != model.SourceGHCache && !w.CacheDriven() && w.SourceName() != model.SourceGoalBeat {
 		return nil
 	}
 	return wake.Keys(ctx)
