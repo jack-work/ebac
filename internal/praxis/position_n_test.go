@@ -21,8 +21,8 @@ func TestPositionNUnderAnIssueZeroIsTheParentsN(t *testing.T) {
 
 func TestPositionNKeepsItsOwnUnderAPieceOrWithoutAParent(t *testing.T) {
 	piece := Issue{K: 2, N: 15}
-	if got := PositionN(Issue{K: 4, N: 15}, &piece); got != 15 {
-		t.Errorf("a piece under a piece keeps its own n: %d, want 15", got)
+	if got := PositionN(Issue{K: 4, N: 9}, &piece); got != 9 {
+		t.Errorf("a piece under a piece keeps its own n: %d, want 9", got)
 	}
 	if got := PositionN(Issue{K: 4, N: 15}, nil); got != 15 {
 		t.Errorf("no parent known: %d, want 15", got)
