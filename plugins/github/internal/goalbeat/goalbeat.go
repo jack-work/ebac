@@ -68,9 +68,6 @@ func (pl Plugin) Handle(ctx context.Context, req plugin.Request) (*plugin.Reply,
 	st.InFlight = 0 // the core settles each ping before the next round (GoalBeatDelivered)
 	w.Runtime.GoalBeat = st
 	rep := &plugin.Reply{Critic: w, Done: true}
-	if st != nil {
-		return rep, nil // RED: not built yet
-	}
 	defer func() {
 		if req.DryRun {
 			w.Runtime.GoalBeat = before
@@ -228,7 +225,26 @@ func orNone(s string) string {
 // fit (they stay pending). carried is how many it renders. A first delta too
 // long on its own is cut, never dropped (F4).
 func pingText(deltas []model.GoalDelta) (text string, carried int) {
-	return "", 0 // RED: not built yet
+	text = pingHead
+	for i, d := range deltas {
+		sep := ""
+		if i > 0 {
+			sep = "; "
+		}
+		room := maxPingText
+		if i < len(deltas)-1 {
+			room -= len(fmt.Sprintf("; +%d more", len(deltas)-i))
+		}
+		if len(text)+len(sep)+len(d.Text) > room {
+			if i == 0 {
+				cut := room - len(text) - len("...")
+				return text + d.Text[:cut] + "..." + more(len(deltas)-1), 1
+			}
+			return text + more(len(deltas)-i), i
+		}
+		text += sep + d.Text
+	}
+	return text, len(deltas)
 }
 
 func more(k int) string {

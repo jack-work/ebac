@@ -800,7 +800,7 @@ const SourceBandHub = "band-hub"
 // studiers and wakes nobody.
 func (w *Critic) NeedsSeat() bool {
 	switch w.SourceName() {
-	case SourceBandHub, SourceRoster, SourceScout, SourceKeelBranches:
+	case SourceBandHub, SourceRoster, SourceScout, SourceKeelBranches, SourceGoalBeat:
 		return false // they ping the roles they name (or their child forms' holders), never a seat of their own
 	}
 	return true

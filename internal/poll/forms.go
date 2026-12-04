@@ -171,6 +171,11 @@ func (p *Poller) commitOutbox(ctx context.Context, id string, set map[string]jso
 func (p *Poller) landForms(ctx context.Context, w *model.Critic, rep *plugin.Reply) error {
 	p.rewake(w, rep)
 	src := w.SourceName()
+	if w.SourceName() == model.SourceGoalBeat {
+		// It writes no form (ValidateForms refuses any): its output is its pings.
+		p.deliverGoalBeat(ctx, w, rep.Pings)
+		return nil
+	}
 	if src != model.SourceScout && !writesChildren(src) && src != model.SourceApprove && src != model.SourceOrgApprove {
 		return nil
 	}
@@ -430,7 +435,7 @@ func ValidatePings(w *model.Critic, rep *plugin.Reply) error {
 		return nil
 	}
 	src := w.SourceName()
-	if src != model.SourceScout && src != model.SourceKeelBranches && src != model.SourceApprove && src != model.SourceOrgApprove && src != model.SourceGHCache {
+	if src != model.SourceScout && src != model.SourceKeelBranches && src != model.SourceApprove && src != model.SourceOrgApprove && src != model.SourceGHCache && src != model.SourceGoalBeat {
 		return fmt.Errorf("source %s may not ping roles: reply refused", w.SourceName())
 	}
 	if src == model.SourceGoalBeat {
@@ -505,7 +510,39 @@ func (p *Poller) sendPings(ctx context.Context, w *model.Critic, pings []plugin.
 // seat (no holder, a failed send) keeps them and clears pinged_at, and a
 // round is due again after the coalesce window. A dry run sends nothing.
 func (p *Poller) deliverGoalBeat(ctx context.Context, w *model.Critic, pings []plugin.Ping) {
-	// RED: not built yet
+	st := w.Runtime.GoalBeat
+	if p.DryRun {
+		for _, pg := range pings {
+			fmt.Fprintf(p.Out, "%s: DRY RUN: would ping %s: %s\n", w.Name, pg.To, pg.Text)
+		}
+		return
+	}
+	if len(pings) == 0 {
+		return
+	}
+	send, holder := p.Send, p.Holder
+	if send == nil {
+		send = p.Fig.Send
+	}
+	if holder == nil {
+		holder = p.RoleHasHolder
+	}
+	delivered := true
+	for _, pg := range pings {
+		if !holder(ctx, pg.To) {
+			fmt.Fprintf(p.Out, "%s: ping to %s not delivered (no holder): kept for the next round\n", w.Name, pg.To)
+			delivered = false
+			continue
+		}
+		if err := send(ctx, pg.To, pg.Text); err != nil {
+			fmt.Fprintf(p.Out, "%s: ping to %s failed: %v: kept for the next round\n", w.Name, pg.To, err)
+			delivered = false
+		}
+	}
+	st.GoalBeatDelivered(delivered)
+	if !delivered && p.Rewake != nil {
+		p.Rewake(w.Name, "goal-beat", time.Now().Add(model.GoalBeatCoalesce))
+	}
 }
 
 // BoardReadKeys are the board form keys the scout reads, read-only: the
@@ -574,7 +611,15 @@ func (p *Poller) readGoalBeat(ctx context.Context, w *model.Critic) (map[string]
 // goalBeatInputs is the one member of the seat's role form a goal beat may
 // read: {"beat": {"goal_prs": ...}}; nothing else of the form (N5).
 func goalBeatInputs(keys map[string]json.RawMessage) map[string]json.RawMessage {
-	return keys // RED: not built yet
+	var beat map[string]json.RawMessage
+	if json.Unmarshal(keys[model.GoalBeatListKey], &beat) != nil {
+		return map[string]json.RawMessage{}
+	}
+	v, ok := beat[model.GoalBeatListField]
+	if !ok {
+		return map[string]json.RawMessage{}
+	}
+	return map[string]json.RawMessage{model.GoalBeatListKey: model.MustJSON(map[string]json.RawMessage{model.GoalBeatListField: v})}
 }
 
 // goalBeatOwned is the gh key of each listed PR's cache form, by cache child
@@ -582,7 +627,25 @@ func goalBeatInputs(keys map[string]json.RawMessage) map[string]json.RawMessage 
 // or a form without gh is absent; the figaro daemon not answering fails the
 // round (never a silent empty diff).
 func goalBeatOwned(list []int, repo string, children map[string]string, read func(id string) (map[string]json.RawMessage, error)) (map[string]map[string]json.RawMessage, error) {
-	return map[string]map[string]json.RawMessage{}, nil // RED: not built yet
+	owned := map[string]map[string]json.RawMessage{}
+	for _, n := range list {
+		key := model.GHCachePRKey(repo, n)
+		id := children[key]
+		if id == "" {
+			continue
+		}
+		keys, err := read(id)
+		if err != nil {
+			if figaro.Unavailable(err) {
+				return nil, err
+			}
+			continue
+		}
+		if v, ok := keys["gh"]; ok {
+			owned[key] = map[string]json.RawMessage{"gh": v}
+		}
+	}
+	return owned, nil
 }
 
 // readInputs is the critic's inputs form for the plugin: every top-level key

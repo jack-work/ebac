@@ -300,6 +300,7 @@ func Adopt(core, from *model.Critic) {
 	r.Roster = f.Roster
 	r.Releases = f.Releases
 	r.OrgApprove = f.OrgApprove
+	r.GoalBeat = f.GoalBeat
 	r.ApprovePosts = f.ApprovePosts
 	r.Stopped = f.Stopped
 	r.StopReason = f.StopReason
