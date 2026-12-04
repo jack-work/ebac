@@ -246,8 +246,8 @@ func (p *Poller) commitForm(ctx context.Context, id string, set map[string]json.
 	if err == nil && moved {
 		return errMoved
 	}
-	if err == nil && wrote && p.cost != nil {
-		p.cost.FormsWritten++
+	if err == nil && wrote {
+		p.countWrite()
 	}
 	return err
 }
@@ -285,8 +285,10 @@ func childPatch(cur, set map[string]json.RawMessage, unset []string, expect map[
 // writeChild lands one child write. A child is minted on its first write (name
 // ebac-<critic>-<key>, system.ttl ChildLease) and kept in runtime.children; a
 // child whose form is gone (lapsed or removed) is minted again. A retire
-// renames it ebac-archived-<critic>-<key> and stops renewing it, so its lease
-// runs out: never a kill.
+// renames it ebac-archived-<critic>-<key>, records it among the archived
+// children (noteRetired) and stops renewing it, so its lease runs out: never a
+// kill. A later write for that key with no live child brings the same form
+// back (reuseArchived): an eviction and a re-admission never leave a copy.
 func (p *Poller) writeChild(ctx context.Context, w *model.Critic, fw plugin.FormWrite) error {
 	if fw.Unarchive {
 		return p.unarchiveChild(ctx, w, fw.Key)
@@ -358,9 +360,10 @@ func (p *Poller) writeChild(ctx context.Context, w *model.Critic, fw plugin.Form
 	}
 }
 
-// unarchiveChild puts a kept archived child back among the children (#71gg
-// D1): renamed ebac-<critic>-<key>, its lease renewed, every key as it was. A
-// form gone meanwhile is minted again, empty: the plugin finds its keys lost.
+// unarchiveChild puts an archived child back among the children (a kept one,
+// #71gg D1, or an evicted one re-admitted): renamed ebac-<critic>-<key>, its
+// lease renewed, every key as it was. A form gone meanwhile is minted again,
+// empty: the plugin finds its keys lost.
 func (p *Poller) unarchiveChild(ctx context.Context, w *model.Critic, key string) error {
 	a := w.Runtime.ArchivedChildren[key]
 	if w.Runtime.Children == nil {
