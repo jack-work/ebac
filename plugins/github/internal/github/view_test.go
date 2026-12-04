@@ -47,8 +47,8 @@ func TestStateFromCacheCases(t *testing.T) {
 	if err := json.Unmarshal(viewCases, &cases); err != nil {
 		t.Fatal(err)
 	}
-	if len(cases) != 13 {
-		t.Fatalf("%d cases; the table has 13 (a lost row must not pass silently)", len(cases))
+	if len(cases) != 15 {
+		t.Fatalf("%d cases; the table has 15 (a lost row must not pass silently)", len(cases))
 	}
 	for _, c := range cases {
 		ref, err := model.ParsePRRef(c.Ref)
@@ -237,9 +237,10 @@ func stateDiff(fs, vs *model.PRState) []string {
 
 // The cutover gate: one PR as the forge read builds it and as the view
 // builds it from the cache's entity (the cache's own builder, ghcache.GHOf,
-// over the same PR) differ in EXACTLY the gaps view.go names: no COMMENTED
-// review and cache review ids, lower-case logins, bots by login only, no
-// thread line or is_outdated, a long thread's opener, no pending review. A
+// over the same PR) differ in EXACTLY the gaps view.go names: lower-case
+// logins, bots by login only, no thread line or is_outdated, a long thread's
+// opener. Reviews (COMMENTED included, by GitHub's id, digests) and our
+// pending reviews match. A
 // critic is cut over to a view only when these gaps do not matter to it; a
 // field leaves this list only when the cache gains it. RED if the view
 // loses any other field, or the cache gains one without this list changing.
@@ -263,12 +264,8 @@ func TestTheViewMatchesTheForgeReadExceptTheNamedGaps(t *testing.T) {
 	want := []string{
 		`author: forge="Alice-Dev" view="alice-dev"`,
 		`comments.IC_c2.author: forge="Alice-Dev" view="alice-dev"`,
-		`pending_reviews.PRR_pend1: forge only`,
-		`reviews.PRR_r1: forge only`,
-		`reviews.PRR_r2: forge only`,
-		`reviews.PRR_r3: forge only`,
-		`reviews.cache:automaton@2026-11-14T10:00:00Z: view only`,
-		`reviews.cache:carol@2026-11-13T08:00:00Z: view only`,
+		`reviews.PRR_r2.author: forge="Carol" view="carol"`,
+		`reviews.PRR_r3.is_bot: forge=true view=false`,
 		`threads.PRRT_t1.comments.PRRC_a: forge only`,
 		`threads.PRRT_t1.comments.PRRC_b.author: forge="Alice-Dev" view="alice-dev"`,
 		`threads.PRRT_t1.comments.PRRC_d.author: forge="Alice-Dev" view="alice-dev"`,
@@ -435,6 +432,7 @@ func TestAPRWhoseSourceChangedIsRebaselinedNotReportedNew(t *testing.T) {
 		t.Fatal(err)
 	}
 	g := ghcache.GHOf(&pr)
+	g.Pending = nil // a form from before the cache kept pending reviews: the switch must not read ours as submitted
 	raw, _ := json.Marshal(g)
 	rep := &plugin.Reply{}
 	round(context.Background(), gh, plugin.Request{Op: plugin.OpRound, Critic: viewCritic(7), Snapshot: snapOf(sts),
@@ -446,8 +444,8 @@ func TestAPRWhoseSourceChangedIsRebaselinedNotReportedNew(t *testing.T) {
 		t.Fatalf("cutover thread_new %+v; want the record-tier re-baseline", e.Event)
 	}
 
-	// The control: view to view, a new decisive review is reported.
-	g.Reviews["erin"] = ghcache.RevAt{State: "APPROVED", Sha: g.Head, At: "2026-12-03T00:00:00Z"}
+	// The control: view to view, a new review is reported.
+	(*g.ReviewList)["PRR_r4"] = ghcache.SeenReview{Login: "erin", State: "APPROVED", At: "2026-12-03T00:00:00Z", Digest: ghcache.BodyDigest("")}
 	raw, _ = json.Marshal(g)
 	next := &plugin.Reply{}
 	round(context.Background(), gh, plugin.Request{Op: plugin.OpRound, Critic: viewCritic(7), Snapshot: rep.Snapshot,
@@ -455,7 +453,7 @@ func TestAPRWhoseSourceChangedIsRebaselinedNotReportedNew(t *testing.T) {
 	if got, want := strings.Join(kinds(next), " "), "review_submitted"; got != want {
 		t.Fatalf("view-to-view events %q, want %q", got, want)
 	}
-	if e := next.Events[0]; e.Author != "erin" || e.ReviewID != "cache:erin@2026-12-03T00:00:00Z" || e.Detail != "APPROVED" {
+	if e := next.Events[0]; e.Author != "erin" || e.ReviewID != "PRR_r4" || e.Detail != "APPROVED" {
 		t.Fatalf("review_submitted %+v; want erin's APPROVED", e.Event)
 	}
 	if calls := d.calls(); len(calls) != 0 {

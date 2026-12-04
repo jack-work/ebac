@@ -20,15 +20,18 @@ import (
 // The cache's gh holds less than a forge read. What a view state cannot fill
 // as the forge would, field by field (the cutover gate's fixture diff pins
 // exactly this list; a field leaves it only when the cache gains it):
-//   - reviews: one per login, its newest APPROVED, CHANGES_REQUESTED or
-//     DISMISSED review (no COMMENTED review); the id is "cache:<login>@<submitted
-//     at>", not GitHub's; no body, so no edit of a review body is seen;
+//   - reviews: the newest 30 by GitHub's id, COMMENTED included, each body's
+//     first ghcache.ReviewHead bytes with the WHOLE body's digest (an edit is
+//     seen). A form without the review list (written before it existed, or
+//     trimmed to fit) gives one review per login instead: its newest decisive
+//     one, id "cache:<login>@<submitted at>", no body;
 //   - logins are lower case (author, comment and review authors);
 //   - is_bot is judged by the login alone (no __typename);
 //   - threads carry no line and no is_outdated; a thread keeps its newest 3
 //     comments plus ours, so a long thread's opener may be absent;
 //   - conversation comments: the newest 30;
-//   - no pending (unsubmitted) reviews, and no comment marked PENDING;
+//   - pending (unsubmitted) reviews: ours, as the form's pending (none on a
+//     form without it); no comment is marked PENDING;
 //   - a body the cache cut is digested as cut;
 //   - resolved threads the cache's size trim cut (threads_resolved_cut): the
 //     PR reads incomplete, so no thread of it is ever inferred deleted, and a
@@ -105,11 +108,26 @@ func stateFromCache(ref model.PRRef, raw json.RawMessage) (*model.PRState, error
 	for id, t := range g.Threads {
 		st.Threads[id] = &model.Thread{ID: id, Path: t.Path, IsResolved: t.Resolved, Comments: cacheComments(t.Comments)}
 	}
-	for who, r := range g.Reviews {
-		id := "cache:" + who + "@" + r.At
-		st.Reviews[id] = &model.Review{ID: id, Author: who, IsBot: forge.IsBotLogin(who), State: r.State, SubmittedAt: r.At}
+	if false && g.ReviewList != nil { // red: not read yet
+		// Every review the cache read, by GitHub's own id (COMMENTED included).
+		for id, r := range *g.ReviewList {
+			st.Reviews[id] = &model.Review{ID: id, Author: r.Login, IsBot: forge.IsBotLogin(r.Login), State: r.State,
+				SubmittedAt: r.At, Body: r.Body, Digest: r.Digest}
+		}
+	} else {
+		// A form from before the review list, or one trimmed to fit: each login's decisive verdict only.
+		for who, r := range g.Reviews {
+			id := "cache:" + who + "@" + r.At
+			st.Reviews[id] = &model.Review{ID: id, Author: who, IsBot: forge.IsBotLogin(who), State: r.State, SubmittedAt: r.At}
+		}
 	}
 	forge.MarkStamped(st.Reviews)
+	if false && g.Pending != nil { // red: not read yet
+		for _, p := range *g.Pending {
+			st.Pending = append(st.Pending, model.PendingReview{ID: p.ID, DatabaseID: p.DatabaseID, Author: p.Author,
+				CreatedAt: p.CreatedAt, Comments: p.Comments})
+		}
+	}
 	for _, c := range cacheComments(g.Comments) {
 		st.Comments[c.ID] = c
 	}
