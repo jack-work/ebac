@@ -632,14 +632,78 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 		if doSearch {
 			ss = searches
 		}
-		aliases := repoAliases(due)
-		data, errs, err := gh.GraphQLPartial(ctx, MarksQuery(ss, due))
-		if err != nil {
-			return r, fmt.Errorf("marks read: %w", err)
+		// #174: the marks read is cut into calls of at most MarksBatchRefs refs
+		// and MarksBatchBytes bytes (one 35 KB call timed out on GitHub and failed
+		// the whole round). The first call carries the searches and fails the
+		// round as before; a later call that fails is split in two and each half
+		// asked once; a half that still fails is left unread this round (no mark,
+		// so nothing it holds is untracked or forgotten: the round is incomplete).
+		type marksPart struct {
+			raw     map[string]json.RawMessage
+			aliases map[string]string
 		}
-		miss, _, other := aliasErrs(errs, aliases)
-		if other != nil {
-			return r, fmt.Errorf("marks read: %w", other)
+		call := func(bss []Search, refs []Ref) (marksPart, map[string]bool, error) {
+			aliases := repoAliases(refs)
+			data, errs, err := gh.GraphQLPartial(ctx, MarksQuery(bss, refs))
+			if err != nil {
+				return marksPart{}, nil, err
+			}
+			miss, _, other := aliasErrs(errs, aliases)
+			if other != nil {
+				return marksPart{}, nil, other
+			}
+			var raw map[string]json.RawMessage
+			if err := json.Unmarshal(data, &raw); err != nil {
+				return marksPart{}, nil, fmt.Errorf("decode: %w", err)
+			}
+			return marksPart{raw, aliases}, miss, nil
+		}
+		var parts []marksPart
+		miss := map[string]bool{}
+		var unread []Ref
+		batches := marksBatches(ss, due)
+		for i, b := range batches {
+			if i == 0 {
+				p0, m0, err := call(ss, b)
+				if err != nil {
+					return r, fmt.Errorf("marks read: %w", err)
+				}
+				parts = append(parts, p0)
+				maps.Copy(miss, m0)
+				continue
+			}
+			pb, mb, err := call(nil, b)
+			if err == nil {
+				parts = append(parts, pb)
+				maps.Copy(miss, mb)
+				continue
+			}
+			halves := [][]Ref{b}
+			if len(b) > 1 {
+				halves = [][]Ref{b[:len(b)/2], b[len(b)/2:]}
+				logf("marks read: call %d of %d (%d refs) failed: %v; split in two", i+1, len(batches), len(b), err)
+			}
+			for _, h := range halves {
+				if len(halves) > 1 {
+					ph, mh, herr := call(nil, h)
+					if herr == nil {
+						parts = append(parts, ph)
+						maps.Copy(miss, mh)
+						continue
+					}
+					err = herr
+				}
+				logf("marks read: %d refs unread this round: %v; nothing untracked this round", len(h), err)
+				unread = append(unread, h...)
+			}
+		}
+		if len(unread) > 0 {
+			complete = false
+			for _, ref := range unread {
+				if ii := r.State.IdleIssues[IssueKey(ref.Repo, ref.N)]; ii != nil && ref.Issue {
+					ii.MarkAt = time.Time{} // asked again next round
+				}
+			}
 		}
 		for k := range miss {
 			repo, n, ok := parseEitherKey(k)
@@ -657,10 +721,7 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 			unresolved[listed] = explicit[listed]
 		}
 		missing = miss
-		var raw map[string]json.RawMessage
-		if err := json.Unmarshal(data, &raw); err != nil {
-			return r, fmt.Errorf("marks read: decode: %w", err)
-		}
+		raw := parts[0].raw
 		// #71gg-d3b: a search past SearchFirst is read on, page by page (after its
 		// cursor), up to SearchPages pages; it counts as complete only when its
 		// last page was read and it answered every PR it counts.
@@ -776,60 +837,62 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 		if doSearch {
 			r.State.SearchAt = now
 		}
-		for alias, repo := range aliases {
-			var nodes map[string]json.RawMessage
-			if err := json.Unmarshal(raw[alias], &nodes); err != nil {
-				return r, fmt.Errorf("marks read: %s: %w", alias, err)
-			}
-			for name, node := range nodes {
-				if len(node) == 0 || string(node) == "null" {
-					continue
+		for _, part := range parts {
+			for alias, repo := range part.aliases {
+				var nodes map[string]json.RawMessage
+				if err := json.Unmarshal(part.raw[alias], &nodes); err != nil {
+					return r, fmt.Errorf("marks read: %s: %w", alias, err)
 				}
-				if strings.HasPrefix(name, "e") {
-					// #124: an explicit number, resolved as what it is.
-					var t struct {
-						Typename string `json:"__typename"`
-						Number   int    `json:"number"`
+				for name, node := range nodes {
+					if len(node) == 0 || string(node) == "null" {
+						continue
 					}
-					if err := json.Unmarshal(node, &t); err != nil || t.Number == 0 {
-						return r, fmt.Errorf("marks read: %s.%s: %v", alias, name, err)
+					if strings.HasPrefix(name, "e") {
+						// #124: an explicit number, resolved as what it is.
+						var t struct {
+							Typename string `json:"__typename"`
+							Number   int    `json:"number"`
+						}
+						if err := json.Unmarshal(node, &t); err != nil || t.Number == 0 {
+							return r, fmt.Errorf("marks read: %s.%s: %v", alias, name, err)
+						}
+						var k string
+						if t.Typename == "PullRequest" {
+							var n MarkNode
+							if err := json.Unmarshal(node, &n); err != nil {
+								return r, fmt.Errorf("marks read: %s.%s: %w", alias, name, err)
+							}
+							k = ChildKey(repo, n.Number)
+							marks[k] = n.Mark()
+						} else {
+							var n IssueMarkNode
+							var is struct {
+								IState string `json:"istate"`
+							}
+							if err := json.Unmarshal(node, &n); err != nil || json.Unmarshal(node, &is) != nil {
+								return r, fmt.Errorf("marks read: %s.%s: %v", alias, name, err)
+							}
+							n.State = is.IState // eitherIssueSel's alias
+							k = IssueKey(repo, n.Number)
+							marks[k] = n.Mark()
+						}
+						resolveListed(ents, explicit, repo, t.Number, k, logf)
+						continue
 					}
-					var k string
-					if t.Typename == "PullRequest" {
-						var n MarkNode
+					if strings.HasPrefix(name, "i") {
+						var n IssueMarkNode
 						if err := json.Unmarshal(node, &n); err != nil {
 							return r, fmt.Errorf("marks read: %s.%s: %w", alias, name, err)
 						}
-						k = ChildKey(repo, n.Number)
-						marks[k] = n.Mark()
-					} else {
-						var n IssueMarkNode
-						var is struct {
-							IState string `json:"istate"`
-						}
-						if err := json.Unmarshal(node, &n); err != nil || json.Unmarshal(node, &is) != nil {
-							return r, fmt.Errorf("marks read: %s.%s: %v", alias, name, err)
-						}
-						n.State = is.IState // eitherIssueSel's alias
-						k = IssueKey(repo, n.Number)
-						marks[k] = n.Mark()
+						marks[IssueKey(repo, n.Number)] = n.Mark()
+						continue
 					}
-					resolveListed(ents, explicit, repo, t.Number, k, logf)
-					continue
-				}
-				if strings.HasPrefix(name, "i") {
-					var n IssueMarkNode
+					var n MarkNode
 					if err := json.Unmarshal(node, &n); err != nil {
 						return r, fmt.Errorf("marks read: %s.%s: %w", alias, name, err)
 					}
-					marks[IssueKey(repo, n.Number)] = n.Mark()
-					continue
+					marks[ChildKey(repo, n.Number)] = n.Mark()
 				}
-				var n MarkNode
-				if err := json.Unmarshal(node, &n); err != nil {
-					return r, fmt.Errorf("marks read: %s.%s: %w", alias, name, err)
-				}
-				marks[ChildKey(repo, n.Number)] = n.Mark()
 			}
 		}
 		for k, m := range marks {

@@ -252,6 +252,50 @@ func MarksQuery(searches []Search, prs []Ref) string {
 	return b.String()
 }
 
+// MarksBatchRefs and MarksBatchBytes bound one marks call (#174): a single
+// call over every due PR and issue reached 35 KB and timed out on GitHub
+// (gh-cache round 2445, 2026-12-04), failing the whole round.
+const (
+	MarksBatchRefs  = 40
+	MarksBatchBytes = 12000
+)
+
+// marksBatches cuts the due refs into marks calls of at most MarksBatchRefs
+// refs and MarksBatchBytes bytes, in a stable order (repo, kind, number); the
+// first call also carries the searches. A round whose whole read fits is one
+// call, as before. A single ref is never cut, whatever its size.
+func marksBatches(searches []Search, due []Ref) [][]Ref {
+	refs := slices.Clone(due)
+	slices.SortFunc(refs, func(a, b Ref) int {
+		if c := strings.Compare(a.Repo, b.Repo); c != 0 {
+			return c
+		}
+		if a.Issue != b.Issue {
+			if a.Issue {
+				return 1
+			}
+			return -1
+		}
+		return a.N - b.N
+	})
+	var out [][]Ref
+	var cur []Ref
+	for _, ref := range refs {
+		var ss []Search
+		if len(out) == 0 {
+			ss = searches
+		}
+		next := append(slices.Clone(cur), ref)
+		if len(cur) > 0 && (len(next) > MarksBatchRefs || len(MarksQuery(ss, next)) > MarksBatchBytes) {
+			out = append(out, cur)
+			cur = []Ref{ref}
+			continue
+		}
+		cur = next
+	}
+	return append(out, cur) // the first call alone when nothing is due (searches only)
+}
+
 // DeepQuery reads the given PRs and issues (at most DeepBatch) in full.
 func DeepQuery(refs []Ref) string {
 	var b strings.Builder
