@@ -432,7 +432,7 @@ func (w *Critic) CacheDriven() bool {
 // CacheView: a cache-driven critic that reads no PR from the forge; its PR
 // states are built from the cache's entity forms (View).
 func (w *Critic) CacheView() bool {
-	return false
+	return w.View && w.CacheDriven()
 }
 
 // CacheTakes says whether a cache-driven critic takes the PR of a moved

@@ -370,7 +370,12 @@ func round(ctx context.Context, gh *forge.GH, req plugin.Request, me string, rep
 	var sts []*model.PRState
 	var errs []error
 	var carried []bool
-	sts, errs, carried = readSome(ctx, gh, w, prev, woken, rep)
+	if w.CacheView() {
+		// A view: every PR from the cache's entity forms; the forge is never asked.
+		sts, errs, carried = viewRead(w, req.Owned, prev, rep)
+	} else {
+		sts, errs, carried = readSome(ctx, gh, w, prev, woken, rep)
+	}
 	for i, ref := range w.PRs {
 		st, ferr := sts[i], errs[i]
 		if carried != nil && carried[i] {
@@ -450,7 +455,7 @@ func round(ctx context.Context, gh *forge.GH, req plugin.Request, me string, rep
 		w.Runtime.LastSuccess = next.TakenAt
 	}
 
-	delta := prdelta.Diff(prev, next, me)
+	delta := prdelta.Diff(rebaseline(prev, next), next, me)
 	if w.Mode == model.ModeReviewer {
 		prdelta.AsReviewer(delta, me)
 	}
