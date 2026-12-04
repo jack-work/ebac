@@ -56,6 +56,7 @@ func (s *Store) Census(ctx context.Context) (*Census, error) {
 	claimed := map[string]string{} // child id -> the name the core gave it (ebac-<critic>-<key>)
 	critics := map[string]bool{}   // names of the critics read so far
 	orphans := map[string]bool{}   // names proven to be a live critic's unlisted children (#156b)
+	childShaped := extendsACandidate(cands)
 	reads := 0
 	for {
 		var ready []int
@@ -73,7 +74,7 @@ func (s *Store) Census(ctx context.Context) (*Census, error) {
 			}
 		}
 		for i := range cands {
-			if done[i] || first[cands[i].Name] != i || waitsOnParent(i, cands, done, claimed) {
+			if done[i] || (childShaped[i] && first[cands[i].Name] != i) || waitsOnParent(i, cands, done, claimed) {
 				continue
 			}
 			ready = append(ready, i)
@@ -142,6 +143,32 @@ func waitsOnParent(i int, cands []rpc.FigaroInfoResponse, done []bool, claimed m
 // names, 12-04). Census reads the first form of a name; when it proves to be
 // a read critic's child (orphanOf), its twins are never read (#156b). A
 // critic name is unique, so twins are never two live critics.
+
+// extendsACandidate marks the candidates whose name extends another
+// candidate's (name + "-"): only those can be a critic's children, so only
+// their same-name twins wait for the first one (other twins, like two forms
+// named ebac-queue, are read in one batch as before).
+func extendsACandidate(cands []rpc.FigaroInfoResponse) []bool {
+	names := make(map[string]bool, len(cands))
+	for _, r := range cands {
+		names[r.Name] = true
+	}
+	out := make([]bool, len(cands))
+	for i, r := range cands {
+		for k := strings.IndexByte(r.Name, '-'); k >= 0; {
+			if names[r.Name[:k]] {
+				out[i] = true
+				break
+			}
+			n := strings.IndexByte(r.Name[k+1:], '-')
+			if n < 0 {
+				break
+			}
+			k += 1 + n
+		}
+	}
+	return out
+}
 
 // orphanOf is the critic whose child f is when f is a core-minted child
 // (kind ebac.child) of a critic already read, carrying the name the core
