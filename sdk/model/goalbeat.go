@@ -3,6 +3,7 @@ package model
 import (
 	"encoding/json"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -69,7 +70,16 @@ type GoalDelta struct {
 // delivered drops the deltas it carried; not delivered keeps every delta and
 // clears PingedAt, so the next round pings again at once.
 func (s *GoalBeatState) GoalBeatDelivered(delivered bool) {
-	// RED: not built yet
+	if s == nil || s.InFlight == 0 {
+		return
+	}
+	if delivered {
+		n := min(s.InFlight, len(s.Pending))
+		s.Pending = append([]GoalDelta(nil), s.Pending[n:]...)
+	} else {
+		s.PingedAt = time.Time{}
+	}
+	s.InFlight = 0
 }
 
 // GoalFields are the fields of a goal PR whose change wakes the seat.
@@ -88,7 +98,18 @@ type GoalFields struct {
 // GoalBeatTakes says whether a goal beat is woken for a moved cache entity:
 // a PR of its repo on the goal list it last read.
 func (w *Critic) GoalBeatTakes(owner, repo string, number int) bool {
-	return false // RED: not built yet
+	if w.SourceName() != SourceGoalBeat || w.Runtime.GoalBeat == nil {
+		return false
+	}
+	if !strings.EqualFold(w.GoalBeatRepo(), owner+"/"+repo) {
+		return false
+	}
+	for _, n := range w.Runtime.GoalBeat.Listed {
+		if n == number {
+			return true
+		}
+	}
+	return false
 }
 
 // GoalBeatRepo is the repo a goal list's numbers name (discover_repo; set
@@ -119,5 +140,46 @@ func GHCachePRKey(repo string, n int) string {
 // of numbers is taken too): unique positive numbers in order, at most
 // GoalBeatMaxList; each unreadable token is returned in bad.
 func GoalList(raw json.RawMessage) (list []int, bad []string) {
-	return nil, nil // RED: not built yet
+	if len(raw) == 0 {
+		return nil, nil
+	}
+	var obj map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &obj); err != nil {
+		return nil, []string{"not an object"}
+	}
+	v, ok := obj[GoalBeatListField]
+	if !ok {
+		return nil, nil
+	}
+	var toks []string
+	var s string
+	var nums []json.Number
+	switch {
+	case json.Unmarshal(v, &s) == nil:
+		toks = strings.FieldsFunc(s, func(r rune) bool { return r == ' ' || r == ',' || r == '\t' || r == '\n' })
+	case json.Unmarshal(v, &nums) == nil:
+		for _, n := range nums {
+			toks = append(toks, n.String())
+		}
+	default:
+		return nil, []string{"not a string or a list of numbers"}
+	}
+	have := map[int]bool{}
+	for _, tok := range toks {
+		n, err := strconv.Atoi(strings.TrimPrefix(tok, "#"))
+		if err != nil || n <= 0 {
+			bad = append(bad, fmt.Sprintf("%q is not a PR number", tok))
+			continue
+		}
+		if have[n] {
+			continue
+		}
+		if len(list) == GoalBeatMaxList {
+			bad = append(bad, fmt.Sprintf("more than %d PRs: #%d and after", GoalBeatMaxList, n))
+			break
+		}
+		have[n] = true
+		list = append(list, n)
+	}
+	return list, bad
 }

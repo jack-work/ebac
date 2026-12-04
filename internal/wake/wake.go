@@ -112,6 +112,16 @@ func (w *Watcher) Sync(ctx context.Context, ws []*model.Critic) {
 			want[c.FormID] = followed{critic: c.Name, key: model.GHCacheRegisterWake}
 		}
 	}
+	for _, c := range ws {
+		// A goal beat follows its seat's role form: an edit of the goal list
+		// (its beat key) wakes it at once (#137 B3).
+		if c.SourceName() != model.SourceGoalBeat || c.InputsForm == "" || c.Runtime.Stopped || c.Runtime.Archived || c.NoAuthority {
+			continue
+		}
+		if _, taken := want[c.InputsForm]; !taken {
+			want[c.InputsForm] = followed{critic: c.Name, key: model.GoalBeatListWake}
+		}
+	}
 	for id, f := range w.follows {
 		if f.stop == nil {
 			continue // still dialling: its goroutine settles it
@@ -223,6 +233,15 @@ func (w *Watcher) delta(critic, key string, patch json.RawMessage) {
 	paths, err := Paths(patch)
 	if err != nil {
 		fmt.Fprintf(w.Out, "wake: %s/%s: unreadable form delta: %v\n", critic, key, err)
+		return
+	}
+	if key == model.GoalBeatListWake {
+		for _, p := range paths {
+			if top, _, _ := strings.Cut(p, "."); top == model.GoalBeatListKey {
+				w.Wake(critic, key)
+				return
+			}
+		}
 		return
 	}
 	woke, moved := false, false

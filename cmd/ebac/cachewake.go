@@ -114,6 +114,12 @@ func (c *cacheWaker) Moved(cache, key string) {
 		}
 		k := string(model.MakePRKey(ref.owner, ref.repo, ref.number))
 		for _, w := range driven {
+			if w.SourceName() == model.SourceGoalBeat {
+				if w.GoalBeatTakes(ref.owner, ref.repo, ref.number) {
+					c.Wake(w.Name, k) // a goal PR moved: the beat diffs its whole list (#137)
+				}
+				continue
+			}
 			if w.CacheTakes(ref.owner, ref.repo, ref.number, ref.author) {
 				c.Wake(w.Name, k)
 			}

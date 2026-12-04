@@ -76,6 +76,11 @@ func needs(plugin string, c *model.Critic) []Grant {
 	if c != nil && c.SourceName() == model.SourceReleases {
 		return nil // public github.com releases, read without a credential
 	}
+	if c != nil && c.SourceName() == model.SourceGoalBeat {
+		// #137: its whole input (the goal list, the listed PRs' cache gh)
+		// arrives on stdin; it holds no forge credential: no grant at all.
+		return nil
+	}
 	if c != nil && c.SourceName() == model.SourceOrgApprove {
 		// GHE (reads, and the APPROVE after a /grants/ tap), and band-grants'
 		// request socket: it files one request per candidate.
