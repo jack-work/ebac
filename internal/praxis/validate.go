@@ -2,6 +2,7 @@ package praxis
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 )
 
@@ -29,6 +30,8 @@ const (
 	RuleBadAssumption        Rule = "bad_assumption"
 	RuleBadCriticalPath      Rule = "bad_critical_path"
 	RuleLeafIncomplete       Rule = "leaf_incomplete"
+	RuleBadEdge              Rule = "bad_edge"
+	RuleBadReason            Rule = "bad_reason"
 )
 
 // Refusal is the validator's typed error.
@@ -95,17 +98,105 @@ func Validate(i Issue, parent *ParentState) error {
 		return err
 	}
 	if i.Status == Done && len(i.PRs) == 0 {
-		allDone := len(i.Children) > 0
+		allTerminal := len(i.Children) > 0
 		for _, c := range i.Children {
-			if c.Status != Done {
-				allDone = false
+			if !c.Status.Terminal() {
+				allTerminal = false
 			}
 		}
-		if !allDone {
-			return refuse(RuleDoneWithoutPRs, "done needs its PRs, or (for an issue 0) every child done")
+		if !allTerminal {
+			return refuse(RuleDoneWithoutPRs, "done needs its PRs, or (for a split issue) every child done or resolved")
 		}
 	}
+	if err := validateReason(i); err != nil {
+		return err
+	}
 	return nil
+}
+
+// Terminal reports whether no edge leaves s (done, resolved).
+func (s Status) Terminal() bool { return s == Done || s == Resolved }
+
+// edges is the August transition table (design 2026/12/04 august-praxis section 1, with the
+// strategist's 12-04 rulings): for each from-state, the statuses it may move to, forward edges first,
+// then back edges, then resolved. Every status a form carries has a row; a terminal row is empty. A
+// rewrite to the same status (a retry, or adding a PR) is not an edge and is allowed.
+var edges = map[Status][]Status{
+	Foreign:    {Claimed},                      // E1: a non-August issue becomes a root
+	Claimed:    {Split, InProgress, Resolved},  // E2 split; E4 start; E3 resolve
+	Split:      {Done, Resolved},               // done when every child is terminal (the sync)
+	InProgress: {Handoff, PROpen, Resolved},    // E4 handoff; pr-open by hand until piece 4 (#168) sets it from the PR
+	Handoff:    {PROpen, InProgress, Resolved}, // the PR opened; back: the implementer bounced it
+	PROpen:     {Done, Handoff, Resolved},      // the PR merged; back: the PR closed unmerged
+	Done:       nil,
+	Resolved:   nil,
+}
+
+// Next lists the statuses from may move to: forward, then back, then resolved.
+func Next(from Status) []Status { return edges[from] }
+
+// ValidateEdge refuses a status change the transition table does not allow, naming the edge
+// (rule bad_edge). An unknown status on either side is bad_status. to == from is allowed.
+func ValidateEdge(from, to Status) error {
+	refuse := func(r Rule, f string, a ...any) error { return &Refusal{Rule: r, Detail: fmt.Sprintf(f, a...)} }
+	if from != Foreign && !from.valid() {
+		return refuse(RuleBadStatus, "from-status %q is not one of %v", from, Statuses)
+	}
+	if !to.valid() {
+		return refuse(RuleBadStatus, "status %q is not one of %v", to, Statuses)
+	}
+	if to == from {
+		return nil
+	}
+	next := edges[from]
+	for _, s := range next {
+		if s == to {
+			return nil
+		}
+	}
+	if len(next) == 0 {
+		return refuse(RuleBadEdge, "%s -> %s: %s is terminal; no edge leaves it", edgeName(from), edgeName(to), edgeName(from))
+	}
+	names := make([]string, len(next))
+	for k, s := range next {
+		names[k] = string(s)
+	}
+	return refuse(RuleBadEdge, "%s -> %s: from %s the legal next statuses are %s", edgeName(from), edgeName(to), edgeName(from), strings.Join(names, ", "))
+}
+
+func edgeName(s Status) string {
+	if s == Foreign {
+		return "foreign"
+	}
+	return string(s)
+}
+
+// Reasons a resolved issue may carry; superseded names the issue that replaces it.
+const (
+	ReasonObsolete = "obsolete"
+	ReasonWontDo   = "wont-do"
+	ReasonProblem  = "problem"
+)
+
+var supersededRe = regexp.MustCompile(`^superseded:#[1-9][0-9]*$`)
+
+// validateReason: resolved needs one valid reason; any other status carries none.
+func validateReason(i Issue) error {
+	refuse := func(f string, a ...any) error { return &Refusal{Rule: RuleBadReason, Detail: fmt.Sprintf(f, a...)} }
+	if i.Status != Resolved {
+		if i.Reason != "" {
+			return refuse("status %s carries reason %q; only resolved has a reason", i.Status, i.Reason)
+		}
+		return nil
+	}
+	switch r := i.Reason; {
+	case r == ReasonObsolete, r == ReasonWontDo, r == ReasonProblem, supersededRe.MatchString(r):
+		return nil
+	case r == "":
+		return refuse("resolved needs a reason: obsolete, superseded:#N, wont-do or problem")
+	default:
+		return refuse("reason %q is not obsolete, superseded:#N, wont-do or problem", r)
+	}
 }
 
 // ValidateNew is Validate for an issue being created: it also requires live_change. An issue

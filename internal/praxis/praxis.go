@@ -20,12 +20,18 @@ const (
 	Claimed    Status = "claimed"
 	Split      Status = "split"
 	InProgress Status = "in-progress"
+	Handoff    Status = "handoff" // integrated on a dev branch; queued for whoever opens the PR (August E4)
 	PROpen     Status = "pr-open"
 	Done       Status = "done"
+	Resolved   Status = "resolved" // closed with a reason, not by a PR (August E3)
 )
 
+// Foreign is the state of a GitHub issue with no praxis keys (not August): the empty status. It is
+// a from-state of ValidateEdge only; no form carries it.
+const Foreign Status = ""
+
 // Statuses lists every status in order of a normal run.
-var Statuses = []Status{Claimed, Split, InProgress, PROpen, Done}
+var Statuses = []Status{Claimed, Split, InProgress, Handoff, PROpen, Done, Resolved}
 
 func (s Status) valid() bool {
 	for _, v := range Statuses {
@@ -46,14 +52,17 @@ type Child struct {
 
 // Issue is a praxis issue's entity form (the praxis.* keys).
 type Issue struct {
-	Number   int     `json:"number,omitempty"` // 0 until GitHub created it
-	Topic    string  `json:"topic"`
-	K        int     `json:"k"`
-	N        int     `json:"n"`
-	Parent   int     `json:"parent,omitempty"`
-	Summary  string  `json:"summary"`
-	Delivers string  `json:"delivers"`
-	Status   Status  `json:"status"`
+	Number   int    `json:"number,omitempty"` // 0 until GitHub created it
+	Topic    string `json:"topic"`
+	K        int    `json:"k"`
+	N        int    `json:"n"`
+	Parent   int    `json:"parent,omitempty"`
+	Summary  string `json:"summary"`
+	Delivers string `json:"delivers"`
+	Status   Status `json:"status"`
+	// Reason is why a resolved issue was closed: obsolete, superseded:#N, wont-do or problem. Set
+	// with status resolved and never otherwise (rule bad_reason).
+	Reason   string  `json:"reason,omitempty"`
 	Assignee string  `json:"assignee,omitempty"`
 	PRs      []int   `json:"prs,omitempty"`
 	Children []Child `json:"children,omitempty"`

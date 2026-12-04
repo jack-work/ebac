@@ -39,9 +39,10 @@ func adoptFlagSet(spec *string) *flag.FlagSet {
 
 // verbHelp is the synopsis and one worked example of each verb with flags; the flag list itself is rendered from the
 // very FlagSet the verb parses with, so a flag defined there cannot be missing from its usage.
-var verbHelp = map[string]struct{ synopsis, example string }{
+var verbHelp = map[string]struct{ synopsis, note, example string }{
 	"new": {
 		"praxis issue new --topic T --k K --n N [--parent P] --summary S --delivers D --live-change yes|no [flags]",
+		"",
 		"praxis issue new --topic 'Effort ledger live' --k 2 --n 3 --parent 1476 --summary 'cap the live pick' " +
 			"--delivers 'a capped pick' --live-change yes --repro-file repro.md --why 'picks are unbounded' --approach 'cap in pick()' " +
 			"--file 'src/pick.rs: the cap' --needs none --verify 'cargo test -p effort -- pick::' --mutation 'drop the cap; pick:: fails; revert' " +
@@ -49,12 +50,15 @@ var verbHelp = map[string]struct{ synopsis, example string }{
 	},
 	"split": {
 		"praxis issue split <parent> --live-change no --child-file c1.json --child-file c2.json [--child-file ...]",
+		"",
 		"praxis issue split 1476 --live-change no --child-file docs.json --child-file code.json  " +
 			"(docs.json: {\"summary\": \"docs first\", \"delivers\": \"the docs\", \"why\": ..., \"approach\": ..., \"files\": [...], " +
 			"\"needs\": [\"none\"], \"verify\": [...], \"mutation\": ..., \"must_not_break\": [...], \"size\": ..., \"risks\": [...]})",
 	},
 	"adopt": {
 		"praxis issue adopt <n> --spec FILE",
+		"A REPAIR TOOL: writes the whole praxis group from FILE, any status, with NO transition check\n" +
+			"(the standard's validator still runs). Move a status with status, done or split instead.",
 		"praxis issue adopt 1300 --spec praxis-1300.json",
 	},
 }
@@ -100,7 +104,11 @@ func usage(verb string) string {
 	}
 	h := verbHelp[verb]
 	var b strings.Builder
-	fmt.Fprintf(&b, "usage: %s\n\nflags:\n", h.synopsis)
+	fmt.Fprintf(&b, "usage: %s\n\n", h.synopsis)
+	if h.note != "" {
+		fmt.Fprintf(&b, "%s\n\n", h.note)
+	}
+	b.WriteString("flags:\n")
 	fs.VisitAll(func(f *flag.Flag) {
 		arg, meaning := flag.UnquoteUsage(f)
 		if arg == "" {

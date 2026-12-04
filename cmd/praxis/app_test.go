@@ -261,7 +261,7 @@ func TestSplitCreatesTheChildrenThenMarksTheParentSplit(t *testing.T) {
 func TestStatusAddsAPROnceAndValidates(t *testing.T) {
 	f := newFake()
 	seedIssue(f, 1476, map[string]any{"topic": "Effort ledger live", "k": 0, "n": 1, "summary": "P", "delivers": "PD", "status": "split", "children": []int{1300}})
-	seedIssue(f, 1300, map[string]any{"topic": "Effort ledger live", "k": 1, "n": 1, "parent": 1476, "summary": "S", "delivers": "D", "status": "claimed", "prs": []int{1500}})
+	seedIssue(f, 1300, map[string]any{"topic": "Effort ledger live", "k": 1, "n": 1, "parent": 1476, "summary": "S", "delivers": "D", "status": "handoff", "prs": []int{1500}})
 	app, _ := testApp(f)
 	ctx := context.Background()
 	if err := app.Dispatch(ctx, strings.Fields("issue status 1300 pr-open --pr 1500 --pr 1501")); err != nil {

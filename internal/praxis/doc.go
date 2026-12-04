@@ -51,6 +51,7 @@ func GenDoc() string {
 		{"praxis.summary", "the title's text"},
 		{"praxis.delivers", "the one-line outcome"},
 		{"praxis.status", "one of " + statusList()},
+		{"praxis.reason", "resolved only: `obsolete`, `superseded:#<n>`, `wont-do` or `problem`"},
 		{"praxis.assignee", "the GitHub login that holds it"},
 		{"praxis.prs[]", "the PRs that fix it"},
 		{"praxis.children[]", "an issue 0's pieces (number, k, summary, status)"},
@@ -105,15 +106,30 @@ func GenDoc() string {
 		{RuleBadStatus, "the status is not one of " + Rule(statusList())},
 		{RuleSplitWithoutChildren, "the status is split with no children"},
 		{RuleChildOutOfRange, "a child's k is outside 1..n"},
-		{RuleDoneWithoutPRs, "done with no PRs (an issue 0 may be done when every child is done)"},
+		{RuleDoneWithoutPRs, "done with no PRs (a split issue may be done when every child is done or resolved)"},
 		{RuleNoLiveChange, "a new issue carries no live_change (checked at create only)"},
 		{RuleBadLiveChange, "live_change is neither yes nor no"},
 		{RuleLiveChangeIncomplete, "live_change is yes and repro, verify or risks is missing (the detail names each)"},
 		{RuleBadAssumption, "an assumption has no text, or its proof is not one of " + Rule(proofList())},
 		{RuleBadCriticalPath, "a critical path names no path"},
 		{RuleLeafIncomplete, "a leaf being created or adopted lacks a LEAF key (the detail names each; never on the sync's re-render)"},
+		{RuleBadReason, "resolved has no reason or one not listed above, or another status carries a reason"},
+		{RuleBadEdge, "a status change the transition table below does not allow (the detail names the edge)"},
 	} {
 		w("| `%s` | %s |\n", r[0], r[1])
+	}
+	w("\n## Transitions\n\nRewriting the same status is allowed. `foreign` is an issue with no praxis keys.\n\n")
+	w("| From | May move to |\n|---|---|\n")
+	for _, from := range append([]Status{Foreign}, Statuses...) {
+		to := "nothing (terminal)"
+		if next := Next(from); len(next) > 0 {
+			s := make([]string, len(next))
+			for k, v := range next {
+				s[k] = "`" + string(v) + "`"
+			}
+			to = strings.Join(s, ", ")
+		}
+		w("| `%s` | %s |\n", edgeName(from), to)
 	}
 	return b.String()
 }
