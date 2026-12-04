@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/gluck/ebac/sdk/forge"
+	"github.com/gluck/ebac/sdk/model"
 )
 
 // fakeGH answers the queries this package sends from a world of PRs (production-shaped: the captured deep reads),
@@ -708,8 +709,8 @@ func TestParseConfig(t *testing.T) {
 		{"rule repo not in repos", `{"repos":["a/b"],"rules":[{"repo":"a/c","prs":[1]}]}`, `config: rule 0: repo "a/c" is not in repos`},
 		{"prs without a repo", `{"repos":["a/b"],"rules":[{"prs":[1]}]}`, "config: rule 0: prs need a repo"},
 		{"a repo giving no child key", `{"repos":["example-org/.github"],"rules":[{"author":["a"]}]}`, `config: repo example-org/.github gives child key "-github-pr-9999999999", not [a-z0-9][a-z0-9-], 1-100`},
-		{"max over the core's MaxChildren", `{"repos":["a/b"],"rules":[{"author":["a"]}],"max":101}`, "config: max 101 (want 1-100)"},
-		{"max negative", `{"repos":["a/b"],"rules":[{"author":["a"]}],"max":-1}`, "config: max -1 (want 1-100)"},
+		{"max over the core's MaxChildren", `{"repos":["a/b"],"rules":[{"author":["a"]}],"max":` + itoa(model.MaxChildren+1) + `}`, "config: max " + itoa(model.MaxChildren+1) + " (want 1-" + itoa(model.MaxChildren) + ")"},
+		{"max negative", `{"repos":["a/b"],"rules":[{"author":["a"]}],"max":-1}`, "config: max -1 (want 1-" + itoa(model.MaxChildren) + ")"},
 		{"bad ttl", `{"repos":["a/b"],"rules":[{"repo":"a/b","prs":[1]}],"ttl":{"closed":"-1h"}}`, `config: ttl.closed "-1h" is not a positive duration`},
 	} {
 		_, _, err := ParseConfig(json.RawMessage(c.raw))
