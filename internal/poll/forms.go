@@ -714,7 +714,14 @@ func (p *Poller) readView(ctx context.Context, w *model.Critic, woken []string) 
 // (the plugin reports it); a cache that is not a GitHub cache fails the
 // round. Local forms only: never the forge.
 func viewOwned(w *model.Critic, woken []string, load func(name string) (*model.Critic, error), read func(id string) (map[string]json.RawMessage, error)) (map[string]map[string]json.RawMessage, error) {
-	return nil, nil // red scaffolding: the view's input is not read yet
+	c, err := load(w.Cache)
+	if err != nil {
+		return nil, fmt.Errorf("cache %s: %w", w.Cache, err)
+	}
+	if src := c.SourceName(); src != model.SourceGHCache {
+		return nil, fmt.Errorf("cache %s is %s, not %s", w.Cache, src, model.SourceGHCache)
+	}
+	return cacheGH(viewKeys(w.PRs, woken), c.Runtime.Children, read)
 }
 
 // viewKeys are the cache child keys of a view's PRs and its woken PRs, each

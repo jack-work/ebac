@@ -4,6 +4,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"sort"
+	"strings"
+
+	"github.com/gluck/ebac/plugins/github/internal/ghcache"
+	"github.com/gluck/ebac/sdk/forge"
 	"github.com/gluck/ebac/sdk/model"
 	"github.com/gluck/ebac/sdk/plugin"
 )
@@ -26,18 +31,131 @@ import (
 //   - no pending (unsubmitted) reviews, and no comment marked PENDING;
 //   - a body the cache cut is digested as cut.
 
-// errNotInCache: the cache holds no live entity form for the PR.
+// errNotInCache: the cache holds no live entity form for the PR. The view
+// never falls back to the forge.
 var errNotInCache = errors.New("not in cache")
 
-// viewRead: red scaffolding (the view is not built yet).
+// viewRead builds every PR's state from the cache, with no forge call. A PR
+// the cache does not hold fails alone (errNotInCache: the scan is partial and
+// the round says ALARM), unless it had ended (closed or merged) when last
+// seen: the cache lets ended PRs go, so it carries its previous state until
+// the critic's own grace prunes it. carried[i] says PR i was not built this
+// round.
 func viewRead(w *model.Critic, owned map[string]map[string]json.RawMessage, prev *model.Snapshot, rep *plugin.Reply) (sts []*model.PRState, errs []error, carried []bool) {
-	return nil, nil, nil
+	sts = make([]*model.PRState, len(w.PRs))
+	errs = make([]error, len(w.PRs))
+	carried = make([]bool, len(w.PRs))
+	var missing []string
+	for i, ref := range w.PRs {
+		key := model.GHCachePRKey(ref.Owner+"/"+ref.Repo, ref.Number)
+		raw, ok := owned[key]["gh"]
+		if !ok {
+			if old := prevOf(prev, ref); old != nil && old.Closed() {
+				sts[i], carried[i] = old, true
+				continue
+			}
+			errs[i] = fmt.Errorf("%w %s (no live entity form %s)", errNotInCache, w.Cache, key)
+			missing = append(missing, string(ref.Key()))
+			continue
+		}
+		sts[i], errs[i] = stateFromCache(ref, raw)
+	}
+	if len(missing) > 0 {
+		rep.Logf("%s: ALARM %d PR(s) not in cache %s, never read from the forge: %s", w.Name, len(missing), w.Cache, strings.Join(missing, ", "))
+	}
+	rep.Logf("%s: view of %s: %d PR(s), 0 forge reads", w.Name, w.Cache, len(w.PRs))
+	return sts, errs, carried
 }
 
-// stateFromCache: red scaffolding.
+// stateFromCache is ref's state built from its cache entity form's gh. An
+// entity that is not ref (an issue, another number, another repository)
+// is an error, never a state.
 func stateFromCache(ref model.PRRef, raw json.RawMessage) (*model.PRState, error) {
-	return nil, fmt.Errorf("%s: %w (the view is not built)", ref.Key(), errNotInCache)
+	var g ghcache.GH
+	if err := json.Unmarshal(raw, &g); err != nil {
+		return nil, fmt.Errorf("cache gh of %s: %w", ref.Key(), err)
+	}
+	if g.Kind != ghcache.KindPR {
+		return nil, fmt.Errorf("cache entity of %s is kind %q, not %q", ref.Key(), g.Kind, ghcache.KindPR)
+	}
+	path := strings.ToLower(fmt.Sprintf("/%s/%s/pull/%d", ref.Owner, ref.Repo, ref.Number))
+	if g.Number != ref.Number || !strings.HasSuffix(strings.ToLower(g.URL), path) {
+		return nil, fmt.Errorf("cache entity is %s (number %d), not %s", g.URL, g.Number, ref.Key())
+	}
+	st := &model.PRState{
+		Key: ref.Key(), Owner: ref.Owner, Repo: ref.Repo, Number: ref.Number,
+		URL: g.URL, Title: g.Title, Author: g.Author, State: g.State, IsDraft: g.Draft,
+		HeadSHA: g.Head, BaseRef: g.Base, UpdatedAt: g.UpdatedAt, ReviewDecision: g.ReviewDecision,
+		Threads: map[string]*model.Thread{}, Reviews: map[string]*model.Review{}, Comments: map[string]*model.Comment{},
+		// Every thread is on the form: no thread may be inferred gone otherwise.
+		Complete:  len(g.Threads) >= g.ThreadsTotal,
+		FromCache: true,
+	}
+	for id, t := range g.Threads {
+		st.Threads[id] = &model.Thread{ID: id, Path: t.Path, IsResolved: t.Resolved, Comments: cacheComments(t.Comments)}
+	}
+	for who, r := range g.Reviews {
+		id := "cache:" + who + "@" + r.At
+		st.Reviews[id] = &model.Review{ID: id, Author: who, IsBot: forge.IsBotLogin(who), State: r.State, SubmittedAt: r.At}
+	}
+	forge.MarkStamped(st.Reviews)
+	for _, c := range cacheComments(g.Comments) {
+		st.Comments[c.ID] = c
+	}
+	return st, nil
 }
 
-// rebaseline: red scaffolding (prev unchanged).
-func rebaseline(prev, next *model.Snapshot) *model.Snapshot { return prev }
+// cacheComments are cached comments in the order they were written (created,
+// then node id).
+func cacheComments(cs map[string]ghcache.CachedComment) []*model.Comment {
+	out := make([]*model.Comment, 0, len(cs))
+	for id, c := range cs {
+		at := c.CreatedAt
+		if at == "" {
+			at = c.UpdatedAt
+		}
+		m := &model.Comment{ID: id, Author: c.Author, IsBot: forge.IsBotLogin(c.Author), Body: c.Body,
+			CreatedAt: at, UpdatedAt: c.UpdatedAt, URL: c.URL}
+		m.ComputeDigest()
+		out = append(out, m)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].CreatedAt != out[j].CreatedAt {
+			return out[i].CreatedAt < out[j].CreatedAt
+		}
+		return out[i].ID < out[j].ID
+	})
+	return out
+}
+
+// rebaseline is prev with every PR whose source changed since (forge to
+// cache or back) marked NoDetail: the two sources name reviews differently
+// and keep different comment windows, so the differ re-baselines that PR
+// instead of reporting each review as new. prev itself is not changed.
+func rebaseline(prev, next *model.Snapshot) *model.Snapshot {
+	if prev == nil {
+		return nil
+	}
+	var out *model.Snapshot
+	for k, np := range next.PRs {
+		pp := prev.PRs[k]
+		if pp == nil || pp.FromCache == np.FromCache {
+			continue
+		}
+		if out == nil {
+			c := *prev
+			c.PRs = make(map[model.PRKey]*model.PRState, len(prev.PRs))
+			for pk, pv := range prev.PRs {
+				c.PRs[pk] = pv
+			}
+			out = &c
+		}
+		cp := *pp
+		cp.NoDetail = true
+		out.PRs[k] = &cp
+	}
+	if out == nil {
+		return prev
+	}
+	return out
+}

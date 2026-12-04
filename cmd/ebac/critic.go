@@ -660,6 +660,9 @@ func parseWhen(s string) (time.Time, error) {
 // of the forge again (off). A view needs the cache: one without it would
 // read nothing at all. Clearing the cache (--cache "") clears the view.
 func setView(w *model.Critic, on bool) error {
+	if on && !w.CacheDriven() {
+		return fmt.Errorf("--view: %s is not driven by a GitHub cache (set --cache first)", w.Name)
+	}
 	w.View = on
 	return nil
 }
@@ -668,7 +671,7 @@ func setView(w *model.Critic, on bool) error {
 // from then on it is woken per moved PR and runs no discovery; "" clears it.
 func setCache(ctx context.Context, st *form.Store, w *model.Critic, cache string) error {
 	if cache == "" {
-		w.Cache = ""
+		w.Cache, w.View = "", false
 		return nil
 	}
 	if w.SourceName() != "github-pr" {
