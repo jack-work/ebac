@@ -1,0 +1,6 @@
+# #71gg D3 entity cap mutants: id file line old new package test-regex
+C1-cap-back-to-100	sdk/model/critic.go	1042	const MaxChildren = 160	const MaxChildren = 100	./internal/poll	^TestD3TheCoreAdmits160Children$
+C2-cap-161	sdk/model/critic.go	1042	const MaxChildren = 160	const MaxChildren = 161	./internal/poll	^TestD3TheCoreAdmits160Children$
+C3-maxmax-hardcoded-100	plugins/github/internal/ghcache/config.go	78	MaxMax     = model.MaxChildren	MaxMax     = 100	./plugins/github/internal/ghcache	^TestD3
+C4-core-cap-off-by-one	internal/poll/forms.go	134	if len(minted) > model.MaxChildren {	if len(minted) >= model.MaxChildren {	./internal/poll	^TestD3TheCoreAdmits160Children$
+C5-config-cap-inclusive-off	plugins/github/internal/ghcache/config.go	213	if c.Max < 1 || c.Max > MaxMax {	if c.Max < 1 || c.Max >= MaxMax {	./plugins/github/internal/ghcache	^TestD3MaxMayBe160AndNotMore$
