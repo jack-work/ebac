@@ -458,6 +458,7 @@ func (p *Poller) apply(ctx context.Context, w *model.Critic, rep *plugin.Reply) 
 	if err := p.Store.SaveRound(ctx, w, rep.Snapshot, acks, inbox); err != nil {
 		return false, err
 	}
+	p.countWrite() // the round's own save of the critic form
 	if err := p.commitKeys(ctx, w, rep.Set, rep.Unset); err != nil {
 		return false, fmt.Errorf("%s: %w", w.Name, err)
 	}
@@ -469,6 +470,7 @@ func (p *Poller) apply(ctx context.Context, w *model.Critic, rep *plugin.Reply) 
 	if err := p.Store.SaveCritic(ctx, w); err != nil {
 		return false, err
 	}
+	p.countWrite() // the critic's runtime save after delivery
 	if ferr != nil {
 		return true, ferr
 	}
@@ -537,8 +539,8 @@ func (p *Poller) commitKeys(ctx context.Context, w *model.Critic, set map[string
 		wrote = len(out) > 0 || len(gone) > 0
 		return out, gone
 	})
-	if err == nil && wrote && p.cost != nil {
-		p.cost.FormsWritten++
+	if err == nil && wrote {
+		p.countWrite()
 	}
 	return err
 }

@@ -32,12 +32,13 @@ func noteRetired(w *model.Critic, key, id string, keep bool, now time.Time) {
 	if w.Runtime.ArchivedChildren == nil {
 		w.Runtime.ArchivedChildren = map[string]model.ArchivedChild{}
 	}
-	w.Runtime.ArchivedChildren[key] = model.ArchivedChild{ID: id, Until: now.Add(model.ChildLease)}
+	w.Runtime.ArchivedChildren[key] = model.ArchivedChild{ID: id, Until: now.Add(model.ChildLease), Kept: keep}
 	boundArchived(w)
 }
 
-// boundArchived drops the archived entries ending first while more than
-// maxArchived are kept.
+// boundArchived drops archived entries while more than maxArchived are
+// recorded: the not-kept (evicted) ones first, then the kept, each ending
+// first (a kept idle issue of ours carries praxis state an eviction does not).
 func boundArchived(w *model.Critic) {
 	n := len(w.Runtime.ArchivedChildren) - maxArchived
 	if n <= 0 {

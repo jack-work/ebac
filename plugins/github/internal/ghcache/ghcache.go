@@ -267,8 +267,9 @@ type Pass struct {
 	// (runtime.forms_landed).
 	Children map[string]string
 	Landed   int
-	// Archived are the forms the core keeps archived for the cache
-	// (runtime.archived_children): the idle issues of ours, each until its lease ends.
+	// Archived are the retired forms the core keeps for the cache
+	// (runtime.archived_children): the idle issues of ours (Kept) and the
+	// evicted entities, each until its lease ends.
 	Archived map[string]model.ArchivedChild
 	// Owned are the entity forms' gh and sync as the core read them this
 	// round (Request.Owned); nil: the core passed none (no write path).

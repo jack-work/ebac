@@ -1,7 +1,7 @@
 package poll
 
-// cost.go: the cost of every critic round (the baseline before
-// any watcher moves). Each round that called its plugin appends one JSON line to
+// cost.go: the cost of every critic round (the baseline before the GitHub
+// critics are consolidated). Each round that called its plugin appends one JSON line to
 // <state>/cost/<critic>/<UTC day>.jsonl and keeps it as the critic's
 // runtime.cost_last (riding the next round's own save: no extra figaro write).
 // The first line of a new day rolls the critic's previous day up into
@@ -236,6 +236,15 @@ func lastCost(stateDir, critic string) *model.RoundCost {
 		}
 	}
 	return nil
+}
+
+// countWrite counts one figaro form write of the running round: a child or
+// board write that changed the form, a role-form key commit, and the critic
+// form's own round and runtime saves.
+func (p *Poller) countWrite() {
+	if p.cost != nil {
+		p.cost.FormsWritten++
+	}
 }
 
 // beginCost starts the round's cost record.

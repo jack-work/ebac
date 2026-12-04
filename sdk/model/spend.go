@@ -28,8 +28,9 @@ type RoundCost struct {
 	GraphQLCalls  int       `json:"graphql_calls"`
 	GraphQLPoints float64   `json:"graphql_points"`
 	RESTCalls     int       `json:"rest_calls"`
-	// FormsWritten counts commits that changed a form (a no-op patch is not
-	// counted); Minted and Retired count child forms.
+	// FormsWritten counts figaro form writes: commits that changed a child,
+	// board or role-form key (a no-op patch is not counted) and the critic
+	// form's own round and runtime saves; Minted and Retired count child forms.
 	FormsWritten int `json:"forms_written"`
 	Minted       int `json:"minted"`
 	Retired      int `json:"retired"`

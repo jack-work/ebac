@@ -527,6 +527,20 @@ func TestLiveChildFormsThroughTheCore(t *testing.T) {
 	if _, still := load().Runtime.Children[key]; still {
 		t.Fatal("a retired child is still renewed")
 	}
+
+	// Re-admitted (a plain write for the retired key): the SAME form comes back, renamed, every key intact, and
+	// the write lands on it; no second form is minted.
+	reply = plugin.Reply{Forms: []plugin.FormWrite{{Key: key, Set: map[string]json.RawMessage{"code_ready": raw(`false`)}}}}
+	if err := p.Poll(ctx, name); err != nil {
+		t.Fatalf("re-admit round: %v\n%s", err, out.String())
+	}
+	back := load().Runtime.Children[key]
+	if back != again {
+		t.Fatalf("re-admission minted %q, want the retired form %q back", back, again)
+	}
+	if ck := keys(back); string(ck["name"]) != `"`+childName(load(), key)+`"` || string(ck["head"]) != `"ghi"` || string(ck["code_ready"]) != "false" {
+		t.Fatalf("re-admitted child: %v", ck)
+	}
 }
 
 // figaro 0.75 moved its daemon-written keys to runtime.*: a plugin sees neither system nor runtime of its inputs form.

@@ -45,8 +45,9 @@ func TestEvictedChildIsReusedOnReadmission(t *testing.T) {
 	}
 }
 
-// The archived map stays bounded: past maxArchived the entries ending first go (their forms lapse as before);
-// the newest stay. RED if the map grows without bound (the critic form's state budget, #150).
+// The archived map stays bounded at maxArchived, dropping the not-kept (evicted) entries first, each ending first;
+// a kept idle issue of ours is never pushed out by evictions. RED if the map grows without bound (the critic form's
+// state budget) or the bound drops a kept entry while not-kept ones remain.
 func TestArchivedChildrenAreBounded(t *testing.T) {
 	now := time.Date(2026, 12, 4, 0, 0, 0, 0, time.UTC)
 	w := &model.Critic{Name: "gh-cache"}
@@ -56,10 +57,16 @@ func TestArchivedChildrenAreBounded(t *testing.T) {
 	if n := len(w.Runtime.ArchivedChildren); n != maxArchived {
 		t.Fatalf("%d archived kept, want %d", n, maxArchived)
 	}
-	if _, ok := w.Runtime.ArchivedChildren["repo-pr-0"]; ok {
-		t.Fatal("the oldest entry was kept past the bound")
-	}
-	if _, ok := w.Runtime.ArchivedChildren[fmt.Sprintf("repo-pr-%d", maxArchived+24)]; !ok {
-		t.Fatal("the newest entry was dropped")
+	for i := 0; i < maxArchived+25; i++ {
+		_, ok := w.Runtime.ArchivedChildren[fmt.Sprintf("repo-pr-%d", i)]
+		kept, oldOdd := i%2 == 0, i%2 == 1 && i < 50 // the 25 oldest not-kept go
+		switch {
+		case kept && !ok:
+			t.Fatalf("kept repo-pr-%d was dropped while evicted entries remained", i)
+		case oldOdd && ok:
+			t.Fatalf("evicted repo-pr-%d (among the oldest) was kept past the bound", i)
+		case !kept && !oldOdd && !ok:
+			t.Fatalf("evicted repo-pr-%d (recent) was dropped", i)
+		}
 	}
 }
