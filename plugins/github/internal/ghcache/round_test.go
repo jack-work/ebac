@@ -44,12 +44,16 @@ type fakeGH struct {
 	caches map[string]json.RawMessage
 	// searchTotal, when set, is every search's issueCount (a search past SearchFirst).
 	searchTotal int
+	// #71gg-d3b: searchPages are the follow-up search pages asked ("<query> after:<cursor>"); failSearchPage
+	// answers every follow-up page with an alias error.
+	searchPages    []string
+	failSearchPage bool
 	// wr answers the write path's pre-write reads and mutations (sync_test.go); nil: none expected.
 	wr *fakeWrites
 }
 
 var (
-	searchAliasRe = regexp.MustCompile(`(s\d+): search\(query:"((?:[^"\\]|\\.)*)"`)
+	searchAliasRe = regexp.MustCompile(`(s\d+): search\(query:"((?:[^"\\]|\\.)*)", type:ISSUE, first:(\d+)(?:, after:"(\d+)")?`)
 	repoAliasRe   = regexp.MustCompile(`(r\d+): repository\(owner:"([^"]+)",name:"([^"]+)"\)\{`)
 	prAliasRe     = regexp.MustCompile(`p(\d+): pullRequest\(number:(\d+)\)\{(\.\.\.D|number updatedAt)`)
 	wholeAliasRe  = regexp.MustCompile(`(t\d+): node\(id:"([^"]+)"\)`)
@@ -116,15 +120,33 @@ func (f *fakeGH) GraphQLPartial(_ context.Context, q string) (json.RawMessage, [
 	for _, m := range searchAliasRe.FindAllStringSubmatch(q, -1) {
 		query := strings.ReplaceAll(m[2], `\"`, `"`)
 		repo := strings.TrimPrefix(strings.Fields(query)[0], "repo:")
+		// #71gg-d3b: GitHub answers one page: first:N after the cursor (here the
+		// index of the next PR), with pageInfo.
+		first, from := len(f.search[query]), 0
+		if m[3] != "" {
+			first, _ = strconv.Atoi(m[3])
+		}
+		if m[4] != "" {
+			from, _ = strconv.Atoi(m[4])
+			f.searchPages = append(f.searchPages, query+" after:"+m[4])
+		}
+		if f.failSearchPage && m[4] != "" {
+			out[m[1]] = nil
+			errs = append(errs, forge.GQLError{Type: "INTERNAL", Path: []string{m[1]}, Message: "Something went wrong"})
+			continue
+		}
+		all := f.search[query]
+		to := min(from+first, len(all))
 		var nodes []any
-		for _, n := range f.search[query] {
+		for _, n := range all[min(from, len(all)):to] {
 			nodes = append(nodes, markOf(f.prs[repo][n]))
 		}
-		total := len(nodes)
+		total := len(all)
 		if f.searchTotal > 0 {
 			total = f.searchTotal
 		}
-		out[m[1]] = map[string]any{"issueCount": total, "nodes": nodes}
+		out[m[1]] = map[string]any{"issueCount": total, "nodes": nodes,
+			"pageInfo": map[string]any{"hasNextPage": to < len(all), "endCursor": strconv.Itoa(to)}}
 	}
 	locs := repoAliasRe.FindAllStringSubmatchIndex(q, -1)
 	for i, loc := range locs {
