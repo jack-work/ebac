@@ -18,6 +18,11 @@ func livePiece() Issue {
 	i.MustNotBreak = []string{"a cached prefix stays cached across turns"}
 	i.Size = "S (one function, ~60 lines)"
 	i.Risks = []string{"a mis-booked turn moves the ledger's daily total"}
+	// #157: the leaf sections every new piece carries
+	i.Why = "diverging turns are booked as cache hits"
+	i.Approach = "classify the turn before booking it"
+	i.Needs = []string{"none"}
+	i.Mutation = "return Hit unconditionally in classify; effort:: fails at its first assertion; revert"
 	i.Assumptions = []Assumption{
 		{Text: "the system element is the only one that differs", Proof: Proven, Ref: "query above"},
 		{Text: "no client sends a second system element", Proof: Unproven},
@@ -81,7 +86,7 @@ func TestNewWithoutLiveChangeIsRefused(t *testing.T) {
 
 // GREEN: live_change=no needs nothing more; a full piece passes.
 func TestNewLiveChangeNoAndAFullPieceValidate(t *testing.T) {
-	i := childIssue()
+	i := livePiece()
 	i.LiveChange = LiveNo
 	if err := ValidateNew(i, openParent); err != nil {
 		t.Fatalf("live_change no: %v", err)
@@ -168,6 +173,9 @@ func TestFromFormReadsTheQualityKeys(t *testing.T) {
 		"praxis.risks":       []any{"r1"},
 		"praxis.evidence":    map[string]any{"query": "Q", "window": "W", "counts": "C"},
 		"praxis.assumptions": []any{map[string]any{"text": "A", "proof": "proven"}},
+		// #157 leaf sections (a bare string where a list is expected, as the CLI may write)
+		"praxis.why": "W", "praxis.approach": "A", "praxis.files": "f.go", "praxis.needs": "none",
+		"praxis.mutation": "M", "praxis.must_not_break": "B", "praxis.size": "S",
 	}
 	i, err := FromForm(form)
 	if err != nil {

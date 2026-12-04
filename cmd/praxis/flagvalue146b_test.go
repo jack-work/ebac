@@ -47,7 +47,7 @@ func TestAFlagValueThatLooksLikeAFlagIsRefusedWritingNothing(t *testing.T) {
 		{"new repeatable --risk -h", "--risk", "-h", newArgs("--risk", "-h")},
 		{"new --k -1 (a number too)", "--k", "-1", []string{"issue", "new", "--topic", "Effort", "--k", "-1", "--n", "1",
 			"--summary", "S", "--delivers", "D", "--live-change", "no"}},
-		{"split --child -h", "--child", "-h", []string{"issue", "split", "1476", "--live-change", "no", "--child", "-h", "--child", "b|c"}},
+		{"split --child-file -h", "--child-file", "-h", []string{"issue", "split", "1476", "--live-change", "no", "--child-file", "-h", "--child-file", "b.json"}},
 		{"adopt --spec -h", "--spec", "-h", []string{"issue", "adopt", "1300", "--spec", "-h"}},
 		{"--repo -h", "--repo", "-h", newArgs("--repo", "-h")},
 	}
@@ -103,7 +103,7 @@ const wantNoRepo = "praxis: no repository: pass --repo owner/name or set PRAXIS_
 func TestNoRepoIsRefusedNamingBothWaysWritingNothing(t *testing.T) {
 	for _, args := range [][]string{
 		newArgs(),
-		{"issue", "split", "1476", "--live-change", "no", "--child", "a|b", "--child", "c|d"},
+		{"issue", "split", "1476", "--live-change", "no", "--child-file", "a.json", "--child-file", "c.json"},
 		{"issue", "status", "1476", "done"},
 		{"issue", "done", "1476"},
 		{"issue", "adopt", "1300", "--spec", "x.json"},

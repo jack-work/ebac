@@ -24,8 +24,8 @@ func isHelpArg(s string) bool {
 func splitFlagSet(kids *[]string, live *string) *flag.FlagSet {
 	fs := flag.NewFlagSet("split", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
-	fs.Func("child", "'summary|delivers' of one child (repeatable; at least two)", func(s string) error { *kids = append(*kids, s); return nil })
-	fs.StringVar(live, "live-change", "", "yes|no for every child (required; a live child needs repro, verify and risks: create it with issue new)")
+	fs.Func("child-file", "JSON object of one child: summary, delivers and every leaf key (why, approach, files, needs, verify, mutation, must_not_break, size, risks); repeatable, at least two", func(s string) error { *kids = append(*kids, s); return nil })
+	fs.StringVar(live, "live-change", "", "yes|no for every child that does not set live_change itself (a live child also carries repro, verify and risks)")
 	return fs
 }
 
@@ -43,11 +43,15 @@ var verbHelp = map[string]struct{ synopsis, example string }{
 	"new": {
 		"praxis issue new --topic T --k K --n N [--parent P] --summary S --delivers D --live-change yes|no [flags]",
 		"praxis issue new --topic 'Effort ledger live' --k 2 --n 3 --parent 1476 --summary 'cap the live pick' " +
-			"--delivers 'a capped pick' --live-change yes --repro-file repro.md --verify 'go test ./...' --risk 'a slow pick'",
+			"--delivers 'a capped pick' --live-change yes --repro-file repro.md --why 'picks are unbounded' --approach 'cap in pick()' " +
+			"--file 'src/pick.rs: the cap' --needs none --verify 'cargo test -p effort -- pick::' --mutation 'drop the cap; pick:: fails; revert' " +
+			"--must-not-break 'golden picks.json' --size 'about 40 lines, 1 code file' --risk 'a slow pick'",
 	},
 	"split": {
-		"praxis issue split <parent> --live-change no --child 'summary|delivers' --child 'summary|delivers' [--child ...]",
-		"praxis issue split 1476 --live-change no --child 'docs first|the docs' --child 'code next|the code'",
+		"praxis issue split <parent> --live-change no --child-file c1.json --child-file c2.json [--child-file ...]",
+		"praxis issue split 1476 --live-change no --child-file docs.json --child-file code.json  " +
+			"(docs.json: {\"summary\": \"docs first\", \"delivers\": \"the docs\", \"why\": ..., \"approach\": ..., \"files\": [...], " +
+			"\"needs\": [\"none\"], \"verify\": [...], \"mutation\": ..., \"must_not_break\": [...], \"size\": ..., \"risks\": [...]})",
 	},
 	"adopt": {
 		"praxis issue adopt <n> --spec FILE",

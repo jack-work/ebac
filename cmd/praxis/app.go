@@ -160,6 +160,11 @@ func praxisKeys(is praxis.Issue) map[string]any {
 	set("risks", is.Risks, len(is.Risks) > 0)
 	set("assumptions", is.Assumptions, len(is.Assumptions) > 0)
 	set("critical_paths", is.CriticalPaths, len(is.CriticalPaths) > 0)
+	// #157 part B: the leaf sections
+	set("needs", is.Needs, len(is.Needs) > 0)
+	set("mutation", is.Mutation, is.Mutation != "")
+	set("why", is.Why, is.Why != "")
+	set("approach", is.Approach, is.Approach != "")
 	return m
 }
 
@@ -174,6 +179,8 @@ type newFlags struct {
 // qualityFlags are the #94 quality keys as praxis flags.
 type qualityFlags struct {
 	liveChange, reproFile, size        string
+	mutation, why, approach            string
+	needs                              []string
 	evQuery, evWindow, evCounts        string
 	files, verify, mustNotBreak, risks []string
 	assumptions                        []praxis.Assumption
@@ -194,6 +201,10 @@ func (q *qualityFlags) register(fs *flag.FlagSet) {
 	fs.Func("must-not-break", "behaviour that must survive it (repeatable)", add(&q.mustNotBreak))
 	fs.StringVar(&q.size, "size", "", "its size")
 	fs.Func("risk", "what can go wrong (repeatable)", add(&q.risks))
+	fs.Func("needs", "what it waits on, 'none' when nothing (repeatable; required on a piece)", add(&q.needs))
+	fs.StringVar(&q.mutation, "mutation", "", "the change that must turn --verify red, and its revert; 'none: <reason>' for no code (required on a piece)")
+	fs.StringVar(&q.why, "why", "", "why this piece exists (required on a piece)")
+	fs.StringVar(&q.approach, "approach", "", "how it is done (required on a piece)")
 	fs.Func("assumption", "'proven|unproven|refuted|text|ref' (ref optional; repeatable)", func(s string) error {
 		p := strings.SplitN(s, "|", 3)
 		if len(p) < 2 {
@@ -231,6 +242,8 @@ func (q qualityFlags) apply(is *praxis.Issue) error {
 	}
 	is.Files, is.Verify, is.MustNotBreak, is.Risks = q.files, q.verify, q.mustNotBreak, q.risks
 	is.Size, is.Assumptions, is.CriticalPaths = strings.TrimSpace(q.size), q.assumptions, q.criticalPaths
+	is.Needs, is.Mutation = q.needs, strings.TrimSpace(q.mutation)
+	is.Why, is.Approach = strings.TrimSpace(q.why), strings.TrimSpace(q.approach)
 	return nil
 }
 
@@ -354,7 +367,7 @@ func (a *App) await(ctx context.Context, id string) (int, string, error) {
 
 func (a *App) cmdSplit(ctx context.Context, args []string) error {
 	if len(args) < 1 {
-		return errors.New("usage: praxis issue split <parent> --live-change yes|no --child 'summary|delivers' [--child ...]")
+		return errors.New("usage: praxis issue split <parent> --live-change yes|no --child-file c1.json --child-file c2.json [--child-file ...]")
 	}
 	if isHelpArg(args[0]) {
 		return flag.ErrHelp
@@ -370,10 +383,7 @@ func (a *App) cmdSplit(ctx context.Context, args []string) error {
 		return err
 	}
 	if len(kids) < 2 {
-		return errors.New("split needs at least two --child")
-	}
-	if strings.TrimSpace(live) == praxis.LiveYes {
-		return errors.New("split --live-change yes: a live piece needs repro, verify and risks; create each with praxis issue new")
+		return errors.New("split needs at least two --child-file")
 	}
 	p, _, err := a.loadIssue(ctx, parent)
 	if err != nil {
@@ -387,10 +397,25 @@ func (a *App) cmdSplit(ctx context.Context, args []string) error {
 		// review B2: n counts every child; a second split would leave the first children past it
 		return fmt.Errorf("parent #%d already has %d children: split once, add a piece with praxis issue new", parent, len(p.Children))
 	}
-	for _, c := range kids {
-		if s, d, ok := strings.Cut(c, "|"); !ok || strings.TrimSpace(s) == "" || strings.TrimSpace(d) == "" {
-			return fmt.Errorf("child %q: want 'summary|delivers'", c)
+	// #157: a child is created with every leaf section, so each comes as a JSON file
+	specs := make([]praxis.Issue, len(kids))
+	for i, path := range kids {
+		b, err := os.ReadFile(path)
+		if err != nil {
+			return fmt.Errorf("child %d: %w", i+1, err)
 		}
+		var m map[string]any
+		if err := json.Unmarshal(b, &m); err != nil {
+			return fmt.Errorf("child %d (%s): %w", i+1, path, err)
+		}
+		c, err := praxis.FromForm(map[string]any{"praxis": m})
+		if err != nil {
+			return fmt.Errorf("child %d (%s): %w", i+1, path, err)
+		}
+		if strings.TrimSpace(c.Summary) == "" || strings.TrimSpace(c.Delivers) == "" {
+			return fmt.Errorf("child %d (%s): summary and delivers are required", i+1, path)
+		}
+		specs[i] = c
 	}
 	// #71hh: the parent's n is the children count, written with the children and the split
 	// status below (one write), and every child is validated against that n.
@@ -400,10 +425,21 @@ func (a *App) cmdSplit(ctx context.Context, args []string) error {
 	}
 	ps.N = len(kids)
 	p.N = len(kids)
-	for i, c := range kids {
-		s, d, _ := strings.Cut(c, "|")
-		child := praxis.Issue{Topic: p.Topic, K: i + 1, N: len(kids), Parent: parent,
-			Summary: strings.TrimSpace(s), Delivers: strings.TrimSpace(d), Status: praxis.Claimed, LiveChange: strings.TrimSpace(live)}
+	for i := range specs {
+		child := &specs[i]
+		child.Number, child.Topic, child.K, child.N, child.Parent = 0, p.Topic, i+1, len(kids), parent
+		child.Status, child.PRs, child.Children = praxis.Claimed, nil, nil
+		child.Summary, child.Delivers = strings.TrimSpace(child.Summary), strings.TrimSpace(child.Delivers)
+		if strings.TrimSpace(child.LiveChange) == "" {
+			child.LiveChange = strings.TrimSpace(live)
+		}
+		// every child is checked before any is created: a bad third child leaves no orphan first two
+		if err := praxis.ValidateNew(*child, ps); err != nil {
+			return fmt.Errorf("child %d/%d (%s): %w", i+1, len(kids), kids[i], err)
+		}
+	}
+	for i := range specs {
+		child := specs[i]
 		n, form, err := a.newIssue(ctx, child, ps)
 		if err != nil {
 			return fmt.Errorf("child %d/%d: %w", i+1, len(kids), err)
@@ -548,7 +584,7 @@ func (a *App) cmdAdopt(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	if err := praxis.Validate(is, ps); err != nil {
+	if err := praxis.ValidateUpdate(is, ps); err != nil { // #157 part B: an adopted leaf carries its sections
 		return err
 	}
 	return a.writePraxis(ctx, a.IssueForm(n), is)

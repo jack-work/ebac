@@ -85,6 +85,15 @@ type Issue struct {
 	// ([topic][2-5][1-3] ...), so a reader tells a child from a sibling. The sync derives it from
 	// the parent chain (AncestorPath); a form may also carry it as praxis.path.
 	Path []Step `json:"path,omitempty"`
+
+	// The leaf sections (#157 part B, the leaf shape): a new LEAF (a piece, k >= 1, with no
+	// children) and a piece rewritten by adopt carry all of them, with Files, Verify, Must not
+	// break, Size and Risks above. Needs may be ["none"]; Mutation is the change that must turn the
+	// Verify commands red and how it is reverted ("none: <reason>" for a piece with no code).
+	Needs    []string `json:"needs,omitempty"`
+	Mutation string   `json:"mutation,omitempty"`
+	Why      string   `json:"why,omitempty"`
+	Approach string   `json:"approach,omitempty"`
 }
 
 // Step is one ancestor piece's place in its stack: [k-n].
@@ -194,7 +203,7 @@ func FromForm(form map[string]any) (Issue, error) {
 		}
 		src["children"] = norm
 	}
-	for _, k := range []string{"files", "verify", "must_not_break", "risks"} {
+	for _, k := range []string{"files", "verify", "must_not_break", "risks", "needs"} {
 		if v, ok := src[k].(string); ok {
 			src[k] = []any{v}
 		}

@@ -14,6 +14,8 @@ import (
 const wantNewUsage = `usage: praxis issue new --topic T --k K --n N [--parent P] --summary S --delivers D --live-change yes|no [flags]
 
 flags:
+  --approach string
+        how it is done (required on a piece)
   --assignee string
         GitHub login
   --assumption value
@@ -38,8 +40,12 @@ flags:
         yes|no: does it change live behaviour (required; yes needs --repro-file, --verify, --risk)
   --must-not-break value
         behaviour that must survive it (repeatable)
+  --mutation string
+        the change that must turn --verify red, and its revert; 'none: <reason>' for no code (required on a piece)
   --n int
         stack size
+  --needs value
+        what it waits on, 'none' when nothing (repeatable; required on a piece)
   --parent int
         parent issue number
   --repro-file string
@@ -54,25 +60,27 @@ flags:
         praxis topic, e.g. 'Effort ledger live'
   --verify value
         an exact command that proves it (repeatable)
+  --why string
+        why this piece exists (required on a piece)
   --repo owner/name
         the repository (else PRAXIS_REPO; one is required, there is no default)
 
 example:
-  praxis issue new --topic 'Effort ledger live' --k 2 --n 3 --parent 1476 --summary 'cap the live pick' --delivers 'a capped pick' --live-change yes --repro-file repro.md --verify 'go test ./...' --risk 'a slow pick'
+  praxis issue new --topic 'Effort ledger live' --k 2 --n 3 --parent 1476 --summary 'cap the live pick' --delivers 'a capped pick' --live-change yes --repro-file repro.md --why 'picks are unbounded' --approach 'cap in pick()' --file 'src/pick.rs: the cap' --needs none --verify 'cargo test -p effort -- pick::' --mutation 'drop the cap; pick:: fails; revert' --must-not-break 'golden picks.json' --size 'about 40 lines, 1 code file' --risk 'a slow pick'
 `
 
-const wantSplitUsage = `usage: praxis issue split <parent> --live-change no --child 'summary|delivers' --child 'summary|delivers' [--child ...]
+const wantSplitUsage = `usage: praxis issue split <parent> --live-change no --child-file c1.json --child-file c2.json [--child-file ...]
 
 flags:
-  --child value
-        'summary|delivers' of one child (repeatable; at least two)
+  --child-file value
+        JSON object of one child: summary, delivers and every leaf key (why, approach, files, needs, verify, mutation, must_not_break, size, risks); repeatable, at least two
   --live-change string
-        yes|no for every child (required; a live child needs repro, verify and risks: create it with issue new)
+        yes|no for every child that does not set live_change itself (a live child also carries repro, verify and risks)
   --repo owner/name
         the repository (else PRAXIS_REPO; one is required, there is no default)
 
 example:
-  praxis issue split 1476 --live-change no --child 'docs first|the docs' --child 'code next|the code'
+  praxis issue split 1476 --live-change no --child-file docs.json --child-file code.json  (docs.json: {"summary": "docs first", "delivers": "the docs", "why": ..., "approach": ..., "files": [...], "needs": ["none"], "verify": [...], "mutation": ..., "must_not_break": [...], "size": ..., "risks": [...]})
 `
 
 const wantAdoptUsage = `usage: praxis issue adopt <n> --spec FILE
@@ -137,7 +145,7 @@ func TestEveryDefinedFlagIsNamedInItsVerbsUsage(t *testing.T) {
 		fs    *flag.FlagSet
 		count int
 	}{
-		{"new", newFlagSet(&newFlags{}), 20},
+		{"new", newFlagSet(&newFlags{}), 24},
 		{"split", splitFlagSet(new([]string), new(string)), 2},
 		{"adopt", adoptFlagSet(new(string)), 1},
 	}

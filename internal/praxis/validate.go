@@ -28,6 +28,7 @@ const (
 	RuleLiveChangeIncomplete Rule = "live_change_incomplete"
 	RuleBadAssumption        Rule = "bad_assumption"
 	RuleBadCriticalPath      Rule = "bad_critical_path"
+	RuleLeafIncomplete       Rule = "leaf_incomplete"
 )
 
 // Refusal is the validator's typed error.
@@ -113,8 +114,29 @@ func ValidateNew(i Issue, parent *ParentState) error {
 	if strings.TrimSpace(i.LiveChange) == "" {
 		return &Refusal{Rule: RuleNoLiveChange, Detail: "a new issue says whether it changes live behaviour: live_change yes or no"}
 	}
-	return Validate(i, parent)
+	return ValidateUpdate(i, parent)
 }
+
+// ValidateUpdate is Validate for a form a seat writes (create, adopt): a LEAF (a piece with no
+// children) must also carry every leaf section (#157 part B). The sync's re-render of an existing
+// form uses Validate, so an issue created before the sections existed is never refused for them.
+func ValidateUpdate(i Issue, parent *ParentState) error {
+	if err := Validate(i, parent); err != nil {
+		return err
+	}
+	if i.K >= 1 && len(i.Children) == 0 {
+		if missing := leafMissing(i); len(missing) > 0 {
+			return &Refusal{Rule: RuleLeafIncomplete, Detail: "a piece carries every leaf section; missing: " + strings.Join(missing, ", ")}
+		}
+	}
+	return nil
+}
+
+// LeafKeys are the sections a leaf carries (#157 part B, the leaf shape), in the body's order.
+var LeafKeys = []string{"why", "approach", "files", "needs", "verify", "mutation", "must_not_break", "size", "risks"}
+
+// leafMissing names the leaf sections i lacks (red: none yet).
+func leafMissing(i Issue) []string { return nil }
 
 // validateQuality checks the optional quality keys (#94).
 func validateQuality(i Issue) error {
