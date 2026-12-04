@@ -651,19 +651,31 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 		if err := json.Unmarshal(data, &raw); err != nil {
 			return r, fmt.Errorf("marks read: decode: %w", err)
 		}
-		for _, s := range ss {
-			var sr struct {
-				IssueCount int        `json:"issueCount"`
-				Nodes      []MarkNode `json:"nodes"`
+		// #71gg-d3b: a search past SearchFirst is read on, page by page (after its
+		// cursor), up to SearchPages pages; it counts as complete only when its
+		// last page was read and it answered every PR it counts.
+		type searchPage struct {
+			IssueCount int `json:"issueCount"`
+			PageInfo   struct {
+				HasNext bool   `json:"hasNextPage"`
+				End     string `json:"endCursor"`
+			} `json:"pageInfo"`
+			Nodes []MarkNode `json:"nodes"`
+		}
+		read := map[string]int{}     // PRs read so far, by search alias
+		counted := map[string]int{}  // the search's issueCount, by alias
+		after := map[string]string{} // the next page's cursor, by alias
+		pages := map[string]int{}    // pages read, by alias
+		take := func(s Search, sp searchPage) {
+			read[s.Alias] += len(sp.Nodes)
+			counted[s.Alias] = sp.IssueCount
+			pages[s.Alias]++
+			if sp.PageInfo.HasNext {
+				after[s.Alias] = sp.PageInfo.End
+			} else {
+				delete(after, s.Alias)
 			}
-			if err := json.Unmarshal(raw[s.Alias], &sr); err != nil {
-				return r, fmt.Errorf("marks read: %s: %w", s.Alias, err)
-			}
-			if sr.IssueCount > SearchFirst {
-				complete = false
-				logf("search %s (%s): %d PRs, only the first %d read; nothing untracked this round", s.Alias, s.Query, sr.IssueCount, SearchFirst)
-			}
-			for _, n := range sr.Nodes {
+			for _, n := range sp.Nodes {
 				if n.Number == 0 {
 					continue
 				}
@@ -683,6 +695,59 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 				if s.By == ByAuthor && p.Ours != "" && strings.EqualFold(s.Author, p.Ours) {
 					mine[k] = true
 				}
+			}
+		}
+		for _, s := range ss {
+			var sp searchPage
+			if err := json.Unmarshal(raw[s.Alias], &sp); err != nil {
+				return r, fmt.Errorf("marks read: %s: %w", s.Alias, err)
+			}
+			take(s, sp)
+		}
+		for {
+			var next []Search
+			for _, s := range ss {
+				if _, ok := after[s.Alias]; ok && pages[s.Alias] < SearchPages {
+					next = append(next, s)
+				}
+			}
+			if len(next) == 0 {
+				break
+			}
+			pdata, _, perr := gh.GraphQLPartial(ctx, SearchPageQuery(next, after))
+			var praw map[string]json.RawMessage
+			if perr == nil {
+				perr = json.Unmarshal(pdata, &praw)
+			}
+			if perr != nil {
+				// The pages read so far stand; the search stays incomplete
+				// (nothing it no longer answers is untracked this round).
+				for _, s := range next {
+					logf("search %s (%s): page %d unread: %v; nothing untracked this round", s.Alias, s.Query, pages[s.Alias]+1, perr)
+				}
+				complete = false
+				break
+			}
+			for _, s := range next {
+				var sp searchPage
+				pr := praw[s.Alias]
+				err := json.Unmarshal(pr, &sp)
+				if err == nil && (len(pr) == 0 || string(pr) == "null") {
+					err = fmt.Errorf("no answer") // an alias error answers null
+				}
+				if err != nil {
+					logf("search %s (%s): page %d unread: %v; nothing untracked this round", s.Alias, s.Query, pages[s.Alias]+1, err)
+					complete = false
+					delete(after, s.Alias)
+					continue
+				}
+				take(s, sp)
+			}
+		}
+		for _, s := range ss {
+			if _, more := after[s.Alias]; more || read[s.Alias] < counted[s.Alias] {
+				complete = false
+				logf("search %s (%s): %d PRs, %d read in %d page(s); nothing untracked this round", s.Alias, s.Query, counted[s.Alias], read[s.Alias], pages[s.Alias])
 			}
 		}
 		if doSearch {
