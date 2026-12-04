@@ -52,10 +52,14 @@ type RosterSummary struct {
 	GeneratedAt string `json:"generated_at"`
 }
 
-// RosterForm finds the roster by kind, minting it on first use. Like the
-// queue, it is found by property, never through a pointer on disk.
+// rosterFormName is the roster's form name: FindForms reads only forms so named.
+const rosterFormName = "ebac-roster"
+
+// RosterForm finds the roster (FindForms: named ebac-roster, kind
+// ebac.roster), minting it on first use. Like the queue, it is found in
+// figaro, never through a pointer on disk.
 func RosterForm(ctx context.Context, fig *figaro.Figaro) (string, error) {
-	found, err := FindFormsByKind(ctx, fig, "ebac.roster")
+	found, err := FindForms(ctx, fig, rosterFormName, "ebac.roster")
 	if err != nil {
 		return "", err
 	}
@@ -63,7 +67,7 @@ func RosterForm(ctx context.Context, fig *figaro.Figaro) (string, error) {
 	case 1:
 		return found[0], nil
 	case 0:
-		id, err := fig.FormNew(ctx, "ebac-roster")
+		id, err := fig.FormNew(ctx, rosterFormName)
 		if err != nil {
 			return "", err
 		}
@@ -295,7 +299,7 @@ func DumpJSON(v any) {
 // is worse served than one told the index is cold — which is exactly how the
 // roster misreported 0 PRs on a 4-PR fleet for two days.
 func ReadRoster(ctx context.Context, st *form.Store, fig *figaro.Figaro) (rows []RosterRow, sum RosterSummary, age time.Duration, err error) {
-	found, err := FindFormsByKind(ctx, fig, "ebac.roster")
+	found, err := FindForms(ctx, fig, rosterFormName, "ebac.roster")
 	if err != nil {
 		return nil, sum, 0, err
 	}

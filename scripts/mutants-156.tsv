@@ -1,0 +1,16 @@
+# #156 queue-promote bound mutants: id file line old new package test-regex
+M1-name-filter	internal/figaro/figaro.go	467	r.Kind == "form" && r.Name == name &&	r.Kind == "form" &&	./internal/fleet	^TestFindingTheQueueReadsOnlyFormsNamedForIt$
+M2-named-cap	internal/fleet/queue.go	140	if len(ids) > FindFormsMaxNamed {	if false {	./internal/fleet	^TestFindFormsRefusesPastTheNamedCapWithoutReading$
+M3-named-cap-boundary	internal/fleet/queue.go	140	if len(ids) > FindFormsMaxNamed {	if len(ids) >= FindFormsMaxNamed {	./internal/fleet	^TestFindFormsRefusesPastTheNamedCapWithoutReading$
+M4-idle-skips-census	internal/fleet/promote.go	68	if !needsCritics(items) {	if false {	./internal/fleet	^TestAnIdleQueueIsPromotedWithoutACensus$
+M5-pending-needs-critics	internal/fleet/promote.go	301	if it.State == QPending || it.State == QPromoted {	if it.State == QPromoted {	./internal/fleet	^(TestNeedsCriticsByState|TestAPendingItemTakesTheCensus)$
+M6-promoted-needs-critics	internal/fleet/promote.go	301	if it.State == QPending || it.State == QPromoted {	if it.State == QPending {	./internal/fleet	^(TestNeedsCriticsByState|TestACensusOverItsReadCapRefusesUnread)$
+M7-census-cap	internal/form/census.go	75	if s.CensusReadCap > 0 && reads+len(ready) > s.CensusReadCap {	if false {	./internal/fleet	^TestACensusOverItsReadCapRefusesUnread$
+M8-census-cap-boundary	internal/form/census.go	75	if s.CensusReadCap > 0 && reads+len(ready) > s.CensusReadCap {	if s.CensusReadCap > 0 && reads+len(ready) >= s.CensusReadCap {	./internal/fleet	^TestAPendingItemTakesTheCensus$
+M9-census-cap-zero-is-none	internal/form/census.go	75	if s.CensusReadCap > 0 && reads+len(ready) > s.CensusReadCap {	if reads+len(ready) > s.CensusReadCap {	./internal/fleet	^TestARosterListsOnceAndReadsEachFormOnce$
+M10-bill-cap	cmd/ebac/queue.go	212	if cap > 0 && total > cap {	if false {	./cmd/ebac	^TestBillRPCs$
+M11-bill-cap-boundary	cmd/ebac/queue.go	212	if cap > 0 && total > cap {	if cap > 0 && total >= cap {	./cmd/ebac	^TestBillRPCs$
+M12-bill-no-cap-at-zero	cmd/ebac/queue.go	212	if cap > 0 && total > cap {	if total > cap {	./cmd/ebac	^TestBillRPCs$
+M13-run-error-wins	cmd/ebac/queue.go	209	if runErr != nil {	if false {	./cmd/ebac	^TestBillRPCs$
+M14-tally	internal/figaro/audit.go	54	rpcCount[method]++	_ = method	./internal/figaro	^TestAuditOffWritesNothing$
+M15-tap-always-wraps	internal/figaro/audit.go	83	return &auditConn{Conn: c}	if auditOut == nil {\n\t\treturn c\n\t}\n\treturn &auditConn{Conn: c}	./internal/figaro	^TestAuditOffWritesNothing$

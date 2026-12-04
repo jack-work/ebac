@@ -267,7 +267,7 @@ func listAndRoster(ctx context.Context, st *form.Store, roster *fleet.RosterServ
 // finding it again if it is gone.
 func writeBeat(ctx context.Context, fig *figaro.Figaro, kind, name, id string, b sched.Beat) (string, error) {
 	if id == "" {
-		found, err := fleet.FindFormsByKind(ctx, fig, kind)
+		found, err := fleet.FindForms(ctx, fig, name, kind)
 		if err != nil {
 			return "", err
 		}

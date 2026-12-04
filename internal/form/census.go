@@ -31,6 +31,9 @@ type Census struct {
 	Forms []*CriticForm
 }
 
+// ErrCensusOverCap: a census would read more forms than Store.CensusReadCap.
+var ErrCensusOverCap = errors.New("census over its read cap")
+
 // Census lists figaro once and reads the ebac forms worth reading. A
 // critic's child forms (ebac-<critic>-<key>, the github cache's entities:
 // hundreds) are skipped without a read: the forms are read shortest name
@@ -51,6 +54,7 @@ func (s *Store) Census(ctx context.Context) (*Census, error) {
 	read := make([]*CriticForm, len(cands))
 	done := make([]bool, len(cands))
 	claimed := map[string]string{} // child id -> the name the core gave it (ebac-<critic>-<key>)
+	reads := 0
 	for {
 		var ready []int
 		for i, r := range cands {
@@ -68,6 +72,11 @@ func (s *Store) Census(ctx context.Context) (*Census, error) {
 		if len(ready) == 0 {
 			break
 		}
+		if s.CensusReadCap > 0 && reads+len(ready) > s.CensusReadCap {
+			return nil, fmt.Errorf("%w: %d read, %d more ready, cap %d (of %d ebac form rows): refused before reading them",
+				ErrCensusOverCap, reads, len(ready), s.CensusReadCap, len(cands))
+		}
+		reads += len(ready)
 		forms, err := s.readAll(ctx, cands, ready)
 		if err != nil {
 			return nil, err

@@ -25,7 +25,21 @@ import (
 var (
 	auditMu  sync.Mutex
 	auditOut io.Writer = auditWriter()
+	// rpcCount counts every RPC this process made, by method, audit on or
+	// off (#156): a verb that must stay cheap reads it and logs its bill.
+	rpcCount = map[string]int{}
 )
+
+// RPCCounts is a copy of this process's RPC tally by method.
+func RPCCounts() map[string]int {
+	auditMu.Lock()
+	defer auditMu.Unlock()
+	out := make(map[string]int, len(rpcCount))
+	for m, n := range rpcCount {
+		out[m] = n
+	}
+	return out
+}
 
 func auditWriter() io.Writer {
 	if os.Getenv("EBAC_RPC_AUDIT") == "1" {
@@ -37,6 +51,7 @@ func auditWriter() io.Writer {
 func auditRPC(method, target string) {
 	auditMu.Lock()
 	defer auditMu.Unlock()
+	rpcCount[method]++
 	if auditOut == nil {
 		return
 	}
@@ -62,11 +77,9 @@ func AuditTo(w io.Writer) func() {
 
 // auditTap wraps an aria connection: jkrpc encodes one JSON message per
 // Write, so each Write is one request. Only the method and the aria id are
-// read; the params are never logged.
+// read; the params are never logged. It always wraps: the tally counts with
+// the audit log off.
 func auditTap(c net.Conn) net.Conn {
-	if auditOut == nil {
-		return c
-	}
 	return &auditConn{Conn: c}
 }
 

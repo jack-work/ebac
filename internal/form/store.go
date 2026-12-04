@@ -28,6 +28,11 @@ type Store struct {
 	loaded map[string]json.RawMessage
 	// Warn receives merge conflicts; nil is os.Stderr.
 	Warn io.Writer
+	// CensusReadCap, when positive, is the most forms one Census may read:
+	// past it the census refuses before reading the batch that would cross
+	// it (ErrCensusOverCap). Zero: no cap (ebacd, the operator's verbs).
+	// ebac queue promote sets it (#156).
+	CensusReadCap int
 }
 
 // StateRoot is ebac's state directory: $EBAC_STATE, else
