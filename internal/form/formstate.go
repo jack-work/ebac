@@ -64,6 +64,8 @@ type formThread struct {
 	C map[string]*formItem `json:"c"`
 }
 
+// formPR is one PR's detail as stored; FromCache marks one a view built
+// from a GitHub-cache entity (the next round diffs it, never re-baselines).
 type formPR struct {
 	Key            model.PRKey            `json:"key"`
 	Owner          string                 `json:"owner"`
@@ -80,6 +82,7 @@ type formPR struct {
 	Complete       bool                   `json:"complete"`
 	Pending        []model.PendingReview  `json:"pending_reviews,omitempty"`
 	NoDetail       bool                   `json:"no_detail,omitempty"`
+	FromCache      bool                   `json:"from_cache,omitempty"`
 	Threads        map[string]*formThread `json:"threads"`
 	Reviews        map[string]*formItem   `json:"reviews"`
 	Comments       map[string]*formItem   `json:"comments"`
@@ -93,7 +96,7 @@ func prsTree(s *model.Snapshot) map[string]*formPR {
 	for k, p := range s.PRs {
 		f := &formPR{Key: p.Key, Owner: p.Owner, Repo: p.Repo, Number: p.Number, URL: p.URL, Title: p.Title,
 			Author: p.Author, State: p.State, IsDraft: p.IsDraft, HeadSHA: p.HeadSHA, ReviewDecision: p.ReviewDecision,
-			UpdatedAt: p.UpdatedAt, Complete: p.Complete, Pending: p.Pending, NoDetail: p.NoDetail,
+			UpdatedAt: p.UpdatedAt, Complete: p.Complete, Pending: p.Pending, NoDetail: p.NoDetail, FromCache: p.FromCache,
 			Threads: map[string]*formThread{}, Reviews: map[string]*formItem{}, Comments: map[string]*formItem{}}
 		for id, th := range p.Threads {
 			t := &formThread{R: th.IsResolved, O: th.IsOutdated, C: map[string]*formItem{}}
@@ -200,7 +203,7 @@ func prsFromTree(raw json.RawMessage) (map[model.PRKey]*model.PRState, error) {
 		}
 		p := &model.PRState{Key: f.Key, Owner: f.Owner, Repo: f.Repo, Number: f.Number, URL: f.URL, Title: f.Title,
 			Author: f.Author, State: f.State, IsDraft: f.IsDraft, HeadSHA: f.HeadSHA, ReviewDecision: f.ReviewDecision,
-			UpdatedAt: f.UpdatedAt, Complete: f.Complete, Pending: f.formPR.Pending, NoDetail: f.formPR.NoDetail || len(f.N) > 0,
+			UpdatedAt: f.UpdatedAt, Complete: f.Complete, Pending: f.formPR.Pending, NoDetail: f.formPR.NoDetail || len(f.N) > 0, FromCache: f.formPR.FromCache,
 			Threads: map[string]*model.Thread{}, Reviews: map[string]*model.Review{}, Comments: map[string]*model.Comment{}}
 		for id, t := range f.Threads {
 			if t == nil {
