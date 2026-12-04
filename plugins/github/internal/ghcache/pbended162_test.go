@@ -1,12 +1,15 @@
 package ghcache
 
 import (
+	"context"
 	_ "embed"
 	"encoding/json"
 	"os"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/gluck/ebac/sdk/model"
 	"github.com/gluck/ebac/sdk/prbody"
 )
 
@@ -269,4 +272,68 @@ func TestA162AWriteHeldAtTheCapIsNotFutile(t *testing.T) {
 			t.Errorf("#%d: a held write raised %s", n, AlarmFutile)
 		}
 	}
+}
+
+// judgeFutile, row by row: an unchanged seat-asked deep read records its ask; a moved one clears the bound; an
+// entity not read deep this round, one whose write was held, and every entity of a round whose write budget is spent
+// are not judged (review B1). RED row by row if a clause of judgeFutile goes.
+func TestA162JudgeFutileCases(t *testing.T) {
+	now := time.Date(2026, 12, 4, 21, 0, 0, 0, time.UTC)
+	stale := &Entity{DeepAt: now, Futile: "old-ask", Alarms: map[string]Alarm{AlarmFutile + ".pending-write": {}}}
+	for _, c := range []struct {
+		name   string
+		deepAt time.Time
+		moved  bool
+		held   bool
+		spent  bool
+		want   string // Entity.Futile after
+	}{
+		{"read deep, nothing moved: the ask is recorded", now, false, false, false, "ask"},
+		{"read deep, its write state moved: the bound clears", now, true, false, false, ""},
+		{"not read deep this round: not judged", now.Add(-time.Minute), false, false, false, "old-ask"},
+		{"its write was held for the next round: not judged", now, false, true, false, "old-ask"},
+		{"the round's write budget is spent: not judged", now, false, false, true, "old-ask"},
+	} {
+		e := *stale
+		e.DeepAt, e.Alarms = c.deepAt, map[string]Alarm{AlarmFutile + ".pending-write": {}}
+		before := writeState(&e)
+		if c.moved {
+			e.Tries = map[string]int{"labels": 1}
+		}
+		judgeFutile(map[string]futileProbe{"k": {ask: "ask", before: before}}, map[string]*Entity{"k": &e}, now, map[string]bool{"k": c.held}, c.spent)
+		if e.Futile != c.want {
+			t.Errorf("%s: futile %q, want %q", c.name, e.Futile, c.want)
+		}
+		if _, alarmed := e.Alarms[AlarmFutile+".pending-write"]; alarmed != (c.want != "") {
+			t.Errorf("%s: futile-redo alarm standing %v, want %v", c.name, alarmed, c.want != "")
+		}
+	}
+}
+
+// A comment create that waits for the next round with the budget unspent is recorded as held (review B1): the
+// in-flight bytes are full, or the adopt listing is inconclusive. RED if either hold goes.
+func TestA162CommentCreatesThatWaitAreHeld(t *testing.T) {
+	t0 := time.Date(2026, 11, 25, 6, 0, 0, 0, time.UTC)
+	t.Run("in-flight bytes full", func(t *testing.T) {
+		gh, e := &createGH{}, &Entity{}
+		p := Pass{Reviewers: testRV, Now: t0, Auth: scopeAuth("example/repo")}
+		sy := &syncer{ctx: context.Background(), gh: gh, p: p, now: t0, logf: func(string, ...any) {}, children: map[string]string{"repo-pr-7": "@000000e1"},
+			inflight: MaxInFlightBytes - 10}
+		sy.comments("repo-pr-7", e, model.GHEntity{Repo: "example/repo", Kind: "pr", N: 7, Author: "ours"}, "PR_00000007", readWant(json.RawMessage(wantOne)))
+		if e.CommentNew["c1"] != nil || !sy.held["repo-pr-7"] {
+			t.Fatalf("recorded %+v, held %v: want not recorded and held", e.CommentNew["c1"], sy.held)
+		}
+	})
+	t.Run("adopt listing inconclusive", func(t *testing.T) {
+		gh, e := &createGH{}, &Entity{}
+		commentRound(gh, e, wantOne, t0)
+		if cn := e.CommentNew["c1"]; cn == nil || cn.State != "creating" {
+			t.Fatalf("fixture: the first round recorded %+v, want creating", cn)
+		}
+		gh.partial = true
+		_, _, sy := commentRound(gh, e, wantOne, t0.Add(time.Minute))
+		if len(gh.mutations) != 0 || !sy.held["repo-pr-7"] {
+			t.Fatalf("mutations %v, held %v: want nothing posted and held", gh.mutations, sy.held)
+		}
+	})
 }
