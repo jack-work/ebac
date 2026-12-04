@@ -259,13 +259,13 @@ type writeWorld struct {
 	critic  *model.Critic
 	now     time.Time
 	r       Result
-	moveAt  string          // a child key whose form a seat edits between the core's read and its write (Expect fails)
-	moveKey string          // which key that edit touches: gh (a read-only field) or sync
-	moveFn  func()          // when set, the seat's edit at moveAt (instead of moveKey's)
-	wake    map[string]bool // the next round is write-only for these (A3); cleared after it
-	ours    string          // the trusted ours login the core passes ("" none)
-	unread  map[string]bool // the next round the core cannot read these forms (#71gg D1: cold); cleared after it
-	raw     []byte          // the last round's state as the core keeps it (JSON)
+	moveAt  string                     // a child key whose form a seat edits between the core's read and its write (Expect fails)
+	moveKey string                     // which key that edit touches: gh (a read-only field) or sync
+	moveFn  func()                     // when set, the seat's edit at moveAt (instead of moveKey's)
+	wake    map[string]bool            // the next round is write-only for these (A3); cleared after it
+	ours    string                     // the trusted ours login the core passes ("" none)
+	unread  map[string]bool            // the next round the core cannot read these forms (#71gg D1: cold); cleared after it
+	raw     []byte                     // the last round's state as the core keeps it (JSON)
 	schemas map[string]json.RawMessage // the PR body schemas the core passes (nil: none)
 }
 

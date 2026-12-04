@@ -1,0 +1,17 @@
+# #162 mutants (an ended PR asks no body write; a futile seat ask is not read deep again): id file line old new package test-regex
+E1-closed-asks	plugins/github/internal/ghcache/prbody.go	220	e.ended() || !e.EndedAt.IsZero()	!e.EndedAt.IsZero()	./plugins/github/internal/ghcache	^(TestPBPendingAsksForTheDeepRead|TestPB162TheLiveEndedRecordAsksNoBodyWrite)$
+E2-unmatched-asks	plugins/github/internal/ghcache/prbody.go	220	e.ended() || !e.EndedAt.IsZero()	e.ended()	./plugins/github/internal/ghcache	^TestPBPendingAsksForTheDeepRead$
+E3-no-schema-asks	plugins/github/internal/ghcache/prbody.go	223	if _, ok := schemas[e.Repo]; !ok {	if _, ok := schemas[e.Repo]; false && !ok {	./plugins/github/internal/ghcache	^TestPBPendingAsksForTheDeepRead$
+E4-ended-renders	plugins/github/internal/ghcache/prbody.go	324	 || pr.State == "MERGED" || pr.State == "CLOSED" {	 {	./plugins/github/internal/ghcache	^TestPB162AnEndedPRIsNeverRendered$
+E5-merged-renders	plugins/github/internal/ghcache/prbody.go	324	pr.State == "MERGED" || 		./plugins/github/internal/ghcache	^TestPB162AnEndedPRIsNeverRendered$
+E6-closed-renders	plugins/github/internal/ghcache/prbody.go	324	 || pr.State == "CLOSED" {	 {	./plugins/github/internal/ghcache	^TestPB162AnEndedPRIsNeverRendered$
+F1-no-gate	plugins/github/internal/ghcache/ghcache.go	1008	case futileAsk(e, fv, reason):	case false && futileAsk(e, fv, reason):	./plugins/github/internal/ghcache	^TestA162AFutileSeatAskIsReadDeepOnceThenAlarms$
+F2-gone-keeps	plugins/github/internal/ghcache/ghcache.go	1007	clearFutile(e) // nothing asked: the bound is spent	// nothing asked (mutant: the bound kept)	./plugins/github/internal/ghcache	^TestA162AFutileSeatAskIsReadDeepOnceThenAlarms$
+F3-other-read-unjudged	plugins/github/internal/ghcache/ghcache.go	1012	asked[k] = futileProbe{ask: e.Futile, before: writeState(e)} // read deep for another reason: judged too	// mutant: a gated entity read deep for another reason is not judged	./plugins/github/internal/ghcache	^TestA162AFutileSeatAskIsReadDeepOnceThenAlarms$
+F4-no-probe	plugins/github/internal/ghcache/ghcache.go	1015	if futileGated[reason] {	if false {	./plugins/github/internal/ghcache	^TestA162AFutileSeatAskIsReadDeepOnceThenAlarms$
+F5-never-futile	plugins/github/internal/ghcache/ghcache.go	1466	if writeState(e) == a.before {	if false {	./plugins/github/internal/ghcache	^TestA162AFutileSeatAskIsReadDeepOnceThenAlarms$
+F6-any-reason	plugins/github/internal/ghcache/futile.go	71	return futileGated[reason] && e.Futile != ""	return e.Futile != ""	./plugins/github/internal/ghcache	^TestA162FutileAskCases$
+F7-any-ask	plugins/github/internal/ghcache/futile.go	71	 && e.Futile == formAskHash(fv)		./plugins/github/internal/ghcache	^(TestA162FutileAskCases|TestA162AFutileSeatAskIsReadDeepOnceThenAlarms)$
+F8-settle-gated	plugins/github/internal/ghcache/futile.go	71	 && !settling(e)		./plugins/github/internal/ghcache	^TestA162FutileAskCases$
+F9-cache-drops	plugins/github/internal/ghcache/entitycache.go	149	e.Futile = c.Futile	e.Futile = ""	./plugins/github/internal/ghcache	^TestA162AFutileSeatAskIsReadDeepOnceThenAlarms$
+F10-cache-omits	plugins/github/internal/ghcache/entitycache.go	142	Imported: e.Imported, Futile: e.Futile}	Imported: e.Imported}	./plugins/github/internal/ghcache	^TestA162AFutileSeatAskIsReadDeepOnceThenAlarms$

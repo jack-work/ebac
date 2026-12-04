@@ -163,7 +163,10 @@ type Entity struct {
 	MergeIn string `json:"merge_in,omitempty"`
 	// Imported: a body import read this PR into its form (drift.go).
 	Imported bool `json:"imported,omitempty"`
-	shown    *Base
+	// Futile is the formAskHash of a form whose seat-asked deep read changed
+	// nothing (futile.go, #162): the same ask is not read deep again.
+	Futile string `json:"futile,omitempty"`
+	shown  *Base
 	// CacheHash is the hash of the cache its form holds (#71gg D1,
 	// entitycache.go): the fields above past the index live there.
 	CacheHash string `json:"cache_hash,omitempty"`
@@ -941,7 +944,8 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 	}
 	forms := map[string]*formView{}
 	forced := map[string]bool{}
-	renderDue := map[string]bool{} // issues with praxis judged by an older renderer (#71dd2)
+	asked := map[string]futileProbe{} // seat-asked deep reads this round, judged at its end (#162)
+	renderDue := map[string]bool{}    // issues with praxis judged by an older renderer (#71dd2)
 	for k, e := range ents {
 		owned, ok := p.Owned[k]
 		if !ok || !inScope(k) {
@@ -982,18 +986,33 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 			// An ended issue keeps no base, so it is never judged: not due.
 			renderDue[k] = e.Render < RenderEpoch && e.EndedAt.IsZero()
 		}
+		reason := ""
 		switch {
 		case fv.bad != nil:
-			redoBecause(k, e, "unparseable")
+			reason = "unparseable"
 		case fv.gh != nil && e.Base == nil && e.EndedAt.IsZero():
 			// No base yet (a form written before the write path, or an
 			// entity back from its end): read it deep now, so a base is
 			// agreed within one round. An ended one has none (shed).
-			redoBecause(k, e, "no-base")
-		case pendingWrite(fv, e):
-			redoBecause(k, e, "pending-write")
+			reason = "no-base"
+		case pendingWrite(p, fv, e):
+			reason = "pending-write"
 		case formEdited(fv, e):
-			redoBecause(k, e, "form-edit")
+			reason = "form-edit"
+		}
+		switch {
+		case reason == "":
+			clearFutile(e) // nothing asked: the bound is spent
+		case futileAsk(e, fv, reason):
+			// #162: its last deep read for this same ask changed nothing.
+			sy.alarm(k, e, AlarmFutile, reason, "the form asks for a write ("+reason+") that its last deep read did not change: not read deep again until the form or the PR changes", nil, nil, nil)
+			logf("%s: %s asked again, unchanged since a deep read that changed nothing: not read deep", k, reason)
+			asked[k] = futileProbe{ask: e.Futile, before: writeState(e)} // read deep for another reason: judged too
+		default:
+			redoBecause(k, e, reason)
+			if futileGated[reason] {
+				asked[k] = futileProbe{ask: formAskHash(fv), before: writeState(e)}
+			}
 		}
 	}
 
@@ -1432,6 +1451,20 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 		e.shown = nil
 		if !e.EndedAt.IsZero() {
 			e.shed()
+		}
+	}
+	// #162: a seat-asked deep read that moved none of the write state leaves
+	// its ask recorded, so the same ask is not read deep again; one that
+	// moved it (or an entity read deep for any reason that moved) clears it.
+	for k, a := range asked {
+		e := ents[k]
+		if e == nil || !e.DeepAt.Equal(now) {
+			continue // not read deep this round (a batch or the cap held it): judged when it is
+		}
+		if writeState(e) == a.before {
+			e.Futile = a.ask
+		} else {
+			clearFutile(e)
 		}
 	}
 
