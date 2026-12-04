@@ -56,16 +56,81 @@ func renderPraxisBody(raw json.RawMessage, n int) (string, error) {
 
 // renderPraxis renders issue n's title and body from its form's praxis keys.
 func renderPraxis(raw json.RawMessage, n int) (praxisstd.Rendered, error) {
-	var px map[string]any
-	if err := json.Unmarshal(raw, &px); err != nil {
-		return praxisstd.Rendered{}, err
-	}
-	is, err := praxisstd.FromForm(map[string]any{"praxis": px})
+	return renderPraxisAt(raw, n, nil)
+}
+
+// renderPraxisAt renders with ancestor lookup (#157): the title carries the
+// whole path from the root, read from the parent chain. ancestor(n) returns
+// issue n's praxis form, false when the cache does not hold it this round.
+// A chain the cache cannot walk to its root renders no title (Rendered.Title
+// empty): the caller keeps GitHub's title rather than guess a shorter path.
+func renderPraxisAt(raw json.RawMessage, n int, ancestor func(int) (json.RawMessage, bool)) (praxisstd.Rendered, error) {
+	is, err := praxisIssue(raw)
 	if err != nil {
 		return praxisstd.Rendered{}, err
 	}
 	is.Number = n
-	return praxisstd.Render(is, nil)
+	whole := true
+	if len(is.Path) == 0 && is.Parent != 0 {
+		if ancestor == nil {
+			whole = false
+		} else {
+			var chain []praxisstd.Issue
+			seen := map[int]bool{n: true}
+			for p := is.Parent; p != 0; {
+				if seen[p] || len(chain) >= MaxPraxisDepth {
+					whole = false // a cycle or an implausibly deep tree: do not guess
+					break
+				}
+				seen[p] = true
+				raw, ok := ancestor(p)
+				if !ok {
+					whole = false
+					break
+				}
+				if !hasPraxis(raw) {
+					break // an issue outside praxis heads the chain
+				}
+				a, err := praxisIssue(raw)
+				if err != nil {
+					whole = false
+					break
+				}
+				chain = append(chain, a)
+				p = a.Parent
+			}
+			if whole {
+				is.Path = praxisstd.AncestorPath(chain)
+			}
+		}
+	}
+	r, err := praxisstd.Render(is, nil)
+	if err == nil && !whole {
+		r.Title = ""
+	}
+	return r, err
+}
+
+// MaxPraxisDepth bounds the parent chain a title walks.
+const MaxPraxisDepth = 16
+
+func praxisIssue(raw json.RawMessage) (praxisstd.Issue, error) {
+	var px map[string]any
+	if err := json.Unmarshal(raw, &px); err != nil {
+		return praxisstd.Issue{}, err
+	}
+	return praxisstd.FromForm(map[string]any{"praxis": px})
+}
+
+// praxisAncestor reads issue n of repo's praxis keys from the cache's forms.
+func (s *syncer) praxisAncestor(repo string) func(int) (json.RawMessage, bool) {
+	return func(n int) (json.RawMessage, bool) {
+		owned, ok := s.p.Owned[IssueKey(repo, n)]
+		if !ok {
+			return nil, false
+		}
+		return owned["praxis"], true
+	}
 }
 
 // praxisBody writes the title and body the issue's praxis keys render, when they moved.
@@ -74,8 +139,13 @@ func (s *syncer) praxisBody(k string, e *Entity, pr *PR, G GH, F *GH, fv *formVi
 		return
 	}
 	seen := hash12(string(fv.praxisRaw))
-	rd, err := renderPraxis(fv.praxisRaw, e.N)
+	rd, err := renderPraxisAt(fv.praxisRaw, e.N, s.praxisAncestor(e.Repo))
 	body, title := rd.Body, rd.Title
+	if err == nil && title == "" {
+		// #157: an ancestor's form is not held this round: keep GitHub's title
+		// (never a shorter path), re-judged when the praxis keys move
+		title = G.Title
+	}
 	if err != nil {
 		s.alarm(k, e, AlarmUnparseable, "praxis", "the praxis keys do not render: "+cut(err.Error(), 200), nil, nil, nil)
 		e.PraxisSeen, e.Render = seen, RenderEpoch // judged: not tried again until the praxis keys move

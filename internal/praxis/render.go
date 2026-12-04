@@ -9,9 +9,16 @@ import (
 // Signature is how every comment of ours is signed.
 const Signature = "John Kelliher's agents (figaro builder)"
 
-// Title renders "[<topic>][<k>-<n>] <summary>".
+// Title renders "[<topic>]", one "[k-n]" per ancestor piece (its path, root first), its own
+// "[<k>-<n>]" and the summary: a child of piece [2-5] reads "[topic][2-5][1-3] ..." (#157).
 func Title(i Issue) string {
-	return fmt.Sprintf("[%s][%d-%d] %s", strings.TrimSpace(i.Topic), i.K, i.N, strings.TrimSpace(i.Summary))
+	var b strings.Builder
+	fmt.Fprintf(&b, "[%s]", strings.TrimSpace(i.Topic))
+	for _, s := range i.Path {
+		fmt.Fprintf(&b, "[%d-%d]", s.K, s.N)
+	}
+	fmt.Fprintf(&b, "[%d-%d] %s", i.K, i.N, strings.TrimSpace(i.Summary))
+	return b.String()
 }
 
 func sortedChildren(i Issue) []Child {
