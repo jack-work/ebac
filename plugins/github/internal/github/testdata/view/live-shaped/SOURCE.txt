@@ -1,0 +1,3 @@
+Shape-verbatim fakes of live GitHub-cache entity records: keys, nesting, types, counts and string lengths as
+recorded; names, ids, shas and prose replaced. The verbatim records and the real-to-fake map are private; a
+fleet check runs TestStateFromCacheLiveRecords on them (EBAC_VIEW_LIVE).

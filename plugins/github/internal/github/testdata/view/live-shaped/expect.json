@@ -1,0 +1,17 @@
+{
+ "widget-issue-9": {
+  "error": "cache entity of acme/widget#9 is kind \"issue\", not \"pr\"",
+  "ref": "acme/widget#9"
+ },
+ "widget-pr-7": {
+  "comments": 0,
+  "complete": true,
+  "head_sha": "dcb7f0d64dec7c669e19b4ab1bd0b191874f3ae9",
+  "is_draft": true,
+  "ref": "acme/widget#7",
+  "reviews": 1,
+  "state": "OPEN",
+  "thread_comments": 2,
+  "threads": 1
+ }
+}
