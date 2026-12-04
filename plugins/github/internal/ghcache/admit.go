@@ -277,7 +277,7 @@ func prIdle(p Pass, k string, e *Entity) bool {
 		return false // not read this round: what is open on it is not known
 	}
 	fv := readForm(owned)
-	return !(fv.bad != nil || openWant(fv.want.raw) || pendingWrite(fv, e) || formEdited(fv, e))
+	return !(fv.bad != nil || openWant(fv.want.raw) || pendingWrite(p, fv, e) || formEdited(fv, e))
 }
 
 // endedWriteOpen: a held ENDED form may not leave at the cap while a write
@@ -309,7 +309,7 @@ func endedWriteOpen(p Pass, k string, e *Entity, now time.Time) bool {
 	}
 	fv := readForm(owned)
 	if e.Base != nil || e.PB != nil {
-		if pendingWrite(fv, e) || formEdited(fv, e) || (hasPraxis(fv.praxisRaw) && hash12(string(fv.praxisRaw)) != e.PraxisSeen) {
+		if pendingWrite(p, fv, e) || formEdited(fv, e) || (hasPraxis(fv.praxisRaw) && hash12(string(fv.praxisRaw)) != e.PraxisSeen) {
 			return true
 		}
 	}
@@ -329,8 +329,8 @@ func endedWriteOpen(p Pass, k string, e *Entity, now time.Time) bool {
 
 // pendingWrite: the form asks for a write to GitHub (a gh field, a new
 // comment, a PR body slot, a merge key citation): step 4b reads it deep.
-func pendingWrite(fv *formView, e *Entity) bool {
-	return (fv.gh != nil && e.Base != nil && pending(fv.gh, e.Base)) || len(fv.want.New) > 0 || pbPending(fv, e) ||
+func pendingWrite(p Pass, fv *formView, e *Entity) bool {
+	return (fv.gh != nil && e.Base != nil && pending(fv.gh, e.Base)) || len(fv.want.New) > 0 || pbPending(fv, e, p.Schemas) ||
 		(len(fv.mergeRaw) > 0 && hash12(string(fv.mergeRaw)) != e.MergeIn)
 }
 

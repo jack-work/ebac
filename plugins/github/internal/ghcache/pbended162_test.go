@@ -75,8 +75,8 @@ func TestPB162AnEndedPRIsNeverRendered(t *testing.T) {
 // #162 bound: a seat-asked deep read that changes nothing is not fired again for the same ask. Input: an open PR
 // of ours enrolled by its form in a repo whose schema does not load, so the renderer never takes it (pbPending
 // still asks). The ask's first wake reads it deep once; the same ask then costs no deep read on a wake or the
-// cadence, and raises ONE futile-redo alarm. A changed ask fires once more; an ask that went away and came back
-// fires once more. RED before #162: a deep read every round.
+// cadence, and raises ONE futile-redo alarm. A changed ask, a moved PR, and an ask that went away and came back
+// each fire once more. RED before #162: a deep read every round.
 func TestA162AFutileSeatAskIsReadDeepOnceThenAlarms(t *testing.T) {
 	w := newWriteWorld(t, explicitPRs)
 	bad := json.RawMessage(`{"repo":"acme/widget"}`)
@@ -85,8 +85,9 @@ func TestA162AFutileSeatAskIsReadDeepOnceThenAlarms(t *testing.T) {
 	}
 	w.schemas = map[string]json.RawMessage{"acme/widget": bad}
 	k := ChildKey("acme/widget", 7)
-	key := "futile-redo.pending-write"
+	key := AlarmFutile + ".pending-write"
 	pings := 0
+	var last Result
 	round := func(wake bool) int {
 		w.t.Helper()
 		w.gh.calls = nil
@@ -94,6 +95,7 @@ func TestA162AFutileSeatAskIsReadDeepOnceThenAlarms(t *testing.T) {
 			w.wake = map[string]bool{k: true}
 		}
 		r := w.round()
+		last = r
 		for _, p := range r.Pings {
 			if strings.Contains(p.Text, key) {
 				pings++
@@ -105,7 +107,9 @@ func TestA162AFutileSeatAskIsReadDeepOnceThenAlarms(t *testing.T) {
 		w.t.Helper()
 		for i, wake := range []bool{true, true, false} {
 			if n := round(wake); n != 0 {
-				t.Fatalf("%s, round %d (wake %v): #7 read deep %d time(s), want 0", what, i, wake, n)
+				e := w.st.Entities[k]
+				t.Fatalf("%s, round %d (wake %v): #7 read deep %d time(s), want 0 (futile %q digest %q pend %s alarms %v; log %q)",
+					what, i, wake, n, e.Futile, e.Digest, mustJSON(e.Pend), alarms(e), last.Log)
 			}
 		}
 	}
@@ -123,6 +127,19 @@ func TestA162AFutileSeatAskIsReadDeepOnceThenAlarms(t *testing.T) {
 		t.Fatalf("a changed ask: #7 read deep %d time(s), want 1", n)
 	}
 	quiet("the changed ask")
+	// The PR moves: the mark's deep read (not the ask's) moves the write state, so the bound and its alarm clear,
+	// and the same ask fires once more.
+	bump(w.gh.prs["acme/widget"][7])
+	if n := round(false); n != 1 {
+		t.Fatalf("the PR moved: #7 read deep %d time(s), want 1", n)
+	}
+	if _, ok := w.st.Entities[k].Alarms[key]; ok {
+		t.Fatalf("the PR moved: alarms %v; want %s cleared", alarms(w.st.Entities[k]), key)
+	}
+	if n := round(true); n != 1 {
+		t.Fatalf("the same ask after the PR moved: #7 read deep %d time(s), want 1", n)
+	}
+	quiet("the same ask after the PR moved")
 	// The ask goes (unenrolled by removing the key) and comes back the same: the bound and its alarm went with it.
 	delete(w.forms[k], "prbody")
 	round(false)
@@ -171,7 +188,34 @@ func TestPB162TheLiveEndedRecordAsksNoBodyWrite(t *testing.T) {
 		t.Fatalf("fixture: state %q pb %+v, want CLOSED and none", e.State, e.PB)
 	}
 	fv := readForm(map[string]json.RawMessage{"prbody": json.RawMessage(`{"enrolled":true}`), "body": mustJSON(oldValues)})
-	if pbPending(fv, e) {
+	if pbPending(fv, e, map[string]json.RawMessage{"example/repo": pbSchema(t)}) {
 		t.Fatal("the live ended record asks a body write: read deep every round")
+	}
+}
+
+// futileAsk: the same ask its last deep read did not serve is not fired again, value by value of the reasons. RED
+// row by row if a clause of futileAsk goes (the reason set, the record, the ask match, the settle).
+func TestA162FutileAskCases(t *testing.T) {
+	fv := readForm(map[string]json.RawMessage{"prbody": json.RawMessage(`{"enrolled":true}`)})
+	ask := formAskHash(fv)
+	other := formAskHash(readForm(map[string]json.RawMessage{"prbody": json.RawMessage(`{"enrolled":false}`)}))
+	for _, c := range []struct {
+		name, reason string
+		e            *Entity
+		want         bool
+	}{
+		{"the same ask after a deep read that changed nothing", "pending-write", &Entity{Futile: ask}, true},
+		{"a form edit asked again", "form-edit", &Entity{Futile: ask}, true},
+		{"an unparseable form asked again", "unparseable", &Entity{Futile: ask}, true},
+		{"the form asks something else", "pending-write", &Entity{Futile: other}, false},
+		{"no deep read judged futile", "pending-write", &Entity{}, false},
+		{"a body edit waiting out its settle", "pending-write", &Entity{Futile: ask, PB: &PBState{Seen: "abc"}}, false},
+		{"a seat's ack", "ack", &Entity{Futile: ask}, false},
+		{"a praxis edit", "praxis", &Entity{Futile: ask}, false},
+		{"no base yet", "no-base", &Entity{Futile: ask}, false},
+	} {
+		if got := futileAsk(c.e, fv, c.reason); got != c.want {
+			t.Errorf("%s: got %v want %v", c.name, got, c.want)
+		}
 	}
 }

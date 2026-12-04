@@ -166,9 +166,15 @@ func pbValues(raw json.RawMessage) (prbody.Values, error) {
 func pbHash(v prbody.Values) string { return hash12(string(mustJSON(v))) }
 
 // pbPending says whether an enrolled entity's form asks for a body write
-// (Run's 4b: such a form is read deep this round).
-func pbPending(fv *formView, e *Entity) bool {
-	if fv == nil || e.Kind == KindIssue {
+// (Run's 4b: such a form is read deep this round). It asks for none prbody()
+// will not render: an ENDED entity (its write path is shed, #71s; #162: a
+// closed PR enrolled by its form with no PB state was read deep every round)
+// or a repo with no schema.
+func pbPending(fv *formView, e *Entity, schemas map[string]json.RawMessage) bool {
+	if fv == nil || e.Kind == KindIssue || e.ended() || !e.EndedAt.IsZero() {
+		return false
+	}
+	if _, ok := schemas[e.Repo]; !ok {
 		return false
 	}
 	if e.PB == nil {
@@ -269,8 +275,8 @@ type pbSets struct {
 // read). It returns the form keys to set, and asks for a timed wake while an
 // edit settles.
 func (s *syncer) prbody(k string, e *Entity, pr *PR, g GH, fv *formView) pbSets {
-	if e.Kind == KindIssue || pr == nil {
-		return pbSets{}
+	if e.Kind == KindIssue || pr == nil || pr.State == "MERGED" || pr.State == "CLOSED" {
+		return pbSets{} // an ended PR's body is never rendered: its write path is shed (#162)
 	}
 	sc := s.schemaFor(e.Repo)
 	if sc == nil {

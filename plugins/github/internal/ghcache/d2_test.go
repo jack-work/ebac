@@ -216,6 +216,7 @@ func TestD2ADraftWithASeatEditOnItsFormIsNeverParked(t *testing.T) {
 				key = "merge"
 			}
 			w.owned[ChildKey(capRepo, 3)] = map[string]json.RawMessage{key: edit}
+			w.schemas = map[string]json.RawMessage{capRepo: pbSchema(t)} // an enrollment asks a body write only where a schema renders it (#162)
 			r := w.run(t, d2Now, false)
 			if got := retires(r); len(got) != 0 {
 				t.Fatalf("retires %v: the draft left with a seat's edit on its form: log %s", got, evLog(r))

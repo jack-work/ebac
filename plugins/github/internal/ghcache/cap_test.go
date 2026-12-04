@@ -55,6 +55,8 @@ type capWorld struct {
 	dropRetire map[string]bool
 	// unread: the forms the core could not read this round (internal/poll readOwned skips them)
 	unread map[string]bool
+	// schemas: the PR body schemas the core passes (nil: none)
+	schemas map[string]json.RawMessage
 }
 
 func newCapWorld(t *testing.T, cc capCase, now time.Time) *capWorld {
@@ -153,7 +155,7 @@ func (w *capWorld) run(t *testing.T, now time.Time, wake bool) Result {
 		owned[k] = m
 	}
 	p := Pass{Reviewers: testRV, Config: w.cfg, ClosedTTL: w.ttl, Now: now, Auth: authFor(capRepo), Ours: ours, Children: copyKids(w.kids), PraxisNew: w.asks,
-		Owned: owned, Landed: w.landed, Archived: maps.Clone(w.archived)} // the core lands the writes (below)
+		Owned: owned, Landed: w.landed, Archived: maps.Clone(w.archived), Schemas: w.schemas} // the core lands the writes (below)
 	if wake {
 		p.Wake = map[string]bool{"@register": true}
 	}

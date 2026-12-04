@@ -74,6 +74,7 @@ type entityCache struct {
 	PB          *PBState                   `json:"pb,omitempty"`
 	MergeIn     string                     `json:"merge_in,omitempty"`
 	Imported    bool                       `json:"imported,omitempty"`
+	Futile      string                     `json:"futile,omitempty"`
 }
 
 func unixOf(t time.Time) int64 {
@@ -138,13 +139,14 @@ func (e *Entity) cache() entityCache {
 	return entityCache{State: e.State, Mark: e.Mark, DeepAt: e.DeepAt, Digest: e.Digest, PraxisBody: e.PraxisBody, PraxisSeen: e.PraxisSeen,
 		PraxisTitle: e.PraxisTitle, Unsettled: e.Unsettled, Epoch: e.Epoch, Render: e.Render, Base: e.Base, RO: e.RO, Alarms: e.Alarms,
 		Conflicts: e.Conflicts, Tries: e.Tries, OursThreads: e.OursThreads, Ended: e.Ended, Over: e.Over, PB: e.PB, MergeIn: e.MergeIn,
-		Imported: e.Imported}
+		Imported: e.Imported, Futile: e.Futile}
 }
 
 func (e *Entity) setCache(c entityCache) {
 	e.State, e.Mark, e.DeepAt, e.Digest, e.PraxisBody, e.PraxisSeen = c.State, c.Mark, c.DeepAt, c.Digest, c.PraxisBody, c.PraxisSeen
 	e.PraxisTitle, e.Unsettled, e.Epoch, e.Render, e.Base, e.RO, e.Alarms = c.PraxisTitle, c.Unsettled, c.Epoch, c.Render, c.Base, c.RO, c.Alarms
 	e.Conflicts, e.Tries, e.OursThreads, e.Ended, e.Over, e.PB, e.MergeIn, e.Imported = c.Conflicts, c.Tries, c.OursThreads, c.Ended, c.Over, c.PB, c.MergeIn, c.Imported
+	e.Futile = c.Futile
 }
 
 // canonJSON is raw as the core reads a form key back (decoded and encoded

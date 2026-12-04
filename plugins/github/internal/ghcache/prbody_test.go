@@ -662,11 +662,15 @@ func TestPBPendingAsksForTheDeepRead(t *testing.T) {
 		{"no body on the form", form("", yes()), &Entity{PB: &PBState{Base: base}}, false},
 		{"an issue", form("", yes()), &Entity{Kind: KindIssue}, false},
 		{"no form", nil, &Entity{}, false},
+		{"a repo with no schema: nothing renders (#162)", form("", yes()), &Entity{Repo: "other/repo"}, false},
 		{"closed, enrolled with slots, no PB state (#162)", form(string(base), yes()), &Entity{State: "CLOSED"}, false},
 		{"merged, a seat's edit", form(edited, yes()), &Entity{State: "MERGED", PB: &PBState{Base: base}}, false},
 		{"ended by no longer matching, enrolled, no PB state", form(string(base), yes()), &Entity{State: "OPEN", EndedAt: pbT0}, false},
 	} {
-		if got := pbPending(c.fv, c.e); got != c.want {
+		if c.e.Repo == "" {
+			c.e.Repo = "example/repo"
+		}
+		if got := pbPending(c.fv, c.e, map[string]json.RawMessage{"example/repo": pbSchema(t)}); got != c.want {
 			t.Errorf("%s: got %v want %v", c.name, got, c.want)
 		}
 	}
