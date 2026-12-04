@@ -746,6 +746,7 @@ func (s *syncer) comments(k string, e *Entity, ent model.GHEntity, node string, 
 				break
 			}
 			if s.writes >= MaxWrites {
+				s.hold(k) // the post waits for the next round: not judged futile (#162)
 				break
 			}
 			s.cur = k

@@ -515,11 +515,10 @@ type syncer struct {
 	schemas map[string]*prbody.Schema
 	drift   map[string]*Drift // the templates' blobs as last read (drift.go)
 	rewakes map[string]time.Time
-	// held are the entities whose write this round waits for the next one
-	// though the round's write budget may not be spent (field writes past what
-	// is left, the node id not read, the in-flight bytes, an inconclusive
-	// read): nothing moved, by design, so no futile judgement is made of them
-	// (#162, judgeFutile).
+	// held are the entities whose write this round waits for the next one (the
+	// round's write cap, the node id not read, the in-flight bytes, an
+	// inconclusive read): nothing moved, by design, so no futile judgement is
+	// made of them (#162, judgeFutile).
 	held    map[string]bool
 	pbEdits map[string]int
 }

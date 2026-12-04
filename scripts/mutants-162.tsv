@@ -9,16 +9,16 @@ F1-no-gate	plugins/github/internal/ghcache/ghcache.go	1006	case futileAsk(e, fv,
 F2-gone-keeps	plugins/github/internal/ghcache/ghcache.go	1005	clearFutile(e) // nothing asked: the bound is spent	// nothing asked (mutant: the bound kept)	./plugins/github/internal/ghcache	^TestA162AFutileSeatAskIsReadDeepOnceThenAlarms$
 F3-other-read-unjudged	plugins/github/internal/ghcache/ghcache.go	1010	asked[k] = futileProbe{ask: e.Futile, before: writeState(e)} // read deep for another reason: judged too	// mutant: a gated entity read deep for another reason is not judged	./plugins/github/internal/ghcache	^TestA162AFutileSeatAskIsReadDeepOnceThenAlarms$
 F4-no-probe	plugins/github/internal/ghcache/ghcache.go	1013	if futileGated[reason] {	if false {	./plugins/github/internal/ghcache	^TestA162AFutileSeatAskIsReadDeepOnceThenAlarms$
-F5-never-futile	plugins/github/internal/ghcache/futile.go	102	if writeState(e) == a.before {	if false {	./plugins/github/internal/ghcache	^(TestA162AFutileSeatAskIsReadDeepOnceThenAlarms|TestA162JudgeFutileCases)$
+F5-never-futile	plugins/github/internal/ghcache/futile.go	101	if writeState(e) == a.before {	if false {	./plugins/github/internal/ghcache	^(TestA162AFutileSeatAskIsReadDeepOnceThenAlarms|TestA162JudgeFutileCases)$
 F6-any-reason	plugins/github/internal/ghcache/futile.go	72	return futileGated[reason] && e.Futile != ""	return e.Futile != ""	./plugins/github/internal/ghcache	^TestA162FutileAskCases$
 F7-any-ask	plugins/github/internal/ghcache/futile.go	72	 && e.Futile == formAskHash(fv)		./plugins/github/internal/ghcache	^(TestA162FutileAskCases|TestA162AFutileSeatAskIsReadDeepOnceThenAlarms)$
 F8-settle-gated	plugins/github/internal/ghcache/futile.go	72	 && !settling(e)		./plugins/github/internal/ghcache	^TestA162FutileAskCases$
 F9-cache-drops	plugins/github/internal/ghcache/entitycache.go	149	e.Futile = c.Futile	e.Futile = ""	./plugins/github/internal/ghcache	^TestA162AFutileSeatAskIsReadDeepOnceThenAlarms$
 F10-cache-omits	plugins/github/internal/ghcache/entitycache.go	142	Imported: e.Imported, Futile: e.Futile}	Imported: e.Imported}	./plugins/github/internal/ghcache	^TestA162AFutileSeatAskIsReadDeepOnceThenAlarms$
-J1-spent-judged	plugins/github/internal/ghcache/futile.go	94	if spent {	if false && spent {	./plugins/github/internal/ghcache	^TestA162JudgeFutileCases$
-J2-held-judged	plugins/github/internal/ghcache/futile.go	99	 || held[k] {	 {	./plugins/github/internal/ghcache	^TestA162JudgeFutileCases$
-J3-unread-judged	plugins/github/internal/ghcache/futile.go	99	e == nil || !e.DeepAt.Equal(now) ||	e == nil ||	./plugins/github/internal/ghcache	^TestA162JudgeFutileCases$
-J4-run-budget	plugins/github/internal/ghcache/ghcache.go	1456	sy.writes >= MaxWrites)	false)	./plugins/github/internal/ghcache	^TestA162AWriteHeldAtTheCapIsNotFutile$
+J2-held-judged	plugins/github/internal/ghcache/futile.go	98	 || held[k] {	 {	./plugins/github/internal/ghcache	^TestA162JudgeFutileCases$
+J3-unread-judged	plugins/github/internal/ghcache/futile.go	98	e == nil || !e.DeepAt.Equal(now) ||	e == nil ||	./plugins/github/internal/ghcache	^TestA162JudgeFutileCases$
 H1-inflight-not-held	plugins/github/internal/ghcache/create.go	701	s.hold(k)\n\t\t\tdelete(e.CommentNew, key)	delete(e.CommentNew, key)	./plugins/github/internal/ghcache	^TestA162CommentCreatesThatWaitAreHeld$
 H2-inconclusive-not-held	plugins/github/internal/ghcache/create.go	728	s.hold(k)\n\t\t\t\tbreak	break	./plugins/github/internal/ghcache	^TestA162CommentCreatesThatWaitAreHeld$
-H3-field-wait-not-held	plugins/github/internal/ghcache/sync.go	890	s.hold(k) // below the cap too (19 spent, 2 asked): not judged futile (#162)	// mutant: the field-write hold dropped	./plugins/github/internal/ghcache	^TestA162AFieldWriteThatWaitsIsHeld$
+H3-field-wait-not-held	plugins/github/internal/ghcache/sync.go	889	s.hold(k) // below the cap too (19 spent, 2 asked): not judged futile (#162)	// mutant: the field-write hold dropped	./plugins/github/internal/ghcache	^TestA162AFieldWriteThatWaitsIsHeld$
+H4-cap-post-not-held	plugins/github/internal/ghcache/create.go	749	s.hold(k) // the post waits for the next round: not judged futile (#162)	// mutant: the cap hold at the post dropped	./plugins/github/internal/ghcache	^TestA162CommentCreatesThatWaitAreHeld$
+H5-edit-wait-not-held	plugins/github/internal/ghcache/comment_edit.go	164	s.hold(k) // not judged futile (#162)	// mutant: the comment-edit hold dropped	./plugins/github/internal/ghcache	^TestA162CommentEditsThatWaitAreHeld$

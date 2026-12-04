@@ -87,13 +87,12 @@ type futileProbe struct{ ask, before string }
 // of the write state records its ask (Entity.Futile), so the same ask is not
 // read deep again; one that moved it (or an entity read deep for any reason
 // whose write state moved) clears the bound. Not judged: an entity not read
-// deep this round, one whose write waits for the next round by design (held),
-// and every entity of a round whose write budget is spent (any of their writes
-// may wait at the cap: review B1).
-func judgeFutile(asked map[string]futileProbe, ents map[string]*Entity, now time.Time, held map[string]bool, spent bool) {
-	if spent {
-		return
-	}
+// deep this round, and one whose write waits for the next round by design
+// (held: the round's write cap, the node id not read, the in-flight bytes, an
+// inconclusive read; review B1). A seat's body write waits only past its
+// settle, which settling() exempts; an issue body re-render is a praxis ask,
+// never bounded.
+func judgeFutile(asked map[string]futileProbe, ents map[string]*Entity, now time.Time, held map[string]bool) {
 	for k, a := range asked {
 		e := ents[k]
 		if e == nil || !e.DeepAt.Equal(now) || held[k] {

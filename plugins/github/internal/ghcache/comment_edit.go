@@ -161,6 +161,7 @@ func (s *syncer) commentEdits(k string, e *Entity, G GH, F *GH, B Base, out *GH,
 	if room := MaxWrites - s.writes; len(wants) > room {
 		room = max(room, 0)
 		s.logf("%s: %d comment edit(s) wait for the next round (cap %d per round)", k, len(wants)-room, MaxWrites)
+		s.hold(k) // not judged futile (#162)
 		for _, w := range wants[room:] {
 			keepForm(w.id, w.body)
 		}
