@@ -229,8 +229,8 @@ func TestTheMigrationRoundMovesEachEntitysBookkeepingToItsForm(t *testing.T) {
 			d5 = l
 		}
 	}
-	if !strings.HasSuffix(d5, "/131072 B, children 100/100") { // D5: the state, and the forms after this reply
-		t.Fatalf("D5 line %q, want state <n>/131072 B, children 100/100", d5)
+	if !strings.HasSuffix(d5, "/131072 B, children 100/160") { // D5: the state, and the forms after this reply (cap 160, #71gg D3)
+		t.Fatalf("D5 line %q, want state <n>/131072 B, children 100/160", d5)
 	}
 	t.Logf("state after migration: %d B for %d entities", len(w.st), len(w.want.Entities))
 }
