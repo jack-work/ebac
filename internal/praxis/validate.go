@@ -69,8 +69,8 @@ func Validate(i Issue, parent *ParentState) error {
 		if !parent.Open {
 			return refuse(RuleParentClosed, "parent #%d is closed", parent.Number)
 		}
-		if parent.Status == Done {
-			return refuse(RuleParentDone, "parent #%d is done", parent.Number)
+		if parent.Status.Terminal() {
+			return refuse(RuleParentDone, "parent #%d is %s", parent.Number, parent.Status)
 		}
 		// #71hh: a piece's k past its parent's n (a split that left n stale); 0 = n unknown
 		if parent.N > 0 && i.K > parent.N {
