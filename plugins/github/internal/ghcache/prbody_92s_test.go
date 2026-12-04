@@ -8,14 +8,14 @@ import (
 	"github.com/gluck/ebac/sdk/prbody"
 )
 
-// #92s: the PR body renderer never drops prose silently (a line a body taken in from outside carries and the
-// render would drop fails closed, judged on the final form against the exact body), and the evidence generator
+// #92s: the PR body renderer never drops prose silently (a line of a body taken in from outside whose facts the
+// render would drop fails closed (#92s2: fact tokens, sdk/prbody/unmapped.go), judged on the final form against the exact body), and the evidence generator
 // fills the proof of build from the merge pipelines finished at the head. Synthesized fixtures only (the
 // five-line test template of prbody_test.go).
 
 const lostLine = "Tests: green at abc1234 (run 1234567): 12 passed."
 
-// ghLost is ghOld with an evidence line no slot holds (the 12-02 loss's shape: a "Tests:" line).
+// ghLost is ghOld with an evidence line no slot holds (a past loss's shape: a "Tests:" line).
 const ghLost = ghOld + "\n" + lostLine + "\n"
 
 var lostEdit = prbody.Values{"summary": []string{"old change"}, "risk": "none - internal", "na": false}
@@ -149,14 +149,14 @@ func TestPB92sALineInAnEvidenceSlotIsStillNamed(t *testing.T) {
 // The alarm names at most MaxLostNamed lines and counts the rest.
 func TestPB92sTheAlarmNamesFiveLinesAndCountsTheRest(t *testing.T) {
 	body := ghOld
-	for _, l := range []string{"lost one", "lost two", "lost three", "lost four", "lost five", "lost six", "lost seven"} {
+	for _, l := range []string{"lost run 1000001", "lost run 1000002", "lost run 1000003", "lost run 1000004", "lost run 1000005", "lost run 1000006", "lost run 1000007"} {
 		body += "\n" + l + "\n"
 	}
 	r := newPBRig(t, body)
 	r.enrol()
 	r.settleThen(lostEdit)
 	d := unmappedDetail(r)
-	if len(r.e.PB.Intake) != 7 || !strings.HasPrefix(d, "7 line(s)") || !strings.Contains(d, `"lost five" and 2 more`) || strings.Contains(d, "lost six") {
+	if len(r.e.PB.Intake) != 7 || !strings.HasPrefix(d, "7 line(s)") || !strings.Contains(d, `"lost run 1000005" and 2 more`) || strings.Contains(d, "lost run 1000006") {
 		t.Fatalf("intake %q detail %q", r.e.PB.Intake, d)
 	}
 }
