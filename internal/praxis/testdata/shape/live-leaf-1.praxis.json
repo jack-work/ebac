@@ -1,0 +1,45 @@
+{
+  "assignee": "",
+  "at": "0000-00-00X00:00:00X",
+  "by": "@00x000x0x000x0x0x00x0000x00000xx",
+  "children": [],
+  "contract": "Xxxxx: xxxx (xxxxx xxxxx xx [Xxxxxxxx xxx xxxxxxx xxxxxxx][0-0])\nXxx: xxx xxxxxxxx xxxx xxxxx xxx xxxxxx'x xxx XxxXxxxxx xxxxx xxxxxx xxx xxxxx xxx xx xxxxxx xxxxx; xxxxxxx xx xxxx xx xxxxxxxxx xxxxxx xxxxx xxx xxxxx xxxxxx xxxxx\nXxxxxxxx: xxxx xxxxx_xxx_xxxxxx'x xxxx xxxxxx xxx xxxxx xxx xxxxxx xxx xxx xxxxxxxx xxxx xxxxx; xxxx xx xxxx xxx xxxxxx; xxx xxxx xxxxx xxxxxxx xxxxx xxxxxxxxx xxxxxx (xxxxxxxxx xxxxx xxxx'x)",
+  "delivers": "xxx xxxxxxxx xxxx xxxxx xxx xxxxxx'x XxxXxxxxx xxxxx (xxx xxxx xxxxxx-xxxxxxxxxxxx xxxxx, xxxxxxxxxxxxxx xxxxx, xxx-xxx xxxxxxx xxx xxxxxxx xx xxxxx_xxx_xxxxxx), xxxxxx xxxx xxx xxxxxx; xx xxxxxxxxx xxxxxx: xxxxx xxxxxxxxx xxxxxx xx xxxxx xxxxxxx xxxxxxxx",
+  "files": [
+    "xxxxxx_xxxx/xxxxxx/xxxxxx_xxxxxxx/xxx/xxxxxxxx_xxx_xxxxxx.xx: xxx; xxx XxxXxxxxx xxxxx xxx xxxxxxxx xxxx xxxxx (xxxxxx-xxxxxxxxxxxx xxxxx, xxxxxxxxxxxxxx xxxxx, xxx-xxx xxxxxxx, xxxxxxx)",
+    "xxxxxx_xxxx/xxxxxx/xxxxxx_xxxxxxx/xxx/xxxxxx_xxxxxx.xx: xxxxx_xxx_xxxxxx'x xxxx xxxxx xxxxxx xxxx xxxxx; xxx xxxxxx xxxxx xxxxxxx xx",
+    "xxxxxx_xxxx/xxxxxx/xxxxxx_xxxxxx/xxx/xxxxxxxx_xxxx.xx: xxx xxxx xxxxx xxx xxxxxx xxxxx; xx xxxxxxxxx xxxxxx xxxxx xxxxxxx xxxxxxxx, xxx xxx xxx xxxx xxxxxxx xxx xxxx xxxxx xxxxx xx",
+    "xxxxxx_xxxx/xxxxxx/xxxxxx_xxxxxxxxx_xxxxxx/xxx/xxxxxxxx_xxx.xx: xxx xxxx xxx xxxx xxxxx (xxxxxx, xxxxx_xxxxx)",
+    "xxxxxx_xxxx/xxxxxx/xxxxxx_xxxxxxx/xxx/xx/xxxxxxxx_xxx.xx: xxx xxxxxx xxxxx xxx xxxxx xx xxx xxx'x xxxx xxxx",
+    "xxxxx: xxxxxx_xxxxxx xxxxxxxx_xxxx_xxxxx.xx, xxxxxx_xxxxxxx xxxxxx_xxxxxx_xxxxx.xx + xxxxxx_xxxxxx_xxxxx/xxxxxx_xxxx.xx, xxxxxx_xxxxxxx_xx xxxxxx_xxxxxxx_xxxxxx_xxxxxx/xxxxxxx.xx"
+  ],
+  "id": "00x0xx0000x0",
+  "k": 1,
+  "live_change": "no",
+  "must_not_break": [
+    "xxxxx xxxxxxxxx xxxxxxxx-xxxxxx xxx xxxxxx xxxxxxx xxxxxxxx xx xx xxxx",
+    "xxxxx_xxx_xxxxxx'x xxxxxxx xx xxx xxxxxx xxxx xxx xxxx-xxxxxxxxx xx xxxx (xxxx xxxxxxxx, xxxx xxxxx, xxxx xxxx)"
+  ],
+  "n": 3,
+  "number": 100000,
+  "parent": 100000,
+  "prs": [
+    100000
+  ],
+  "risks": [
+    "xxx xxxx xxx xx xxxxxx_xxxxxx.xx xxxxxxx xxx xxxxxx'x xxxxxxx xxxxxx: xxx_xxxxxx_xxxxxx_xxxx_xxx_xxxxxxx_xxxxxxx_xxxxxx xxxx xx",
+    "x xxxx xxxxx xxxxxx xxx xxxxxxx xx xxxxxxxxx xxxx xxxxx xxxxxxx: x_xxxx_xxxxx_xxxxxx_xxx_xxxxxxx_xx_xxxxxxxxx_xxxxxx_xxxxxxx"
+  ],
+  "size": "XX #000000 xx 0xx0x00x: xxxxx 000 xxx-xxxx xxxxx xxxxxxx (xxxx x xxxx xxx xx xxxxxx_xxxxxx.xx), xxxxx 000 xxxx xxxxx, 00 xxxxx",
+  "status": "pr-open",
+  "summary": "xxx xxxxxxxx xxxx xxxxx xxx xxxxxx'x XxxXxxxxx xxxxx",
+  "topic": "Xxxxxxxx xxx xxxxxxx xxxxxxx",
+  "verify": [
+    "xxxxx xxxx -x xxxxxx_xxxxxx --xxx -- xxxxxxxx_xxxx",
+    "xxxxx xxxx -x xxxxxx_xxxxxxx --xxx -- xxxxxx_xxxxxx",
+    "xxxxx xxxx -x xxxxxx_xxxxxxx_xx --xxxx xxxxxx_xxxxxxx_xxxxxx_xxxxxx -- xxxxxxx",
+    "xxxxxxxx: xx xxxxxxxx_xxx_xxxxxx.xx xxxx xxx xxxxxx-xxxxxxxxxxxx xxxxx; xxx_xxxxxxxx_xxxx_xxxxxxx_x_xxxxxx_xxxxxxxxxxxxx_xxxxxx xxxx xxxx xx xxx xxxxx xxxxxxxxx; xxxxxx",
+    "xxxxxxxx: xxxx xxx xxxx xxxxxx xxxxxxxx xxx xxxxx xxxxxxxxx xxxxxx; xx_xxxxxxxxx_xxxxxx_xx_xxxxx_xxxxxxx_xxx_xxxxx_xxxxxxxx_xxxx_xxxx_xxx_xxxx_xxxxxx_xx xxxx xxxx; xxxxxx",
+    "xxxx xxx XX xxxxxxxx'x xxxxxx xxxx (-X xxxxxxxx) xx xxx xxxxxxx xxxxxx"
+  ]
+}
