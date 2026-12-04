@@ -35,19 +35,22 @@ func (a *App) Dispatch(ctx context.Context, args []string) error {
 		return errors.New("usage: praxis issue new|split|status|done|adopt ...")
 	}
 	verb, rest := args[1], args[2:]
+	var err error
 	switch verb {
 	case "new":
-		return a.cmdNew(ctx, rest)
+		err = a.cmdNew(ctx, rest)
 	case "split":
-		return a.cmdSplit(ctx, rest)
+		err = a.cmdSplit(ctx, rest)
 	case "status":
 		return a.cmdStatus(ctx, rest)
 	case "done":
 		return a.cmdDone(ctx, rest)
 	case "adopt":
-		return a.cmdAdopt(ctx, rest)
+		err = a.cmdAdopt(ctx, rest)
+	default:
+		return fmt.Errorf("unknown verb %q (new|split|status|done|adopt)", verb)
 	}
-	return fmt.Errorf("unknown verb %q (new|split|status|done|adopt)", verb)
+	return err
 }
 
 // IssueForm is the child form the sync mints for issue n.
@@ -207,6 +210,18 @@ func (q qualityFlags) apply(is *praxis.Issue) error {
 
 func parseNew(args []string) (newFlags, error) {
 	var f newFlags
+	fs := newFlagSet(&f)
+	if err := fs.Parse(args); err != nil {
+		return f, err
+	}
+	if fs.NArg() != 0 {
+		return f, fmt.Errorf("unexpected arguments %q", fs.Args())
+	}
+	return f, nil
+}
+
+// newFlagSet defines every 'issue new' flag; parseNew parses with it and usage renders it (#146).
+func newFlagSet(f *newFlags) *flag.FlagSet {
 	fs := flag.NewFlagSet("new", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	fs.StringVar(&f.topic, "topic", "", "praxis topic, e.g. 'Effort ledger live'")
@@ -218,13 +233,7 @@ func parseNew(args []string) (newFlags, error) {
 	fs.StringVar(&f.contractFile, "contract-file", "", "Contract section body (file)")
 	fs.StringVar(&f.assignee, "assignee", "", "GitHub login")
 	f.q.register(fs)
-	if err := fs.Parse(args); err != nil {
-		return f, err
-	}
-	if fs.NArg() != 0 {
-		return f, fmt.Errorf("unexpected arguments %q", fs.Args())
-	}
-	return f, nil
+	return fs
 }
 
 func (a *App) cmdNew(ctx context.Context, args []string) error {
@@ -327,10 +336,7 @@ func (a *App) cmdSplit(ctx context.Context, args []string) error {
 	}
 	var kids []string
 	var live string
-	fs := flag.NewFlagSet("split", flag.ContinueOnError)
-	fs.SetOutput(io.Discard)
-	fs.Func("child", "'summary|delivers'", func(s string) error { kids = append(kids, s); return nil })
-	fs.StringVar(&live, "live-change", "", "yes|no for every child (required; a live child needs repro, verify and risks: create it with issue new)")
+	fs := splitFlagSet(&kids, &live)
 	if err := fs.Parse(args[1:]); err != nil {
 		return err
 	}
@@ -474,9 +480,7 @@ func (a *App) cmdAdopt(ctx context.Context, args []string) error {
 		return err
 	}
 	var spec string
-	fs := flag.NewFlagSet("adopt", flag.ContinueOnError)
-	fs.SetOutput(io.Discard)
-	fs.StringVar(&spec, "spec", "", "JSON object: the praxis group")
+	fs := adoptFlagSet(&spec)
 	if err := fs.Parse(args[1:]); err != nil {
 		return err
 	}
