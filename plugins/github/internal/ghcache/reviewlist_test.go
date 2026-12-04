@@ -50,37 +50,56 @@ func TestTheDeepReadListsEveryReviewAndOurPending(t *testing.T) {
 	}
 }
 
-// A review list that alone passes MaxForm loses its bodies first, then is
-// dropped whole (each named in the sync's trimmed), before the per-login
-// verdicts, which merge rules and a view fall back to. RED if the verdicts go
-// first, the bodies are not cut first, or the list is kept over the cap.
-func TestTheFormTrimDropsTheReviewListBeforeTheVerdicts(t *testing.T) {
-	pr := synthPR(t, 4102, "our-author", nil, false, 0)
-	for i := 0; i < 30; i++ {
-		pr.Reviews.Nodes = append(pr.Reviews.Nodes, Review{ID: fmt.Sprintf("PRR_%0300d", i), Author: &Login{Login: "rev"},
-			State: "APPROVED", SubmittedAt: fmt.Sprintf("2026-11-20T01:%02d:00Z", i), Body: strings.Repeat("x", 200)})
-	}
-	g := GHOf(pr)
-	fw, _, _ := entityWrite("widget-pr-4102", pr, g, nil, &Entity{Repo: "acme/widget", N: 4102}, t0, "", testRV, nil)
-	var got GH
-	if err := json.Unmarshal(fw.Set["gh"], &got); err != nil {
-		t.Fatal(err)
-	}
-	var sy SyncKey
-	if err := json.Unmarshal(fw.Set["sync"], &sy); err != nil {
-		t.Fatal(err)
-	}
-	if got.ReviewList != nil || !slices.Contains(sy.Trimmed, "review_list") {
-		t.Fatalf("review list kept (%v) or not named (trimmed %v)", got.ReviewList != nil, sy.Trimmed)
-	}
-	if b, l := slices.Index(sy.Trimmed, "review_list.bodies"), slices.Index(sy.Trimmed, "review_list"); b < 0 || b > l {
-		t.Fatalf("trimmed %v: the review bodies must go before the list", sy.Trimmed)
-	}
-	if r, ok := got.Reviews["rev"]; !ok || r.State != "APPROVED" || slices.Contains(sy.Trimmed, "reviews") {
-		t.Fatalf("the per-login verdicts were cut: %+v (trimmed %v)", got.Reviews, sy.Trimmed)
-	}
-	if n := len(fw.Set["gh"]) + len(fw.Set["parsed"]) + len(fw.Set["sync"]); n > MaxForm {
-		t.Fatalf("form %d bytes, over %d", n, MaxForm)
+// A review list over MaxForm loses its review bodies first (id, state, time
+// and whole-body digest stay; each marked cut); only if that is not enough is
+// the list dropped whole. Each step is named in the sync's trimmed, and both
+// go before the per-login verdicts, which merge rules and a view fall back to.
+// RED if the bodies are not cut first, the list is kept over the cap, or the
+// verdicts go first.
+func TestTheFormTrimCutsReviewBodiesThenTheListBeforeTheVerdicts(t *testing.T) {
+	for _, c := range []struct {
+		name   string
+		idLen  int
+		listed bool // the list survives with its bodies cut
+	}{
+		{"cutting the bodies is enough", 300, true},
+		{"the ids alone pass the cap", 600, false},
+	} {
+		pr := synthPR(t, 4102, "our-author", nil, false, 0)
+		for i := 0; i < 30; i++ {
+			pr.Reviews.Nodes = append(pr.Reviews.Nodes, Review{ID: fmt.Sprintf("PRR_%0*d", c.idLen, i), Author: &Login{Login: "rev"},
+				State: "APPROVED", SubmittedAt: fmt.Sprintf("2026-11-20T01:%02d:00Z", i), Body: strings.Repeat("x", 200)})
+		}
+		fw, _, _ := entityWrite("widget-pr-4102", pr, GHOf(pr), nil, &Entity{Repo: "acme/widget", N: 4102}, t0, "", testRV, nil)
+		var got GH
+		if err := json.Unmarshal(fw.Set["gh"], &got); err != nil {
+			t.Fatal(err)
+		}
+		var sy SyncKey
+		if err := json.Unmarshal(fw.Set["sync"], &sy); err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Contains(sy.Trimmed, "review_list.bodies") {
+			t.Fatalf("%s: trimmed %v: the review bodies were not cut first", c.name, sy.Trimmed)
+		}
+		if c.listed {
+			if got.ReviewList == nil || len(*got.ReviewList) != 30 || slices.Contains(sy.Trimmed, "review_list") {
+				t.Fatalf("%s: list kept %v (trimmed %v): want all 30 kept, bodies cut", c.name, got.ReviewList != nil, sy.Trimmed)
+			}
+			for id, r := range *got.ReviewList {
+				if r.Body != "" || !r.Cut || r.Digest != "aa20c23e32018340" {
+					t.Fatalf("%s: %s kept %+v: want body cut, marked, whole digest", c.name, id[:8], r)
+				}
+			}
+		} else if got.ReviewList != nil || !slices.Contains(sy.Trimmed, "review_list") {
+			t.Fatalf("%s: review list kept (%v) or not named (trimmed %v)", c.name, got.ReviewList != nil, sy.Trimmed)
+		}
+		if r, ok := got.Reviews["rev"]; !ok || r.State != "APPROVED" || slices.Contains(sy.Trimmed, "reviews") {
+			t.Fatalf("%s: the per-login verdicts were cut: %+v (trimmed %v)", c.name, got.Reviews, sy.Trimmed)
+		}
+		if n := len(fw.Set["gh"]) + len(fw.Set["parsed"]) + len(fw.Set["sync"]); n > MaxForm {
+			t.Fatalf("%s: form %d bytes, over %d", c.name, n, MaxForm)
+		}
 	}
 }
 
