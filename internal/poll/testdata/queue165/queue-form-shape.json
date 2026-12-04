@@ -1,0 +1,9 @@
+{
+  "chartered": {"kind": "queue-form", "root": "@0000000a", "under": "@0000000000000000000000000000000b"},
+  "name": "example work queue",
+  "queue-contract": {"entries": "queue.<id>", "id": "two hyphenated lowercase words, unique on the form", "kinds": ["work", "handoff"], "order": "priority, then state_at", "posters-write": "queue.**", "priority": false, "states": ["posted", "claimed", "blocked", "review", "done", "cancelled"], "version": "v0"},
+  "queue": {
+    "amber-heron": {"acceptance": "a live run shows the widget counted once", "claimed_by": "@0000000000000000000000000000000c (example seat)", "kind": "work", "lease": "2026-12-07T22:00:00Z", "owner": "@0000000000000000000000000000000c", "priority": 7, "process": "example process; first a note", "requested_by": "@0000000a", "source": "example design note", "state": "claimed", "state_at": "2026-12-04T17:23:06Z", "title": "Example: count the widget once"},
+    "basil-cove": {"acceptance": "the example check is green", "kind": "work", "owner": "@0000000000000000000000000000000d", "parent": "amber-heron", "priority": 5, "requested_by": "@0000000000000000000000000000000d", "source": "example review notes N4-N6", "state": "posted", "state_at": "2026-12-04T19:32Z", "title": "Example: tidy the converter"}
+  }
+}

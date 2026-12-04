@@ -71,6 +71,7 @@ func GenDoc() string {
 		{"praxis.risks[]", "LEAF: what can go wrong (## Risks)"},
 		{"praxis.assumptions[]", "optional: {text, proof: " + proofList() + ", ref} (## Load-bearing assumptions)"},
 		{"praxis.critical_paths[]", "optional: {path, change, evidence}; effort work lists the KV cache (## Critical paths)"},
+		{"praxis.queue", "optional: the regiment queue form (@ and 32 hex) the sync posts the work entry on when the issue is created; a new child takes its parent's (not rendered)"},
 	} {
 		w("| `%s` | %s |\n", r[0], r[1])
 	}
@@ -115,6 +116,7 @@ func GenDoc() string {
 		{RuleLeafIncomplete, "a leaf being created or adopted lacks a LEAF key (the detail names each; never on the sync's re-render)"},
 		{RuleBadReason, "resolved has no reason or one not listed above, or another status carries a reason"},
 		{RuleBadEdge, "a status change the transition table below does not allow (the detail names the edge)"},
+		{RuleBadQueue, "a queue that is not a full form id (@ and 32 hex), checked where a seat writes it"},
 	} {
 		w("| `%s` | %s |\n", r[0], r[1])
 	}

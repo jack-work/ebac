@@ -185,9 +185,9 @@ func praxisKeys(is praxis.Issue) map[string]any {
 // ---- new ----
 
 type newFlags struct {
-	topic, summary, delivers, contractFile, assignee string
-	k, n, parent                                     int
-	q                                                qualityFlags
+	topic, summary, delivers, contractFile, assignee, queue string
+	k, n, parent                                            int
+	q                                                       qualityFlags
 }
 
 // qualityFlags are the #94 quality keys as praxis flags.
@@ -285,6 +285,7 @@ func newFlagSet(f *newFlags) *flag.FlagSet {
 	fs.StringVar(&f.delivers, "delivers", "", "one-line Delivers")
 	fs.StringVar(&f.contractFile, "contract-file", "", "Contract section body (file)")
 	fs.StringVar(&f.assignee, "assignee", "", "GitHub login")
+	fs.StringVar(&f.queue, "queue", "", "regiment queue form (@ and 32 hex) for the work entry; default: the parent's")
 	f.q.register(fs)
 	return fs
 }

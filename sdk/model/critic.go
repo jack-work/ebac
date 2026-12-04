@@ -131,6 +131,10 @@ type Runtime struct {
 	// order (landForms stops at the first failure). Core-owned: a plugin
 	// compares it with what it sent and writes the rest again.
 	FormsLanded int `json:"forms_landed,omitempty"`
+	// QueueResults are the last reply's queue writes (FormWrite.Queue) as the core judged them, by the
+	// entry's praxis id (else its key): QueueLanded, QueueExists or QueueRefused+reason. Core-owned: the plugin
+	// reads them the next round (#165).
+	QueueResults map[string]string `json:"queue_results,omitempty"`
 	// KeelBranches is a keel-branches critic's state, opaque to the core
 	// (the plugin's keelbranch.State).
 	KeelBranches json.RawMessage `json:"keel_branches,omitempty"`
@@ -259,6 +263,9 @@ type Critic struct {
 	// Reviewers are the review identities the GitHub parsers read, from the
 	// trusted config only (Authority.Apply; #147b: public ebac names none).
 	Reviewers *Reviewers `json:"reviewers,omitempty"`
+	// QueueWrite is a github-cache critic's grant to post work entries on regiment queue forms, from the
+	// trusted config only (Authority.Apply; #165).
+	QueueWrite *QueueWrite `json:"queue_write,omitempty"`
 
 	// Worktree, when set, is where a reviewer checks out each PR head:
 	// <Root>/<critic>-pr<N>, fetched through Clone.

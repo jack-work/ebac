@@ -72,6 +72,13 @@ type Create struct {
 	Waits  int             `json:"waits,omitempty"` // rounds it found no form slot (#71w)
 	Rule   string          `json:"rule,omitempty"`  // refused: the praxis rule or write-refused
 	Detail string          `json:"detail,omitempty"`
+	// The work entry on a regiment queue (#165): Queue is the form the ask named (praxis.queue), QEntry
+	// the entry, built when the issue was created; QState "" until the core answered, then done or
+	// refused (QWhy).
+	Queue  string          `json:"queue,omitempty"`
+	QEntry json.RawMessage `json:"qentry,omitempty"`
+	QState string          `json:"qstate,omitempty"`
+	QWhy   string          `json:"qwhy,omitempty"`
 }
 
 // CommentNew is one asked-for comment's bookkeeping (State.Comments, by
@@ -100,6 +107,9 @@ type creator struct {
 	// retires (Run's entity writes): with the held ones and mints, the
 	// round's whole child set, which must stay within maxForms.
 	planned int
+	// queued are the round's queue writes (#165): Run appends them after every child write, so a
+	// child write that does not land stops them too (the next round writes them again).
+	queued []plugin.FormWrite
 }
 
 // regAlarm sets sync.alarm.<kind>.<field> on the register.

@@ -185,6 +185,12 @@ type FormWrite struct {
 	// ExpectAbsent (child only) are keys absent when this round read the
 	// form: the write lands only if each is still absent.
 	ExpectAbsent []string `json:"expect_absent,omitempty"`
+	// Queue (the GitHub cache only, #165) is a regiment queue form's @id: Set holds exactly one work entry,
+	// queue.<word>-<word> (the form's contract v0), and nothing else is set. The core writes it only when the
+	// form is in the critic's trusted queue_write, the entry carries a praxis_id, kind work and state posted, and
+	// the key is free; an entry with the same praxis_id is left (exists), another one is never overwritten
+	// (collision). A refusal never fails the reply: it is recorded in runtime.queue_results.
+	Queue string `json:"queue,omitempty"`
 }
 
 // Gone is one resource the plugin has given up on (form key gone.<Key>).
