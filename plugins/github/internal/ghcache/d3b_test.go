@@ -101,3 +101,27 @@ func TestD3BASearchCutAtThePageBoundIsIncompleteThoughItsCountUndershoots(t *tes
 		t.Fatalf("log lacks %q:\n%s", wantLog, log)
 	}
 }
+
+// Search cursors are offsets: a page-1 PR that leaves the search before page 2 is asked shifts the rest down one,
+// so the PR at the old offset 100 is on no page read, while the PRs read (129) equal the new count (129). The pages
+// disagree on the count (130, then 129), so the search is incomplete and untracks nothing. RED at 81efc9c (review
+// F1): read == the last page's count counts complete, and PR 101, open and still answered, is untracked.
+func TestD3BASearchThatMovesBetweenPagesIsIncomplete(t *testing.T) {
+	now := time.Date(2026, 12, 4, 6, 0, 0, 0, time.UTC)
+	w := newCapWorld(t, capCase{fresh: seq(1, 130), max: 160, ttl: 24 * time.Hour}, now)
+	w.run(t, now, false)
+	w.gh.fakeGH.beforePage = func() { // PR 50 leaves the search after page 1 is answered
+		w.gh.fakeGH.search[d3bQuery] = append(seq(1, 49), seq(51, 80)...)
+	}
+	r := w.run(t, now.Add(HotEvery), false)
+	if got := r.Track[capRepo+"#101"].State; got != "OPEN" {
+		t.Fatalf("PR 101 (skipped by the shifted page 2, still open): %q, want OPEN: log %v", got, r.Log)
+	}
+	if got := r.Track[capRepo+"#50"].State; got != "OPEN" {
+		t.Fatalf("PR 50 on a search that moved between pages: %q, want OPEN (nothing untracked)", got)
+	}
+	want := "search s0 (" + d3bQuery + "): moved between pages (130 PRs, then 129); nothing untracked this round"
+	if log := strings.Join(r.Log, "\n"); !strings.Contains(log, want) {
+		t.Fatalf("log lacks %q:\n%s", want, log)
+	}
+}

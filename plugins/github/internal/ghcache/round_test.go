@@ -48,6 +48,9 @@ type fakeGH struct {
 	// answers every follow-up page with an alias error.
 	searchPages    []string
 	failSearchPage bool
+	// beforePage, when set, runs once before the first follow-up search page is answered (the search moving
+	// between the marks call and its next page).
+	beforePage func()
 	// wr answers the write path's pre-write reads and mutations (sync_test.go); nil: none expected.
 	wr *fakeWrites
 }
@@ -129,6 +132,10 @@ func (f *fakeGH) GraphQLPartial(_ context.Context, q string) (json.RawMessage, [
 		if m[4] != "" {
 			from, _ = strconv.Atoi(m[4])
 			f.searchPages = append(f.searchPages, query+" after:"+m[4])
+			if f.beforePage != nil {
+				f.beforePage()
+				f.beforePage = nil
+			}
 		}
 		if f.failSearchPage && m[4] != "" {
 			out[m[1]] = nil
