@@ -1,0 +1,7 @@
+# #174 marks read cut + failed-call isolation mutants: id file line old new package test-regex
+M1-refs-cap-off	plugins/github/internal/ghcache/query.go	259	MarksBatchRefs  = 40	MarksBatchRefs  = 4000	./plugins/github/internal/ghcache	^TestMarksReadIsCutUnderTheCaps$
+M2-bytes-cap-off	plugins/github/internal/ghcache/query.go	260	MarksBatchBytes = 12000	MarksBatchBytes = 1200000	./plugins/github/internal/ghcache	^TestMarksBatchesBoundBytesWithTheSearches$
+M3-no-split	plugins/github/internal/ghcache/ghcache.go	682	if len(b) > 1 {	if false {	./plugins/github/internal/ghcache	^TestMarksReadOneFailedCallKeepsTheOthers$
+M4-unread-complete	plugins/github/internal/ghcache/ghcache.go	700	if len(unread) > 0 {\n\t\t\tcomplete = false	if len(unread) > 0 {\n\t\t\tcomplete = complete	./plugins/github/internal/ghcache	^TestMarksReadOneFailedCallKeepsTheOthers$
+M5-first-no-searches	plugins/github/internal/ghcache/query.go	285	if len(out) == 0 {	if false {	./plugins/github/internal/ghcache	^TestMarksBatchesBoundBytesWithTheSearches$
+M6-first-call-split	plugins/github/internal/ghcache/ghcache.go	666	if i == 0 {	if false {	./plugins/github/internal/ghcache	^TestMarksReadFirstCallStillFailsTheRound$
