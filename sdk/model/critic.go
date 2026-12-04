@@ -1035,8 +1035,11 @@ type KeelBranches struct {
 // a stuck or removed critic leaks no form for longer than this.
 const ChildLease = 2 * 24 * time.Hour
 
-// MaxChildren caps a critic's child forms: a write past it is refused whole.
-const MaxChildren = 100
+// MaxChildren caps a critic's child forms: a write past it is refused whole. 160 since #71gg D3 (12-04): with the
+// gh-cache's shared state an index (D1, <= 160 B per entity) the state no longer binds, and the live cache needed
+// room for ~55 more forms (the Aether CONFORM apply). figaro caps the forms a SANDBOX principal mints (boxFormsMax
+// 256, figaro internal/angelus/box_held.go); ebac is not a box, so no figaro cap applies below this one.
+const MaxChildren = 160
 
 // ChildOwnerKeys are the keys a child form's holder owns: the core passes
 // them to the plugin each round and refuses any plugin write of them.

@@ -70,7 +70,7 @@ const DefaultClosedTTL = 24 * time.Hour
 // DefaultMax and MaxMax bound the forms the cache keeps (config.max). MaxMax
 // is the core's MaxChildren: the core counts a reply's children AFTER its
 // retires (internal/poll/forms.go), and the cache admits no more than max
-// forms after a round, so max 100 never takes a reply past it. At 90 the live
+// forms after a round, so max MaxMax never takes a reply past it. At 90 the live
 // cache held 57 open issues of ours + 33 PRs and left 6 open PRs of ours
 // untracked (#93r B3, 12-02).
 const (
