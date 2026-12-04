@@ -958,6 +958,8 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 				case AlarmConflict + "." + FieldTitleAlarm:
 					// acked: the title as GitHub has it now is the one re-rendered over
 					e.PraxisTitle, e.PraxisSeen = "", PraxisAcked
+				default:
+					pbAcked(e, key)
 				}
 				_, field, _ := strings.Cut(key, ".")
 				delete(e.Conflicts, field)
@@ -1235,7 +1237,7 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 				continue
 			}
 			g, notes := sy.entity(k, e, pr, g, fv)
-			pb := sy.prbody(k, e, pr, fv)
+			pb := sy.prbody(k, e, pr, g, fv)
 			mr := sy.mergeReady(k, e, pr, g, fv)
 			if fv != nil {
 				e.MergeIn = ""
