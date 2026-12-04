@@ -84,6 +84,12 @@ func (p *Poller) call(ctx context.Context, w *model.Critic, req plugin.Request) 
 	req.Critic = *w
 	req.Me, req.GH, req.Host, req.DryRun = p.Me, p.GH, p.Host, p.DryRun
 	rep, err := p.Plugins.Call(ctx, name, req)
+	if p.cost != nil {
+		p.costCalled = true
+		if rep != nil {
+			addSpend(p.cost, rep.Spend)
+		}
+	}
 	if rep != nil && p.OnSpend != nil && len(rep.Spend) > 0 {
 		p.OnSpend(rep.Spend)
 	}
@@ -179,6 +185,11 @@ func (p *Poller) pollRound(ctx context.Context, name string) (err error) {
 	}
 
 	w.Runtime.Round++
+	// The round's cost: the last round's line rides this
+	// round's own save as runtime.cost_last; this round's is written at its end.
+	w.Runtime.CostLast = lastCost(p.BackoffDir, w.Name)
+	p.beginCost(w)
+	defer func() { p.endCost(err) }()
 	woken := roundWake(ctx, w)
 	if woken == nil || w.CacheDriven() || w.SourceName() == model.SourceGoalBeat {
 		// A write-only round is not a poll: the cadence a restart keeps
