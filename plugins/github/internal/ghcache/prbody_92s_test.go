@@ -8,9 +8,9 @@ import (
 	"github.com/gluck/ebac/sdk/prbody"
 )
 
-// #92s: the PR body renderer never drops prose silently (a line a body taken in from outside carries and the
-// render would drop fails closed, judged on the final form against the exact body), and the evidence generator
-// fills the proof of build from the merge pipelines finished at the head. Synthesized fixtures only (the
+// #92s: the evidence generator fills the proof of build from the merge pipelines finished at the head. The
+// unmapped-prose check is reverted (a live-record check: exact-line matching did not
+// discriminate a lost line from a re-layout); its replacement is #92s2. Synthesized fixtures only (the
 // five-line test template of prbody_test.go).
 
 const lostLine = "Tests: green at abc1234 (run 1234567): 12 passed."
@@ -18,146 +18,19 @@ const lostLine = "Tests: green at abc1234 (run 1234567): 12 passed."
 // ghLost is ghOld with an evidence line no slot holds (the 12-02 loss's shape: a "Tests:" line).
 const ghLost = ghOld + "\n" + lostLine + "\n"
 
-var lostEdit = prbody.Values{"summary": []string{"old change"}, "risk": "none - internal", "na": false}
-
-func unmappedDetail(r *pbRig) string { return r.e.Alarms[AlarmUnmapped+"."+pbField].Detail }
-
-func unmappedUp(r *pbRig) bool { _, up := r.e.Alarms[AlarmUnmapped+"."+pbField]; return up }
-
-// Read into the form from GitHub, a line no slot holds: a seat's settled edit is not written, the line is named,
-// and the same form is not read from GitHub again.
-func TestPB92sAPulledLineNoSlotHoldsIsNamedAndNothingIsWritten(t *testing.T) {
+// The revert of the exact-line unmapped check: a pulled body whose line no slot holds renders as before #92s
+// (no unmapped alarm, the edit written); #92s2 brings the token rule.
+func TestPB92sRevertAPulledLineNoSlotHoldsNoLongerBlocks(t *testing.T) {
 	r := newPBRig(t, ghLost)
 	r.enrol()
-	r.settleThen(lostEdit)
-	if len(r.gh.mutations) != 0 || !unmappedUp(r) {
-		t.Fatalf("written over a line no slot holds: mutations %v alarms %v", r.gh.mutations, alarms(r.e))
+	r.settleThen(prbody.Values{"summary": []string{"old change"}, "risk": "none - internal", "na": false})
+	if len(r.gh.mutations) != 1 {
+		t.Fatalf("mutations %v alarms %v", r.gh.mutations, alarms(r.e))
 	}
-	if d := unmappedDetail(r); !strings.HasPrefix(d, "1 line(s) of the body no slot holds") || !strings.Contains(d, `"Tests: green at abc1234 (run 1234567): 12 passed."`) {
-		t.Fatalf("detail %q", d)
-	}
-	if !reflect.DeepEqual(r.e.PB.Intake, []string{lostLine}) {
-		t.Fatalf("intake %q (want narrowed to the line the read values do not carry)", r.e.PB.Intake)
-	}
-	reads := r.gh.reads
-	r.now = r.now.Add(PBSettle)
-	r.round(lostEdit, yes())
-	if r.gh.reads != reads || len(r.gh.mutations) != 0 {
-		t.Fatalf("the same refused form read again: %d reads (was %d), mutations %v", r.gh.reads, reads, r.gh.mutations)
-	}
-}
-
-// A seat deleting a line its read values held is its edit: written, nothing named.
-func TestPB92sASeatEditOfAHeldLineIsWritten(t *testing.T) {
-	r := newPBRig(t, ghOld)
-	r.enrol()
-	r.settleThen(prbody.Values{"summary": []string{"a new change"}, "risk": "none - internal", "na": false})
-	if len(r.gh.mutations) != 1 || unmappedUp(r) || r.e.PB.Intake != nil {
-		t.Fatalf("mutations %v alarms %v intake %q", r.gh.mutations, alarms(r.e), r.e.PB.Intake)
-	}
-}
-
-// Once a slot holds the line, the body is written with it, and the intake and the alarm clear.
-func TestPB92sTheLineMovedIntoASlotIsWrittenWithIt(t *testing.T) {
-	r := newPBRig(t, ghLost)
-	r.enrol()
-	r.settleThen(lostEdit)
-	r.now = r.now.Add(PBSettle)
-	r.settleThen(prbody.Values{"summary": []string{"old change", lostLine}, "risk": "none - internal", "na": false})
-	if !reflect.DeepEqual(r.gh.mutations, []string{"updatePullRequest"}) || !strings.Contains(r.gh.body, "- "+lostLine+"\n") {
-		t.Fatalf("mutations %v body:\n%s", r.gh.mutations, r.gh.body)
-	}
-	if unmappedUp(r) || r.e.PB.Intake != nil {
-		t.Fatalf("alarms %v intake %q", alarms(r.e), r.e.PB.Intake)
-	}
-}
-
-// A seat's ack drops the lines: the next render writes the body without them.
-func TestPB92sAnAckDropsTheLinesAndWrites(t *testing.T) {
-	r := newPBRig(t, ghLost)
-	r.enrol()
-	r.settleThen(lostEdit)
-	delete(r.e.Alarms, AlarmUnmapped+"."+pbField) // the core's ack loop deletes the acked alarm, then:
-	pbAcked(r.e, AlarmUnmapped+"."+pbField)
-	r.now = r.now.Add(PBSettle)
-	r.round(lostEdit, yes())
-	if len(r.gh.mutations) != 1 || strings.Contains(r.gh.body, "Tests: green") {
-		t.Fatalf("mutations %v body:\n%s", r.gh.mutations, r.gh.body)
-	}
-}
-
-// Another alarm's ack keeps the intake.
-func TestPB92sAnotherAlarmsAckKeepsTheIntake(t *testing.T) {
-	r := newPBRig(t, ghLost)
-	r.enrol()
-	pbAcked(r.e, AlarmRenderLoop+"."+pbField)
-	if !slicesContain(r.e.PB.Intake, lostLine) {
-		t.Fatalf("intake %q", r.e.PB.Intake)
-	}
-}
-
-func slicesContain(s []string, v string) bool {
-	for _, x := range s {
-		if x == v {
-			return true
+	for _, a := range alarms(r.e) {
+		if strings.HasPrefix(a, "unmapped.") {
+			t.Fatalf("an unmapped alarm after the revert: %v", alarms(r.e))
 		}
-	}
-	return false
-}
-
-// A seat that filled the form first from a foreign body: the lines its render drops are named; nothing written.
-func TestPB92sASeatFirstFormOverAForeignBodyNamesTheLinesItDrops(t *testing.T) {
-	r := newPBRig(t, ghLost)
-	r.settleThen(prbody.Values{"summary": []string{"old change"}, "risk": "none - old", "na": false})
-	if len(r.gh.mutations) != 0 || !strings.Contains(unmappedDetail(r), "Tests: green") {
-		t.Fatalf("mutations %v alarms %v", r.gh.mutations, alarms(r.e))
-	}
-}
-
-// Review B4: a stamped body is taken in too (the stamp names the form, not the body): a line appended on GitHub
-// after the create is named; a created body carried whole writes as before.
-func TestPB92sAStampedBodyIsTakenInAndAnAppendedLineNamed(t *testing.T) {
-	v := prbody.Values{"summary": []string{"old change"}, "risk": "none - old", "na": false}
-	r := newPBRig(t, "")
-	r.gh.body = ghLost + "\n" + r.stamp() + "\n"
-	r.settleThen(v)
-	if len(r.gh.mutations) != 0 || !strings.Contains(unmappedDetail(r), "Tests: green") {
-		t.Fatalf("mutations %v alarms %v", r.gh.mutations, alarms(r.e))
-	}
-	c := newPBRig(t, "")
-	c.gh.body = ghOld + "\n" + c.stamp() + "\n"
-	c.settleThen(v)
-	if unmappedUp(c) || c.e.PB.Intake != nil {
-		t.Fatalf("a created body carried whole: alarms %v intake %q", alarms(c.e), c.e.PB.Intake)
-	}
-}
-
-// Review B2: a seat value in the generator-only slot holds nothing: it is set back, and the line it carried is
-// still named (judged on the final form).
-func TestPB92sALineInAnEvidenceSlotIsStillNamed(t *testing.T) {
-	r := newPBRig(t, ghLost)
-	r.enrol()
-	r.settleThen(prbody.Values{"summary": []string{"old change"}, "risk": "none - internal", "na": false, "proof": lostLine})
-	if len(r.gh.mutations) != 0 || !unmappedUp(r) {
-		t.Fatalf("mutations %v alarms %v", r.gh.mutations, alarms(r.e))
-	}
-	if _, up := r.e.Alarms["write-refused.prbody-proof"]; !up {
-		t.Fatalf("the seat's evidence write not refused: alarms %v", alarms(r.e))
-	}
-}
-
-// The alarm names at most MaxLostNamed lines and counts the rest.
-func TestPB92sTheAlarmNamesFiveLinesAndCountsTheRest(t *testing.T) {
-	body := ghOld
-	for _, l := range []string{"lost one", "lost two", "lost three", "lost four", "lost five", "lost six", "lost seven"} {
-		body += "\n" + l + "\n"
-	}
-	r := newPBRig(t, body)
-	r.enrol()
-	r.settleThen(lostEdit)
-	d := unmappedDetail(r)
-	if len(r.e.PB.Intake) != 7 || !strings.HasPrefix(d, "7 line(s)") || !strings.Contains(d, `"lost five" and 2 more`) || strings.Contains(d, "lost six") {
-		t.Fatalf("intake %q detail %q", r.e.PB.Intake, d)
 	}
 }
 
