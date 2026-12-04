@@ -174,3 +174,37 @@ func TestAnUnknownFlagStillFails(t *testing.T) {
 		t.Errorf("rc %d stdout %q stderr %q", rc, out, errOut)
 	}
 }
+
+// review edge (#146): with no PRAXIS_REPO, help still prints, but a command line that only LOOKS like help
+// ('--summary -h' makes -h a value) must be refused before it writes anything, never run with an empty repo.
+func TestWithNoRepoHelpPrintsAndAnyOtherCommandIsRefusedWritingNothing(t *testing.T) {
+	rows := []struct {
+		name   string
+		args   []string
+		rc     int
+		out    string
+		errOut string
+	}{
+		{"new --help", []string{"issue", "new", "--help"}, 0, wantNewUsage, ""},
+		{"split --help", []string{"issue", "split", "--help"}, 0, wantSplitUsage, ""},
+		{"a -h that is a flag's value", []string{"issue", "new", "--topic", "Effort", "--k", "0", "--n", "1",
+			"--summary", "-h", "--delivers", "D", "--live-change", "no"}, 1, "",
+			"praxis: PRAXIS_REPO is required (owner/name)\n"},
+		{"status", []string{"issue", "status", "1476", "done"}, 1, "", "praxis: PRAXIS_REPO is required (owner/name)\n"},
+	}
+	for _, r := range rows {
+		t.Run(r.name, func(t *testing.T) {
+			f := newFake()
+			app, buf := testApp(f)
+			app.Repo = ""
+			var ew bytes.Buffer
+			rc := run(context.Background(), app, r.args, &ew)
+			if rc != r.rc || buf.String() != r.out || ew.String() != r.errOut {
+				t.Errorf("rc %d stdout %q stderr %q; want rc %d stdout %q stderr %q", rc, buf.String(), ew.String(), r.rc, r.out, r.errOut)
+			}
+			if len(f.sets) != 0 || len(f.deletes) != 0 {
+				t.Errorf("wrote forms with no repo: sets %v deletes %v", f.sets, f.deletes)
+			}
+		})
+	}
+}
