@@ -98,12 +98,39 @@ type PBState struct {
 // "" (keep what the slot holds) when the repo has no merge rules, the slot
 // is a seat's, or no pipeline has finished with a run id.
 func proofOf(sc *prbody.Schema, g GH) (key, val string) {
-	return "", "" // #92s red: no generator
+	rules := mergeRules(sc)
+	if rules == nil {
+		return "", ""
+	}
+	key = rules.ProofSlot
+	if key == "" {
+		key = "proof_of_build"
+	}
+	if sc.Slots[key].Writer != prbody.WriterGenerator || g.Head == "" {
+		return key, ""
+	}
+	head := g.Head
+	if len(head) > 12 {
+		head = head[:12]
+	}
+	var out []string
+	for _, name := range rules.Pipelines {
+		c := g.Checks[name]
+		if c == nil || c.RunID == 0 || c.State != "pass" && c.State != "fail" {
+			continue
+		}
+		out = append(out, fmt.Sprintf("%s: ADO run %d at %s, %s", name, c.RunID, head, c.State))
+	}
+	return key, strings.Join(out, "; ")
 }
 
 // pbAcked is a seat's ack of a renderer alarm: the unmapped one drops the
 // lines no slot holds (the next render writes the body without them).
-func pbAcked(e *Entity, key string) {} // #92s red
+func pbAcked(e *Entity, key string) {
+	if key == AlarmUnmapped+"."+pbField && e.PB != nil {
+		e.PB.Intake, e.PB.LostAt = nil, ""
+	}
+}
 
 // MaxLostNamed bounds the lines an unmapped alarm names (the rest counted).
 const MaxLostNamed = 5
