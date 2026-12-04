@@ -108,7 +108,7 @@ func stateFromCache(ref model.PRRef, raw json.RawMessage) (*model.PRState, error
 	for id, t := range g.Threads {
 		st.Threads[id] = &model.Thread{ID: id, Path: t.Path, IsResolved: t.Resolved, Comments: cacheComments(t.Comments)}
 	}
-	if false && g.ReviewList != nil { // red: not read yet
+	if g.ReviewList != nil {
 		// Every review the cache read, by GitHub's own id (COMMENTED included).
 		for id, r := range *g.ReviewList {
 			st.Reviews[id] = &model.Review{ID: id, Author: r.Login, IsBot: forge.IsBotLogin(r.Login), State: r.State,
@@ -122,7 +122,7 @@ func stateFromCache(ref model.PRRef, raw json.RawMessage) (*model.PRState, error
 		}
 	}
 	forge.MarkStamped(st.Reviews)
-	if false && g.Pending != nil { // red: not read yet
+	if g.Pending != nil {
 		for _, p := range *g.Pending {
 			st.Pending = append(st.Pending, model.PendingReview{ID: p.ID, DatabaseID: p.DatabaseID, Author: p.Author,
 				CreatedAt: p.CreatedAt, Comments: p.Comments})

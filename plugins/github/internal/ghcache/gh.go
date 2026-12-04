@@ -373,7 +373,7 @@ func GHOf(pr *PR) GH {
 		pend = append(pend, Pending{ID: n.ID, DatabaseID: n.DatabaseID, Author: strings.ToLower(login(n.Author)),
 			CreatedAt: n.CreatedAt, Comments: n.Comments.TotalCount})
 	}
-	_, _ = list, pend // red: not on the form yet
+	g.ReviewList, g.Pending = &list, &pend
 	for _, t := range pr.Threads.Nodes {
 		if g.Threads == nil {
 			g.Threads = map[string]Thread{}
