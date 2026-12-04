@@ -52,6 +52,13 @@ type Authority struct {
 	Maintainer       string                     `json:"maintainer,omitempty"`
 	ApprovePRs       []string                   `json:"approve_prs,omitempty"`
 	AutomatedMarkers []string                   `json:"automated_markers,omitempty"`
+	// ApproveRepo is an approve-requests critic's only repository, and
+	// Reviewers the review identities its GitHub parsers read (#147b).
+	// Self is an org-approve critic's owner login (its own field: OursLogin
+	// would also make a gh_write).
+	ApproveRepo string     `json:"approve_repo,omitempty"`
+	Self        string     `json:"self,omitempty"`
+	Reviewers   *Reviewers `json:"reviewers,omitempty"`
 }
 
 // AuthorityOf reads a critic's authority fields.
@@ -59,10 +66,12 @@ func AuthorityOf(w *Critic) Authority {
 	a := Authority{Source: w.Source, Mode: w.Mode, Write: w.Write, Approve: w.Approve, InputsForm: w.InputsForm, BoardForm: w.BoardForm}
 	if r := w.Requests; r != nil {
 		a.Grant, a.Principal, a.AskFrom, a.Chat, a.ChatAlias = r.Grant, r.Principal, r.AskFrom, r.Chat, r.ChatAlias
+		a.ApproveRepo = r.Repo
 	}
 	if o := w.OrgApprove; o != nil {
 		a.Grant, a.Principal, a.Approver = o.Grant, o.Principal, o.Approver
 		a.Logins, a.KnownBreaks = slices.Clone(o.Logins), slices.Clone(o.KnownBreaks)
+		a.Self, a.ApproveRepo = o.Self, o.Repo
 	}
 	if c := w.Chat; c != nil {
 		a.TeamsChat = c.ID
@@ -73,6 +82,11 @@ func AuthorityOf(w *Critic) Authority {
 	}
 	a.Maintainer = w.Maintainer
 	a.ApprovePRs, a.AutomatedMarkers = slices.Clone(w.ApprovePRs), slices.Clone(w.AutomatedMarkers)
+	if w.Reviewers != nil {
+		rv := *w.Reviewers
+		rv.Architect, rv.Lair = slices.Clone(rv.Architect), slices.Clone(rv.Lair)
+		a.Reviewers = &rv
+	}
 	return a
 }
 
@@ -107,6 +121,7 @@ func (a Authority) Apply(w *Critic) []string {
 		set("approve_requests.ask_from", r.AskFrom, a.AskFrom, &r.AskFrom)
 		set("approve_requests.chat", r.Chat, a.Chat, &r.Chat)
 		set("approve_requests.chat_alias", r.ChatAlias, a.ChatAlias, &r.ChatAlias)
+		set("approve_requests.repo", r.Repo, a.ApproveRepo, &r.Repo)
 	}
 	if o := w.OrgApprove; o != nil {
 		set("org_approve.grant", o.Grant, a.Grant, &o.Grant)
@@ -119,6 +134,8 @@ func (a Authority) Apply(w *Critic) []string {
 			ignored = append(ignored, "org_approve.known_breaks")
 		}
 		o.Logins, o.KnownBreaks = slices.Clone(a.Logins), slices.Clone(a.KnownBreaks)
+		set("org_approve.self", o.Self, a.Self, &o.Self)
+		set("org_approve.repo", o.Repo, a.ApproveRepo, &o.Repo)
 	}
 	if c := w.Chat; c != nil {
 		set("chat.id", c.ID, a.TeamsChat, &c.ID)
@@ -136,6 +153,15 @@ func (a Authority) Apply(w *Critic) []string {
 		ignored = append(ignored, "automated_markers")
 	}
 	w.ApprovePRs, w.AutomatedMarkers = slices.Clone(a.ApprovePRs), slices.Clone(a.AutomatedMarkers)
+	if string(MustJSON(w.Reviewers)) != string(MustJSON(a.Reviewers)) {
+		ignored = append(ignored, "reviewers")
+	}
+	w.Reviewers = nil
+	if a.Reviewers != nil {
+		rv := *a.Reviewers
+		rv.Architect, rv.Lair = slices.Clone(rv.Architect), slices.Clone(rv.Lair)
+		w.Reviewers = &rv
+	}
 	return ignored
 }
 

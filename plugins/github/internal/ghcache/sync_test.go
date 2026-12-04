@@ -300,7 +300,7 @@ func (w *writeWorld) round() Result {
 				read[k] = map[string]json.RawMessage{"cache": w.forms[k]["cache"]}
 			}
 		}
-		hydrate(Pass{Children: w.gh.children, Owned: read}, back.Entities, func(string, ...any) {})
+		hydrate(Pass{Reviewers: testRV, Children: w.gh.children, Owned: read}, back.Entities, func(string, ...any) {})
 		w.st = back
 	}
 	owned := map[string]map[string]json.RawMessage{}
@@ -320,7 +320,7 @@ func (w *writeWorld) round() Result {
 	for k, v := range w.gh.children {
 		kids[k] = v
 	}
-	r, err := Run(context.Background(), w.gh, w.st, Pass{Config: w.c, ClosedTTL: w.ttl, Now: w.now, Children: kids, Landed: w.gh.landed,
+	r, err := Run(context.Background(), w.gh, w.st, Pass{Reviewers: testRV, Config: w.c, ClosedTTL: w.ttl, Now: w.now, Children: kids, Landed: w.gh.landed,
 		Owned: owned, Critic: w.critic.Name, Maintainer: w.critic.Maintainer, Wake: w.wake, Ours: w.ours,
 		Auth: func(e model.GHEntity, field string) string { return model.AuthorizeGHWrite(w.critic, e, field) }})
 	if err != nil {
@@ -377,7 +377,7 @@ func (w *writeWorld) round() Result {
 	for k := range w.gh.children {
 		landed[k] = map[string]json.RawMessage{"cache": w.forms[k]["cache"]}
 	}
-	if h := hydrate(Pass{Children: w.gh.children, Owned: landed}, back.Entities, func(string, ...any) {}); len(h.lost) > 0 {
+	if h := hydrate(Pass{Reviewers: testRV, Children: w.gh.children, Owned: landed}, back.Entities, func(string, ...any) {}); len(h.lost) > 0 {
 		w.t.Fatalf("a cache written this round does not read back: %v", h.lost)
 	}
 	w.st, w.r = back, r

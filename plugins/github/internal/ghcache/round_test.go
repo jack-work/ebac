@@ -290,7 +290,7 @@ func round(t *testing.T, gh *fakeGH, st State, c *Config, ttl time.Duration, at 
 			}
 		}
 	}
-	r, err := Run(context.Background(), gh, st, Pass{Config: c, ClosedTTL: ttl, Now: at, Children: kids, Landed: gh.landed, Schemas: roundSchemas, Owned: owned})
+	r, err := Run(context.Background(), gh, st, Pass{Reviewers: testRV, Config: c, ClosedTTL: ttl, Now: at, Children: kids, Landed: gh.landed, Schemas: roundSchemas, Owned: owned})
 	if err != nil {
 		t.Fatalf("round at %s: %v", at, err)
 	}
@@ -344,7 +344,7 @@ func round(t *testing.T, gh *fakeGH, st State, c *Config, ttl time.Duration, at 
 	for k := range gh.children {
 		landedCaches[k] = map[string]json.RawMessage{"cache": gh.caches[k]}
 	}
-	if h := hydrate(Pass{Children: gh.children, Owned: landedCaches}, back.Entities, func(string, ...any) {}); len(h.lost) > 0 {
+	if h := hydrate(Pass{Reviewers: testRV, Children: gh.children, Owned: landedCaches}, back.Entities, func(string, ...any) {}); len(h.lost) > 0 {
 		t.Fatalf("round at %s: a cache written does not read back: %v", at, h.lost)
 	}
 	r.State = back
@@ -634,7 +634,7 @@ func TestFailedReads(t *testing.T) {
 		}
 		return nil
 	}
-	_, err := Run(context.Background(), gh, State{}, Pass{Config: c, ClosedTTL: ttl, Now: t0})
+	_, err := Run(context.Background(), gh, State{}, Pass{Reviewers: testRV, Config: c, ClosedTTL: ttl, Now: t0})
 	if err == nil || err.Error() != "marks read: graphql: API rate limit exceeded" {
 		t.Fatalf("marks failure: %v", err)
 	}

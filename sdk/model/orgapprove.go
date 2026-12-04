@@ -23,6 +23,11 @@ type OrgApproveWatch struct {
 	PingTo string `json:"ping_to,omitempty"`
 	// KnownBreaks are check names allowed red (main-wide known breaks).
 	KnownBreaks []string `json:"known_breaks,omitempty"`
+	// Self is the owner's login: his own PRs are never asked, and his
+	// review is the approval (Authority.Self, trusted only; #147b).
+	Self string `json:"self,omitempty"`
+	// Repo is the only repository read and approved in (Authority.ApproveRepo, trusted only; #147b).
+	Repo string `json:"repo,omitempty"`
 }
 
 // OrgApproveState is what the critic keeps between rounds.

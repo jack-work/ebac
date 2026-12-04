@@ -81,7 +81,7 @@ func TestBaseMoveFindsConflict(t *testing.T) {
 // alias rides a root query and is absent without bases.
 func TestBaseWatchQueries(t *testing.T) {
 	q := withMerge(batchQuery("example-org/example-repo", nil, nil, false), []int{1, 2})
-	if q != `{repository(owner:"example-org", name:"example"){m1: pullRequest(number:1){number mergeable mergeStateStatus} m2: pullRequest(number:2){number mergeable mergeStateStatus} }}` {
+	if q != `{repository(owner:"example-org", name:"example-repo"){m1: pullRequest(number:1){number mergeable mergeStateStatus} m2: pullRequest(number:2){number mergeable mergeStateStatus} }}` {
 		t.Fatalf("query %s", q)
 	}
 	if q := withMerge(batchQuery("example-org/example-repo", []int{7}, nil, false), []int{1}); !strings.Contains(q, "p7: pullRequest(number:7){") ||
@@ -89,7 +89,7 @@ func TestBaseWatchQueries(t *testing.T) {
 		t.Fatalf("one call for the re-read and the mergeability: %s", q)
 	}
 	if got := withRefs("{a0: x }", "example-org/example-repo", []string{"main", "s/x"}); got !=
-		`{a0: x bh: repository(owner:"example-org", name:"example"){r0: ref(qualifiedName:"refs/heads/main"){target{oid}} r1: ref(qualifiedName:"refs/heads/s/x"){target{oid}} } }` {
+		`{a0: x bh: repository(owner:"example-org", name:"example-repo"){r0: ref(qualifiedName:"refs/heads/main"){target{oid}} r1: ref(qualifiedName:"refs/heads/s/x"){target{oid}} } }` {
 		t.Fatalf("withRefs %s", got)
 	}
 	if got := withRefs("{a0: x }", "example-org/example-repo", nil); got != "{a0: x }" {

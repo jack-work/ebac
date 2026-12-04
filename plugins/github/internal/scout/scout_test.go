@@ -452,7 +452,7 @@ func (w *world) try(dt time.Duration) (Result, error) {
 			*fakeRefs
 		}{w.gh, w.refs}
 	}
-	r, err := Run(context.Background(), gh, w.hub, w.st, Pass{Watch: w.watch, Inputs: w.in, Board: w.board, Now: w.now, Cap: w.cap, OwnKeys: w.own})
+	r, err := Run(context.Background(), gh, w.hub, w.st, Pass{Reviewers: testRV, Watch: w.watch, Inputs: w.in, Board: w.board, Now: w.now, Cap: w.cap, OwnKeys: w.own})
 	if err == nil {
 		w.st = r.State
 		// The inputs form's outbox as the core merges the writes into it.
@@ -574,13 +574,13 @@ func TestEntryFieldsExactlyTheList(t *testing.T) {
 			"body": "<!-- architect-review -->\nArchitect review \u2014 PR #101 @ `aaaaaaaa`\n\n**APPROVE**\n"},
 		{"author": map[string]any{"login": "bob"}, "createdAt": "2026-11-10T21:00:00Z", "body": "<!-- automaton:101:aaaaaaaa verdict:request_changes -->\n## Automaton Review"},
 	}
-	p.reviews = []map[string]any{{"author": map[string]any{"login": "user-h2"}, "state": "APPROVED", "commit": map[string]any{"oid": headA}}}
+	p.reviews = []map[string]any{{"author": map[string]any{"login": "agent-reviewer"}, "state": "APPROVED", "commit": map[string]any{"oid": headA}}}
 	p.body = "a long body that must never reach the form " + strings.Repeat("x", 3000)
 	p.unresolved = 2
 	w.hub.jobs = []HubJob{hubJob(9, "work.check-ni", headA, "done", true)}
 	r := w.pass(0)
 	e := entry(t, r, "pr:101")
-	want := "a ar au bj c cr fk h lk ln mg ms s t th u" // b (main) and rd (= cr) left out
+	want := "a ag ar au bj c cr fk h ln mg ms s t th u" // b (main) and rd (= cr) left out
 	var got []string
 	for k := range e {
 		got = append(got, k)
@@ -612,7 +612,7 @@ func TestEntryFieldsExactlyTheList(t *testing.T) {
 	}
 }
 
-// Verdicts: the architect's (and a newer hold), user-h2's review, the Automaton's marker (its queue ack is not a
+// Verdicts: the architect's (and a newer hold), agent-reviewer's review, the Automaton's marker (its queue ack is not a
 // verdict), each with the head it read.
 func TestVerdicts(t *testing.T) {
 	w := newWorld(t)
@@ -625,7 +625,7 @@ func TestVerdicts(t *testing.T) {
 		{"author": map[string]any{"login": "bob"}, "createdAt": "2026-11-10T22:00:00Z", "body": "<!-- automaton-ack:101:aaaaaaaa -->"},
 		{"author": map[string]any{"login": "bob"}, "createdAt": "2026-11-10T22:30:00Z", "body": "<!-- automaton:999:aaaaaaaa verdict:approve -->"},
 	}
-	p.reviews = []map[string]any{{"author": map[string]any{"login": "user-h2"}, "state": "CHANGES_REQUESTED", "commit": map[string]any{"oid": headB}}}
+	p.reviews = []map[string]any{{"author": map[string]any{"login": "agent-reviewer"}, "state": "CHANGES_REQUESTED", "commit": map[string]any{"oid": headB}}}
 	e := entry(t, w.pass(0), "pr:101")
 	if s := vs(e["ar"]); s != "APPROVE_WITH_NOTES@<nil>@2026-11-10T20:00:00Z" { // at the entry's head: h left out
 		t.Fatalf("architect %s", s)
@@ -633,8 +633,8 @@ func TestVerdicts(t *testing.T) {
 	if s := vs(e["au"]); s != "APPROVE@bbbbbbbb@" {
 		t.Fatalf("automaton %s", s)
 	}
-	if s := vs(e["lk"]); s != "CHANGES_REQUESTED@bbbbbbbb@" {
-		t.Fatalf("user-h2 %s", s)
+	if s := vs(e["ag"]); s != "CHANGES_REQUESTED@bbbbbbbb@" {
+		t.Fatalf("agent-reviewer %s", s)
 	}
 	p.comments = append(p.comments, map[string]any{"author": map[string]any{"login": "architect-review[bot]"}, "createdAt": "2026-11-10T23:00:00Z",
 		"body": "<!-- architect-review-hold -->\npass in progress"})
@@ -784,7 +784,7 @@ func TestMergeStateAndBandJobs(t *testing.T) {
 	if r := w.pass(0); ms(r, "101") != "waiting: bot approval" || ms(r, "102") != "draft" {
 		t.Fatalf("no approval: %v; draft: %v", ms(r, "101"), ms(r, "102"))
 	}
-	w.gh.items[101].reviews = []map[string]any{{"author": map[string]any{"login": "user-h2"}, "state": "APPROVED", "commit": map[string]any{"oid": headA}}}
+	w.gh.items[101].reviews = []map[string]any{{"author": map[string]any{"login": "agent-reviewer"}, "state": "APPROVED", "commit": map[string]any{"oid": headA}}}
 	w.gh.items[101].updated = w.now.Add(time.Minute)
 	w.hub.jobs = []HubJob{hubJob(7, "work.check-ni", headA, "leased", false), hubJob(8, "work.gate-kit", headA, "failed", false)}
 	r0 := w.pass(2 * time.Minute)
@@ -840,7 +840,7 @@ func TestReadyWhileChecksRun(t *testing.T) {
 	ms := func(r Result) any { return entry(t, r, "pr:101")["ms"] }
 	p := w.gh.items[101]
 	p.checks = []map[string]any{{"name": "Runtime PR Pipeline", "status": "IN_PROGRESS"}}
-	p.reviews = []map[string]any{{"author": map[string]any{"login": "user-d2"}, "state": "APPROVED", "commit": map[string]any{"oid": headA}}}
+	p.reviews = []map[string]any{{"author": map[string]any{"login": "arch-person"}, "state": "APPROVED", "commit": map[string]any{"oid": headA}}}
 	if got := ms(w.pass(0)); got != "ready" {
 		t.Fatalf("approved, Runtime CI running: %v", got)
 	}
@@ -1104,7 +1104,7 @@ func TestFailedReadDoesNotAdvanceLastSuccess(t *testing.T) {
 	w := newWorld(t)
 	now := w.now
 	pl := Plugin{GH: w.gh, Hub: w.hub, Now: func() time.Time { return now }}
-	c := model.Critic{Name: "effort-github", Source: model.SourceScout, Scout: &w.watch}
+	c := model.Critic{Name: "effort-github", Source: model.SourceScout, Reviewers: testRV, Scout: &w.watch}
 	rep, err := pl.Handle(context.Background(), plugin.Request{Op: plugin.OpRound, Critic: c, Inputs: w.in})
 	if err != nil || rep.Error != "" || !rep.Critic.Runtime.LastSuccess.Equal(now) || len(rep.Set) != 4 {
 		t.Fatalf("good round: %v %q success %v set %d", err, rep.Error, rep.Critic.Runtime.LastSuccess, len(rep.Set))
@@ -1132,8 +1132,8 @@ func TestFailedReadDoesNotAdvanceLastSuccess(t *testing.T) {
 // HTML entity, not a duplicate.
 func TestLinks(t *testing.T) {
 	var n ghNode
-	n.Number = 960120
-	n.Body = "Closes #96000. See #96000 again, step #1, &#1234; x#5555, (#960120) and https://h/example-org/example-repo/issues/97001\n#97002"
+	n.Number = 98401
+	n.Body = "Closes #96000. See #96000 again, step #1, &#1234; x#5555, (#98401) and https://h/example-org/example-repo/issues/97001\n#97002"
 	n.Closing.Nodes = append(n.Closing.Nodes, struct {
 		Number int `json:"number"`
 	}{95000})

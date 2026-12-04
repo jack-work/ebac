@@ -63,12 +63,12 @@
    }
   ],
   "lair": {
-   "ken": {
+   "peer-a": {
     "ruling": "approved",
     "sha": "592cbeae4671d353d85e5435eb8d372a7ed3056a",
     "url": "https://github.example/example-org/example-repo/pull/903800#issuecomment-293627386"
    },
-   "yugo": {
+   "peer-b": {
     "ruling": "ruled every item not BLOCKING",
     "sha": "592cbeae",
     "url": "https://github.example/example-org/example-repo/pull/903800#issuecomment-293630301"

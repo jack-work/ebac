@@ -6,6 +6,9 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
+
+	"github.com/gluck/ebac/sdk/model"
 )
 
 // The parsers: Go ports of the Lead's board-snapshot.py (architect,
@@ -72,9 +75,9 @@ type Bots struct {
 	FIDO          *FIDO           `json:"fido,omitempty"`
 	AutoEng       *AutoEng        `json:"autoeng,omitempty"`
 	Automaton     *ReviewVerdict  `json:"automaton,omitempty"`
-	UserH2         *ReviewVerdict  `json:"user-h2,omitempty"`
-	UserE2       *UserE2        `json:"usere2,omitempty"`
-	Lair          map[string]Lair `json:"lair,omitempty"` // yugo, ken, mike
+	Agent         *ReviewVerdict  `json:"agent,omitempty"` // the agent reviewer (model.Reviewers.Agent)
+	Named         *Named          `json:"named,omitempty"` // the named reviewer (model.Reviewers.Named)
+	Lair          map[string]Lair `json:"lair,omitempty"`  // by peer reviewer name (model.Reviewers.Lair)
 }
 
 // ArchVerdict is one architect verdict (board-snapshot arch_verdicts), with
@@ -135,8 +138,8 @@ type ReviewVerdict struct {
 	Blocking int    `json:"blocking,omitempty"` // automaton: N Blocking findings
 }
 
-// UserE2 is user-e2's newest review verdict.
-type UserE2 struct {
+// Named is the named reviewer's newest review verdict (its "Verdict:" and "Tally:" lines).
+type Named struct {
 	Verdict string `json:"verdict"`
 	Tally   string `json:"tally,omitempty"`
 	Sha     string `json:"sha"`
@@ -145,7 +148,7 @@ type UserE2 struct {
 	At      string `json:"at"`
 }
 
-// Lair is one of UserA2's reviewers' latest ruling (pr-body-evidence peer_line).
+// Lair is one peer reviewer's latest ruling (pr-body-evidence peer_line).
 type Lair struct {
 	Ruling string `json:"ruling"`
 	Sha    string `json:"sha"`
@@ -248,10 +251,6 @@ func cut(s string, n int) string {
 
 func utf8Start(b byte) bool { return b&0xC0 != 0x80 }
 
-// ArchitectLogins are the logins whose reviews are architect verdicts
-// (filters.toml [approvers] logins), lower case.
-var ArchitectLogins = map[string]bool{"architect-review": true, "user-d2": true}
-
 const (
 	archMark     = "<!-- architect-review -->"
 	archHoldMark = "<!-- architect-review-hold -->"
@@ -267,9 +266,8 @@ var (
 	autoEngHead   = regexp.MustCompile(`^## AutoEng review: (.+?) \(confidence (\d+)%\)`)
 	autoEngCounts = regexp.MustCompile(`P0: (\d+), P1: (\d+), P2: (\d+), NIT: (\d+)`)
 	automatonBlk  = regexp.MustCompile(`(\d+) Blocking findings?\b`)
-	usere2Verd   = regexp.MustCompile(`(?m)^(?:\*\*)?Verdict: ([A-Z_]+)`)
-	usere2Tally  = regexp.MustCompile(`(?m)^Tally:\s+(.+)$`)
-	lairHead      = regexp.MustCompile(`(?is)^## (yugo|ken|mike)\b.*?(?:head|at) ([0-9a-f]{7,40})`)
+	namedVerd     = regexp.MustCompile(`(?m)^(?:\*\*)?Verdict: ([A-Z_]+)`)
+	namedTally    = regexp.MustCompile(`(?m)^Tally:\s+(.+)$`)
 	rulingWord    = regexp.MustCompile(`(?i)\b(APPROVE[DS]?|REQUEST[_ ]CHANGES|CHANGES[_ ]REQUESTED|BLOCKING)\b`)
 	notBlocking   = regexp.MustCompile(`(?i)\b(?:not|non)[- ]blocking\b`)
 	blockingWord  = regexp.MustCompile(`\bBLOCKING\b`)
@@ -280,7 +278,25 @@ var (
 func atHead(sha, head string) bool { return sha != "" && strings.HasPrefix(head, sha) }
 
 // ParseBots reads every bot verdict from comments and reviews.
-func ParseBots(p *Parsed, pr *PR) {
+// lairHeads caches the lair header regex by name list: "## <name> ... (head|at) <sha>".
+var lairHeads sync.Map
+
+func lairHead(names []string) *regexp.Regexp {
+	key := strings.Join(names, "|")
+	if re, ok := lairHeads.Load(key); ok {
+		return re.(*regexp.Regexp)
+	}
+	q := make([]string, len(names))
+	for i, n := range names {
+		q[i] = regexp.QuoteMeta(n)
+	}
+	re := regexp.MustCompile(`(?is)^## (` + strings.Join(q, "|") + `)\b.*?(?:head|at) ([0-9a-f]{7,40})`)
+	lairHeads.Store(key, re)
+	return re
+}
+
+// ParseBots reads the bot and reviewer verdicts; rv (the critic's trusted model.Reviewers) names the reviewers.
+func ParseBots(p *Parsed, pr *PR, rv *model.Reviewers) {
 	head := pr.Head
 	tree := ""
 	if len(pr.Commits.Nodes) > 0 && pr.Commits.Nodes[0].Commit.Tree != nil {
@@ -321,7 +337,7 @@ func ParseBots(p *Parsed, pr *PR) {
 		if f := fido(body, head, c.CreatedAt); f != nil && (b.FIDO == nil || f.At > b.FIDO.At) {
 			b.FIDO = f
 		}
-		if m := lairHead.FindStringSubmatch(body); m != nil {
+		if m := lairHead(rv.Lair).FindStringSubmatch(body); m != nil {
 			who := strings.ToLower(m[1])
 			if b.Lair == nil {
 				b.Lair = map[string]Lair{}
@@ -340,7 +356,7 @@ func ParseBots(p *Parsed, pr *PR) {
 				rtree = r.Commit.Tree.Oid
 			}
 		}
-		if ArchitectLogins[who] && (r.State == "APPROVED" || r.State == "CHANGES_REQUESTED") {
+		if rv.IsArchitect(who) && (r.State == "APPROVED" || r.State == "CHANGES_REQUESTED") {
 			v := ArchVerdict{Verdict: "approve", At: r.SubmittedAt, AtHead: sha == head || (rtree != "" && rtree == tree), Sha: sha, Via: "review", By: who}
 			if r.State == "CHANGES_REQUESTED" {
 				v.Verdict = "changes"
@@ -362,23 +378,23 @@ func ParseBots(p *Parsed, pr *PR) {
 			b.AutoEng = a
 		}
 		decisive := r.State == "APPROVED" || r.State == "CHANGES_REQUESTED" || r.State == "DISMISSED"
-		if who == "automaton" && decisive && (b.Automaton == nil || r.SubmittedAt > b.Automaton.At) {
+		if model.SameLogin(who, rv.Automaton) && decisive && (b.Automaton == nil || r.SubmittedAt > b.Automaton.At) {
 			v := &ReviewVerdict{State: r.State, Sha: sha, AtHead: sha == head, At: r.SubmittedAt}
 			if m := automatonBlk.FindStringSubmatch(r.Body); m != nil {
 				v.Blocking, _ = strconv.Atoi(m[1])
 			}
 			b.Automaton = v
 		}
-		if who == "user-h2" && decisive && onBehalf.MatchString(r.Body) && (b.UserH2 == nil || r.SubmittedAt > b.UserH2.At) {
-			b.UserH2 = &ReviewVerdict{State: r.State, Sha: sha, AtHead: sha == head, At: r.SubmittedAt}
+		if model.SameLogin(who, rv.Agent) && decisive && onBehalf.MatchString(r.Body) && (b.Agent == nil || r.SubmittedAt > b.Agent.At) {
+			b.Agent = &ReviewVerdict{State: r.State, Sha: sha, AtHead: sha == head, At: r.SubmittedAt}
 		}
-		if who == "user-e2" && (b.UserE2 == nil || r.SubmittedAt > b.UserE2.At) {
-			if m := usere2Verd.FindStringSubmatch(r.Body); m != nil {
-				w := &UserE2{Verdict: m[1], Sha: sha, AtHead: sha == head, State: r.State, At: r.SubmittedAt}
-				if t := usere2Tally.FindStringSubmatch(r.Body); t != nil {
+		if model.SameLogin(who, rv.Named) && (b.Named == nil || r.SubmittedAt > b.Named.At) {
+			if m := namedVerd.FindStringSubmatch(r.Body); m != nil {
+				w := &Named{Verdict: m[1], Sha: sha, AtHead: sha == head, State: r.State, At: r.SubmittedAt}
+				if t := namedTally.FindStringSubmatch(r.Body); t != nil {
 					w.Tally = cut(strings.TrimSpace(t[1]), 120)
 				}
-				b.UserE2 = w
+				b.Named = w
 			}
 		}
 	}
@@ -451,11 +467,11 @@ func Ruling(body string) string {
 	return "commented"
 }
 
-// Parse runs every parser over one deep read.
-func Parse(pr *PR) Parsed {
+// Parse runs every parser over one deep read; rv names the reviewers (the critic's trusted model.Reviewers).
+func Parse(pr *PR, rv *model.Reviewers) Parsed {
 	var p Parsed
 	ParseTitle(&p, pr.Title)
 	ParseBody(&p, pr.Body)
-	ParseBots(&p, pr)
+	ParseBots(&p, pr, rv)
 	return p
 }

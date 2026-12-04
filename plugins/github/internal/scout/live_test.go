@@ -51,7 +51,7 @@ func TestLiveScoutThroughTheCore(t *testing.T) {
 	role := mint("ebac-livetest-scout", nil)
 	wd := newWorld(t)
 	name := "livetest-scout-" + strings.TrimPrefix(role, "@")[:8]
-	w := &model.Critic{Name: name, Source: model.SourceScout, Host: "microsoft.ghe.com", FormID: role, CreatedAt: time.Now().UTC(),
+	w := &model.Critic{Name: name, Source: model.SourceScout, Reviewers: testRV, Host: "microsoft.ghe.com", FormID: role, CreatedAt: time.Now().UTC(),
 		EverySec: 120, BoardForm: board, InputsForm: inputs, Scout: &wd.watch}
 	if err := st.SaveCriticRecordingForTest(ctx, w); err != nil {
 		t.Fatal(err)
@@ -170,7 +170,7 @@ func TestLiveIssueChangeRecordedForOwner(t *testing.T) {
 	inputs, board, role := mint("livetest-scout-inputs"), mint("livetest-board"), mint("ebac-livetest-scout-s5")
 	wd := s5World(t)
 	name := "livetest-scout-s5-" + strings.TrimPrefix(role, "@")[:8]
-	w := &model.Critic{Name: name, Source: model.SourceScout, Host: "microsoft.ghe.com", FormID: role, CreatedAt: time.Now().UTC(),
+	w := &model.Critic{Name: name, Source: model.SourceScout, Reviewers: testRV, Host: "microsoft.ghe.com", FormID: role, CreatedAt: time.Now().UTC(),
 		EverySec: 120, BoardForm: board, InputsForm: inputs, Scout: &wd.watch}
 	w.Runtime.Scout = model.MustJSON(wd.st)
 	if err := st.SaveCriticRecordingForTest(ctx, w); err != nil {

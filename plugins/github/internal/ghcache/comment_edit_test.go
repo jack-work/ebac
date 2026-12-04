@@ -129,7 +129,7 @@ func (r *commentRig) round(edit func(f *GH)) GH {
 		r.t.Fatalf("the form did not parse: %v", fv.bad)
 	}
 	s := &syncer{ctx: context.Background(), gh: r.gh, now: time.Unix(1794000000, 0), logf: func(f string, a ...any) { r.logs = append(r.logs, fmt.Sprintf(f, a...)) },
-		p: Pass{Config: &Config{}, Ours: "ours", Maintainer: "@maint", Auth: func(e model.GHEntity, field string) string {
+		p: Pass{Reviewers: testRV, Config: &Config{}, Ours: "ours", Maintainer: "@maint", Auth: func(e model.GHEntity, field string) string {
 			r.kinds = append(r.kinds, e.Kind)
 			w := &model.Critic{Write: true, GHWrite: &model.GHWrite{Scope: model.GHScope{Repos: []string{"example/repo"}, Authors: []string{"ours"}}, Fields: r.fields}}
 			return model.AuthorizeGHWrite(w, e, field)

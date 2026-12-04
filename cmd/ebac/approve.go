@@ -12,16 +12,16 @@ import (
 	"github.com/gluck/ebac/sdk/model"
 )
 
-// cmdAddApprove mints an approve-requests critic (an approval):
+// cmdAddApprove mints an approve-requests critic (the owner's approval door):
 // no seat; it reads requests on the inputs form and writes their results.
 // Its configuration lives on its own role form, minted here, which the
 // requester cannot write.
 func cmdAddApprove(ctx context.Context, g globals, args []string) error {
 	fs := newFlagSet("add-approve")
-	name := fs.String("name", "person-approve", "critic name; the role form is ebac-<name>")
+	name := fs.String("name", "approve-requests", "critic name; the role form is ebac-<name>")
 	inputs := fs.String("inputs", "", "the requests form (@id): the requester writes requests.<id>, ebac writes requests.<id>.result")
 	chat := fs.String("chat", "", "the Teams chat id the ask must be in (19:...)")
-	alias := fs.String("chat-alias", "", "the chat value a request must carry (e.g. person)")
+	alias := fs.String("chat-alias", "", "the chat value a request must carry (e.g. asker)")
 	from := fs.String("ask-from", "", "the Teams sender id the ask must come from (8:orgid:<guid>)")
 	grant := fs.String("grant", "ebac-approve.example", "the band-grants credential that must be live for --principal (exact)")
 	principal := fs.String("principal", "", "the band-grants principal, as stored in grants.json (required)")

@@ -97,7 +97,7 @@ func TestMarkStamped(t *testing.T) {
 		{"same state before the bot", model.Review{State: "CHANGES_REQUESTED", SubmittedAt: "2026-10-07T21:50:20Z"}, false},
 	} {
 		r := tc.r
-		r.ID, r.Author = "h", "user-h2"
+		r.ID, r.Author = "h", "agent-reviewer"
 		forge.MarkStamped(map[string]*model.Review{"b": bot, "h": &r})
 		if r.Stamped != tc.want || bot.Stamped {
 			t.Errorf("%s: stamped %v (bot %v), want %v", tc.name, r.Stamped, bot.Stamped, tc.want)
@@ -106,7 +106,7 @@ func TestMarkStamped(t *testing.T) {
 }
 
 func TestStampedReviewStillWakesAndSaysSo(t *testing.T) {
-	stamped := &model.Review{ID: "h", Author: "user-h2", State: "CHANGES_REQUESTED", Stamped: true}
+	stamped := &model.Review{ID: "h", Author: "agent-reviewer", State: "CHANGES_REQUESTED", Stamped: true}
 	pr := func(rs ...*model.Review) *model.PRState {
 		p := &model.PRState{Key: model.MakePRKey("acme", "widget", 1), State: "OPEN", Reviews: map[string]*model.Review{}}
 		for _, r := range rs {
@@ -115,7 +115,7 @@ func TestStampedReviewStillWakesAndSaysSo(t *testing.T) {
 		return p
 	}
 	d := prdelta.Diff(snapWith(pr()), snapWith(pr(stamped)), "jack")
-	if len(d.Events) != 1 || d.Events[0].Tier != model.TierWake || !strings.Contains(d.Events[0].Line(), "by user-h2 (bot-stamped") {
+	if len(d.Events) != 1 || d.Events[0].Tier != model.TierWake || !strings.Contains(d.Events[0].Line(), "by agent-reviewer (bot-stamped") {
 		t.Fatalf("events %+v", d.Events)
 	}
 }
@@ -128,7 +128,7 @@ func TestNewThreadTierByOpener(t *testing.T) {
 	}{
 		{"user-o", false, model.TierRecord},
 		{"user-o", false, model.TierRecord},
-		{"slahoti", false, model.TierWake},
+		{"user-s2", false, model.TierWake},
 		{"automaton[bot]", true, model.TierRecord},
 	} {
 		th := &model.Thread{ID: "t", Comments: []*model.Comment{{Author: tc.opener, IsBot: tc.isBot, Body: "x"}}}

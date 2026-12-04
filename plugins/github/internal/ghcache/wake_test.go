@@ -79,7 +79,7 @@ func TestARegisterWakeCreatesTheAskedIssue(t *testing.T) {
 	t0 := time.Date(2026, 11, 25, 6, 0, 0, 0, time.UTC)
 	gh := &createGH{now: t0}
 	pass := func(at time.Time) Pass {
-		return Pass{Config: &Config{Repos: []string{"example/repo"}}, Now: at, Auth: scopeAuth("example/repo"), Ours: "ours",
+		return Pass{Reviewers: testRV, Config: &Config{Repos: []string{"example/repo"}}, Now: at, Auth: scopeAuth("example/repo"), Ours: "ours",
 			Children: map[string]string{}, PraxisNew: ask(nil), Wake: map[string]bool{model.GHCacheRegisterWake: true}}
 	}
 	r1, err := Run(context.Background(), gh, State{}, pass(t0))
@@ -100,7 +100,7 @@ func TestASettledRegisterWakeWritesNothing(t *testing.T) {
 	t0 := time.Date(2026, 11, 25, 6, 0, 0, 0, time.UTC)
 	gh := &createGH{now: t0}
 	pass := func(at time.Time) Pass {
-		return Pass{Config: &Config{Repos: []string{"example/repo"}}, Now: at, Auth: scopeAuth("example/repo"), Ours: "ours",
+		return Pass{Reviewers: testRV, Config: &Config{Repos: []string{"example/repo"}}, Now: at, Auth: scopeAuth("example/repo"), Ours: "ours",
 			Children: map[string]string{}, PraxisNew: ask(nil), Wake: map[string]bool{model.GHCacheRegisterWake: true}}
 	}
 	r1, err := Run(context.Background(), gh, State{}, pass(t0))

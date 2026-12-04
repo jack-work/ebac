@@ -16,22 +16,37 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/gluck/ebac/sdk/model"
 )
 
 // RuleSHA is sha256[:16] of the rule.merge_ready text Steps encode.
 const RuleSHA = "c951bc0b4047d33e"
 
-// Logins and pipelines the steps read.
+// Pipelines the steps read.
 const (
-	UserD2      = "user-d2" // the architect-review bot's APPROVE also lands as a review under this login
-	UserH2     = "user-h2"
-	Automaton = "automaton"
-	Runtime   = "Runtime PR Pipeline"
-	Rust      = "Rust PR Pipeline"
+	Runtime = "Runtime PR Pipeline"
+	Rust    = "Rust PR Pipeline"
 )
 
-// Bots are the general review bots whose APPROVED review counts (rule.merge_ready).
-var Bots = []string{UserD2, UserH2, Automaton}
+// BotsOf are the general review bots whose APPROVED review counts (rule.merge_ready): the architect approver, the
+// agent reviewer and the automaton, all from the trusted config (model.Reviewers; #147b: public ebac names none).
+// The architect bot's own login is not one: its reviews are verdicts (Arch), never a counted approval (review B1).
+func BotsOf(rv *model.Reviewers) []string {
+	if rv == nil {
+		return nil
+	}
+	return []string{rv.Approver, rv.Agent, rv.Automaton}
+}
+
+func inFold(s string, xs []string) bool {
+	for _, x := range xs {
+		if model.SameLogin(s, x) {
+			return true
+		}
+	}
+	return false
+}
 
 // FastJobs are the band-hub queues read at a head (evidence; a check-ni FAIL is a red). TestJobs run tests (the
 // hub's /jobs/<id>/tests counts them).
@@ -176,6 +191,8 @@ type In struct {
 	Arch    *Arch
 	Written []Written
 	Files   []string // nil: not known
+	// Bots are BotsOf the critic's trusted reviewers.
+	Bots []string
 }
 
 // Row is one evaluated checklist row.
@@ -226,7 +243,7 @@ var approving = []string{"APPROVE", "APPROVE_WITH_NOTES", "APPROVED"}
 func label(v string) string { return strings.ToLower(strings.ReplaceAll(v, "_", " ")) }
 
 // evBotApproval: ONE general bot approval at the head (or a same-tree head): the architect's verdict comment
-// (APPROVE, APPROVE_WITH_NOTES), another bot's written verdict, or an APPROVED review by a Bots login. Approvals at
+// (APPROVE, APPROVE_WITH_NOTES), another bot's written verdict, or an APPROVED review by a c.Bots login. Approvals at
 // other heads are shown, not counted.
 func evBotApproval(c In) (bool, string, string) {
 	f := &c.Facts
@@ -249,7 +266,7 @@ func evBotApproval(c In) (bool, string, string) {
 		add(w.By, w.Verdict, w.Sha, w.Tree)
 	}
 	for _, r := range f.Reviews {
-		if in(r.Login, Bots) {
+		if inFold(r.Login, c.Bots) {
 			add(r.Login, r.State, r.Oid, r.Tree)
 		}
 	}
@@ -402,24 +419,24 @@ func StateOf(f *Facts, steps []Row) string {
 
 // ArchBlock is the architect's override of an open PR's state (Gatekeeper 11-13, narrowed by rule.merge_ready): a
 // REQUEST_CHANGES verdict naming the head (or a same-tree head) blocks it ("blocked: architect RC at <h8>") until a
-// later approving architect verdict replaces it (archOf keeps only the latest verdict comment) or an user-d2
-// APPROVED review is submitted after it. An RC at an older head no longer blocks: the fix is pushed, and the
+// later approving architect verdict replaces it (archOf keeps only the latest verdict comment) or the architect
+// approver's APPROVED review is submitted after it. An RC at an older head no longer blocks: the fix is pushed, and the
 // bot-approval step asks for an approval at the new head. "" leaves the state as StateOf gave it.
-func ArchBlock(f *Facts, a *Arch) string {
+func ArchBlock(f *Facts, a *Arch, approver string) string {
 	if f == nil || a == nil || f.State != "OPEN" || f.Draft || a.Verdict != "REQUEST_CHANGES" {
 		return ""
 	}
-	if at, _ := AtHead(f, a.Sha, a.Tree); !at || approvedAfter(f.Reviews, a.At) {
+	if at, _ := AtHead(f, a.Sha, a.Tree); !at || approvedAfter(f.Reviews, a.At, approver) {
 		return ""
 	}
 	return "blocked: architect RC at " + short(a.Sha)
 }
 
-// approvedAfter says whether an user-d2 APPROVED review was submitted after at.
-func approvedAfter(rs []Review, at string) bool {
+// approvedAfter says whether the architect approver's APPROVED review was submitted after at.
+func approvedAfter(rs []Review, at string, approver string) bool {
 	t, err := time.Parse(time.RFC3339, at)
 	for _, r := range rs {
-		if !strings.EqualFold(r.Login, UserD2) || r.State != "APPROVED" {
+		if !model.SameLogin(r.Login, approver) || r.State != "APPROVED" {
 			continue
 		}
 		rt, rerr := time.Parse(time.RFC3339, r.At)

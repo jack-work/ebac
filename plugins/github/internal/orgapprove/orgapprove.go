@@ -28,11 +28,6 @@ import (
 )
 
 const (
-	// Repo is the only repository read and approved in.
-	Repo = approve.Repo
-	// Self is Jack's GHE login: his own PRs are never asked, and a PR he
-	// already reviewed is excluded.
-	Self = "user-o"
 	// MinAge, MinIterations: the stall floor.
 	MinAge        = 48 * time.Hour
 	MinIterations = 3
@@ -84,6 +79,8 @@ type Pass struct {
 	DryRun bool
 	Op     plugin.Op
 	Token  string
+	// Reviewers are the critic's trusted review identities (model.Reviewers).
+	Reviewers *model.Reviewers
 }
 
 // Out is one round's output; Commit asks the core for OpCommit.
@@ -101,8 +98,35 @@ var (
 	// QIDRe is the only q id shape this source writes.
 	QIDRe  = regexp.MustCompile(`^oa-[0-9]{1,8}-[0-9a-f]{7}$`)
 	sensRe = regexp.MustCompile(`(?i)(^\.github/|(^|/)ci/|pipeline|azure-pipelines|CODEOWNERS|secret|credential|(^|/)auth|policy|\.pfx$|\.pem$|keyvault)`)
-	bots   = map[string]bool{"user-d2": true, "user-h2": true, "automaton": true}
 )
+
+// ident is the round's identity set, all from the trusted config (#147b): the repo, the owner's login (his own PRs are
+// never asked; his review is the approval) and the automation reviewers' logins (their reviews are no human's): the
+// architect approver, the agent reviewer and the automaton, never the architect bot's own login (review B1).
+type ident struct {
+	repo, self string
+	bots       []string
+}
+
+func identOf(p Pass) (ident, error) {
+	w := ident{repo: p.Watch.Repo, self: p.Watch.Self}
+	var missing []string
+	if w.repo == "" {
+		missing = append(missing, "approve_repo")
+	}
+	if w.self == "" {
+		missing = append(missing, "self")
+	}
+	if m := p.Reviewers.Missing(); len(m) > 0 {
+		missing = append(missing, m...)
+	} else {
+		w.bots = []string{p.Reviewers.Approver, p.Reviewers.Agent, p.Reviewers.Automaton}
+	}
+	if len(missing) > 0 {
+		return w, fmt.Errorf("org-approve: the trusted config does not set %s (#147b)", strings.Join(missing, ", "))
+	}
+	return w, nil
+}
 
 // QID is the q id of an ask.
 func QID(pr int, head string) string { return fmt.Sprintf("oa-%d-%s", pr, head7(head)) }
@@ -125,11 +149,15 @@ func Run(ctx context.Context, rd Reader, wr Writer, fl Filer, p Pass) (Out, erro
 	if st.Asks == nil {
 		st.Asks = map[string]*model.OrgAsk{}
 	}
+	w, err := identOf(p)
+	if err != nil {
+		return out, err
+	}
 	if p.Op == plugin.OpCommit {
-		commitAsks(ctx, wr, p, &out, logf)
+		commitAsks(ctx, wr, p, w, &out, logf)
 		return out, nil
 	}
-	open, err := lean(ctx, rd, p.Watch.Logins)
+	open, err := lean(ctx, rd, w, p.Watch.Logins)
 	if err != nil {
 		return out, err
 	}
@@ -181,7 +209,7 @@ func Run(ctx context.Context, rd Reader, wr Writer, fl Filer, p Pass) (Out, erro
 		for i, pr := range due {
 			nums[i] = pr.Number
 		}
-		deep, err := deepRead(ctx, rd, nums)
+		deep, err := deepRead(ctx, rd, w.repo, nums)
 		if err != nil {
 			return out, err
 		}
@@ -195,11 +223,11 @@ func Run(ctx context.Context, rd Reader, wr Writer, fl Filer, p Pass) (Out, erro
 				logf("#%d: head moved during the round (left for the next round)", pr.Number)
 				continue
 			}
-			score(pr, d, p.Watch.KnownBreaks, p.Now)
+			score(pr, d, p.Watch.KnownBreaks, p.Now, w)
 			pr.DeepAt = p.Now.UTC().Format(time.RFC3339)
 		}
 	}
-	if err := asks(ctx, wr, fl, p, &out, logf); err != nil {
+	if err := asks(ctx, wr, fl, p, w, &out, logf); err != nil {
 		return out, err
 	}
 	nc := 0
@@ -224,7 +252,7 @@ func openAsks(st *model.OrgApproveState) int {
 }
 
 // asks files new asks and decides the open ones.
-func asks(ctx context.Context, wr Writer, fl Filer, p Pass, out *Out, logf func(string, ...any)) error {
+func asks(ctx context.Context, wr Writer, fl Filer, p Pass, wh ident, out *Out, logf func(string, ...any)) error {
 	st, w := p.State, p.Watch
 	now := p.Now.UTC()
 	at := now.Format(time.RFC3339)
@@ -294,7 +322,7 @@ func asks(ctx context.Context, wr Writer, fl Filer, p Pass, out *Out, logf func(
 			}
 			continue
 		}
-		res, why, err := post(ctx, wr, id, a, p.DryRun)
+		res, why, err := post(ctx, wr, wh, id, a, p.DryRun)
 		if err != nil {
 			logf("%s: %v (next round)", id, err)
 			continue
@@ -307,7 +335,7 @@ func asks(ctx context.Context, wr Writer, fl Filer, p Pass, out *Out, logf func(
 			}
 			a.Post = &model.PostRecord{PR: a.PR, Marker: approve.Marker(id), Token: p.Token, PreparedAt: at}
 			out.Commit = true
-			logf("%s: checks passed; approve of %s#%d at %s prepared (posted at commit)", id, Repo, a.PR, head7(a.Head))
+			logf("%s: checks passed; approve of %s#%d at %s prepared (posted at commit)", id, wh.repo, a.PR, head7(a.Head))
 			continue
 		}
 		if why != "" {
@@ -335,23 +363,23 @@ func asks(ctx context.Context, wr Writer, fl Filer, p Pass, out *Out, logf func(
 		}
 		id := QID(pr.Number, pr.Head)
 		if p.DryRun {
-			logf("dry run: would ask %s (%s#%d by %s)", id, Repo, pr.Number, pr.Author)
+			logf("dry run: would ask %s (%s#%d by %s)", id, wh.repo, pr.Number, pr.Author)
 			continue
 		}
-		reason := fmt.Sprintf("APPROVE %s#%d at %s", Repo, pr.Number, head7(pr.Head))
+		reason := fmt.Sprintf("APPROVE %s#%d at %s", wh.repo, pr.Number, head7(pr.Head))
 		rid, err := fl.File(ctx, w.Grant, AskTTL, reason)
 		if err != nil {
 			logf("%s: request not filed: %v (next round)", id, err)
 			continue
 		}
 		st.Asks[id] = &model.OrgAsk{PR: pr.Number, Head: pr.Head, RequestID: rid, FiledAt: at, State: "open"}
-		ctxt := fmt.Sprintf("https://%s/%s/pull/%d by %s: %s. Score 6/6: %s.", ghcfg.Host, Repo, pr.Number, pr.Author, pr.Title, strings.Join(pr.Reasons, "; "))
+		ctxt := fmt.Sprintf("https://%s/%s/pull/%d by %s: %s. Score 6/6: %s.", ghcfg.Host, wh.repo, pr.Number, pr.Author, pr.Title, strings.Join(pr.Reasons, "; "))
 		if len(pr.Sens) > 0 {
 			ctxt += " Sensitive paths (never auto-approved): " + strings.Join(pr.Sens, ", ") + "."
 		}
 		ctxt += fmt.Sprintf(" To approve: Approve request %s (%s) on %s within 24 h; ebac posts the review at head %s only. An answer here does not approve.", rid, reason, grants.Page, head7(pr.Head))
 		out.Q[id] = map[string]any{
-			"ask":     fmt.Sprintf("Approve %s#%d (%s) by %s?", Repo, pr.Number, trunc(pr.Title, 60), pr.Author),
+			"ask":     fmt.Sprintf("Approve %s#%d (%s) by %s?", wh.repo, pr.Number, trunc(pr.Title, 60), pr.Author),
 			"context": ctxt,
 			"since":   at,
 			"default": "nothing: no approval without your Approve on /grants/",
@@ -360,7 +388,7 @@ func asks(ctx context.Context, wr Writer, fl Filer, p Pass, out *Out, logf func(
 		}
 		if w.PingTo != "" {
 			out.Pings = append(out.Pings, plugin.Ping{To: w.PingTo, Text: fmt.Sprintf(
-				"org-approve: asked %s#%d at %s (q %s, /grants/ request %s)", Repo, pr.Number, head7(pr.Head), id, rid)})
+				"org-approve: asked %s#%d at %s (q %s, /grants/ request %s)", wh.repo, pr.Number, head7(pr.Head), id, rid)})
 		}
 	}
 	return nil
@@ -406,7 +434,7 @@ func tapGrant(gs []grants.Grant, rid string, w model.OrgApproveWatch, now int64)
 // no human change request standing, not already approved by Jack). It
 // returns a review id when this ask's approve is already on GitHub, why for a
 // final refusal, err for a transient failure; (0, "", nil): prepare it.
-func post(ctx context.Context, wr Writer, id string, a *model.OrgAsk, _ bool) (int64, string, error) {
+func post(ctx context.Context, wr Writer, w ident, id string, a *model.OrgAsk, _ bool) (int64, string, error) {
 	info, err := wr.PR(ctx, a.PR)
 	if err != nil {
 		return 0, "", fmt.Errorf("read PR: %w", err)
@@ -423,13 +451,13 @@ func post(ctx context.Context, wr Writer, id string, a *model.OrgAsk, _ bool) (i
 	if err != nil {
 		return 0, "", fmt.Errorf("read reviews: %w", err)
 	}
-	if r := oursAsk(rvs, id, a); r != nil {
+	if r := oursAsk(rvs, w.self, id, a); r != nil {
 		// Posted with no record here: settle it (any state: a push dismisses).
 		return r.ID, "", nil
 	}
 	latest := map[string]string{}
 	for _, r := range rvs {
-		if r.User.Type == "Bot" || isBotLogin(r.User.Login) {
+		if r.User.Type == "Bot" || isBotLogin(r.User.Login, w) {
 			continue
 		}
 		switch r.State {
@@ -442,17 +470,17 @@ func post(ctx context.Context, wr Writer, id string, a *model.OrgAsk, _ bool) (i
 			return 0, "human change request by " + l, nil
 		}
 	}
-	if latest[Self] == "APPROVED" {
+	if latest[w.self] == "APPROVED" {
 		return 0, "Jack already approved it", nil
 	}
 	return 0, "", nil
 }
 
-// oursAsk is this ask's review by Self in ANY state: carrying its marker, or
+// oursAsk is this ask's review by the owner (self) in ANY state: carrying its marker, or
 // (an approve posted before the marker existed) the plain Body at its head.
-func oursAsk(rvs []approve.Review, id string, a *model.OrgAsk) *approve.Review {
+func oursAsk(rvs []approve.Review, self, id string, a *model.OrgAsk) *approve.Review {
 	for i, r := range rvs {
-		if r.User.Login != Self {
+		if !model.SameLogin(r.User.Login, self) {
 			continue
 		}
 		if strings.Contains(r.Body, approve.Marker(id)) || (strings.TrimSpace(r.Body) == Body && r.CommitID == a.Head) {
@@ -465,11 +493,11 @@ func oursAsk(rvs []approve.Review, id string, a *model.OrgAsk) *approve.Review {
 // approved closes an ask whose approve is on GitHub.
 func approved(out *Out, st *model.OrgApproveState, w model.OrgApproveWatch, id string, a *model.OrgAsk, review int64, at string) {
 	a.ReviewID = review
-	closeAsk(out, st, id, "done", fmt.Sprintf("approved %s#%d at %s, review %d (%s)", Repo, a.PR, head7(a.Head), review, at))
+	closeAsk(out, st, id, "done", fmt.Sprintf("approved %s#%d at %s, review %d (%s)", w.Repo, a.PR, head7(a.Head), review, at))
 	st.Asks[id].State = "approved"
 	if w.PingTo != "" {
 		out.Pings = append(out.Pings, plugin.Ping{To: w.PingTo, Text: fmt.Sprintf(
-			"org-approve: %s#%d approved at %s (review %d, request %s)", Repo, a.PR, head7(a.Head), review, a.RequestID)})
+			"org-approve: %s#%d approved at %s (review %d, request %s)", w.Repo, a.PR, head7(a.Head), review, a.RequestID)})
 	}
 }
 
@@ -479,7 +507,7 @@ func lost(out *Out, st *model.OrgApproveState, w model.OrgApproveWatch, id strin
 	closeAsk(out, st, id, "done", SentNotSeen+why)
 	if w.PingTo != "" {
 		out.Pings = append(out.Pings, plugin.Ping{To: w.PingTo, Text: fmt.Sprintf(
-			"org-approve: %s#%d approve may have been SENT but was not read back (ask %s): check the PR by hand; not posted again", Repo, a.PR, id)})
+			"org-approve: %s#%d approve may have been SENT but was not read back (ask %s): check the PR by hand; not posted again", w.Repo, a.PR, id)})
 	}
 }
 
@@ -489,7 +517,7 @@ const LostAfter = 10 * time.Minute
 // settle decides an ask from a read of its reviews: found (approve or not),
 // or not yet. It never posts.
 func settle(out *Out, p Pass, id string, a *model.OrgAsk, rvs []approve.Review, at string) bool {
-	r := oursAsk(rvs, id, a)
+	r := oursAsk(rvs, p.Watch.Self, id, a)
 	if r == nil {
 		return false
 	}
@@ -530,7 +558,7 @@ func readBackAsk(ctx context.Context, wr Writer, p Pass, id string, a *model.Org
 // commitAsks is OpCommit: post ONLY the asks this round prepared (token =
 // this round's; the core saved them), mark each posted (also on a POST error:
 // it may have landed), read back once, no sleep.
-func commitAsks(ctx context.Context, wr Writer, p Pass, out *Out, logf func(string, ...any)) {
+func commitAsks(ctx context.Context, wr Writer, p Pass, _ ident, out *Out, logf func(string, ...any)) {
 	if p.Token == "" || p.DryRun {
 		return
 	}
@@ -564,7 +592,14 @@ func commitAsks(ctx context.Context, wr Writer, p Pass, out *Out, logf func(stri
 // back: final, never retried; the requester is pinged to check by hand.
 const SentNotSeen = "approve sent, not read back (check the PR by hand; not posted again): " // unchanged text (interim)
 
-func isBotLogin(l string) bool { return bots[l] || strings.Contains(strings.ToLower(l), "bot") }
+func isBotLogin(l string, w ident) bool {
+	for _, b := range w.bots {
+		if model.SameLogin(l, b) {
+			return true
+		}
+	}
+	return strings.Contains(strings.ToLower(l), "bot")
+}
 
 func trunc(s string, n int) string {
 	s = strings.Join(strings.Fields(s), " ")

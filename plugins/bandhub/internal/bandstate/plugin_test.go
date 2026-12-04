@@ -15,6 +15,13 @@ func mirror() model.Critic {
 	return model.Critic{Name: "band-state", FormID: "@x", Source: model.SourceBandHub, Band: &model.BandRef{Socket: bandhub.DefaultSocket, Utility: []string{"util-a", "util-b"}}}
 }
 
+// mirrorRepo is mirror with the required repo (#147b: no default).
+func mirrorRepo() model.Critic {
+	c := mirror()
+	c.Band.Repo = testRepo
+	return c
+}
+
 // Through the wire (InProc encodes like an exec): the first round sets the keys and stores the state; the state comes
 // back on the next request and a quiet hub sets nothing. No events, no seat, Done every round.
 func TestPluginRoundTripsItsState(t *testing.T) {
@@ -34,7 +41,7 @@ func TestPluginRoundTripsItsState(t *testing.T) {
 		}
 		return rep
 	}
-	w := mirror()
+	w := mirrorRepo()
 	r1 := call(w, now)
 	if len(r1.Set) != 5 || len(r1.Critic.Runtime.BandHub) == 0 || strings.Join(r1.Unset, ",") != "live" {
 		t.Fatalf("first round: %d keys, unset %v, state %d bytes", len(r1.Set), r1.Unset, len(r1.Critic.Runtime.BandHub))
@@ -56,7 +63,7 @@ func TestPluginRoundTripsItsState(t *testing.T) {
 
 // An unreachable hub is a failed round with effects, never a plugin crash.
 func TestPluginHubDown(t *testing.T) {
-	w := mirror()
+	w := mirrorRepo()
 	w.Band.Socket = t.TempDir() + "/no-hub.sock"
 	rep, err := plugin.InProc{"bandhub": Plugin{}.Handle}.Call(context.Background(), "bandhub", plugin.Request{Op: plugin.OpRound, Critic: w})
 	if err != nil {

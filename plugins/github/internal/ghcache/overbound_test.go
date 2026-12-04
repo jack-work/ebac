@@ -90,7 +90,7 @@ func TestAnAckedOverBoundIsNotRaisedAgainWhileStillOver(t *testing.T) {
 // Review r1 B1: cut at N, read deep and cut again at N+1, then a fitting round N+2 that does not read it: its
 // hashes are still dropped, so the episode must stand (it ends only on a deep read after the LAST cut).
 func TestAStateEpisodeEndsOnlyAfterADeepReadPastItsLastCut(t *testing.T) {
-	sy := &syncer{now: t0, logf: func(string, ...any) {}, p: Pass{Maintainer: "@maint"}}
+	sy := &syncer{now: t0, logf: func(string, ...any) {}, p: Pass{Reviewers: testRV, Maintainer: "@maint"}}
 	e := &Entity{DeepAt: t0}
 	sy.overEnter("k", e, "state", "cut") // N
 	t1 := t0.Add(HotEvery)
@@ -112,7 +112,7 @@ func TestAStateEpisodeEndsOnlyAfterADeepReadPastItsLastCut(t *testing.T) {
 // An ended entity is shed: nothing of it is written any more, so its over-bound episodes end quietly (no alarm
 // left standing on a read-only form, no ping).
 func TestASheddedEntityEndsItsEpisodesQuietly(t *testing.T) {
-	sy := &syncer{now: t0, logf: func(string, ...any) {}, p: Pass{Maintainer: "@maint"}}
+	sy := &syncer{now: t0, logf: func(string, ...any) {}, p: Pass{Reviewers: testRV, Maintainer: "@maint"}}
 	e := &Entity{}
 	sy.overEnter("k", e, "state", "cut")
 	sy.overEnter("k", e, "comments", "over")

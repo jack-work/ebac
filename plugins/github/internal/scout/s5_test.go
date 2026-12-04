@@ -273,7 +273,7 @@ func TestHandleRecordsIssueNotes(t *testing.T) {
 	w := s5World(t)
 	now := w.now
 	pl := Plugin{GH: w.gh, Hub: w.hub, Now: func() time.Time { return now }}
-	c := model.Critic{Name: "effort-github", Source: model.SourceScout, Scout: &w.watch}
+	c := model.Critic{Name: "effort-github", Source: model.SourceScout, Reviewers: testRV, Scout: &w.watch}
 	c.Runtime.Scout = model.MustJSON(w.st)
 	w.gh.items[301].comments = []map[string]any{{"author": who("alice"), "createdAt": now.Format(time.RFC3339)}}
 	w.gh.items[301].updated = now.Add(time.Minute)

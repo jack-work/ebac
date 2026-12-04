@@ -44,7 +44,7 @@ func TestTheNewestHundredOfOursAreKept(t *testing.T) {
 		b.Comments[id] = "h"
 	}
 	e := &Entity{}
-	s := &syncer{p: Pass{Ours: "ours"}, now: t0, logf: func(string, ...any) {}}
+	s := &syncer{p: Pass{Reviewers: testRV, Ours: "ours"}, now: t0, logf: func(string, ...any) {}}
 	s.boundBase("k", e, &b, &g)
 	if len(b.Comments) != 100 {
 		t.Fatalf("kept %d of our 105, want 100", len(b.Comments))

@@ -11,7 +11,7 @@ import (
 )
 
 // synthetic is a world of prs PRs and issues issues shaped like the live scout's (2026-11-11: 83 PRs, 60 issues; title
-// ~95 B, an architect verdict on a third, user-h2 on a fifth, the automaton on a tenth, a failing check on a third,
+// ~95 B, an architect verdict on a third, agent-reviewer on a fifth, the automaton on a tenth, a failing check on a third,
 // check-ni on half the heads and an opt-in gate on a tenth), bodies linking issues, issues with labels, a checklist
 // and human comments; a fifth of the PRs merged after the first pass.
 func synthetic(t *testing.T, prs, issues int, merge bool) *world {
@@ -44,7 +44,7 @@ func synthetic(t *testing.T, prs, issues int, merge bool) *world {
 			w.hub.tests[int64(800000+i)] = 1234
 		}
 		if i%5 == 0 {
-			it.reviews = []map[string]any{{"author": map[string]any{"login": "user-h2"}, "state": "APPROVED", "commit": map[string]any{"oid": head}}}
+			it.reviews = []map[string]any{{"author": map[string]any{"login": "agent-reviewer"}, "state": "APPROVED", "commit": map[string]any{"oid": head}}}
 		}
 		if i%2 == 0 {
 			w.hub.jobs = append(w.hub.jobs, hubJob(int64(900000+i), "work.check-ni", head, "done", true))

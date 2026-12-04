@@ -56,16 +56,16 @@ func TestArchitectRCBlocks(t *testing.T) {
 		t.Fatalf("a new RC comment: pings %v", r.Pings)
 	}
 
-	// The bot's APPROVE landing as an user-d2 review after the RC supersedes it; one before it does not.
-	p.reviews = []map[string]any{{"author": map[string]any{"login": "user-d2"}, "state": "APPROVED", "submittedAt": "2026-11-12T12:00:00Z", "commit": map[string]any{"oid": headA}}}
+	// The bot's APPROVE landing as an arch-person review after the RC supersedes it; one before it does not.
+	p.reviews = []map[string]any{{"author": map[string]any{"login": "arch-person"}, "state": "APPROVED", "submittedAt": "2026-11-12T12:00:00Z", "commit": map[string]any{"oid": headA}}}
 	bump()
 	if e := entry(t, w.pass(2*time.Minute), "pr:101"); e["ms"] != "blocked: architect RC at aaaaaaaa" {
-		t.Fatalf("an UserD2 approve BEFORE the RC unblocked: ms %v", e["ms"])
+		t.Fatalf("an architect-login approve BEFORE the RC unblocked: ms %v", e["ms"])
 	}
 	p.reviews[0]["submittedAt"] = "2026-11-12T14:00:00Z"
 	bump()
 	if e := entry(t, w.pass(2*time.Minute), "pr:101"); strings.HasPrefix(e["ms"].(string), "blocked") {
-		t.Fatalf("an UserD2 approve AFTER the RC still blocked: ms %v", e["ms"])
+		t.Fatalf("an architect-login approve AFTER the RC still blocked: ms %v", e["ms"])
 	}
 }
 
@@ -80,10 +80,10 @@ func TestArchitectHold(t *testing.T) {
 	if e["ms"] != "waiting: bot approval" || vs(e["ar"]) != "hold@<nil>@2026-11-12T11:00:00Z" {
 		t.Fatalf("hold at head: ms %v ar %s", e["ms"], vs(e["ar"]))
 	}
-	p.reviews = []map[string]any{{"author": map[string]any{"login": "user-h2"}, "state": "APPROVED", "commit": map[string]any{"oid": headA}}}
+	p.reviews = []map[string]any{{"author": map[string]any{"login": "agent-reviewer"}, "state": "APPROVED", "commit": map[string]any{"oid": headA}}}
 	p.updated = w.now.Add(time.Minute)
 	if e = entry(t, w.pass(2*time.Minute), "pr:101"); e["ms"] != "ready" {
-		t.Fatalf("hold at head, user-h2 approved: ms %v", e["ms"])
+		t.Fatalf("hold at head, agent-reviewer approved: ms %v", e["ms"])
 	}
 	p.reviews = nil
 	p.comments = []map[string]any{archComment("2026-11-12T10:00:00Z", headB, "REQUEST_CHANGES"), archHold("2026-11-12T11:00:00Z", headA)}

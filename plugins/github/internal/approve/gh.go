@@ -16,10 +16,11 @@ import (
 )
 
 // GH is this source's whole GHE surface: two reads and one APPROVE, on Repo
-// only. It is deliberately not forge.GH (which can comment, push and merge):
+// (the trusted approve_repo, set by Run) only. It is deliberately not forge.GH (which can comment, push and merge):
 // nothing else is reachable from the approve-requests source. Every call is
 // argv to the gh binary, never a shell.
 type GH struct {
+	Repo    string
 	Bin     string
 	Cred    *forge.Cred // band-cred ghe-ebac; nil only in tests
 	Timeout time.Duration
@@ -54,7 +55,7 @@ type Review struct {
 // PR reads one pull request of Repo (GET).
 func (g *GH) PR(ctx context.Context, n int) (PRInfo, error) {
 	var p PRInfo
-	out, err := g.run(ctx, []string{"api", "repos/" + Repo + "/pulls/" + strconv.Itoa(n)})
+	out, err := g.run(ctx, []string{"api", "repos/" + g.Repo + "/pulls/" + strconv.Itoa(n)})
 	if err == nil {
 		err = json.Unmarshal(out, &p)
 	}
@@ -76,7 +77,7 @@ func (g *GH) Reviews(ctx context.Context, n int) ([]Review, error) {
 	var all []Review
 	for page := 1; page <= maxReviewPages; page++ {
 		var rs []Review
-		out, err := g.run(ctx, []string{"api", "repos/" + Repo + "/pulls/" + strconv.Itoa(n) + "/reviews?per_page=" + strconv.Itoa(ReviewsPerPage) + "&page=" + strconv.Itoa(page)})
+		out, err := g.run(ctx, []string{"api", "repos/" + g.Repo + "/pulls/" + strconv.Itoa(n) + "/reviews?per_page=" + strconv.Itoa(ReviewsPerPage) + "&page=" + strconv.Itoa(page)})
 		if err != nil {
 			return nil, err
 		}
@@ -88,12 +89,12 @@ func (g *GH) Reviews(ctx context.Context, n int) ([]Review, error) {
 			return all, nil
 		}
 	}
-	return nil, fmt.Errorf("%s#%d has more than %d review pages", Repo, n, maxReviewPages)
+	return nil, fmt.Errorf("%s#%d has more than %d review pages", g.Repo, n, maxReviewPages)
 }
 
 // Approve posts an APPROVE review on a pull request of Repo: the one write.
 func (g *GH) Approve(ctx context.Context, n int, body string) error {
-	_, err := g.run(ctx, []string{"pr", "review", strconv.Itoa(n), "--repo", Repo, "--approve", "--body", body})
+	_, err := g.run(ctx, []string{"pr", "review", strconv.Itoa(n), "--repo", g.Repo, "--approve", "--body", body})
 	return err
 }
 

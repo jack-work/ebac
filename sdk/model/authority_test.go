@@ -10,7 +10,7 @@ import (
 // named. RED if any field is read from the form again.
 func TestAuthorityApplyEveryField(t *testing.T) {
 	trusted := Authority{Source: SourceApprove, Mode: ModeReview, Write: false, Approve: false, Grant: "ebac-approve.example", Principal: "sbx-ops-sec",
-		AskFrom: "8:orgid:a", Chat: "19:c", ChatAlias: "person", InputsForm: "@in", BoardForm: "@board"}
+		AskFrom: "8:orgid:a", Chat: "19:c", ChatAlias: "asker", InputsForm: "@in", BoardForm: "@board"}
 	form := &Critic{Source: SourceOrgApprove, Mode: ModeReviewer, Write: true, Approve: true, InputsForm: "@evil", BoardForm: "@evil2",
 		Requests: &ApproveWatch{Grant: "ebac-approve.org", Principal: "org-approve", AskFrom: "8:orgid:evil", Chat: "19:evil", ChatAlias: "eve"}}
 	got := strings.Join(trusted.Apply(form), ",")

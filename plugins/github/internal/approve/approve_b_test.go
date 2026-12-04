@@ -22,7 +22,7 @@ func TestRoundPreparesAndPostsNothing(t *testing.T) {
 	if err != nil || h.posts() != 0 || !out.Commit || len(out.Results) != 0 {
 		t.Fatalf("prepare: err %v posts %d commit %v results %+v", err, h.posts(), out.Commit, out.Results)
 	}
-	if rec := out.Posts["r1"]; rec == nil || *rec != (model.PostRecord{PR: 110001, Marker: "<!-- figaro-ask:r1 -->", Token: "00000000000000aa", PreparedAt: "2026-11-12T21:00:00Z"}) {
+	if rec := out.Posts["r1"]; rec == nil || *rec != (model.PostRecord{PR: 91001, Marker: "<!-- figaro-ask:r1 -->", Token: "00000000000000aa", PreparedAt: "2026-11-12T21:00:00Z"}) {
 		t.Fatalf("record %+v", out.Posts["r1"])
 	}
 	// No token from the core: nothing prepared, a transient error.
@@ -38,7 +38,7 @@ func TestRoundPreparesAndPostsNothing(t *testing.T) {
 func TestCommitWithAForeignTokenPostsNothing(t *testing.T) {
 	h, tm := world()
 	reqs := map[string]json.RawMessage{"r1": reqJSON(good())}
-	posts := map[string]*model.PostRecord{"r1": {PR: 110001, Marker: Marker("r1"), Token: "00000000000000aa", PreparedAt: "2026-11-12T21:00:00Z"}}
+	posts := map[string]*model.PostRecord{"r1": {PR: 91001, Marker: Marker("r1"), Token: "00000000000000aa", PreparedAt: "2026-11-12T21:00:00Z"}}
 	out, err := Run(context.Background(), h.gh(), tm, Pass{Watch: watch, Requests: reqs, Grants: liveGrants, Now: now, Op: plugin.OpCommit, Token: "00000000000000bb", Posts: posts})
 	if err != nil || h.posts() != 0 || out.Posts["r1"].PostedAt != "" {
 		t.Fatalf("foreign token: err %v posts %d record %+v", err, h.posts(), out.Posts["r1"])
@@ -89,7 +89,7 @@ func TestALostCommitReplyNeverReposts(t *testing.T) {
 		t.Fatalf("next round: posts %d results %+v", h.posts(), out.Results)
 	}
 	// The review becomes visible (GHE lag): exactly one review, result ok.
-	h.reviews[110001] = append(h.reviews[110001], Review{ID: 4242, State: "APPROVED", Body: PostBody(watch.Asker(), msgID, "r1"), SubmittedAt: "2026-11-12T21:00:01Z"})
+	h.reviews[91001] = append(h.reviews[91001], Review{ID: 4242, State: "APPROVED", Body: PostBody(watch.Asker(), msgID, "r1"), SubmittedAt: "2026-11-12T21:00:01Z"})
 	out, _ = l.round(t, h, tm, reqs, now.Add(2*time.Minute))
 	if r := out.Results["r1"]; !r.OK || r.ReviewID != 4242 || h.posts() != 1 {
 		t.Fatalf("late visibility: %+v posts %d", r, h.posts())
@@ -112,10 +112,10 @@ func TestALostPostThenLateVisibilityIsOneReview(t *testing.T) {
 			t.Fatalf("round %d: %+v posts %d", i, out.Results, h.posts())
 		}
 	}
-	h.reviews[110001] = append(h.reviews[110001], Review{ID: 4243, State: "APPROVED", Body: PostBody(watch.Asker(), msgID, "r1"), SubmittedAt: "2026-11-12T21:00:01Z"})
+	h.reviews[91001] = append(h.reviews[91001], Review{ID: 4243, State: "APPROVED", Body: PostBody(watch.Asker(), msgID, "r1"), SubmittedAt: "2026-11-12T21:00:01Z"})
 	out, _ = l.round(t, h, tm, reqs, now.Add(4*time.Minute))
 	n := 0
-	for _, rv := range h.reviews[110001] {
+	for _, rv := range h.reviews[91001] {
 		if strings.Contains(rv.Body, Marker("r1")) {
 			n++
 		}
@@ -133,8 +133,8 @@ func TestChecksDoNotRerunAfterTheRecord(t *testing.T) {
 	reqs := map[string]json.RawMessage{"r1": reqJSON(good())}
 	l := &ledger{}
 	l.round(t, h, tm, reqs, now)
-	h.prs[110001] = PRInfo{State: "closed"}
-	h.reviews[110001] = append(h.reviews[110001], Review{ID: 4244, State: "DISMISSED", Body: PostBody(watch.Asker(), msgID, "r1"), SubmittedAt: "2026-11-12T21:00:01Z"})
+	h.prs[91001] = PRInfo{State: "closed"}
+	h.reviews[91001] = append(h.reviews[91001], Review{ID: 4244, State: "DISMISSED", Body: PostBody(watch.Asker(), msgID, "r1"), SubmittedAt: "2026-11-12T21:00:01Z"})
 	out, _ := l.round(t, h, tm, reqs, now.Add(time.Minute), func(p *Pass) { p.Grants = noGrants })
 	if r := out.Results["r1"]; !r.OK || r.ReviewID != 4244 || h.posts() != 1 {
 		t.Fatalf("after the record: %+v posts %d", r, h.posts())
@@ -145,9 +145,9 @@ func TestChecksDoNotRerunAfterTheRecord(t *testing.T) {
 func TestADismissedMarkerOnPageTwoCountsAsPosted(t *testing.T) {
 	h, tm := world()
 	for i := 0; i < 150; i++ {
-		h.reviews[110001] = append(h.reviews[110001], Review{ID: int64(100 + i), State: "COMMENTED", Body: "x", SubmittedAt: "2026-11-12T20:00:00Z"})
+		h.reviews[91001] = append(h.reviews[91001], Review{ID: int64(100 + i), State: "COMMENTED", Body: "x", SubmittedAt: "2026-11-12T20:00:00Z"})
 	}
-	h.reviews[110001] = append(h.reviews[110001], Review{ID: 779, State: "DISMISSED", Body: PostBody(watch.Asker(), msgID, "r1"), SubmittedAt: "2026-11-12T20:55:00Z"})
+	h.reviews[91001] = append(h.reviews[91001], Review{ID: 779, State: "DISMISSED", Body: PostBody(watch.Asker(), msgID, "r1"), SubmittedAt: "2026-11-12T20:55:00Z"})
 	out, _ := run(t, h, tm, map[string]json.RawMessage{"r1": reqJSON(good())})
 	if r := out.Results["r1"]; !r.OK || r.ReviewID != 779 || h.posts() != 0 {
 		t.Fatalf("page 2 dismissed: %+v posts %d", r, h.posts())
@@ -199,7 +199,7 @@ func TestARefiledRequestForAServedAskNeverPosts(t *testing.T) {
 		{"approved, interim body without a marker", "APPROVED", Body(watch.Asker(), msgID)},
 	} {
 		h, tm := world()
-		h.reviews[110001] = append(h.reviews[110001], Review{ID: 880, State: c.state, Body: c.body, SubmittedAt: "2026-11-12T20:55:00Z"})
+		h.reviews[91001] = append(h.reviews[91001], Review{ID: 880, State: c.state, Body: c.body, SubmittedAt: "2026-11-12T20:55:00Z"})
 		out, _ := run(t, h, tm, map[string]json.RawMessage{"r2": reqJSON(good())})
 		if r := out.Results["r2"]; !r.OK || r.ReviewID != 880 || h.posts() != 0 {
 			t.Errorf("%s: %+v posts %d", c.desc, r, h.posts())

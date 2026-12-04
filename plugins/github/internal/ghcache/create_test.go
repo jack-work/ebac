@@ -113,7 +113,7 @@ func ask(over map[string]any) map[string]json.RawMessage {
 // creator for its register and the form writes.
 func createRound(t *testing.T, gh *createGH, st *State, asks map[string]json.RawMessage, now time.Time, children map[string]string) (*creator, int) {
 	t.Helper()
-	p := Pass{Now: now, Auth: scopeAuth("example/repo"), Ours: "ours", Children: children}
+	p := Pass{Reviewers: testRV, Now: now, Auth: scopeAuth("example/repo"), Ours: "ours", Children: children}
 	sy := &syncer{ctx: context.Background(), gh: gh, p: p, now: now, logf: func(string, ...any) {}, children: children}
 	c := &creator{s: sy, st: st, p: p, reg: map[string]any{}}
 	fws := c.issues(asks)
@@ -235,7 +235,7 @@ func TestAWithdrawnAskThatWasCreatingStillFinishes(t *testing.T) {
 
 // commentRound runs one round of entity k's comment creates.
 func commentRound(gh *createGH, e *Entity, want string, now time.Time) (json.RawMessage, map[string]any, *syncer) {
-	p := Pass{Now: now, Auth: scopeAuth("example/repo"), Ours: "ours"}
+	p := Pass{Reviewers: testRV, Now: now, Auth: scopeAuth("example/repo"), Ours: "ours"}
 	sy := &syncer{ctx: context.Background(), gh: gh, p: p, now: now, logf: func(string, ...any) {}, children: map[string]string{"repo-pr-7": "@000000e1"}}
 	w, shown := sy.comments("repo-pr-7", e, model.GHEntity{Repo: "example/repo", Kind: "pr", N: 7, Author: "ours"}, "PR_00000007", readWant(json.RawMessage(want)))
 	return w, shown, sy
@@ -288,7 +288,7 @@ func TestACommentNamingAnInternalTermIsRefused(t *testing.T) {
 
 func TestACommentOnAnEntityOutsideTheScopeIsRefused(t *testing.T) {
 	gh, e := &createGH{}, &Entity{}
-	p := Pass{Now: time.Unix(1795000000, 0), Auth: scopeAuth("example/repo")}
+	p := Pass{Reviewers: testRV, Now: time.Unix(1795000000, 0), Auth: scopeAuth("example/repo")}
 	sy := &syncer{ctx: context.Background(), gh: gh, p: p, now: p.Now, logf: func(string, ...any) {}}
 	_, shown := sy.comments("other-pr-7", e, model.GHEntity{Repo: "example/other", Kind: "pr", N: 7, Author: "ours"}, "PR_7", readWant(json.RawMessage(wantOne)))
 	if shown["c1"].(map[string]any)["state"] != "refused" || gh.reads+len(gh.mutations) != 0 {
@@ -319,7 +319,7 @@ func TestAScopeRevokedAfterTheRecordStopsTheCreate(t *testing.T) {
 	t0 := time.Date(2026, 11, 25, 6, 0, 0, 0, time.UTC)
 	gh, st := &createGH{}, &State{}
 	createRound(t, gh, st, ask(nil), t0, nil)
-	p := Pass{Now: t0.Add(time.Minute), Auth: scopeAuth("example/other"), Ours: "ours"}
+	p := Pass{Reviewers: testRV, Now: t0.Add(time.Minute), Auth: scopeAuth("example/other"), Ours: "ours"}
 	sy := &syncer{ctx: context.Background(), gh: gh, p: p, now: p.Now, logf: func(string, ...any) {}}
 	c := &creator{s: sy, st: st, p: p, reg: map[string]any{}}
 	c.issues(ask(nil))
@@ -381,7 +381,7 @@ func TestTheCreatesAndOurIssuesCarryAcrossRun(t *testing.T) {
 	t0 := time.Date(2026, 11, 25, 6, 0, 0, 0, time.UTC)
 	gh := &createGH{now: t0}
 	pass := func(at time.Time, kids map[string]string) Pass {
-		return Pass{Config: &Config{Repos: []string{"example/repo"}}, Now: at, Auth: scopeAuth("example/repo"), Ours: "ours", Children: kids, PraxisNew: ask(nil)}
+		return Pass{Reviewers: testRV, Config: &Config{Repos: []string{"example/repo"}}, Now: at, Auth: scopeAuth("example/repo"), Ours: "ours", Children: kids, PraxisNew: ask(nil)}
 	}
 	r1, err := Run(context.Background(), gh, State{}, pass(t0, map[string]string{}))
 	if err != nil || r1.State.Creates[askID] == nil || r1.State.Creates[askID].State != "creating" || r1.Register == nil {
@@ -444,7 +444,7 @@ func TestAnAskEditedWhileCreatingPostsTheNewText(t *testing.T) {
 func TestACommentOnOurIssueIsPosted(t *testing.T) {
 	t0 := time.Date(2026, 11, 25, 6, 0, 0, 0, time.UTC)
 	gh, e := &createGH{now: t0}, &Entity{}
-	p := Pass{Now: t0, Auth: scopeAuth("example/repo"), Ours: "ours"}
+	p := Pass{Reviewers: testRV, Now: t0, Auth: scopeAuth("example/repo"), Ours: "ours"}
 	run := func(at time.Time) {
 		p.Now = at
 		sy := &syncer{ctx: context.Background(), gh: gh, p: p, now: at, logf: func(string, ...any) {}, children: map[string]string{"repo-issue-5": "@000000e5"}}
@@ -461,7 +461,7 @@ func TestTheDiscloseListIsAskedAgainAtThePost(t *testing.T) {
 	t0 := time.Date(2026, 11, 25, 6, 0, 0, 0, time.UTC)
 	gh, st := &createGH{}, &State{}
 	createRound(t, gh, st, ask(nil), t0, nil)
-	p := Pass{Now: t0.Add(time.Minute), Auth: scopeAuth("example/repo"), Ours: "ours", Disclose: func(string) string { return "names a term added to the list since" }}
+	p := Pass{Reviewers: testRV, Now: t0.Add(time.Minute), Auth: scopeAuth("example/repo"), Ours: "ours", Disclose: func(string) string { return "names a term added to the list since" }}
 	sy := &syncer{ctx: context.Background(), gh: gh, p: p, now: p.Now, logf: func(string, ...any) {}}
 	(&creator{s: sy, st: st, p: p, reg: map[string]any{}}).issues(ask(nil))
 	if len(gh.mutations) != 0 || st.Creates[askID].Rule != "disclose" {
@@ -480,7 +480,7 @@ func TestACommentScopeRevokedAfterTheRecordStopsThePost(t *testing.T) {
 	t0 := time.Date(2026, 11, 25, 6, 0, 0, 0, time.UTC)
 	gh, e := &createGH{}, &Entity{}
 	commentRound(gh, e, wantOne, t0)
-	p := Pass{Now: t0.Add(time.Minute), Auth: scopeAuth("example/other")}
+	p := Pass{Reviewers: testRV, Now: t0.Add(time.Minute), Auth: scopeAuth("example/other")}
 	sy := &syncer{ctx: context.Background(), gh: gh, p: p, now: p.Now, logf: func(string, ...any) {}, children: map[string]string{"repo-pr-7": "@000000e1"}}
 	sy.comments("repo-pr-7", e, model.GHEntity{Repo: "example/repo", Kind: "pr", N: 7, Author: "ours"}, "PR_00000007", readWant(json.RawMessage(wantOne)))
 	if len(gh.mutations) != 0 || e.CommentNew["c1"].State != "refused" {
@@ -495,7 +495,7 @@ func TestTheCacheAtItsFormCapCreatesNothing(t *testing.T) {
 	for i := 0; i < 3; i++ {
 		kids[fmt.Sprintf("repo-pr-%d", i)] = "@x"
 	}
-	p := Pass{Config: &Config{Max: 3}, Now: t0, Auth: scopeAuth("example/repo"), Ours: "ours", Children: kids}
+	p := Pass{Reviewers: testRV, Config: &Config{Max: 3}, Now: t0, Auth: scopeAuth("example/repo"), Ours: "ours", Children: kids}
 	for _, at := range []time.Time{t0, t0.Add(time.Minute)} {
 		p.Now = at
 		sy := &syncer{ctx: context.Background(), gh: gh, p: p, now: at, logf: func(string, ...any) {}, children: kids}
@@ -523,7 +523,7 @@ func TestAnAdoptOnAHeldFormWritesNoMint(t *testing.T) {
 func TestCreationsGetOnlyTheSlotsTheRoundLeaves(t *testing.T) {
 	t0 := time.Date(2026, 11, 25, 6, 0, 0, 0, time.UTC)
 	gh, st := &createGH{}, &State{}
-	p := Pass{Config: &Config{Max: 5}, Now: t0, Auth: scopeAuth("example/repo"), Ours: "ours", Children: map[string]string{"repo-pr-1": "@x"}}
+	p := Pass{Reviewers: testRV, Config: &Config{Max: 5}, Now: t0, Auth: scopeAuth("example/repo"), Ours: "ours", Children: map[string]string{"repo-pr-1": "@x"}}
 	for _, at := range []time.Time{t0, t0.Add(time.Minute)} {
 		p.Now = at
 		sy := &syncer{ctx: context.Background(), gh: gh, p: p, now: at, logf: func(string, ...any) {}}
@@ -569,7 +569,7 @@ func TestATooLongCommentIsRefusedAtItsRecord(t *testing.T) {
 
 func TestCreatesInFlightAreBoundedInBytes(t *testing.T) {
 	gh, e := &createGH{}, &Entity{}
-	p := Pass{Now: time.Unix(1795000000, 0), Auth: scopeAuth("example/repo")}
+	p := Pass{Reviewers: testRV, Now: time.Unix(1795000000, 0), Auth: scopeAuth("example/repo")}
 	sy := &syncer{ctx: context.Background(), gh: gh, p: p, now: p.Now, logf: func(string, ...any) {}, children: map[string]string{"repo-pr-7": "@000000e1"},
 		inflight: MaxInFlightBytes - 10}
 	_, shown := sy.comments("repo-pr-7", e, model.GHEntity{Repo: "example/repo", Kind: "pr", N: 7, Author: "ours"}, "PR_00000007", readWant(json.RawMessage(wantOne)))

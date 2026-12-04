@@ -59,7 +59,7 @@ func TestBotsEqualThePythonReference(t *testing.T) {
 	arch, prax, lair := 0, 0, 0
 	for ns, want := range ref {
 		n, _ := strconv.Atoi(ns)
-		got := Parse(prs[n]).Bots
+		got := Parse(prs[n], testRV).Bots
 		for i := range got.Architect { // the reference has no source fields
 			got.Architect[i].Via, got.Architect[i].By = "", ""
 		}
@@ -113,8 +113,8 @@ func TestParsedGoldens(t *testing.T) {
 				eq("autoeng", p.Bots.AutoEng.Verdict+"/"+strconv.Itoa(p.Bots.AutoEng.Confidence)+"/"+p.Bots.AutoEng.At, "Approve/65/2026-11-19T01:37:21Z"),
 				eq("autoeng counts", p.Bots.AutoEng.Counts, map[string]int{"P0": 0, "P1": 0, "P2": 3, "NIT": 0}),
 				eq("automaton", p.Bots.Automaton.State, "DISMISSED"),
-				eq("user-h2", p.Bots.UserH2.State, "DISMISSED"),
-				eq("usere2", p.Bots.UserE2.Verdict, "DISMISSED_OWN_RC_COMMENT"),
+				eq("agent", p.Bots.Agent.State, "DISMISSED"),
+				eq("named", p.Bots.Named.Verdict, "DISMISSED_OWN_RC_COMMENT"),
 				eq("errors", p.Errors, []string(nil)),
 			)
 		}},
@@ -129,8 +129,8 @@ func TestParsedGoldens(t *testing.T) {
 				eq("written", p.Written, (*Agent)(nil)),
 				eq("created", p.Created, "Praxis"),
 				eq("automaton", p.Bots.Automaton.State+"/"+strconv.FormatBool(p.Bots.Automaton.AtHead), "CHANGES_REQUESTED/false"),
-				eq("usere2", p.Bots.UserE2.Verdict, "COMMENT"),
-				eq("usere2 tally", p.Bots.UserE2.Tally, "0 blocker · 0 adipiscing · 4 sint · 2 consequat (et 6, voluptate 0, do 0)"),
+				eq("named", p.Bots.Named.Verdict, "COMMENT"),
+				eq("named tally", p.Bots.Named.Tally, "0 blocker · 0 adipiscing · 4 sint · 2 consequat (et 6, voluptate 0, do 0)"),
 				eq("fido", p.Bots.FIDO, &FIDO{Verdict: "approve_with_suggestions", Head: "9cc60ad0", AtHead: false,
 					Counts: map[string]int{"blocking": 0, "not_blocking": 2}, At: "2026-11-19T08:02:05Z"}),
 			)
@@ -140,7 +140,7 @@ func TestParsedGoldens(t *testing.T) {
 				eq("topics", p.Topics, []string(nil)),
 				eq("stack", p.Stack, (*Stack)(nil)),
 				eq("type/scope", p.Type+"/"+p.Scope, "feat/nostrud"),
-				eq("usere2", p.Bots.UserE2.Verdict, "REQUEST_CHANGES"),
+				eq("named", p.Bots.Named.Verdict, "REQUEST_CHANGES"),
 			)
 		}},
 		{905200, func(p Parsed) string {
@@ -162,7 +162,7 @@ func TestParsedGoldens(t *testing.T) {
 			)
 		}},
 	} {
-		if d := c.want(Parse(prs[c.n])); d != "" {
+		if d := c.want(Parse(prs[c.n], testRV)); d != "" {
 			t.Errorf("#%d:%s", c.n, d)
 		}
 	}
