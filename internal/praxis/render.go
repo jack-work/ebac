@@ -205,17 +205,31 @@ func quality(b *strings.Builder, i Issue) {
 			b.WriteString("Counts: " + c + "\n")
 		}
 	}
+	if w := strings.TrimSpace(i.Why); w != "" {
+		sec("Why this piece exists")
+		b.WriteString(w + "\n")
+	}
+	if a := strings.TrimSpace(i.Approach); a != "" {
+		sec("Approach")
+		b.WriteString(a + "\n")
+	}
 	list("Files", i.Files, true)
-	if nonEmpty(i.Verify) > 0 {
+	list("Needs", i.Needs, false)
+	if nonEmpty(i.Verify) > 0 || strings.TrimSpace(i.Mutation) != "" {
 		sec("Verify")
-		f := fence(strings.Join(i.Verify, "\n"))
-		b.WriteString(f + "\n")
-		for _, v := range i.Verify {
-			if v = strings.TrimSpace(v); v != "" {
-				b.WriteString(v + "\n")
+		if nonEmpty(i.Verify) > 0 {
+			f := fence(strings.Join(i.Verify, "\n"))
+			b.WriteString(f + "\n")
+			for _, v := range i.Verify {
+				if v = strings.TrimSpace(v); v != "" {
+					b.WriteString(v + "\n")
+				}
 			}
+			b.WriteString(f + "\n")
 		}
-		b.WriteString(f + "\n")
+		if m := strings.TrimSpace(i.Mutation); m != "" {
+			b.WriteString("Red mutation: " + m + "\n")
+		}
 	}
 	list("Must not break", i.MustNotBreak, false)
 	if s := strings.TrimSpace(i.Size); s != "" {

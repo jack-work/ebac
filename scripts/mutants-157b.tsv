@@ -1,0 +1,12 @@
+# #157 part B leaf sections (fork c0602b8c): id file line old new package test-regex
+B1-leaf-check-skips-k1	internal/praxis/validate.go	127	if i.K >= 1 && len(i.Children) == 0 {	if i.K >= 2 && len(i.Children) == 0 {	./internal/praxis	^TestNewLeafNeedsItsSections$
+B2-mutation-not-required	internal/praxis/validate.go	146	"mutation":       strings.TrimSpace(i.Mutation) != "",	"mutation":       true,	./internal/praxis	^TestNewLeafNeedsItsSections$
+B3-needs-not-required	internal/praxis/validate.go	144	"needs":          nonEmpty(i.Needs) > 0,	"needs":          true,	./internal/praxis	^TestNewLeafNeedsItsSections$
+B4-why-not-required	internal/praxis/validate.go	141	"why":            strings.TrimSpace(i.Why) != "",	"why":            true,	./internal/praxis	^TestNewLeafNeedsItsSections$
+B5-risks-not-required	internal/praxis/validate.go	149	"risks":          nonEmpty(i.Risks) > 0,	"risks":          true,	./internal/praxis	^TestNewLeafNeedsItsSections$
+B6-verify-not-required	internal/praxis/validate.go	145	"verify":         nonEmpty(i.Verify) > 0,	"verify":         true,	./internal/praxis	^TestNewLeafNeedsItsSections$
+B7-new-skips-leaf-check	internal/praxis/validate.go	117	return ValidateUpdate(i, parent)	return Validate(i, parent)	./internal/praxis	^TestNewLeafNeedsItsSections$
+B8-mutation-not-rendered	internal/praxis/render.go	231	b.WriteString("Red mutation: " + m +	b.WriteString("" + m +	./internal/praxis	^TestLeafSectionsRender$
+B9-needs-not-rendered	internal/praxis/render.go	217	list("Needs", i.Needs, false)	list("Needs", nil, false)	./internal/praxis	^TestLeafSectionsRender$
+B10-adopt-skips-leaf-check	cmd/praxis/app.go	587	if err := praxis.ValidateUpdate(is, ps); err != nil {	if err := praxis.Validate(is, ps); err != nil {	./cmd/praxis	^TestAdoptOfABareLeafIsRefusedWritingNothing$
+B11-split-no-prevalidate	cmd/praxis/app.go	437	if err := praxis.ValidateNew(*child, ps); err != nil {	if err := error(nil); err != nil {	./cmd/praxis	^TestSplitWithABareChildIsRefusedBeforeAnyWrite$
