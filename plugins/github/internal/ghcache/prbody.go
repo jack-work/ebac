@@ -31,9 +31,9 @@ import (
 //     the form (GitHub's stands).
 //   - generator-only slots (evidence) refuse a seat's write: it is reverted.
 //   - a body taken in from outside (read into the form, or a foreign body a
-//     seat filled the form from) may carry prose no slot holds: each such
-//     line is named in an unmapped alarm and nothing renders until a slot
-//     holds it or a seat acks its loss (#92s: never dropped silently).
+//     seat filled the form from) may carry facts no slot holds: each line
+//     whose fact tokens the render drops is named in an unmapped alarm and
+//     nothing renders until a slot holds them or a seat acks (#92s, #92s2).
 //   - more than PBLoopMax writes of one PR in an hour is a render loop: an
 //     alarm, and no write until a seat acks it.
 
@@ -81,7 +81,7 @@ type PBState struct {
 	Style int `json:"style,omitempty"`
 	// Intake are the prose lines of a body taken in from outside (#92s: read
 	// into the form, or a body a seat first filled the form from). A render
-	// writes only when its body carries each (exactly, prbody.Unmapped);
+	// writes only when its body carries each one's facts (prbody.Unmapped);
 	// cleared when a render lands or a seat acks the unmapped alarm. A read
 	// into the form is narrowed once to the lines its own values' render
 	// does not carry (the rest are the seat's to edit). LostAt is the form
