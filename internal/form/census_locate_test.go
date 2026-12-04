@@ -8,6 +8,7 @@ import (
 	"github.com/jack-work/figaro/api/rpc"
 
 	"github.com/gluck/ebac/internal/figaro"
+	"github.com/gluck/ebac/internal/figaro/figarotest"
 )
 
 // #156b: with a locator (ebacd's roster door), FindCritic reads ONE form and
@@ -16,6 +17,11 @@ import (
 func TestFindCriticAsksTheLocatorFirst(t *testing.T) {
 	t.Setenv("EBAC_STATE", t.TempDir())
 	fa, id, orphans := orphanDoor(t, 10, 100)
+	// #156b review B2: an archived form of c1 that a stale roster still names
+	// (archived flag, and a form renamed ebac-archived-*): no answer.
+	arch := figarotest.FormIDs(1005)[1003:] // past orphanDoor(10, 100)'s 1003 ids
+	fa.Forms[arch[0]] = `{"kind":"ebac.critic","name":"ebac-c1","critic":{"name":"c1"},"system":{"ebac":{"runtime":{"archived":true}}}}`
+	fa.Forms[arch[1]] = `{"kind":"ebac.critic","name":"ebac-archived-c1","critic":{"name":"c1"}}`
 	f := figaro.NewFigaro(fa.Sock)
 	defer f.Close()
 	ctx := context.Background()
@@ -28,6 +34,8 @@ func TestFindCriticAsksTheLocatorFirst(t *testing.T) {
 		{"door down", func(context.Context, string) (string, error) { return "", errors.New("no roster door") }, 1},
 		{"door names nothing", func(context.Context, string) (string, error) { return "", nil }, 1},
 		{"door names another critic's form", func(context.Context, string) (string, error) { return id["c2"], nil }, 1},
+		{"door names an archived form (flag)", func(context.Context, string) (string, error) { return arch[0], nil }, 1},
+		{"door names an archived form (name)", func(context.Context, string) (string, error) { return arch[1], nil }, 1},
 	} {
 		st, err := NewStore(f)
 		if err != nil {
