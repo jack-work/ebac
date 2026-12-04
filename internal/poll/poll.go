@@ -47,6 +47,9 @@ type Poller struct {
 	// Kill replaces the broker kill of a form in tests (nil: the broker).
 	Kill   func(ctx context.Context, id string) error
 	Holder func(ctx context.Context, target string) bool
+	// Mint replaces the child-form mint (figaro's FormNewLease) in tests;
+	// nil is figaro.
+	Mint func(ctx context.Context, name string) (string, error)
 	// BackoffDir holds the per-critic figaro backoff files ("" = no backoff,
 	// as in tests); PauseFile overrides the bounce pause path ("" = PauseFile).
 	BackoffDir string
@@ -176,6 +179,7 @@ func (p *Poller) pollRound(ctx context.Context, name string) (err error) {
 		fmt.Fprintf(p.Out, "%s: stopped (%s)\n", name, w.Runtime.StopReason)
 		return nil
 	}
+	defer func() { p.endRound(ctx, w, err) }()
 	if err := p.migrateQuiet(ctx, w); err != nil {
 		return fmt.Errorf("%s: %w", w.Name, err)
 	}
@@ -455,7 +459,7 @@ func (p *Poller) apply(ctx context.Context, w *model.Critic, rep *plugin.Reply) 
 	// The observed state, the debt, the receipts and the inbox land before
 	// delivery, so a crash mid-send leaves the debt on the form and the
 	// seat's wake finds the round's change already in its study diff.
-	if err := p.Store.SaveRound(ctx, w, rep.Snapshot, acks, inbox); err != nil {
+	if err := p.Store.SaveRoundBeforeForms(ctx, w, rep.Snapshot, acks, inbox); err != nil {
 		return false, err
 	}
 	p.countWrite() // the round's own save of the critic form
@@ -937,4 +941,49 @@ func roundWake(ctx context.Context, w *model.Critic) []string {
 		return nil
 	}
 	return wake.Keys(ctx)
+}
+
+// AlarmEvery is how often a critic whose own state write keeps being refused
+// wakes its alert target again (it is logged every round).
+const AlarmEvery = 6 * time.Hour
+
+// endRound raises the refused-state alarm at the end of a critic's round. It
+// is keyed on the critic's OWN state refusal (the record its refused save
+// left, #150 review B2), never on the round's error: a refused child or keys
+// write is that write's error and no state refusal, and a refused save on a
+// path that drops its error (a failed plugin round) still alarms.
+func (p *Poller) endRound(ctx context.Context, w *model.Critic, _ error) {
+	if r, refused := p.Store.StateRefused(w.FormID); refused {
+		p.alarmRefused(ctx, w, r)
+	}
+}
+
+// alarmWake is WakeOnce; a test swaps it to see the wake without a daemon.
+var alarmWake = func(p *Poller, ctx context.Context, w *model.Critic, msg string) { p.WakeOnce(ctx, w, msg) }
+
+// alarmRefused raises the alarm on a refused critic state write (#150): one
+// ALARM line every round while the refusal stands, and the critic's alert
+// target woken at most once per AlarmEvery (deduplicated on the refusal
+// record). While it stands the critic mints no child (fail closed,
+// writeChild) and ebac ls shows it unhealthy.
+func (p *Poller) alarmRefused(ctx context.Context, w *model.Critic, r form.RefusedState) {
+	fmt.Fprintf(p.Out, "%s: ALARM: its own state write is REFUSED (since %s), so its round state is lost and no new child is minted until one lands: %s\n",
+		w.Name, r.At.UTC().Format(time.RFC3339), model.FirstLine(r.Error))
+	now := time.Now().UTC()
+	if !r.AlarmedAt.IsZero() && now.Sub(r.AlarmedAt) < AlarmEvery {
+		return
+	}
+	alarmWake(p, ctx, w, fmt.Sprintf("ebac %s: ALARM: the critic's own state write on %s is refused (%s). Its round state is lost and it mints no new child until a write lands (fail closed). Shrink the form, or set ebac's figaro_segment_size to match figaro's; ebac show --critic %s.",
+		w.Name, w.FormID, model.FirstLine(r.Error), w.Name))
+	if nerr := p.Store.NoteAlarmed(w.FormID, now); nerr != nil {
+		fmt.Fprintf(p.Out, "%s: alarm time not written to disk (held in memory): %v\n", w.Name, nerr)
+	}
+}
+
+// mint makes a new child form (system.ttl ChildLease) named name.
+func (p *Poller) mint(ctx context.Context, name string) (string, error) {
+	if p.Mint != nil {
+		return p.Mint(ctx, name)
+	}
+	return p.Fig.FormNewLease(ctx, name, model.ChildLease)
 }

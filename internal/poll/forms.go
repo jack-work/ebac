@@ -301,13 +301,32 @@ func (p *Poller) writeChild(ctx context.Context, w *model.Critic, fw plugin.Form
 		}
 	}
 	id := w.Runtime.Children[fw.Key]
+	if id == "" {
+		// #150 r2 B1: a child minted in a round whose own save was refused is
+		// recorded with the refusal: write to it again, never mint a twin.
+		if rec := p.Store.RecordedChild(w.FormID, fw.Key); rec != "" {
+			id = rec
+			if w.Runtime.Children == nil {
+				w.Runtime.Children = map[string]string{}
+			}
+			w.Runtime.Children[fw.Key] = id
+		}
+	}
 	if id == "" && fw.Retire {
 		return nil // never minted: nothing to retire
 	}
 	for attempt := 0; ; attempt++ {
 		if id == "" {
+			if r, refused := p.Store.StateRefused(w.FormID); refused {
+				// Fail closed (#150): the critic's last state write was refused,
+				// so a child minted now would not be recorded and the next round
+				// would mint it again. Known children are still written.
+				fmt.Fprintf(p.Out, "%s: child %s NOT minted: the critic's last state write was refused at %s (fail closed until one lands): %s\n",
+					w.Name, fw.Key, r.At.Format(time.RFC3339), model.FirstLine(r.Error))
+				return nil
+			}
 			var err error
-			if id, err = p.Fig.FormNewLease(ctx, childName(w, fw.Key), model.ChildLease); err != nil {
+			if id, err = p.mint(ctx, childName(w, fw.Key)); err != nil {
 				return fmt.Errorf("mint: %w", err)
 			}
 			if p.cost != nil {
@@ -347,6 +366,7 @@ func (p *Poller) writeChild(ctx context.Context, w *model.Critic, fw plugin.Form
 				p.cost.Retired++
 			}
 			delete(w.Runtime.Children, fw.Key)
+			p.Store.DropRecordedChild(w.FormID, fw.Key)
 			if fw.Keep {
 				// Renewed now, so its Until is its lease's true end (it leaves
 				// the children: renewChildren renews it no more).

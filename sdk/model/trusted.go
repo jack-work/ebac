@@ -27,6 +27,25 @@ type Trusted struct {
 	// value would unhide another socket in the plugin's sandbox: review
 	// e025e175 M1).
 	BandHubSocket string `json:"band_hub_socket,omitempty"`
+	// FigaroSegmentSize is the figaro daemon's store segment_size in bytes
+	// (figaro config [store] segment_size; 0: figaro's default, 2 MiB). A
+	// form's whole state is written at the head of every log segment, so the
+	// form budget is derived from it (FormStateBudget).
+	FigaroSegmentSize int `json:"figaro_segment_size,omitempty"`
+}
+
+// DefaultFigaroSegmentSize is figaro's own default segment_size (2 MiB).
+const DefaultFigaroSegmentSize = 2 * 1024 * 1024
+
+// FormStateBudget is the most a form's whole state may hold: 3/32 of the
+// figaro segment (2 MiB, figaro's default, gives 192 KiB, the budget since
+// jack-work/figaro#44; an 8 MiB segment gives 768 KiB). A non-positive segment
+// is figaro's default.
+func FormStateBudget(segmentSize int) int {
+	if segmentSize <= 0 {
+		segmentSize = DefaultFigaroSegmentSize
+	}
+	return segmentSize / 32 * 3
 }
 
 // TrustedCritic is one critic's trusted values (all optional).

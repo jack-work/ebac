@@ -213,3 +213,23 @@ func TestUndeclaredDoesNotMaskFailure(t *testing.T) {
 		t.Fatalf("%q", got)
 	}
 }
+
+// #150 (c), review B2: ebac ls shows a critic unhealthy from its OWN refused
+// state write (the store's refusal record, set when listing), not from the
+// round's error text: a refused child or keys write (the heartbeat carries a
+// refusal) is not called a state-write refusal.
+func TestARefusedStateWriteIsUnhealthy(t *testing.T) {
+	now := time.Date(2026, 12, 4, 18, 0, 0, 0, time.UTC)
+	b := &sched.Beat{At: now.Add(-10 * time.Second), EveryS: 60, Critics: map[string]sched.Entry{
+		"keel-work": {Last: now.Add(-time.Minute)},
+	}}
+	w := &model.Critic{Name: "keel-work", EverySec: 120, StateRefused: "since 2026-12-04T17:00:00Z: write @f150 refused: form state over budget"}
+	if got := health(w, RosterRow{Seat: "abc123"}, now, b, nil); !strings.HasPrefix(got, "state write refused") {
+		t.Fatalf("health %q, want a state-write-refused alarm", got)
+	}
+	w.StateRefused = ""
+	b.Critics["keel-work"] = sched.Entry{Last: now.Add(-time.Minute), Err: "write @f151 refused: form state over budget: a child form"}
+	if got := health(w, RosterRow{Seat: "abc123"}, now, b, nil); strings.HasPrefix(got, "state write refused") {
+		t.Fatalf("a refused CHILD write read as the critic's own state refusal: %q", got)
+	}
+}

@@ -239,6 +239,8 @@ func health(w *model.Critic, row RosterRow, now time.Time, beat *sched.Beat, bea
 		return "no ebacd heartbeat (is ebacd running?)"
 	case beatStale(beat, now) > 0:
 		return fmt.Sprintf("ebacd heartbeat %s old: scheduler down", now.Sub(beat.At).Round(time.Second))
+	case w.StateRefused != "":
+		return "state write refused (no new child minted, fail closed) " + w.StateRefused
 	case lateBy(w, beat, now) > 0:
 		return fmt.Sprintf("late: last round %s ago, polls every %s", now.Sub(beat.Critics[w.Name].Last).Round(time.Second), w.Interval())
 	case w.Runtime.ConsecutiveFailures > 0:
@@ -422,3 +424,4 @@ func beatFrom(found []string, read func(id string) (map[string]any, error)) (*sc
 	}
 	return &b, nil
 }
+

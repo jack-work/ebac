@@ -27,6 +27,10 @@ type Store struct {
 	// loaded is each critic key as this process last read or wrote it, by
 	// form id: the base of SaveRound's merge (critic_merge.go).
 	loaded map[string]json.RawMessage
+	// refusedMem holds each form whose own state write was refused, by form
+	// id, for this process (runtime_local.go StateRefused): a refusal whose
+	// marker file could not be written still blocks minting (#150 B3).
+	refusedMem map[string]RefusedState
 	// Warn receives merge conflicts; nil is os.Stderr.
 	Warn io.Writer
 	// CensusReadCap, when positive, is the most forms one Census may read:
@@ -39,6 +43,10 @@ type Store struct {
 	// ONE form, not every ebac form. The CLI sets it (DefaultLocate); ebacd
 	// never does (it would ask its own door).
 	Locate func(ctx context.Context, critic string) (string, error)
+	// CommitFn, when set, stands in for every Commit (the critic's state
+	// saves and its child writes): a test sees which write lands or is
+	// refused without a daemon. nil is the daemon.
+	CommitFn func(ctx context.Context, id string, build func(cur map[string]json.RawMessage, sys EbacState) (map[string]json.RawMessage, []string)) error
 }
 
 // DefaultLocate is the Locate every NewStore gets; cmd/ebac sets it to

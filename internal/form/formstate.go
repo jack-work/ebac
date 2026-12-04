@@ -266,6 +266,9 @@ type CriticForm struct {
 	// local is the scout state kept on disk (runtime_local.go), overlaid on
 	// Runtime.Scout by ebac(); nil when there is none.
 	local json.RawMessage
+	// keelLocal is the keel-branches state kept on disk (runtime_local.go),
+	// overlaid on Runtime.KeelBranches by ebac(); nil when there is none.
+	keelLocal json.RawMessage
 	// prsLocal is the PR detail kept on disk (prs_local.go); nil when there
 	// is none.
 	prsLocal *prsFile
@@ -288,7 +291,7 @@ func (s *Store) ReadForm(ctx context.Context, id string) (*CriticForm, error) {
 	if err := json.Unmarshal(b, &keys); err != nil {
 		return nil, err
 	}
-	return &CriticForm{ID: id, Version: resp.Version, Snap: resp.Snapshot, Keys: keys, local: s.readLocal(id), prsLocal: s.readPRsLocal(id)}, nil
+	return &CriticForm{ID: id, Version: resp.Version, Snap: resp.Snapshot, Keys: keys, local: s.readLocal(id), keelLocal: s.readKeelLocal(id), prsLocal: s.readPRsLocal(id)}, nil
 }
 
 func (f *CriticForm) ebac() EbacState {
@@ -298,6 +301,9 @@ func (f *CriticForm) ebac() EbacState {
 	_ = json.Unmarshal(f.Keys["system"], &sys)
 	if len(f.local) > 0 {
 		sys.Ebac.Runtime.Scout = f.local
+	}
+	if len(f.keelLocal) > 0 {
+		sys.Ebac.Runtime.KeelBranches = f.keelLocal
 	}
 	return sys.Ebac
 }
@@ -527,7 +533,21 @@ func (s *Store) Save(ctx context.Context, w *model.Critic, snap *model.Snapshot,
 }
 
 // SaveRound is Save plus the round's fresh inbox items (nil leaves the inbox).
+// A landed SaveRound ends a refusal (ClearStateRefused): the critic it saves
+// carries every child minted so far.
 func (s *Store) SaveRound(ctx context.Context, w *model.Critic, snap *model.Snapshot, receipts Receipts, fresh map[string]model.InboxItem) error {
+	return s.saveRound(ctx, w, snap, receipts, fresh, true)
+}
+
+// SaveRoundBeforeForms is SaveRound for the round's save that lands BEFORE
+// its child forms are minted: it never ends a refusal, because the children
+// it is about to mint are not in what it saved (#150 review B1: clearing here
+// let a refused post-mint save re-mint every round).
+func (s *Store) SaveRoundBeforeForms(ctx context.Context, w *model.Critic, snap *model.Snapshot, receipts Receipts, fresh map[string]model.InboxItem) error {
+	return s.saveRound(ctx, w, snap, receipts, fresh, false)
+}
+
+func (s *Store) saveRound(ctx context.Context, w *model.Critic, snap *model.Snapshot, receipts Receipts, fresh map[string]model.InboxItem, endsRefusal bool) error {
 	if w.FormID == "" {
 		return fmt.Errorf("critic %s has no form", w.Name)
 	}
@@ -560,6 +580,15 @@ func (s *Store) SaveRound(ctx context.Context, w *model.Critic, snap *model.Snap
 		heads, detail = roundPRs(snap)
 	} else {
 		local = s.readPRsLocal(w.FormID)
+	}
+	if endsRefusal {
+		// #150 r2 B1: the children minted in a round whose own save was
+		// refused are recorded with the refusal; this save carries them back
+		// into the critic, so it holds every child it has, and only then
+		// ends the refusal.
+		if r, refused := s.StateRefused(w.FormID); refused {
+			adoptRecorded(w, r.Children)
+		}
 	}
 	err = s.Commit(ctx, w.FormID, func(cur map[string]json.RawMessage, sys EbacState) (map[string]json.RawMessage, []string) {
 		merged, c, merr := mergeCritic(base, cfgRaw, cur["critic"])
@@ -624,13 +653,29 @@ func (s *Store) SaveRound(ctx context.Context, w *model.Critic, snap *model.Snap
 		return set, remove
 	})
 	if err != nil {
+		if Refused(err) {
+			// Fail closed (#150): the round's state (its children map too) is
+			// lost, so until a state write lands again the poller mints no
+			// child for this critic (StateRefused).
+			if merr := s.MarkStateRefused(w.FormID, err, w.Runtime.Children); merr != nil {
+				s.warnf("ebac: critic %s: state-refused marker not written to %s: %v\n", w.Name, s.refusedPath(w.FormID), merr)
+			}
+		}
 		return err
+	}
+	if endsRefusal {
+		if r, refused := s.StateRefused(w.FormID); !refused || holdsAll(w, r.Children) {
+			s.ClearStateRefused(w.FormID)
+		}
 	}
 	// After the form, never before: the file is never ahead of the entries
 	// the form holds. A failed write does not fail the round: the file stays
 	// behind (or absent), and the worst case is one full re-read.
 	if err := s.writeLocal(w.FormID, w.Runtime.Scout); err != nil {
 		s.warnf("ebac: critic %s: scout state not saved to %s (next round re-reads more): %v\n", w.Name, s.localPath(w.FormID), err)
+	}
+	if err := s.writeKeelLocal(w.FormID, w.Runtime.KeelBranches); err != nil {
+		s.warnf("ebac: critic %s: keel-branches state not saved to %s (next round re-reads more): %v\n", w.Name, s.keelPath(w.FormID), err)
 	}
 	if err := s.writePRsLocal(w.FormID, detail); err != nil {
 		s.warnf("ebac: critic %s: PR detail not saved to %s (next round diffs against an older one and may repeat events): %v\n", w.Name, s.prsPath(w.FormID), err)
@@ -740,17 +785,30 @@ func prunePosts(posts map[string]json.RawMessage, now time.Time) bool {
 	return pruned
 }
 
-// FormStateBudget caps a form's whole state. figaro writes the entire state
-// at the head of every log segment, so a form near the segment size blocks
-// every write on the box (jack-work/figaro#44, 2026-10-21).
+// FormStateBudget caps a form's whole state under figaro's default segment
+// (2 MiB): figaro writes the entire state at the head of every log segment,
+// so a form near the segment size blocks every write on the box
+// (jack-work/figaro#44, 2026-10-21). The budget in force is Budget(): derived
+// from the trusted figaro_segment_size (model.FormStateBudget).
 const FormStateBudget = 192 * 1024
+
+// Budget is the form state budget in force: model.FormStateBudget of the
+// trusted figaro_segment_size (#150).
+func Budget() int {
+	return model.FormStateBudget(TrustedConfig().FigaroSegmentSize)
+}
+
+// ErrOverBudget marks a write refused because it would grow a form's state
+// past Budget(). A critic whose own state write is refused loses that
+// round's state (its children map included): the poller fails closed on it.
+var ErrOverBudget = errors.New("form state over budget")
 
 // checkBudget refuses a write that grows the state past the budget. A write
 // that shrinks it always passes, so an oversized form can still be compacted.
-func checkBudget(id string, curBytes, nextBytes int) error {
-	if nextBytes > FormStateBudget && nextBytes > curBytes {
-		return fmt.Errorf("write %s refused: form state would be %d B, over the %d B budget "+
-			"(figaro writes the whole state at every log segment head; jack-work/figaro#44)", id, nextBytes, FormStateBudget)
+func checkBudget(id string, curBytes, nextBytes, budget int) error {
+	if nextBytes > budget && nextBytes > curBytes {
+		return fmt.Errorf("write %s refused: %w: form state would be %d B, over the %d B budget "+
+			"(figaro writes the whole state at every log segment head; jack-work/figaro#44)", id, ErrOverBudget, nextBytes, budget)
 	}
 	return nil
 }
@@ -793,6 +851,9 @@ func guardCritic(cur json.RawMessage, nextBoard []byte) error {
 // (jack-work/figaro#43); on 2026-10-20 that replaced one form's system subtree
 // with null. Subtrees (system, post) are merged here and written whole.
 func (s *Store) Commit(ctx context.Context, id string, build func(cur map[string]json.RawMessage, sys EbacState) (map[string]json.RawMessage, []string)) error {
+	if s.CommitFn != nil {
+		return s.CommitFn(ctx, id, build)
+	}
 	c, err := s.Fig.Node(ctx, id)
 	if err != nil {
 		return err
@@ -821,7 +882,7 @@ func (s *Store) Commit(ctx context.Context, id string, build func(cur map[string
 		if err != nil {
 			return fmt.Errorf("write %s: %w", id, err)
 		}
-		if err := checkBudget(id, len(curRaw), len(nextRaw)); err != nil {
+		if err := checkBudget(id, len(curRaw), len(nextRaw), Budget()); err != nil {
 			return err
 		}
 		if err := guardCritic(f.Keys[model.CriticKey], nextRaw); err != nil {
