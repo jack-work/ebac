@@ -1453,7 +1453,7 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 			e.shed()
 		}
 	}
-	judgeFutile(asked, ents, now, sy.held, sy.writes >= MaxWrites)
+	judgeFutile(asked, ents, now, sy.held)
 
 	r.Track = trackOf(ents)
 	boundState(&r, sy)

@@ -226,7 +226,7 @@ func TestA162FutileAskCases(t *testing.T) {
 // #162 review B1: a seat-asked write HELD for the next round (the round's MaxWrites spent) moved nothing by design;
 // it is not judged futile, so a later round reads it deep again and writes it. Input: 41 PRs of ours each asked one
 // label in the same round: 20 land, 21 wait; the next round 20 land and 1 waits a SECOND time (its form as the
-// cache last wrote it, so the same ask). RED if the futile judge does not skip a spent round: that one is gated
+// cache last wrote it, so the same ask). RED if the futile judge does not skip a held entity: that one is gated
 // with a futile-redo alarm and its label never lands.
 func TestA162AWriteHeldAtTheCapIsNotFutile(t *testing.T) {
 	w := newWriteWorld(t, explicitPRs)
@@ -275,8 +275,8 @@ func TestA162AWriteHeldAtTheCapIsNotFutile(t *testing.T) {
 }
 
 // judgeFutile, row by row: an unchanged seat-asked deep read records its ask; a moved one clears the bound; an
-// entity not read deep this round, one whose write was held, and every entity of a round whose write budget is spent
-// are not judged (review B1). RED row by row if a clause of judgeFutile goes.
+// entity not read deep this round and one whose write was held are not judged (review B1). RED row by row if a
+// clause of judgeFutile goes.
 func TestA162JudgeFutileCases(t *testing.T) {
 	now := time.Date(2026, 12, 4, 21, 0, 0, 0, time.UTC)
 	stale := &Entity{DeepAt: now, Futile: "old-ask", Alarms: map[string]Alarm{AlarmFutile + ".pending-write": {}}}
@@ -285,14 +285,12 @@ func TestA162JudgeFutileCases(t *testing.T) {
 		deepAt time.Time
 		moved  bool
 		held   bool
-		spent  bool
 		want   string // Entity.Futile after
 	}{
-		{"read deep, nothing moved: the ask is recorded", now, false, false, false, "ask"},
-		{"read deep, its write state moved: the bound clears", now, true, false, false, ""},
-		{"not read deep this round: not judged", now.Add(-time.Minute), false, false, false, "old-ask"},
-		{"its write was held for the next round: not judged", now, false, true, false, "old-ask"},
-		{"the round's write budget is spent: not judged", now, false, false, true, "old-ask"},
+		{"read deep, nothing moved: the ask is recorded", now, false, false, "ask"},
+		{"read deep, its write state moved: the bound clears", now, true, false, ""},
+		{"not read deep this round: not judged", now.Add(-time.Minute), false, false, "old-ask"},
+		{"its write was held for the next round: not judged", now, false, true, "old-ask"},
 	} {
 		e := *stale
 		e.DeepAt, e.Alarms = c.deepAt, map[string]Alarm{AlarmFutile + ".pending-write": {}}
@@ -300,7 +298,7 @@ func TestA162JudgeFutileCases(t *testing.T) {
 		if c.moved {
 			e.Tries = map[string]int{"labels": 1}
 		}
-		judgeFutile(map[string]futileProbe{"k": {ask: "ask", before: before}}, map[string]*Entity{"k": &e}, now, map[string]bool{"k": c.held}, c.spent)
+		judgeFutile(map[string]futileProbe{"k": {ask: "ask", before: before}}, map[string]*Entity{"k": &e}, now, map[string]bool{"k": c.held})
 		if e.Futile != c.want {
 			t.Errorf("%s: futile %q, want %q", c.name, e.Futile, c.want)
 		}
@@ -310,8 +308,8 @@ func TestA162JudgeFutileCases(t *testing.T) {
 	}
 }
 
-// A comment create that waits for the next round with the budget unspent is recorded as held (review B1): the
-// in-flight bytes are full, or the adopt listing is inconclusive. RED if either hold goes.
+// A comment create that waits for the next round is recorded as held (review B1): the in-flight bytes are full, the
+// round's write cap is reached at the post, or the adopt listing is inconclusive. RED if any of the holds goes.
 func TestA162CommentCreatesThatWaitAreHeld(t *testing.T) {
 	t0 := time.Date(2026, 11, 25, 6, 0, 0, 0, time.UTC)
 	t.Run("in-flight bytes full", func(t *testing.T) {
@@ -322,6 +320,20 @@ func TestA162CommentCreatesThatWaitAreHeld(t *testing.T) {
 		sy.comments("repo-pr-7", e, model.GHEntity{Repo: "example/repo", Kind: "pr", N: 7, Author: "ours"}, "PR_00000007", readWant(json.RawMessage(wantOne)))
 		if e.CommentNew["c1"] != nil || !sy.held["repo-pr-7"] {
 			t.Fatalf("recorded %+v, held %v: want not recorded and held", e.CommentNew["c1"], sy.held)
+		}
+	})
+	t.Run("the round's write cap reached at the post", func(t *testing.T) {
+		gh, e := &createGH{}, &Entity{}
+		commentRound(gh, e, wantOne, t0)
+		if cn := e.CommentNew["c1"]; cn == nil || cn.State != "creating" {
+			t.Fatalf("fixture: the first round recorded %+v, want creating", cn)
+		}
+		p := Pass{Reviewers: testRV, Now: t0.Add(time.Minute), Auth: scopeAuth("example/repo"), Ours: "ours"}
+		sy := &syncer{ctx: context.Background(), gh: gh, p: p, now: p.Now, logf: func(string, ...any) {}, children: map[string]string{"repo-pr-7": "@000000e1"},
+			writes: MaxWrites}
+		sy.comments("repo-pr-7", e, model.GHEntity{Repo: "example/repo", Kind: "pr", N: 7, Author: "ours"}, "PR_00000007", readWant(json.RawMessage(wantOne)))
+		if len(gh.mutations) != 0 || !sy.held["repo-pr-7"] {
+			t.Fatalf("mutations %v, held %v: want nothing posted and held", gh.mutations, sy.held)
 		}
 	})
 	t.Run("adopt listing inconclusive", func(t *testing.T) {
@@ -366,5 +378,15 @@ func TestA162AFieldWriteThatWaitsIsHeld(t *testing.T) {
 		if len(gh.mutations) != 0 || !s.held["k"] {
 			t.Errorf("%s: mutations %v, held %v: want nothing written and k held", c.name, gh.mutations, s.held)
 		}
+	}
+}
+
+// Our comment edits that wait at the round's write cap are recorded as held (#162 review B1). RED if that hold goes.
+func TestA162CommentEditsThatWaitAreHeld(t *testing.T) {
+	r := newCommentRig(t)
+	r.writes = MaxWrites
+	r.round(func(f *GH) { setBody(f, "IC_00000001", "second take") })
+	if len(r.gh.mutations) != 0 || !r.held["k"] {
+		t.Fatalf("mutations %v, held %v: want nothing written and k held", r.gh.mutations, r.held)
 	}
 }

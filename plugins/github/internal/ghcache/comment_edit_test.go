@@ -83,8 +83,10 @@ type commentRig struct {
 	e      *Entity
 	fields []string
 	logs   []string
-	kinds  []string // the entity kinds the trusted check was asked about
-	pings  []string // every round's maintainer pings (#71v)
+	kinds  []string        // the entity kinds the trusted check was asked about
+	pings  []string        // every round's maintainer pings (#71v)
+	writes int             // the round's writes already spent when the entity syncs (MaxWrites: none left)
+	held   map[string]bool // the last round's held entities (#162)
 }
 
 func newCommentRig(t *testing.T) *commentRig {
@@ -128,13 +130,14 @@ func (r *commentRig) round(edit func(f *GH)) GH {
 	if fv.gh == nil {
 		r.t.Fatalf("the form did not parse: %v", fv.bad)
 	}
-	s := &syncer{ctx: context.Background(), gh: r.gh, now: time.Unix(1794000000, 0), logf: func(f string, a ...any) { r.logs = append(r.logs, fmt.Sprintf(f, a...)) },
+	s := &syncer{ctx: context.Background(), gh: r.gh, now: time.Unix(1794000000, 0), writes: r.writes, logf: func(f string, a ...any) { r.logs = append(r.logs, fmt.Sprintf(f, a...)) },
 		p: Pass{Reviewers: testRV, Config: &Config{}, Ours: "ours", Maintainer: "@maint", Auth: func(e model.GHEntity, field string) string {
 			r.kinds = append(r.kinds, e.Kind)
 			w := &model.Critic{Write: true, GHWrite: &model.GHWrite{Scope: model.GHScope{Repos: []string{"example/repo"}, Authors: []string{"ours"}}, Fields: r.fields}}
 			return model.AuthorizeGHWrite(w, e, field)
 		}}}
 	out, _ := s.entity("k", r.e, &PR{ID: "PR_00000007", Number: 7}, r.github(), fv)
+	r.held = s.held
 	for _, p := range s.pings("ghc") {
 		r.pings = append(r.pings, p.Text)
 	}
