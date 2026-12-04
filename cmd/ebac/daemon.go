@@ -255,12 +255,29 @@ func listAndRoster(ctx context.Context, st *form.Store, roster *fleet.RosterServ
 	at := now()
 	beat := &sched.Beat{At: at.UTC(), EveryS: int(sched.BeatEvery.Seconds()), Critics: entries()}
 	rows, sum := fleet.RosterOf(ctx, ws, form.BrokenOf(c), c, fleet.CensusSeats{C: c, Fig: st.Fig}, beat, nil, "", at)
-	forms := make(map[string]string, len(ws))
-	for _, w := range ws {
-		forms[w.Name] = w.FormID
-	}
+	forms := rosterForms(c, ws)
 	roster.Set(rows, sum, forms, at)
 	return ws, nil
+}
+
+// rosterForms is the door's critic -> form map. A name two forms claim is
+// left out (#156b review B3): the door then answers no form, the CLI falls
+// back to the census, and the census refuses naming both forms, instead of a
+// verb quietly acting on the claimant the scheduler happened to keep.
+func rosterForms(c *form.Census, ws []*model.Critic) map[string]string {
+	claims := map[string]int{}
+	for _, f := range c.Critics() {
+		if w, err := f.Critic(); err == nil {
+			claims[w.Name]++
+		}
+	}
+	forms := make(map[string]string, len(ws))
+	for _, w := range ws {
+		if claims[w.Name] == 1 {
+			forms[w.Name] = w.FormID
+		}
+	}
+	return forms
 }
 
 // writeBeat writes the heartbeat to its form (kind ebac.daemon, minted once),

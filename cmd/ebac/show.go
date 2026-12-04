@@ -208,6 +208,7 @@ func cmdShow(ctx context.Context, g globals, args []string) error {
 // error naming --live, never a silent second lookup.
 func showForm(ctx context.Context, st *form.Store, name string, live bool) (*form.CriticForm, error) {
 	if live {
+		st.Locate = nil // --live lists figaro, never the roster (#156b review B1)
 		return st.FindCritic(ctx, name)
 	}
 	id, err := fleet.AskForm(ctx, fleet.RosterSock(st.Root), name)
