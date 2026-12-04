@@ -73,7 +73,7 @@ func TestDriftAMovedTemplateRefusesTheRender(t *testing.T) {
 				s.drift = map[string]*Drift{"example/repo": {SHA: main}}
 			}
 			owned := map[string]json.RawMessage{"body": mustJSON(v), "prbody": mustJSON(map[string]bool{"enrolled": true})}
-			s.prbody("k", r.e, &PR{ID: "PR_7", Number: 7, Body: r.gh.body, Author: &Login{Login: "ours"}}, readForm(owned))
+			s.prbody("k", r.e, &PR{ID: "PR_7", Number: 7, Body: r.gh.body, Author: &Login{Login: "ours"}}, GH{}, readForm(owned))
 			_, up := r.e.Alarms["write-refused.prbody-template"]
 			if len(r.gh.mutations) != c.writes || up != c.alarm {
 				t.Fatalf("mutations %v alarms %v", r.gh.mutations, alarms(r.e))

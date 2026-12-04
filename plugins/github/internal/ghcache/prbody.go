@@ -30,6 +30,10 @@ import (
 //   - an edit made on GitHub while the form is at its base is read back into
 //     the form (GitHub's stands).
 //   - generator-only slots (evidence) refuse a seat's write: it is reverted.
+//   - a body taken in from outside (read into the form, or a foreign body a
+//     seat filled the form from) may carry prose no slot holds: each such
+//     line is named in an unmapped alarm and nothing renders until a slot
+//     holds it or a seat acks its loss (#92s: never dropped silently).
 //   - more than PBLoopMax writes of one PR in an hour is a render loop: an
 //     alarm, and no write until a seat acks it.
 
@@ -44,6 +48,7 @@ const PBLoopMax = 6
 const (
 	AlarmRenderLoop = "render-loop"
 	AlarmAmbiguous  = "ambiguous"
+	AlarmUnmapped   = "unmapped"
 	pbField         = "prbody"
 )
 
@@ -74,6 +79,53 @@ type PBState struct {
 	// PR the schema's style names, agreed below StyleEpoch, is rendered once
 	// more with no seat edit (#92g): its first readable body.
 	Style int `json:"style,omitempty"`
+	// Intake are the prose lines of a body taken in from outside (#92s: read
+	// into the form, or a body a seat first filled the form from). A render
+	// writes only when its body carries each (exactly, prbody.Unmapped);
+	// cleared when a render lands or a seat acks the unmapped alarm. A read
+	// into the form is narrowed once to the lines its own values' render
+	// does not carry (the rest are the seat's to edit). LostAt is the form
+	// (hash) last refused: the same form is not read from GitHub again.
+	Intake   []string `json:"intake,omitempty"`
+	LostAt   string   `json:"lost_at,omitempty"`
+	Narrowed bool     `json:"narrowed,omitempty"`
+}
+
+// proofOf is the evidence generator's value for the schema's proof slot
+// (the merge rules' ProofSlot, else proof_of_build, when that slot is the
+// generator's): each merge pipeline that finished at the head, as
+// "<pipeline>: ADO run <id> at <head 12>, <pass|fail>", joined by "; ".
+// "" (keep what the slot holds) when the repo has no merge rules, the slot
+// is a seat's, or no pipeline has finished with a run id.
+func proofOf(sc *prbody.Schema, g GH) (key, val string) {
+	return "", "" // #92s red: no generator
+}
+
+// pbAcked is a seat's ack of a renderer alarm: the unmapped one drops the
+// lines no slot holds (the next render writes the body without them).
+func pbAcked(e *Entity, key string) {} // #92s red
+
+// MaxLostNamed bounds the lines an unmapped alarm names (the rest counted).
+const MaxLostNamed = 5
+
+// lose raises the unmapped alarm naming the lines a render would drop.
+func (s *syncer) lose(k string, e *Entity, lost []string) {
+	key := AlarmUnmapped + "." + pbField
+	named := lost
+	if len(named) > MaxLostNamed {
+		named = named[:MaxLostNamed]
+	}
+	q := make([]string, len(named))
+	for i, l := range named {
+		q[i] = fmt.Sprintf("%q", cut(l, 50))
+	}
+	more := ""
+	if n := len(lost) - len(named); n > 0 {
+		more = fmt.Sprintf(" and %d more", n)
+	}
+	delete(e.Alarms, key) // the detail names the lines still lost now
+	s.alarm(k, e, AlarmUnmapped, pbField, fmt.Sprintf("%d line(s) of the body no slot holds, not rendered until a slot holds each (or ack to drop them): %s%s",
+		len(lost), strings.Join(q, ", "), more), nil, nil, nil)
 }
 
 // StyleEpoch is the readable render's version (sdk/prbody style.go): raising
@@ -235,7 +287,7 @@ type pbSets struct {
 // prbody runs the renderer for one PR entity read this round (pr: the deep
 // read). It returns the form keys to set, and asks for a timed wake while an
 // edit settles.
-func (s *syncer) prbody(k string, e *Entity, pr *PR, fv *formView) pbSets {
+func (s *syncer) prbody(k string, e *Entity, pr *PR, g GH, fv *formView) pbSets {
 	if e.Kind == KindIssue || pr == nil {
 		return pbSets{}
 	}
@@ -255,11 +307,11 @@ func (s *syncer) prbody(k string, e *Entity, pr *PR, fv *formView) pbSets {
 		}
 		return pbSets{}
 	}
-	return pbSets{body: s.render(k, e, pr, fv, sc)}
+	return pbSets{body: s.render(k, e, pr, g, fv, sc)}
 }
 
 // render is prbody's work on an enrolled PR: the body key to set (nil: none).
-func (s *syncer) render(k string, e *Entity, pr *PR, fv *formView, sc *prbody.Schema) json.RawMessage {
+func (s *syncer) render(k string, e *Entity, pr *PR, g GH, fv *formView, sc *prbody.Schema) json.RawMessage {
 	ghHash := hash12(pr.Body)
 	var formRaw json.RawMessage
 	if fv != nil {
@@ -272,6 +324,7 @@ func (s *syncer) render(k string, e *Entity, pr *PR, fv *formView, sc *prbody.Sc
 		}
 		// The form already holds slots (a create, or a seat first): they render.
 		e.PB.Body = ghHash
+		e.PB.Intake = prbody.ProseLines(pr.Body) // a create's own render is carried whole: it costs nothing
 	}
 	F, err := pbValues(formRaw)
 	if err != nil {
@@ -288,10 +341,21 @@ func (s *syncer) render(k string, e *Entity, pr *PR, fv *formView, sc *prbody.Sc
 		}
 		e.PB.Pull, e.PB.PullBody = nil, ""
 	}
+	// The evidence generator's proof of build (#92s): the merge pipelines that
+	// finished at the head. Applied after a pull has landed (the form as read).
+	// A new value renders once (it settles like an edit);
+	// the form is set to it with the render.
+	hSeat := pbHash(F) // the form as the seat left it: an edit on GitHub is judged against it
+	genKey, genVal := proofOf(sc, g)
+	seatProof := F[genKey]
+	if genVal != "" {
+		F[genKey] = genVal
+	}
 	B, _ := pbValues(e.PB.Base)
 	hF, hB := pbHash(F), pbHash(B)
+	genSet := genVal != "" && string(mustJSON(seatProof)) != string(mustJSON(genVal))
 	if ghHash != e.PB.Body {
-		if hF == hB && len(e.PB.Base) > 0 || len(e.PB.Base) == 0 && len(formRaw) == 0 {
+		if hSeat == hB && len(e.PB.Base) > 0 || len(e.PB.Base) == 0 && len(formRaw) == 0 {
 			return s.pbPull(k, e, sc, pr.Body, ghHash, "the body was edited on GitHub: read into the form")
 		}
 		s.alarm(k, e, AlarmConflict, pbField, "the body was edited on GitHub and its slots on the form since the last render: GitHub's stands until the form is set back (or the body edit is reverted on GitHub)", nil, nil, nil)
@@ -352,6 +416,15 @@ func (s *syncer) render(k string, e *Entity, pr *PR, fv *formView, sc *prbody.Sc
 		if sc.Slots[key].Writer != prbody.WriterGenerator {
 			continue
 		}
+		if key == genKey && genVal != "" {
+			// generated this round: a seat's own value (neither the base nor
+			// the generator's) is still a refused write, named
+			if sv := string(mustJSON(seatProof)); sv != string(mustJSON(B[key])) && sv != string(mustJSON(genVal)) {
+				evidence = append(evidence, AlarmWriteRefused+"."+pbAlarmField(key))
+				s.alarm(k, e, AlarmWriteRefused, pbAlarmField(key), "written by the evidence generator only: a seat's value is set back", nil, nil, nil)
+			}
+			continue
+		}
 		if string(mustJSON(F[key])) == string(mustJSON(B[key])) {
 			continue
 		}
@@ -364,8 +437,29 @@ func (s *syncer) render(k string, e *Entity, pr *PR, fv *formView, sc *prbody.Sc
 		evidence = append(evidence, AlarmWriteRefused+"."+pbAlarmField(key))
 		s.alarm(k, e, AlarmWriteRefused, pbAlarmField(key), "written by the evidence generator only: a seat's value is set back", nil, nil, nil)
 	}
-	if reverted {
+	// The form is set to the generated proof only with a render that lands
+	// (#92s review B1); a deferred or refused render sets back a seat's
+	// evidence write only.
+	if reverted || genSet {
 		set = mustJSON(F)
+	}
+	var deferred json.RawMessage
+	if reverted {
+		D := maps.Clone(F)
+		if genVal != "" {
+			if b, ok := B[genKey]; ok {
+				D[genKey] = b
+			} else {
+				delete(D, genKey)
+			}
+		}
+		deferred = mustJSON(D)
+	}
+	// The same form already refused for prose it drops: not read again.
+	if len(e.PB.Intake) > 0 && e.PB.LostAt == hF {
+		if _, up := e.Alarms[AlarmUnmapped+"."+pbField]; up {
+			return deferred
+		}
 	}
 	ent := model.GHEntity{Repo: e.Repo, Kind: KindPR, N: e.N}
 	if pr.Author != nil {
@@ -373,29 +467,29 @@ func (s *syncer) render(k string, e *Entity, pr *PR, fv *formView, sc *prbody.Sc
 	}
 	if s.p.Auth == nil {
 		s.alarm(k, e, AlarmWriteRefused, pbField, "no write authority", nil, nil, nil)
-		return set
+		return deferred
 	}
 	if why := s.p.Auth(ent, model.FieldPRBody); why != "" {
 		s.alarm(k, e, AlarmWriteRefused, pbField, why, nil, nil, nil)
-		return set
+		return deferred
 	}
 	if s.writes >= MaxWrites {
 		s.rewake(k, now.Add(PBSettle))
-		return set
+		return deferred
 	}
 	fr, err := s.readPR(e.Repo, e.N)
 	if err != nil {
 		s.logf("%s: read before the body write failed: %v (rendered next round)", k, err)
-		return set
+		return deferred
 	}
 	if hash12(fr.Body) != e.PB.Body {
 		s.logf("%s: the body moved on GitHub since the read: rendered next round", k)
 		s.rewake(k, now.Add(PBSettle))
-		return set
+		return deferred
 	}
 	if fr.More {
 		s.alarm(k, e, AlarmWriteRefused, pbField, fmt.Sprintf("more than %d changed files: the sections they decide cannot be computed; not rendered", MaxPRFiles), nil, nil, nil)
-		return set
+		return deferred
 	}
 	formID := s.children[k]
 	body, refs := prbody.Render(sc, prbody.Input{Values: F, ChangedPaths: fr.Paths, Author: fr.Author, FormID: formID, MainTemplateSHA: s.mainSHA(e.Repo), PR: e.N})
@@ -408,12 +502,34 @@ func (s *syncer) render(k string, e *Entity, pr *PR, fv *formView, sc *prbody.Sc
 				s.alarm(k, e, AlarmWriteRefused, pbAlarmField(r.Key), r.Rule, nil, nil, nil)
 			}
 		}
+		if _, up := e.Alarms[AlarmUnmapped+"."+pbField]; up {
+			keep = append(keep, AlarmUnmapped+"."+pbField)
+		}
 		clearPB(e, keep...)
-		return set
+		return deferred
+	}
+	// Prose of a body taken in that this render would drop: not written
+	// until a slot holds each line, or a seat acks (#92s), judged on the
+	// final form, the exact body (review B2, B3).
+	if len(e.PB.Intake) > 0 {
+		if len(B) > 0 && !e.PB.Narrowed {
+			// a read into the form: the lines its own values carry are the seat's
+			if bb, br := prbody.Render(sc, prbody.Input{Values: B, ChangedPaths: fr.Paths, Author: fr.Author, FormID: formID, MainTemplateSHA: s.mainSHA(e.Repo), PR: e.N}); br == nil {
+				e.PB.Intake, e.PB.Narrowed = prbody.Unmapped(strings.Join(e.PB.Intake, "\n"), bb), true
+			}
+		}
+		if lost := prbody.Unmapped(strings.Join(e.PB.Intake, "\n"), body); len(lost) > 0 {
+			s.lose(k, e, lost)
+			e.PB.LostAt = hF
+			keep := append(slices.Clone(evidence), AlarmUnmapped+"."+pbField)
+			clearPB(e, keep...)
+			return deferred
+		}
 	}
 	clearPB(e, evidence...)
 	agree := func() {
 		e.PB.Base, e.PB.Body, e.PB.Seen, e.PB.SeenAt, e.PB.Ours = mustJSON(F), hash12(body), "", time.Time{}, true
+		e.PB.Intake, e.PB.LostAt, e.PB.Narrowed = nil, "", false
 		e.PB.Style = 0
 		if sc.Styled(e.N) {
 			e.PB.Style = StyleEpoch
@@ -432,7 +548,7 @@ func (s *syncer) render(k string, e *Entity, pr *PR, fv *formView, sc *prbody.Sc
 			s.logf("%s: body edit failed: %v (retried next round)", k, err)
 			s.rewake(k, now.Add(PBSettle))
 		}
-		return set
+		return deferred
 	}
 	var back struct {
 		UpdatePullRequest struct {
@@ -449,7 +565,7 @@ func (s *syncer) render(k string, e *Entity, pr *PR, fv *formView, sc *prbody.Sc
 		}
 		e.PB.Edits = append(e.PB.Edits, now) // a write GitHub took: it counts toward the loop bound
 		s.pbEdits[seatOf(fv)]++
-		return set
+		return deferred // not agreed: the form keeps no value the base lacks
 	}
 	settled(e, pbField)
 	agree()
@@ -470,6 +586,7 @@ func (s *syncer) pbPull(k string, e *Entity, sc *prbody.Schema, body, ghHash, wh
 	}
 	clearPB(e, keep...)
 	e.PB.Pull, e.PB.PullBody, e.PB.Seen, e.PB.SeenAt = mustJSON(p.Values), ghHash, "", time.Time{}
+	e.PB.Intake, e.PB.LostAt, e.PB.Narrowed = prbody.ProseLines(body), "", false
 	s.logf("%s: %s (the base moves when the form shows it)", k, why)
 	return mustJSON(p.Values)
 }
