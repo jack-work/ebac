@@ -61,7 +61,12 @@ func TestPB92sASeatEditOfAHeldLineIsWritten(t *testing.T) {
 // read is narrowed to the lines its own values' render does not carry, so the edit is written, nothing named.
 func TestPB92sASeatEditOfAHeldFactLineIsWritten(t *testing.T) {
 	r := newPBRig(t, strings.Replace(ghOld, "- old change", "- old change in #4242", 1))
-	r.enrol()
+	pulled := prbody.Values{"summary": []string{"old change in #4242"}, "risk": "none - old", "na": false}
+	r.round(nil, yes())
+	r.round(pulled, yes()) // the read lands on the form
+	if r.e.PB == nil || string(r.e.PB.Base) != string(mustJSON(pulled)) {
+		t.Fatalf("not enrolled: %+v", r.e.PB)
+	}
 	r.settleThen(prbody.Values{"summary": []string{"a new change"}, "risk": "none - internal", "na": false})
 	if len(r.gh.mutations) != 1 || unmappedUp(r) || r.e.PB.Intake != nil {
 		t.Fatalf("mutations %v alarms %v intake %q", r.gh.mutations, alarms(r.e), r.e.PB.Intake)
