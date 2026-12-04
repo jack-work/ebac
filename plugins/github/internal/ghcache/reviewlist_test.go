@@ -3,6 +3,8 @@ package ghcache
 import (
 	"encoding/json"
 	"fmt"
+	"os"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
@@ -48,9 +50,10 @@ func TestTheDeepReadListsEveryReviewAndOurPending(t *testing.T) {
 	}
 }
 
-// A review list that alone passes MaxForm is dropped whole (named in the
-// sync's trimmed) before the per-login verdicts, which merge rules and a view
-// fall back to. RED if the verdicts go first, or the list is kept over the cap.
+// A review list that alone passes MaxForm loses its bodies first, then is
+// dropped whole (each named in the sync's trimmed), before the per-login
+// verdicts, which merge rules and a view fall back to. RED if the verdicts go
+// first, the bodies are not cut first, or the list is kept over the cap.
 func TestTheFormTrimDropsTheReviewListBeforeTheVerdicts(t *testing.T) {
 	pr := synthPR(t, 4102, "our-author", nil, false, 0)
 	for i := 0; i < 30; i++ {
@@ -70,10 +73,83 @@ func TestTheFormTrimDropsTheReviewListBeforeTheVerdicts(t *testing.T) {
 	if got.ReviewList != nil || !slices.Contains(sy.Trimmed, "review_list") {
 		t.Fatalf("review list kept (%v) or not named (trimmed %v)", got.ReviewList != nil, sy.Trimmed)
 	}
+	if b, l := slices.Index(sy.Trimmed, "review_list.bodies"), slices.Index(sy.Trimmed, "review_list"); b < 0 || b > l {
+		t.Fatalf("trimmed %v: the review bodies must go before the list", sy.Trimmed)
+	}
 	if r, ok := got.Reviews["rev"]; !ok || r.State != "APPROVED" || slices.Contains(sy.Trimmed, "reviews") {
 		t.Fatalf("the per-login verdicts were cut: %+v (trimmed %v)", got.Reviews, sy.Trimmed)
 	}
 	if n := len(fw.Set["gh"]) + len(fw.Set["parsed"]) + len(fw.Set["sync"]); n > MaxForm {
 		t.Fatalf("form %d bytes, over %d", n, MaxForm)
+	}
+}
+
+// liveDeep is what a live deep read must give: every review id on the list,
+// how many pending reviews, and each login's verdict id.
+type liveDeep struct {
+	Ref        string            `json:"ref"`
+	ReviewIDs  []string          `json:"review_ids"`
+	Pending    int               `json:"pending"`
+	VerdictIDs map[string]string `json:"verdict_ids"`
+}
+
+// The deep read's decoder and GHOf on live-shaped GraphQL answers:
+// testdata/deep-live-shaped holds shape-verbatim fakes of live deep-read
+// responses (keys, nesting, types, counts and lengths as answered; names,
+// ids and prose replaced; SOURCE.txt says so). EBAC_GHCACHE_LIVE points the
+// same test at VERBATIM responses kept outside this public repository (a
+// private fleet check runs it there). RED if a review id, a verdict id or the
+// pending list is lost in decoding.
+func TestTheDeepReadOnLiveRecords(t *testing.T) {
+	dir := os.Getenv("EBAC_GHCACHE_LIVE")
+	if dir == "" {
+		dir = filepath.Join("testdata", "deep-live-shaped")
+	}
+	t.Logf("records: %s", dir)
+	raw, err := os.ReadFile(filepath.Join(dir, "expect-deep.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "SOURCE.txt")); err != nil {
+		t.Fatalf("live records without their source: %v", err)
+	}
+	var expect map[string]liveDeep
+	if err := json.Unmarshal(raw, &expect); err != nil {
+		t.Fatal(err)
+	}
+	if len(expect) == 0 {
+		t.Fatal("expect-deep.json names no record")
+	}
+	for name, e := range expect {
+		b, err := os.ReadFile(filepath.Join(dir, name+".deep.json"))
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		var resp struct {
+			Data struct {
+				Repository struct {
+					PullRequest *PR `json:"pullRequest"`
+				} `json:"repository"`
+			} `json:"data"`
+		}
+		if err := json.Unmarshal(b, &resp); err != nil || resp.Data.Repository.PullRequest == nil {
+			t.Fatalf("%s: decode: %v", name, err)
+		}
+		g := GHOf(resp.Data.Repository.PullRequest)
+		if g.ReviewList == nil || g.Pending == nil {
+			t.Fatalf("%s: review list %v, pending %v: want both read", name, g.ReviewList != nil, g.Pending != nil)
+		}
+		var ids []string
+		for id := range *g.ReviewList {
+			ids = append(ids, id)
+		}
+		slices.Sort(ids)
+		got := map[string]string{}
+		for who, r := range g.Reviews {
+			got[who] = r.ID
+		}
+		if !slices.Equal(ids, e.ReviewIDs) || len(*g.Pending) != e.Pending || !reflect.DeepEqual(got, e.VerdictIDs) {
+			t.Errorf("%s: review ids %v, pending %d, verdict ids %v\nwant %v, %d, %v", name, ids, len(*g.Pending), got, e.ReviewIDs, e.Pending, e.VerdictIDs)
+		}
 	}
 }

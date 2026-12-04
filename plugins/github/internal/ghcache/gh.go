@@ -137,6 +137,8 @@ type RevAt struct {
 	State string `json:"state"`
 	Sha   string `json:"sha"`
 	At    string `json:"at"`
+	// ID is the review's node id ("" on a form from before it was read).
+	ID string `json:"id,omitempty"`
 }
 
 // Thread is one review thread. Resolved is a write field (a seat sets it

@@ -154,12 +154,13 @@ func TestStateFromCacheLiveRecords(t *testing.T) {
 
 // flatten is a PR state as path -> JSON value, thread comments keyed by id
 // (so a comment one side lacks is one path, not a shifted list); from_cache
-// is left out (it is the marker, different by design).
+// and review_source are left out (markers, different by design).
 func flatten(st *model.PRState) map[string]string {
 	b, _ := json.Marshal(st)
 	var v map[string]any
 	_ = json.Unmarshal(b, &v)
 	delete(v, "from_cache")
+	delete(v, "review_source")
 	out := map[string]string{}
 	var walk func(path string, x any)
 	walk = func(path string, x any) {
@@ -493,6 +494,49 @@ func TestAViewDiffsItsOwnStoredStateNextRound(t *testing.T) {
 	}
 	if e := next.Events[1]; e.ReviewID != "cache:erin@2026-11-03T00:00:00Z" {
 		t.Fatalf("review_submitted %+v; want erin's", e.Event)
+	}
+	if calls := d.calls(); len(calls) != 0 {
+		t.Fatalf("the view read the forge: %q", calls)
+	}
+}
+
+// A form whose review source flips (the list trimmed away to fit, then back;
+// or review ids first read) keys its reviews differently: the view takes the
+// reviews as they now stand instead of reporting each listed review as newly
+// submitted. Through the store, as live. A review that is new while the
+// source holds is still reported (the control; it also fails if the store
+// drops review_source). RED if a flip reports review_submitted.
+func TestAReviewSourceFlipIsRebaselinedNotReportedNew(t *testing.T) {
+	d := newPRDir(t)
+	gh := forgetest.FakeGH(t, "prs-dir")
+	head := `"kind":"pr","number":7,"url":"https://github.example/acme/widget/pull/7","title":"t","state":"OPEN","author":"alice","head":"h1","base":"main","updated_at":"u","threads_total":0,
+	  "reviews":{"carol":{"state":"APPROVED","sha":"h1","at":"2026-11-02T00:00:00Z","id":"PRR_b"}}`
+	list := `"review_list":{"PRR_a":{"login":"bob","state":"COMMENTED","at":"2026-11-01T00:00:00Z","body":"see inline","digest":"1111111111111111"},
+	  "PRR_b":{"login":"carol","state":"APPROVED","at":"2026-11-02T00:00:00Z","body":"","digest":"e3b0c44298fc1c14"}`
+	withList := "{" + head + "," + list + "}}"
+	trimmed := "{" + head + "}"
+	more := "{" + head + "," + list + `,"PRR_c":{"login":"dave","state":"APPROVED","at":"2026-11-03T00:00:00Z","body":"","digest":"e3b0c44298fc1c14"}}}`
+	var prev *model.Snapshot
+	for i, step := range []struct{ gh, want string }{
+		{withList, "pr_added"},
+		// list -> verdicts: PRR_a gone from the view, nothing to report
+		{trimmed, ""},
+		// verdicts -> list: PRR_a back, NOT newly submitted
+		{withList, ""},
+		// the control: a review new while the list holds
+		{more, "review_submitted"},
+	} {
+		rep := &plugin.Reply{}
+		round(context.Background(), gh, plugin.Request{Op: plugin.OpRound, Critic: viewCritic(7), Snapshot: prev,
+			Owned: cacheOwned(map[int]string{7: step.gh})}, "me", rep)
+		if got := strings.Join(kinds(rep), " "); got != step.want {
+			t.Fatalf("step %d: events %q, want %q", i, got, step.want)
+		}
+		stored, err := form.Stored(rep.Snapshot)
+		if err != nil {
+			t.Fatal(err)
+		}
+		prev = &model.Snapshot{PRs: stored, Complete: true}
 	}
 	if calls := d.calls(); len(calls) != 0 {
 		t.Fatalf("the view read the forge: %q", calls)

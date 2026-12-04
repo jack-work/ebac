@@ -1578,7 +1578,19 @@ func entityWrite(key string, pr *PR, g GH, errs []string, e *Entity, now time.Ti
 			g.Threads = nil
 		}},
 		{"body.sections", func() { g.Body.Sections = nil }},
-		// Others' reviews as listed go before the per-login verdicts (a view falls back to those).
+		// The review list goes before the per-login verdicts (a view falls back to those):
+		// its bodies first (id, state, time and whole-body digest stay), then the list.
+		{"review_list.bodies", func() {
+			if g.ReviewList == nil {
+				return
+			}
+			for id, r := range *g.ReviewList {
+				if r.Body != "" {
+					r.Body, r.Cut = r.Body, r.Cut
+					(*g.ReviewList)[id] = r
+				}
+			}
+		}},
 		{"review_list", func() { g.ReviewList = nil }},
 		{"reviews", func() { g.Reviews = nil }},
 		{"checks.jobs_failed", func() {
