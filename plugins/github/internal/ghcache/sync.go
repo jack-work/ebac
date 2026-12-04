@@ -516,10 +516,11 @@ type syncer struct {
 	drift   map[string]*Drift // the templates' blobs as last read (drift.go)
 	rewakes map[string]time.Time
 	// held are the entities whose write this round waits for the next one
-	// though the round's write budget is not spent (the in-flight bytes, an
-	// inconclusive read): nothing moved, by design, so no futile judgement is
-	// made of them (#162, judgeFutile).
-	held map[string]bool
+	// though the round's write budget may not be spent (field writes past what
+	// is left, the node id not read, the in-flight bytes, an inconclusive
+	// read): nothing moved, by design, so no futile judgement is made of them
+	// (#162, judgeFutile).
+	held    map[string]bool
 	pbEdits map[string]int
 }
 
@@ -668,7 +669,6 @@ func (s *syncer) readFresh(repo, node string, threads, add []string) (*fresh, er
 	return f, nil
 }
 
-// mutate sends one write, counted against MaxWrites, and records it.
 // hold records that k's write waits for the next round (syncer.held).
 func (s *syncer) hold(k string) {
 	if s.held == nil {
@@ -677,6 +677,7 @@ func (s *syncer) hold(k string) {
 	s.held[k] = true
 }
 
+// mutate sends one write, counted against MaxWrites, and records it.
 func (s *syncer) mutate(q string, vars map[string]string) (json.RawMessage, error) {
 	s.writes++
 	data, err := s.gh.Mutate(s.ctx, q, vars)
@@ -886,6 +887,7 @@ func (s *syncer) entity(k string, e *Entity, pr *PR, g GH, fv *formView) (GH, []
 	}
 	if nWrites > 0 {
 		if s.writes+nWrites > MaxWrites || !nodeIDRe.MatchString(pr.ID) {
+			s.hold(k) // below the cap too (19 spent, 2 asked): not judged futile (#162)
 			if !nodeIDRe.MatchString(pr.ID) {
 				notes = append(notes, "the PR's node id was not read: writes wait")
 			} else {
