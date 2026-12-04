@@ -1,0 +1,7 @@
+# praxis #146b mutants: id file line old new package test-regex
+V1-dash-values-accepted	cmd/praxis/flagvalue.go	75	if strings.HasPrefix(value, "-") {	if false && strings.HasPrefix(value, "-") {	./cmd/praxis	TestAFlagValueThatLooksLikeAFlagIsRefusedWritingNothing
+V2-check-not-wired	cmd/praxis/app.go	48	if err := refuseDashValues(verbFlagSet(verb), rest); err != nil {	if err := refuseDashValues(nil, rest); err != nil {	./cmd/praxis	TestAFlagValueThatLooksLikeAFlagIsRefusedWritingNothing
+V3-split-unchecked	cmd/praxis/flagvalue.go	97	case "split":	case "split-x":	./cmd/praxis	TestAFlagValueThatLooksLikeAFlagIsRefusedWritingNothing/split
+V4-repo-flag-ignored	cmd/praxis/flagvalue.go	42	\t\trepo = value	\t\t_ = value	./cmd/praxis	TestRepoFlagSetsTheRepository
+V5-refusal-names-one-way	cmd/praxis/flagvalue.go	11	pass --repo owner/name or set PRAXIS_REPO	set PRAXIS_REPO	./cmd/praxis	TestNoRepoIsRefusedNamingBothWaysWritingNothing
+V6-usage-hides-repo	cmd/praxis/usage.go	108	fmt.Fprintf(&b, "  --repo owner/name	fmt.Fprintf(io.Discard, "  --repo owner/name	./cmd/praxis	TestUsageNamesTheRepoFlag
