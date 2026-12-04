@@ -28,8 +28,17 @@ func deepBatchOf(n int) int {
 	return n
 }
 
-// SearchFirst is how many PRs one search alias returns.
+// SearchFirst is how many PRs one search alias returns per page.
 const SearchFirst = 100
+
+// SearchPages bounds how many pages of one search a sweep reads (#71gg-d3b): 3
+// pages hold 300 PRs, above the cap of 160 forms. A search with more pages
+// than this is read no further and counts as incomplete (it untracks nothing).
+const SearchPages = 3
+
+// searchSel is one search page's selection: its total, its paging and each
+// PR's mark.
+const searchSel = `issueCount pageInfo{hasNextPage endCursor} nodes{... on PullRequest{` + markSel + `}}`
 
 // countsSel is the checks' cheap digest: how many check runs and status
 // contexts are in each state (one pipeline flipping moves it while the
@@ -207,7 +216,7 @@ func MarksQuery(searches []Search, prs []Ref) string {
 	var b strings.Builder
 	b.WriteString("{")
 	for _, s := range searches {
-		fmt.Fprintf(&b, ` %s: search(query:"%s", type:ISSUE, first:%d){issueCount nodes{... on PullRequest{%s}}}`, s.Alias, s.Query, SearchFirst, markSel)
+		fmt.Fprintf(&b, ` %s: search(query:"%s", type:ISSUE, first:%d){%s}`, s.Alias, s.Query, SearchFirst, searchSel)
 	}
 	repos, m := grouped(prs)
 	for i, repo := range repos {
@@ -581,4 +590,16 @@ type Opinion struct {
 	Commit      *struct {
 		Oid string `json:"oid"`
 	} `json:"commit"`
+}
+
+// SearchPageQuery reads the next page of each given search (#71gg-d3b): one
+// call, every search past its last page under its own alias, after its cursor.
+func SearchPageQuery(searches []Search, after map[string]string) string {
+	var b strings.Builder
+	b.WriteString("{")
+	for _, s := range searches {
+		fmt.Fprintf(&b, ` %s: search(query:"%s", type:ISSUE, first:%d, after:%q){%s}`, s.Alias, s.Query, SearchFirst, after[s.Alias], searchSel)
+	}
+	b.WriteString("}")
+	return b.String()
 }
