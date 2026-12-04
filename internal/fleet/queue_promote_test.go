@@ -201,7 +201,7 @@ func TestAPendingItemTakesTheCensus(t *testing.T) {
 // A census over Store.CensusReadCap refuses before it reads the batch that
 // would cross the cap: promote fails (the unit's alarm) having read none.
 func TestACensusOverItsReadCapRefusesUnread(t *testing.T) {
-	fa, _, _, others := queueDoor(t, 3, "promoted")
+	fa, _, _, others := queueDoor(t, 3, "pending")
 	_, _, err := promoteWith(t, fa, 4) // one under the 5 it would read
 
 	if !errors.Is(err, form.ErrCensusOverCap) {

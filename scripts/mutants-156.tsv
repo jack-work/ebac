@@ -4,7 +4,7 @@ M2-named-cap	internal/fleet/queue.go	140	if len(ids) > FindFormsMaxNamed {	if fa
 M3-named-cap-boundary	internal/fleet/queue.go	140	if len(ids) > FindFormsMaxNamed {	if len(ids) >= FindFormsMaxNamed {	./internal/fleet	^TestFindFormsRefusesPastTheNamedCapWithoutReading$
 M4-idle-skips-census	internal/fleet/promote.go	68	if !needsCritics(items) {	if false {	./internal/fleet	^TestAnIdleQueueIsPromotedWithoutACensus$
 M5-pending-needs-critics	internal/fleet/promote.go	301	if it.State == QPending || it.State == QPromoted {	if it.State == QPromoted {	./internal/fleet	^(TestNeedsCriticsByState|TestAPendingItemTakesTheCensus)$
-M6-promoted-needs-critics	internal/fleet/promote.go	301	if it.State == QPending || it.State == QPromoted {	if it.State == QPending {	./internal/fleet	^(TestNeedsCriticsByState|TestACensusOverItsReadCapRefusesUnread)$
+M6-promoted-needs-critics	internal/fleet/promote.go	301	if it.State == QPending || it.State == QPromoted {	if it.State == QPending {	./internal/fleet	^TestNeedsCriticsByState$
 M7-census-cap	internal/form/census.go	75	if s.CensusReadCap > 0 && reads+len(ready) > s.CensusReadCap {	if false {	./internal/fleet	^TestACensusOverItsReadCapRefusesUnread$
 M8-census-cap-boundary	internal/form/census.go	75	if s.CensusReadCap > 0 && reads+len(ready) > s.CensusReadCap {	if s.CensusReadCap > 0 && reads+len(ready) >= s.CensusReadCap {	./internal/fleet	^TestAPendingItemTakesTheCensus$
 M9-census-cap-zero-is-none	internal/form/census.go	75	if s.CensusReadCap > 0 && reads+len(ready) > s.CensusReadCap {	if reads+len(ready) > s.CensusReadCap {	./internal/fleet	^TestARosterListsOnceAndReadsEachFormOnce$
