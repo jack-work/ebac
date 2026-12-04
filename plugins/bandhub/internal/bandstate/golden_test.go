@@ -33,7 +33,7 @@ func TestGoldenRoundsAreByteIdentical(t *testing.T) {
 		}
 		return rep
 	}
-	w := mirror()
+	w := mirrorRepo()
 	r1 := call(w, now)
 	core := w
 	plugin.Adopt(&core, r1.Critic)

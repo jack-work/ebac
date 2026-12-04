@@ -3,7 +3,7 @@
 
 Run from this directory: python3 gen-goldens.py ~/dev/decisions-tools > golden-ref.json
 architect = board-snapshot.arch_verdicts, praxis = board-snapshot.praxis_of (approvers as filters.toml:
-architect-review, ilya-grebnov); lair = pr-body-evidence.peer_line's per-reviewer pick with its ruling(),
+architect-review, arch-person); lair = pr-body-evidence.peer_line's per-reviewer pick with its ruling(),
 the sha unsliced. Regenerate only when the reference changes; the Go test compares field by field.
 """
 import importlib.util
@@ -25,7 +25,7 @@ def load(name, file):
 
 bs = load("bs", "board-snapshot.py")
 pbe = load("pbe", "pr-body-evidence.py")
-F = {"approvers": {"logins": ["architect-review", "ilya-grebnov"]}}
+F = {"approvers": {"logins": ["architect-review", "arch-person"]}}
 data = json.load(open("deep-6.json"))["data"]["repository"]
 out = {}
 for alias, v in sorted(data.items()):
@@ -34,7 +34,7 @@ for alias, v in sorted(data.items()):
     tree = (c.get("tree") or {}).get("oid")
     lair = {}
     for cm in v["comments"]["nodes"]:
-        m = re.match(r"^## (yugo|ken|mike)\b.*?(?:head|at) ([0-9a-f]{7,40})", cm.get("body") or "", re.I | re.S)
+        m = re.match(r"^## (peer-b|peer-a|peer-c)\b.*?(?:head|at) ([0-9a-f]{7,40})", cm.get("body") or "", re.I | re.S)
         if m:
             lair[m.group(1).lower()] = {"ruling": pbe.ruling(cm.get("body") or ""), "sha": m.group(2), "url": cm.get("url", "")}
     out[str(v["number"])] = {

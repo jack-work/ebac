@@ -27,7 +27,7 @@ func TestValidateApproveWrites(t *testing.T) {
 	}
 	for name, fw := range map[string]plugin.FormWrite{
 		"other key":      {Inputs: true, Set: map[string]json.RawMessage{"grants": raw(`{}`)}},
-		"request field":  {Inputs: true, Set: map[string]json.RawMessage{"requests": raw(`{"r1":{"repo":"bic/x"}}`)}},
+		"request field":  {Inputs: true, Set: map[string]json.RawMessage{"requests": raw(`{"r1":{"repo":"other-org/x"}}`)}},
 		"result + field": {Inputs: true, Set: map[string]json.RawMessage{"requests": raw(`{"r1":{"result":{},"pr":2}}`)}},
 		"not object":     {Inputs: true, Set: map[string]json.RawMessage{"requests": raw(`[1]`)}},
 		"unset":          {Inputs: true, Unset: []string{"requests"}},
@@ -79,14 +79,14 @@ func TestLiveApproveResultsThroughTheCore(t *testing.T) {
 	}
 	critForm, inputsForm := mint("ebac-livetest-approve"), mint("livetest-approve-requests")
 	if err := f.SetJSON(ctx, inputsForm, "requests", map[string]any{
-		"r1":   map[string]any{"repo": "bic/aether", "pr": 1, "teams_msg_id": "1794516486156", "chat": "ahmed", "by": "box"},
-		"done": map[string]any{"repo": "bic/aether", "pr": 2, "result": map[string]any{"ok": false, "reason": "kept", "at": "t0"}},
+		"r1":   map[string]any{"repo": "example-org/example-repo", "pr": 1, "teams_msg_id": "1794000000156", "chat": "asker", "by": "box"},
+		"done": map[string]any{"repo": "example-org/example-repo", "pr": 2, "result": map[string]any{"ok": false, "reason": "kept", "at": "t0"}},
 	}); err != nil {
 		t.Fatal(err)
 	}
 	name := "livetest-approve-" + strings.TrimPrefix(critForm, "@")[:8]
 	w := &model.Critic{Name: name, Source: model.SourceApprove, FormID: critForm, InputsForm: inputsForm,
-		Requests: &model.ApproveWatch{Chat: "19:x", ChatAlias: "ahmed", AskFrom: "8:orgid:x", Grant: "g", Principal: "p"},
+		Requests: &model.ApproveWatch{Chat: "19:x", ChatAlias: "asker", AskFrom: "8:orgid:x", Grant: "g", Principal: "p"},
 		EverySec: 60, CreatedAt: time.Now().UTC()}
 	if err := st.SaveCriticRecordingForTest(ctx, w); err != nil {
 		t.Fatal(err)
@@ -120,7 +120,7 @@ func TestLiveApproveResultsThroughTheCore(t *testing.T) {
 	if err := p.Poll(ctx, name); err != nil {
 		t.Fatalf("round 1: %v\n%s", err, out.String())
 	}
-	if !strings.Contains(string(seen.Inputs["requests"]), "1794516486156") {
+	if !strings.Contains(string(seen.Inputs["requests"]), "1794000000156") {
 		t.Fatalf("the plugin did not get the requests: %v", seen.Inputs)
 	}
 	m := reqs()

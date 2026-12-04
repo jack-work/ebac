@@ -203,7 +203,7 @@ type Hub interface {
 //
 //	pr:<n>    a author, t title, s state (OPEN MERGED CLOSED), d draft (1),
 //	          h head8, b base (absent: main), c checks {r rollup, p pass,
-//	          f fail, w pending, x failing names}, ar architect / lk lukas /
+//	          f fail, w pending, x failing names}, ar architect / ag agent reviewer /
 //	          au automaton {v verdict, h head8 read (absent: h), at (ar only)},
 //	          th open threads, mg mergeable, ms merge_state (merged closed draft
 //	          unknown ready "waiting: <step>" "blocked: architect RC at <h8>";
@@ -244,7 +244,7 @@ type PREntry struct {
 	Base       string   `json:"b,omitempty"` // "" is main
 	Checks     Checks   `json:"c"`
 	Architect  *Verdict `json:"ar,omitempty"`
-	Lukas      *Verdict `json:"lk,omitempty"`
+	Agent      *Verdict `json:"ag,omitempty"`
 	Automaton  *Verdict `json:"au,omitempty"`
 	Threads    int      `json:"th,omitempty"`
 	Mergeable  string   `json:"mg"`
@@ -445,6 +445,8 @@ type Pass struct {
 	Inputs  map[string]json.RawMessage
 	Board   map[string]json.RawMessage
 	Now     time.Time
+	// Reviewers are the critic's trusted review identities (model.Reviewers; #147b).
+	Reviewers *model.Reviewers
 }
 
 // Result is one round's outputs: the role-form keys to set and unset, the
@@ -483,6 +485,9 @@ func (m matcher) quick(title string, labels []string) bool {
 
 // Run is one pass.
 func Run(ctx context.Context, gh GitHub, hub Hub, prev State, in Pass) (Result, error) {
+	if m := in.Reviewers.Missing(); len(m) > 0 {
+		return Result{State: prev}, fmt.Errorf("scout: the trusted config does not set %s (#147b)", strings.Join(m, ", "))
+	}
 	st := prev
 	if st.Skip == nil {
 		st.Skip = map[int]string{}
@@ -862,7 +867,7 @@ func Run(ctx context.Context, gh GitHub, hub Hub, prev State, in Pass) (Result, 
 		mk := marks.of(n)
 		t.Trees = treesOf(p, trees)
 		p.withTrees(t.Trees)
-		e := prEntry(p, js, mk)
+		e := prEntry(p, js, mk, in.Reviewers)
 		if filesRE != nil && p.Facts.State == "OPEN" && filesRE.MatchString(p.Title) && filesBy(in.Watch, p.Author) {
 			e.Files = Grouped(p.Files, MaxFiles)
 		}
@@ -886,7 +891,7 @@ func Run(ctx context.Context, gh GitHub, hub Hub, prev State, in Pass) (Result, 
 			logf("PR #%d turned conflicting", n)
 		}
 		// A new architect REQUEST_CHANGES that blocks the PR pings its owner role once per RC comment (Gatekeeper 11-13).
-		if mergecheck.ArchBlock(&p.Facts, p.Arch) != "" && p.Arch.At != t.RC {
+		if mergecheck.ArchBlock(&p.Facts, p.Arch, in.Reviewers.Approver) != "" && p.Arch.At != t.RC {
 			if role := ghcfg.RoleOf(owners, p.Author, p.Title); role != "" && rcAfter(p.Arch.At, st.RCSince) {
 				ping := plugin.Ping{To: role, Text: oneLine(fmt.Sprintf(
 					"scout: PR #%d %q is BLOCKED: architect REQUEST_CHANGES at %s (%s): fix and push for a fresh pass",
@@ -1264,12 +1269,12 @@ func (p *PR) withTrees(trees map[string]string) {
 	}
 }
 
-func prEntry(p PR, js headJobs, mk mergecheck.Marks) PREntry {
+func prEntry(p PR, js headJobs, mk mergecheck.Marks, rv *model.Reviewers) PREntry {
 	var steps []mergecheck.Row
 	if p.Facts.State == "OPEN" {
-		c := mergecheck.In{Facts: p.Facts, Jobs: js.jobs, Marks: mk, Arch: p.Arch, Files: p.KindFiles()}
+		c := mergecheck.In{Facts: p.Facts, Jobs: js.jobs, Marks: mk, Arch: p.Arch, Files: p.KindFiles(), Bots: mergecheck.BotsOf(rv)}
 		if v := p.Automaton; v != nil {
-			c.Written = []mergecheck.Written{{By: mergecheck.Automaton, Verdict: v.Verdict, Sha: v.Head, Tree: p.AutoTree}}
+			c.Written = []mergecheck.Written{{By: rv.Automaton, Verdict: v.Verdict, Sha: v.Head, Tree: p.AutoTree}}
 		}
 		steps = mergecheck.Checklist(c)
 	}
@@ -1294,7 +1299,7 @@ func prEntry(p PR, js headJobs, mk mergecheck.Marks) PREntry {
 		e.Base = ""
 	}
 	// An architect RC at the head overrides the step order (Gatekeeper 11-13); a conflict still comes first.
-	if b := mergecheck.ArchBlock(&p.Facts, p.Arch); b != "" && e.MergeState != "waiting: conflict" {
+	if b := mergecheck.ArchBlock(&p.Facts, p.Arch, rv.Approver); b != "" && e.MergeState != "waiting: conflict" {
 		e.MergeState = b
 	}
 	if e.Ready == e.Created && !p.Facts.Draft {
@@ -1314,8 +1319,8 @@ func prEntry(p PR, js headJobs, mk mergecheck.Marks) PREntry {
 		e.Architect = v
 	}
 	for _, r := range p.Facts.Reviews {
-		if strings.EqualFold(r.Login, mergecheck.Lukas) {
-			e.Lukas = &Verdict{Verdict: r.State, Head: at(r.Oid)}
+		if model.SameLogin(r.Login, rv.Agent) {
+			e.Agent = &Verdict{Verdict: r.State, Head: at(r.Oid)}
 		}
 	}
 	return e

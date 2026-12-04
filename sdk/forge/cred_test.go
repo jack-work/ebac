@@ -127,7 +127,7 @@ func TestGHRunsWithTheHostsBandCredToken(t *testing.T) {
 // A shorthand PR (owner/repo#N) took the github.com default, which ebac cannot
 // reach since phase 1: three critics failed every round (2026-10-24).
 func TestShorthandPRResolvesToTheCredentialedForge(t *testing.T) {
-	ref, err := model.ParsePRRef("bic/aether#64462")
+	ref, err := model.ParsePRRef("example-org/example-repo#64462")
 	if err != nil {
 		t.Fatal(err)
 	}

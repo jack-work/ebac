@@ -63,7 +63,7 @@ var EpochPerRound = DeepBatch
 
 // DefaultClosedTTL is how long a closed, merged or no longer tracked PR keeps
 // its form before it is retired (config.ttl.closed). One day, not DESIGN 1a's
-// 7: one author closes ~200 PRs a week (bic/aether, 2026-11-20), and every
+// 7: one author closes ~200 PRs a week (example-org/example-repo, 2026-11-20), and every
 // kept form counts against the core's MaxChildren.
 const DefaultClosedTTL = 24 * time.Hour
 

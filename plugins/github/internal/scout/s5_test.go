@@ -27,7 +27,7 @@ func bot(l string) map[string]any { return map[string]any{"__typename": "Bot", "
 func s5World(t *testing.T) *world {
 	w := newWorld(t)
 	w.watch.Owners = []model.OwnerRule{{Author: ours, TitleMatch: `(?i)ledger`, Role: lead}, {Author: ours, Role: builder}, {Author: his, Role: secretary}}
-	link := "Part of https://x/bic/aether/issues/301"
+	link := "Part of https://x/example-org/example-repo/issues/301"
 	old := w.now.Add(-time.Hour)
 	w.gh.items[101].body, w.gh.items[201].body = link, link
 	w.gh.items[104] = &item{n: 104, author: ours, title: "[Effort][ledger-2] the ledger piece", state: "OPEN", head: headA, mergeable: "MERGEABLE", updated: old, body: link}
@@ -81,7 +81,7 @@ func quietTo(t *testing.T, r Result) map[string]string {
 }
 
 // S5: a material change by a human reaches the owner role of each OPEN PR linking the issue, one line each, naming
-// what changed and who; an edit confined to a plan-sync block (the sync edits as John-Kelliher) and a bot's label
+// what changed and who; an edit confined to a plan-sync block (the sync edits as user-o) and a bot's label
 // reach nobody.
 func TestIssueChangeReachesOwners(t *testing.T) {
 	w := s5World(t)
@@ -103,7 +103,7 @@ func TestIssueChangeReachesOwners(t *testing.T) {
 		t.Fatalf("digests %+v (state only, not on the entry)", d)
 	}
 
-	// The sync (as John-Kelliher) rewrites its block and ticks a checklist item inside it: nobody is pinged.
+	// The sync (as user-o) rewrites its block and ticks a checklist item inside it: nobody is pinged.
 	r = w.change(func(is *item) {
 		is.body = strings.Replace(is.body, "Plan: owner Builder.\n- [ ] synced step", "Plan: owner Builder, needs #4100.\n- [x] synced step", 1)
 		is.editor = who(ours)
@@ -240,7 +240,7 @@ func TestOwnerRules(t *testing.T) {
 		t.Fatal("a bad title regex was accepted")
 	}
 	o, _ := ghcfg.CompileOwners([]model.OwnerRule{{Author: ours, TitleMatch: `(?i)ledger`, Role: lead}, {Author: ours, Role: builder}})
-	if r := ghcfg.RoleOf(o, "john-kelliher", "[Effort][LEDGER-1] x"); r != lead {
+	if r := ghcfg.RoleOf(o, "user-o", "[Effort][LEDGER-1] x"); r != lead {
 		t.Fatalf("ledger PR -> %q", r)
 	}
 	if r := ghcfg.RoleOf(o, ours, "[Effort][cache-1] x"); r != builder {
@@ -273,7 +273,7 @@ func TestHandleRecordsIssueNotes(t *testing.T) {
 	w := s5World(t)
 	now := w.now
 	pl := Plugin{GH: w.gh, Hub: w.hub, Now: func() time.Time { return now }}
-	c := model.Critic{Name: "effort-github", Source: model.SourceScout, Scout: &w.watch}
+	c := model.Critic{Name: "effort-github", Source: model.SourceScout, Reviewers: testRV, Scout: &w.watch}
 	c.Runtime.Scout = model.MustJSON(w.st)
 	w.gh.items[301].comments = []map[string]any{{"author": who("alice"), "createdAt": now.Format(time.RFC3339)}}
 	w.gh.items[301].updated = now.Add(time.Minute)

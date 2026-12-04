@@ -230,7 +230,7 @@ func TestOthersTextsAreCutBeforeOursAndBeforeThreads(t *testing.T) {
 	cs = append(cs, cmt("00000099", "Ours", long))
 	gh := issueWorld(t, synthIssue(5, "someone", "body", cs...))
 	c, ttl := cfg(t, issueRule)
-	r, err := Run(context.Background(), gh, State{}, Pass{Config: c, ClosedTTL: ttl, Now: t0, Children: map[string]string{}, Ours: "ours"})
+	r, err := Run(context.Background(), gh, State{}, Pass{Reviewers: testRV, Config: c, ClosedTTL: ttl, Now: t0, Children: map[string]string{}, Ours: "ours"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -282,7 +282,7 @@ func TestOursDeepInALongThreadIsReadWholeOncePerCount(t *testing.T) {
 	kids, caches := map[string]string{}, map[string]map[string]json.RawMessage{}
 	run := func(st State, at time.Time) Result {
 		t.Helper()
-		r, err := Run(context.Background(), gh, st, Pass{Config: c, ClosedTTL: ttl, Now: at, Children: maps.Clone(kids), Ours: "ours"})
+		r, err := Run(context.Background(), gh, st, Pass{Reviewers: testRV, Config: c, ClosedTTL: ttl, Now: at, Children: maps.Clone(kids), Ours: "ours"})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -294,7 +294,7 @@ func TestOursDeepInALongThreadIsReadWholeOncePerCount(t *testing.T) {
 		}
 		var back State
 		_ = json.Unmarshal(mustJSON(r.State), &back)
-		hydrate(Pass{Children: kids, Owned: caches}, back.Entities, func(string, ...any) {})
+		hydrate(Pass{Reviewers: testRV, Children: kids, Owned: caches}, back.Entities, func(string, ...any) {})
 		r.State = back
 		return r
 	}
@@ -356,7 +356,7 @@ func TestManyShortCommentsAreDroppedOldestFirstOursLast(t *testing.T) {
 	cs = append(cs, mine)
 	gh := issueWorld(t, synthIssue(5, "someone", "body", cs...))
 	c, ttl := cfg(t, issueRule)
-	r, err := Run(context.Background(), gh, State{}, Pass{Config: c, ClosedTTL: ttl, Now: t0, Children: map[string]string{}, Ours: "ours"})
+	r, err := Run(context.Background(), gh, State{}, Pass{Reviewers: testRV, Config: c, ClosedTTL: ttl, Now: t0, Children: map[string]string{}, Ours: "ours"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -407,7 +407,7 @@ func TestWholeThreadReadsAreCappedPerRoundAndTheRestReadNext(t *testing.T) {
 		}
 		return n
 	}
-	r, err := Run(context.Background(), gh, State{}, Pass{Config: c, ClosedTTL: ttl, Now: t0, Children: map[string]string{}, Ours: "ours"})
+	r, err := Run(context.Background(), gh, State{}, Pass{Reviewers: testRV, Config: c, ClosedTTL: ttl, Now: t0, Children: map[string]string{}, Ours: "ours"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -421,7 +421,7 @@ func TestWholeThreadReadsAreCappedPerRoundAndTheRestReadNext(t *testing.T) {
 	}
 	st := r.State
 	before := len(gh.calls)
-	r, err = Run(context.Background(), gh, st, Pass{Config: c, ClosedTTL: ttl, Now: t0.Add(time.Minute), Children: kids, Landed: len(r.Forms), Ours: "ours"})
+	r, err = Run(context.Background(), gh, st, Pass{Reviewers: testRV, Config: c, ClosedTTL: ttl, Now: t0.Add(time.Minute), Children: kids, Landed: len(r.Forms), Ours: "ours"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -450,7 +450,7 @@ func TestAThreadPastTheWholeReadIsMarkedPartial(t *testing.T) {
 	gh := &fakeGH{t: t, failLand: -1, children: map[string]string{}, search: map[string][]int{}, prs: map[string]map[int]*PR{"example/repo": {7: pr}},
 		whole: map[string][]Comment{th.ID: all}}
 	c, ttl := cfg(t, `{"repos":["example/repo"],"rules":[{"repo":"example/repo","prs":[7]}]}`)
-	r, err := Run(context.Background(), gh, State{}, Pass{Config: c, ClosedTTL: ttl, Now: t0, Children: map[string]string{}, Ours: "ours"})
+	r, err := Run(context.Background(), gh, State{}, Pass{Reviewers: testRV, Config: c, ClosedTTL: ttl, Now: t0, Children: map[string]string{}, Ours: "ours"})
 	if err != nil {
 		t.Fatal(err)
 	}

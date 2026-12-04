@@ -10,7 +10,7 @@ import (
 	"github.com/gluck/ebac/sdk/prdelta"
 )
 
-// 2026-10-20: a pending review swallowed 344 thread replies on bic/aether#56134
+// 2026-10-20: a pending review swallowed 344 thread replies on example-org/example-repo#56134
 // while ebac recorded every one as sent.
 func TestFetchPRSeesPendingReviewsAndPendingComments(t *testing.T) {
 	g := forgetest.FakeGH(t, "pending")

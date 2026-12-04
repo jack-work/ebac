@@ -152,7 +152,7 @@ func (w *capWorld) run(t *testing.T, now time.Time, wake bool) Result {
 		}
 		owned[k] = m
 	}
-	p := Pass{Config: w.cfg, ClosedTTL: w.ttl, Now: now, Auth: authFor(capRepo), Ours: ours, Children: copyKids(w.kids), PraxisNew: w.asks,
+	p := Pass{Reviewers: testRV, Config: w.cfg, ClosedTTL: w.ttl, Now: now, Auth: authFor(capRepo), Ours: ours, Children: copyKids(w.kids), PraxisNew: w.asks,
 		Owned: owned, Landed: w.landed, Archived: maps.Clone(w.archived)} // the core lands the writes (below)
 	if wake {
 		p.Wake = map[string]bool{"@register": true}
@@ -211,7 +211,7 @@ func (w *capWorld) run(t *testing.T, now time.Time, wake bool) Result {
 	for k := range w.kids {
 		read[k] = map[string]json.RawMessage{"cache": w.caches[k]}
 	}
-	if h := hydrate(Pass{Children: w.kids, Owned: read}, r.State.Entities, func(string, ...any) {}); len(h.lost) > 0 {
+	if h := hydrate(Pass{Reviewers: testRV, Children: w.kids, Owned: read}, r.State.Entities, func(string, ...any) {}); len(h.lost) > 0 {
 		t.Fatalf("a cache written does not read back: %v", h.lost)
 	}
 	if len(w.kids) > maxForms(w.cfg) {

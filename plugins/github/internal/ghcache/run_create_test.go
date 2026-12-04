@@ -76,14 +76,14 @@ func TestRunAdoptOnAHeldIssueFormPassesTheCore(t *testing.T) {
 	gh := comboGH{fakeGH: issueWorld(t), c: cg}
 	asks := map[string]json.RawMessage{askID: askIn("example/repo", askID, nil)}
 	c := &Config{Repos: []string{"example/repo"}}
-	r1, err := Run(context.Background(), gh, State{}, Pass{Config: c, Now: t0, Auth: authFor("example/repo"), Ours: "ours", Children: map[string]string{}, PraxisNew: asks})
+	r1, err := Run(context.Background(), gh, State{}, Pass{Reviewers: testRV, Config: c, Now: t0, Auth: authFor("example/repo"), Ours: "ours", Children: map[string]string{}, PraxisNew: asks})
 	if err != nil {
 		t.Fatal(err)
 	}
 	// Round 2 created #1001 and its mint landed, but the critic's save failed: round 3 runs on round 1's state.
 	cg.issues = []ourIssue{{Number: 1001, URL: "u", Body: "b\n" + praxisstd.Marker(askID), CreatedAt: t0.Add(time.Minute)}}
 	kids := map[string]string{"repo-issue-1001": "@000000f1"}
-	r3, err := Run(context.Background(), gh, r1.State, Pass{Config: c, Now: t0.Add(2 * time.Minute), Auth: authFor("example/repo"), Ours: "ours", Children: kids, PraxisNew: asks})
+	r3, err := Run(context.Background(), gh, r1.State, Pass{Reviewers: testRV, Config: c, Now: t0.Add(2 * time.Minute), Auth: authFor("example/repo"), Ours: "ours", Children: kids, PraxisNew: asks})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -111,7 +111,7 @@ func TestRunACreatedIssueThatLeftTrackingIsNotMintedAgain(t *testing.T) {
 	c := &Config{Repos: []string{"example/repo"}}
 	st := State{}
 	for i := 0; i < 2; i++ {
-		r, err := Run(context.Background(), gh, st, Pass{Config: c, Now: t0.Add(time.Duration(i) * time.Minute), Auth: authFor("example/repo"), Ours: "ours", Children: map[string]string{}, PraxisNew: asks})
+		r, err := Run(context.Background(), gh, st, Pass{Reviewers: testRV, Config: c, Now: t0.Add(time.Duration(i) * time.Minute), Auth: authFor("example/repo"), Ours: "ours", Children: map[string]string{}, PraxisNew: asks})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -124,7 +124,7 @@ func TestRunACreatedIssueThatLeftTrackingIsNotMintedAgain(t *testing.T) {
 	delete(st.Entities, "repo-issue-1001")
 	delete(st.OurIssues, "repo-issue-1001")
 	for i := 2; i < 4; i++ {
-		r, err := Run(context.Background(), gh, st, Pass{Config: c, Now: t0.Add(time.Duration(i) * time.Minute), Auth: authFor("example/repo"), Ours: "ours", Children: map[string]string{}, PraxisNew: asks})
+		r, err := Run(context.Background(), gh, st, Pass{Reviewers: testRV, Config: c, Now: t0.Add(time.Duration(i) * time.Minute), Auth: authFor("example/repo"), Ours: "ours", Children: map[string]string{}, PraxisNew: asks})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -145,7 +145,7 @@ func TestRunAHugeAskIsRefusedAndTheStateStaysSmall(t *testing.T) {
 	gh := comboGH{fakeGH: issueWorld(t), c: cg}
 	asks := map[string]json.RawMessage{askID: askIn("example/repo", askID, map[string]any{"contract": strings.Repeat("Contract line\n", 100000/14)})}
 	c := &Config{Repos: []string{"example/repo"}}
-	r, err := Run(context.Background(), gh, State{}, Pass{Config: c, Now: t0, Auth: authFor("example/repo"), Ours: "ours", Children: map[string]string{}, PraxisNew: asks})
+	r, err := Run(context.Background(), gh, State{}, Pass{Reviewers: testRV, Config: c, Now: t0, Auth: authFor("example/repo"), Ours: "ours", Children: map[string]string{}, PraxisNew: asks})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -194,7 +194,7 @@ func TestRunTheChildBudgetHoldsWithFreshMintsAndCreates(t *testing.T) {
 		asks[id] = raw
 		st.Creates[id] = &Create{Repo: "acme/widget", State: "creating", At: t0, Req: hashJSON(raw), Title: "t", Body: "b\n" + praxisstd.Marker(id), Praxis: raw}
 	}
-	r, err := Run(context.Background(), gh, st, Pass{Config: c, Now: t0.Add(time.Minute), Auth: authFor("acme/widget"), Ours: "ours", Children: copyKids(kids), PraxisNew: asks})
+	r, err := Run(context.Background(), gh, st, Pass{Reviewers: testRV, Config: c, Now: t0.Add(time.Minute), Auth: authFor("acme/widget"), Ours: "ours", Children: copyKids(kids), PraxisNew: asks})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -230,7 +230,7 @@ func TestRunOurIssueSurvivesACompleteSearch(t *testing.T) {
 		OurIssues: map[string]Ref{key: {Repo: "example/repo", N: 1001, Issue: true}}}
 	kids := map[string]string{key: "@000000f1"}
 	for i := 0; i < 3; i++ {
-		r, err := Run(context.Background(), fg, st, Pass{Config: c, ClosedTTL: ttl, Now: t0.Add(time.Duration(i) * 10 * time.Minute), Children: copyKids(kids), Ours: "ours"})
+		r, err := Run(context.Background(), fg, st, Pass{Reviewers: testRV, Config: c, ClosedTTL: ttl, Now: t0.Add(time.Duration(i) * 10 * time.Minute), Children: copyKids(kids), Ours: "ours"})
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -124,7 +124,7 @@ func TestTheFormTrimKeepsOpenThreadsAndCountsTheResolvedCut(t *testing.T) {
 	}
 	open8 := fmt.Sprintf("PRRT_%0115d", 8)
 	g := GHOf(pr)
-	fw, _, _ := entityWrite("widget-pr-4003", pr, g, nil, &Entity{Repo: "acme/widget", N: 4003}, t0, "", nil)
+	fw, _, _ := entityWrite("widget-pr-4003", pr, g, nil, &Entity{Repo: "acme/widget", N: 4003}, t0, "", testRV, nil)
 	var got GH
 	if err := json.Unmarshal(fw.Set["gh"], &got); err != nil {
 		t.Fatal(err)

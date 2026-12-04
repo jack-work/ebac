@@ -10,18 +10,18 @@ spec = importlib.util.spec_from_file_location("sd", os.path.join(HERE, "ghcache-
 sd = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(sd)
 
-BOARD = {"author": "john-kelliher", "base": "main", "branch": "b", "draft": False, "head": "aa", "merge_state": "BLOCKED",
+BOARD = {"author": "user-o", "base": "main", "branch": "b", "draft": False, "head": "aa", "merge_state": "BLOCKED",
          "mergeable": "MERGEABLE", "state": "OPEN", "title": "t" * 130, "updated_at": "2026-11-20T00:00:00Z",
          "created_at": "2026-11-01T00:00:00Z", "tree": "tt", "lines": [1, 2], "ready_at": None, "fixes": [3, 1],
          "arch": [{"verdict": "approve", "at": "x", "at_head": True, "sha": "aa"}], "praxis": None,
          "checks": {"Aether Rust PR Pipeline": {"state": "pass", "run_id": 1, "jobs_failed": []}, "ADO only": {"state": "pass"}}}
-CACHE = {"gh": {"author": "john-kelliher", "base": "main", "branch": "b", "draft": False, "head": "aa", "merge_state": "BLOCKED",
+CACHE = {"gh": {"author": "user-o", "base": "main", "branch": "b", "draft": False, "head": "aa", "merge_state": "BLOCKED",
                 "mergeable": "MERGEABLE", "state": "OPEN", "title": "t" * 200, "updated_at": "2026-11-20T00:00:00Z",
                 "created_at": "2026-11-01T00:00:00Z", "tree": "tt", "lines": [1, 2], "fixes": [1, 3],
                 "checks": {"Aether Rust PR Pipeline": {"state": "pass"}, "banana/premerge": {"state": "pass"}}},
          "parsed": {"bots": {"architect": [{"verdict": "approve", "at": "x", "at_head": True, "sha": "aa", "via": "comment", "by": "architect-review"},
-                                           # Ilya's own review: the board never reads it, so it is no disagreement
-                                           {"verdict": "approve", "at": "y", "at_head": True, "sha": "aa", "via": "review", "by": "ilya-grebnov"}]}}}
+                                           # the architect person's own review: the board never reads it, so it is no disagreement
+                                           {"verdict": "approve", "at": "y", "at_head": True, "sha": "aa", "via": "review", "by": "arch-person"}]}}}
 
 fails = []
 
@@ -87,8 +87,8 @@ r = sd.snapshot({"1": BOARD, "2": BOARD}, {"1": CACHE, "3": CACHE}, seen, 901, 9
 check("only_board stale", [(x["pr"], x["field"]) for x in r["stale"]], [(2, "tracked")])
 
 # Forms of another repo are never read: the name filter is <prefix><repo key>-pr-.
-check("repo key", sd.repo_key("bic/aether"), "aether")
-check("repo key odd", sd.repo_key("bic/My.Repo"), "my-repo")
+check("repo key", sd.repo_key("example-org/example-repo"), "example-repo")
+check("repo key odd", sd.repo_key("example-org/My.Repo"), "my-repo")
 
 print("\n".join(fails) or "ok: 19 checks")
 sys.exit(1 if fails else 0)

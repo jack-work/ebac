@@ -80,19 +80,19 @@ func TestBaseMoveFindsConflict(t *testing.T) {
 // The mergeability aliases ask two scalars a PR and ride the re-read's query (alone when nothing is re-read); the refs
 // alias rides a root query and is absent without bases.
 func TestBaseWatchQueries(t *testing.T) {
-	q := withMerge(batchQuery("bic/aether", nil, nil, false), []int{1, 2})
-	if q != `{repository(owner:"bic", name:"aether"){m1: pullRequest(number:1){number mergeable mergeStateStatus} m2: pullRequest(number:2){number mergeable mergeStateStatus} }}` {
+	q := withMerge(batchQuery("example-org/example-repo", nil, nil, false), []int{1, 2})
+	if q != `{repository(owner:"example-org", name:"example-repo"){m1: pullRequest(number:1){number mergeable mergeStateStatus} m2: pullRequest(number:2){number mergeable mergeStateStatus} }}` {
 		t.Fatalf("query %s", q)
 	}
-	if q := withMerge(batchQuery("bic/aether", []int{7}, nil, false), []int{1}); !strings.Contains(q, "p7: pullRequest(number:7){") ||
+	if q := withMerge(batchQuery("example-org/example-repo", []int{7}, nil, false), []int{1}); !strings.Contains(q, "p7: pullRequest(number:7){") ||
 		!strings.HasSuffix(q, "m1: pullRequest(number:1){number mergeable mergeStateStatus} }}") {
 		t.Fatalf("one call for the re-read and the mergeability: %s", q)
 	}
-	if got := withRefs("{a0: x }", "bic/aether", []string{"main", "s/x"}); got !=
-		`{a0: x bh: repository(owner:"bic", name:"aether"){r0: ref(qualifiedName:"refs/heads/main"){target{oid}} r1: ref(qualifiedName:"refs/heads/s/x"){target{oid}} } }` {
+	if got := withRefs("{a0: x }", "example-org/example-repo", []string{"main", "s/x"}); got !=
+		`{a0: x bh: repository(owner:"example-org", name:"example-repo"){r0: ref(qualifiedName:"refs/heads/main"){target{oid}} r1: ref(qualifiedName:"refs/heads/s/x"){target{oid}} } }` {
 		t.Fatalf("withRefs %s", got)
 	}
-	if got := withRefs("{a0: x }", "bic/aether", nil); got != "{a0: x }" {
+	if got := withRefs("{a0: x }", "example-org/example-repo", nil); got != "{a0: x }" {
 		t.Fatalf("no refs changed the query: %s", got)
 	}
 }

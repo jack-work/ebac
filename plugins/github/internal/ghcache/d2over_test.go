@@ -21,7 +21,7 @@ func TestD2FixedFormsOverTheCapAlarm(t *testing.T) {
 		owned[k] = map[string]json.RawMessage{}
 	}
 	c, _ := cfg(t, `{"repos":["`+capRepo+`"],"max":3,"rules":[{"repo":"`+capRepo+`","author":["ours"]}]}`)
-	p := Pass{Config: c, Children: kids, Owned: owned}
+	p := Pass{Reviewers: testRV, Config: c, Children: kids, Owned: owned}
 	var log []string
 	res := admitAtCap(p, &st, st.Entities, map[string]Mark{}, map[string]int{}, map[string]bool{}, map[string]bool{}, map[string]bool{},
 		map[string]*Entity{}, false, now, func(f string, a ...any) { log = append(log, fmt.Sprintf(f, a...)) })

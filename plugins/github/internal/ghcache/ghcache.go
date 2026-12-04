@@ -279,7 +279,10 @@ type Pass struct {
 	// Maintainer is the trusted role the alarms wake; Critic names the
 	// forms in the pings.
 	Maintainer string
-	Critic     string
+	// Reviewers are the critic's trusted review identities the parsers read (model.Reviewers; #147b). Run refuses
+	// without them.
+	Reviewers *model.Reviewers
+	Critic    string
 	// Ours is the trusted account login whose texts are ours (lower case
 	// compare): their bodies are trimmed last; the issues and comments the
 	// cache creates are made as it.
@@ -380,6 +383,9 @@ func aliasErrs(errs []forge.GQLError, aliases map[string]string) (missing map[st
 
 // Run is one round.
 func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
+	if m := p.Reviewers.Missing(); len(m) > 0 {
+		return Result{State: prev}, fmt.Errorf("the trusted config does not set %s (#147b)", strings.Join(m, ", "))
+	}
 	r := Result{State: State{Entities: map[string]*Entity{}, SearchAt: prev.SearchAt, Creates: map[string]*Create{}, OurIssues: map[string]Ref{},
 		RegHash: prev.RegHash, DeepBatch: prev.DeepBatch}}
 	for k, e := range prev.Entities {
@@ -1250,7 +1256,7 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 				}
 				wantSet, shown = sy.comments(k, e, model.GHEntity{Repo: e.Repo, Kind: kind, N: e.N, Author: author}, pr.ID, fv.want)
 			}
-			fw, digest, final := entityWrite(k, pr, g, append(per[k], notes...), e, now, p.Ours, shown)
+			fw, digest, final := entityWrite(k, pr, g, append(per[k], notes...), e, now, p.Ours, p.Reviewers, shown)
 			if wantSet != nil {
 				fw.Set["want"] = wantSet
 				digest += "+want"
@@ -1485,8 +1491,8 @@ func trackedExplicitly(k string, explicit map[string]int, ours map[string]Ref) b
 // entityWrite builds one entity form write of g (GHOf(pr) after the sync),
 // the digest of its gh, parsed, alarms and conflicts, and the gh as written
 // (after trims). errs are the PR's partial-read errors and the sync's notes.
-func entityWrite(key string, pr *PR, g GH, errs []string, e *Entity, now time.Time, ours string, commentNew map[string]any) (plugin.FormWrite, string, GH) {
-	ps := Parse(pr)
+func entityWrite(key string, pr *PR, g GH, errs []string, e *Entity, now time.Time, ours string, rv *model.Reviewers, commentNew map[string]any) (plugin.FormWrite, string, GH) {
+	ps := Parse(pr, rv)
 	m := pr.Mark()
 	sy := SyncKey{Version: m.Head + "|" + pr.UpdatedAt + "|" + pr.State + "|" + m.Rollup, At: now.Format(time.RFC3339),
 		Alarm: syncKeyAlarms(e), Conflicts: e.Conflicts, CommentNew: commentNew}

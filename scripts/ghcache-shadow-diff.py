@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """ghcache-shadow-diff: compare the GitHub cache's entity forms with the board's pr.<n> rows (ghcache slice 1 proof).
 
-usage: ghcache-shadow-diff.py [--board @zombie-phrasing] [--repo bic/aether] [--prefix ebac-gh-cache-] [--state FILE]
+usage: ghcache-shadow-diff.py [--board @zombie-phrasing] --repo OWNER/NAME [--prefix ebac-gh-cache-] [--state FILE]
                               [--out FILE] [--grace SECONDS]
 
 One snapshot per run (a timer runs it every 5 min for 24 h). For every PR on both sides it compares the fields the
@@ -136,12 +136,14 @@ def snapshot(board, cache, seen, now, grace):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--board", default="@zombie-phrasing")
-    ap.add_argument("--repo", default="bic/aether")
+    ap.add_argument("--repo", required=True, help="owner/name (no default: #147b)")
     ap.add_argument("--prefix", default="ebac-gh-cache-")
     ap.add_argument("--state", default=os.path.expanduser("~/.local/state/ghcache-shadow/seen.json"))
     ap.add_argument("--out", default=os.path.expanduser("~/.local/state/ghcache-shadow/diff.jsonl"))
     ap.add_argument("--grace", type=int, default=900)
     a = ap.parse_args()
+    if not a.repo.strip() or "/" not in a.repo:
+        ap.error("--repo must be owner/name (no default: #147b)")
     try:
         board = {str(n): r for n, r in (form(a.board).get("pr") or {}).items()}
         cache = {}

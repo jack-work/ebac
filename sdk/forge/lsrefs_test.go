@@ -24,7 +24,7 @@ func TestPullHeads(t *testing.T) {
 	}))
 	defer srv.Close()
 	g := &GH{Host: "microsoft.ghe.com", NoCred: true, GitBase: srv.URL}
-	heads, err := g.PullHeads(context.Background(), "bic/aether", []int{1, 115513, 7})
+	heads, err := g.PullHeads(context.Background(), "example-org/example-repo", []int{1, 115513, 7})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -33,7 +33,7 @@ func TestPullHeads(t *testing.T) {
 	}
 	want := "0014command=ls-refs\n0001" + "0020ref-prefix refs/pull/1/head\n" + "0025ref-prefix refs/pull/115513/head\n" +
 		"0020ref-prefix refs/pull/7/head\n0000"
-	if gotBody != want || gotProto != "version=2" || gotPath != "/bic/aether.git/git-upload-pack" || gotUser != "" || gotPass != "" {
+	if gotBody != want || gotProto != "version=2" || gotPath != "/example-org/example-repo.git/git-upload-pack" || gotUser != "" || gotPass != "" {
 		t.Fatalf("request %q proto %q path %q auth %q:%q", gotBody, gotProto, gotPath, gotUser, gotPass)
 	}
 	if gitHost("microsoft.ghe.com") != "api.microsoft.ghe.com" || gitHost("api.microsoft.ghe.com") != "api.microsoft.ghe.com" {

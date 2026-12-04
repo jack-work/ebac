@@ -11,7 +11,7 @@ import (
 // p.Counts("") instead of the identity poll.go resolves via GH.Whoami, and
 // AwaitingUs(me) with me="" is true for any thread whose last comment has a
 // non-empty author -- i.e. always. Measured live on 2026-09-26: the form
-// (built with the real "me") showed bic/aether#30471 at unresolved=12,
+// (built with the real "me") showed example-org/example-repo#30471 at unresolved=12,
 // awaiting_reply=11, while `ebac show`'s table showed AWAITING=12, silently
 // claiming the seat's own already-answered thread was still waiting on it.
 //

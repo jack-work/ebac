@@ -168,7 +168,7 @@ const PRBatch = 10
 // prSel is everything one round needs about one PR. reviews and reviewThreads
 // are BOTH paginated with their own cursor; the caller honours each
 // hasNextPage or marks the snapshot incomplete. reviews used to be
-// `reviews(last:30)` with no cursor at all: on bic/aether#24485 (over a
+// `reviews(last:30)` with no cursor at all: on example-org/example-repo#24485 (over a
 // hundred review submissions) every review past the newest 30 was silently
 // dropped, a zero that meant "the instrument didn't look".
 func prSel(threadsAfter, reviewsAfter string) string {

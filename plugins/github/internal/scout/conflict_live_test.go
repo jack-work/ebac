@@ -84,7 +84,7 @@ func TestLiveBaseWatchReadOnly(t *testing.T) {
 	pass := func(label string) Result {
 		t.Helper()
 		gh.light = nil
-		r, err := Run(context.Background(), gh, nil, st, Pass{Watch: critic.Watch, Inputs: inputs, Board: board, Now: now})
+		r, err := Run(context.Background(), gh, nil, st, Pass{Reviewers: testRV, Watch: critic.Watch, Inputs: inputs, Board: board, Now: now})
 		if err != nil {
 			t.Fatalf("%s: %v", label, err)
 		}

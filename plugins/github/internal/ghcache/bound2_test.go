@@ -82,7 +82,7 @@ func TestACreatedAndMintedIssueDropsItsBody(t *testing.T) {
 		Key: "widget-issue-9", Title: "t", Body: strings.Repeat("b", 4000), Praxis: json.RawMessage(`{"title":"t"}`)}},
 		OurIssues: map[string]Ref{"widget-issue-9": {Repo: "acme/widget", N: 9, Issue: true}}}
 	sy := &syncer{now: t0, logf: func(string, ...any) {}}
-	c := &creator{s: sy, st: &st, p: Pass{Now: t0, Children: map[string]string{"widget-issue-9": "@f9"}}, reg: map[string]any{}}
+	c := &creator{s: sy, st: &st, p: Pass{Reviewers: testRV, Now: t0, Children: map[string]string{"widget-issue-9": "@f9"}}, reg: map[string]any{}}
 	c.issues(map[string]json.RawMessage{"p1": json.RawMessage(`{"title":"t"}`)})
 	cr := st.Creates["p1"]
 	if cr.Body != "" || len(cr.Praxis) != 0 || cr.State != "created" || cr.Issue != 9 {

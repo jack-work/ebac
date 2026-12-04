@@ -1,5 +1,5 @@
 // ebac-approve is the approve plugin of ebac: a sandboxed principal's
-// APPROVE requests on bic/aether (approve-requests), and ORG-APPROVE's asks
+// APPROVE requests on example-org/example-repo (approve-requests), and ORG-APPROVE's asks
 // and tapped approvals (org-approve), each checked and posted with ebac's
 // credential. It speaks sdk/plugin on stdin/stdout. Its only GHE write
 // is an APPROVE review (internal/source/approve.GH).

@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"github.com/gluck/ebac/sdk/bandhub"
-	cfgbandhub "github.com/gluck/ebac/sdk/cfg/bandhub"
 	"sort"
 	"strings"
 	"time"
@@ -190,7 +189,8 @@ func refreshTips(ctx context.Context, st *State, cfg Config, branches []string, 
 	}
 	repo := cfg.Repo
 	if repo == "" {
-		repo = cfgbandhub.DefaultRepo
+		st.TipErr = "no repo: the critic's band_hub.repo is required (#147b: no default)"
+		return
 	}
 	tips, err := tip(ctx, repo, branches)
 	if err != nil {
@@ -218,7 +218,8 @@ func refreshDesc(ctx context.Context, st *State, cfg Config, need map[string][2]
 	}
 	repo := cfg.Repo
 	if repo == "" {
-		repo = cfgbandhub.DefaultRepo
+		st.DescErr, st.DescErrAt = "no repo: the critic's band_hub.repo is required (#147b: no default)", now
+		return
 	}
 	keys := make([]string, 0, len(need))
 	for k := range need {

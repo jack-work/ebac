@@ -28,9 +28,9 @@ var (
 	argvMu  sync.Mutex
 	argvAll [][]string
 	allowed = []*regexp.Regexp{
-		regexp.MustCompile(`^api repos/bic/aether/pulls/[0-9]+$`),
-		regexp.MustCompile(`^api repos/bic/aether/pulls/[0-9]+/reviews\?per_page=100&page=[0-9]{1,3}$`),
-		regexp.MustCompile(`^pr review [0-9]+ --repo bic/aether --approve --body Approved on Jack's behalf \(Figaro\), on [A-Za-z][A-Za-z .'-]{0,60}'s ask [0-9]{10,16}\.\n\n<!-- figaro-ask:[A-Za-z0-9._-]{1,64} -->$`),
+		regexp.MustCompile(`^api repos/example-org/example-repo/pulls/[0-9]+$`),
+		regexp.MustCompile(`^api repos/example-org/example-repo/pulls/[0-9]+/reviews\?per_page=100&page=[0-9]{1,3}$`),
+		regexp.MustCompile(`^pr review [0-9]+ --repo example-org/example-repo --approve --body Approved on Jack's behalf \(Figaro\), on [A-Za-z][A-Za-z .'-]{0,60}'s ask [0-9]{10,16}\.\n\n<!-- figaro-ask:[A-Za-z0-9._-]{1,64} -->$`),
 	}
 )
 
@@ -59,13 +59,13 @@ func TestMain(m *testing.M) {
 }
 
 const (
-	chat  = "19:54e931af-ef17-434f-8a3c-f2e04baf42f5_bc3cb0f4-1239-4ec7-a528-4913522f79c5@unq.gbl.spaces"
-	ahmed = "8:orgid:54e931af-ef17-434f-8a3c-f2e04baf42f5"
-	jack  = "8:orgid:bc3cb0f4-1239-4ec7-a528-4913522f79c5"
-	msgID = "1794516486156"
+	chat  = "19:examplechat@thread.v2"
+	asker = "8:orgid:00000000-0000-0000-0000-0000000000a1"
+	jack  = "8:orgid:00000000-0000-0000-0000-0000000000a2"
+	msgID = "1794000000156"
 )
 
-var watch = model.ApproveWatch{Chat: chat, ChatAlias: "ahmed", AskFrom: ahmed, Grant: "ebac-approve.aether",
+var watch = model.ApproveWatch{Repo: "example-org/example-repo", Chat: chat, ChatAlias: "asker", AskFrom: asker, Grant: "ebac-approve.aether",
 	Principal: "sbx-ops-sec", PingTo: "@000000a4", AskName: "Pat Doe"}
 
 var now = time.Date(2026, 11, 12, 21, 0, 0, 0, time.UTC)
@@ -109,7 +109,7 @@ func (h *fakeHub) gh() *GH {
 			return nil, h.readErrAfterPost
 		}
 		path := a[1]
-		n, _ := strconv.Atoi(strings.Split(strings.TrimPrefix(path, "repos/bic/aether/pulls/"), "/")[0])
+		n, _ := strconv.Atoi(strings.Split(strings.TrimPrefix(path, "repos/example-org/example-repo/pulls/"), "/")[0])
 		if strings.Contains(path, "/reviews") {
 			page, _ := strconv.Atoi(path[strings.LastIndex(path, "=")+1:])
 			rs := h.reviews[n]
@@ -164,15 +164,15 @@ func liveGrants() ([]grants.Grant, error) {
 	}, nil
 }
 
-// world is one scenario: an open aether PR 110001 with an old approval, and
+// world is one scenario: an open aether PR 91001 with an old approval, and
 // Pat's ask naming it after that approval.
 func world() (*fakeHub, fakeTeams) {
-	h := &fakeHub{prs: map[int]PRInfo{110001: {State: "open"}, 110002: {State: "open", Draft: true}, 110003: {State: "closed"}},
-		reviews: map[int][]Review{110001: {{ID: 1, State: "APPROVED", Body: "lgtm", SubmittedAt: "2026-11-12T19:00:00Z"},
+	h := &fakeHub{prs: map[int]PRInfo{91001: {State: "open"}, 110002: {State: "open", Draft: true}, 110003: {State: "closed"}},
+		reviews: map[int][]Review{91001: {{ID: 1, State: "APPROVED", Body: "lgtm", SubmittedAt: "2026-11-12T19:00:00Z"},
 			{ID: 2, State: "COMMENTED", Body: "nit", SubmittedAt: "2026-11-12T20:59:00Z"}}}}
 	t := fakeTeams{msgs: []tomb.TeamsMsg{
 		msg("1794516400000", jack, "hello", "2026-11-12T20:40:00.000Z"),
-		msg(msgID, ahmed, `Jack, can you approve <a href="https://microsoft.ghe.com/bic/aether/pull/110001">this</a>?`, "2026-11-12T20:48:06.156Z"),
+		msg(msgID, asker, `Jack, can you approve <a href="https://microsoft.ghe.com/example-org/example-repo/pull/91001">this</a>?`, "2026-11-12T20:48:06.156Z"),
 	}}
 	return h, t
 }
@@ -183,7 +183,7 @@ func reqJSON(fields map[string]any) json.RawMessage {
 }
 
 func good() map[string]any {
-	return map[string]any{"repo": "bic/aether", "pr": 110001, "teams_msg_id": msgID, "chat": "ahmed", "at": "2026-11-12T20:50:00Z", "by": "x"}
+	return map[string]any{"repo": "example-org/example-repo", "pr": 91001, "teams_msg_id": msgID, "chat": "asker", "at": "2026-11-12T20:50:00Z", "by": "x"}
 }
 
 // ledger plays the core across rounds: each round mints a token, runs OpRound, SAVES the ledger the reply carries,
@@ -247,12 +247,12 @@ func TestApproveHappyPath(t *testing.T) {
 	if !r.OK || r.ReviewID == 0 || r.At != "2026-11-12T21:00:00Z" || h.posts() != 1 {
 		t.Fatalf("result %+v, posts %d", r, h.posts())
 	}
-	if len(out.Pings) != 1 || out.Pings[0].To != "@000000a4" || !strings.Contains(out.Pings[0].Text, "bic/aether#110001") ||
+	if len(out.Pings) != 1 || out.Pings[0].To != "@000000a4" || !strings.Contains(out.Pings[0].Text, "example-org/example-repo#91001") ||
 		!strings.Contains(out.Pings[0].Text, msgID) || strings.ContainsAny(out.Pings[0].Text, "\n\r") {
 		t.Fatalf("pings %+v", out.Pings)
 	}
 	last := h.calls[len(h.calls)-2]
-	if strings.Join(last, " ") != "pr review 110001 --repo bic/aether --approve --body "+PostBody(watch.Asker(), msgID, "r1") {
+	if strings.Join(last, " ") != "pr review 91001 --repo example-org/example-repo --approve --body "+PostBody(watch.Asker(), msgID, "r1") {
 		t.Fatalf("approve argv %q", last)
 	}
 }
@@ -287,12 +287,12 @@ func TestApproveRefusals(t *testing.T) {
 		{name: "unknown field event", req: with("event", "REQUEST_CHANGES"), want: `shape: unknown field "event"`},
 		{name: "repo not string", req: with("repo", 7), want: "shape: repo must be a string"},
 		{name: "repo missing", req: with("repo", nil), want: "shape: repo must be a string"},
-		{name: "pr string", req: with("pr", "110001"), want: "shape: pr must be a number"},
+		{name: "pr string", req: with("pr", "91001"), want: "shape: pr must be a number"},
 		{name: "pr zero", req: with("pr", 0), want: "shape: pr must be an integer"},
 		{name: "pr fraction", req: with("pr", 1.5), want: "shape: pr must be an integer"},
 		{name: "pr huge", req: with("pr", 1e12), want: "shape: pr must be an integer"},
 		{name: "msg id letters", req: with("teams_msg_id", "17945x6486156"), want: "shape: teams_msg_id"},
-		{name: "msg id number", req: with("teams_msg_id", 1794516486156), want: "shape: teams_msg_id"},
+		{name: "msg id number", req: with("teams_msg_id", 1794000000156), want: "shape: teams_msg_id"},
 		{name: "grants unreadable", req: reqJSON(good()), mut: func(p *Pass) {
 			p.Grants = func() ([]grants.Grant, error) {
 				return nil, errors.New("open /var/lib/band-grants/grants.json: no such file")
@@ -307,8 +307,8 @@ func TestApproveRefusals(t *testing.T) {
 		{name: "grant expired", req: reqJSON(good()), mut: withGrants(g("sbx-ops-sec", "ebac-approve.aether", now.Unix(), "jack")), want: "expired"},
 		{name: "grant standing", req: reqJSON(good()), mut: withGrants(g("sbx-ops-sec", "ebac-approve.aether", live, "flake:ops")), want: "is standing"},
 		{name: "grant no approver", req: reqJSON(good()), mut: withGrants(g("sbx-ops-sec", "ebac-approve.aether", live, "")), want: "is standing"},
-		{name: "repo app-studio", req: with("repo", "bic/app-studio"), want: `scope: repo "bic/app-studio" is not bic/aether`},
-		{name: "repo case", req: with("repo", "bic/Aether"), want: "scope: repo"},
+		{name: "repo app-studio", req: with("repo", "other-org/other-repo"), want: `scope: repo "other-org/other-repo" is not example-org/example-repo`},
+		{name: "repo case", req: with("repo", "example-org/Example-repo"), want: "scope: repo"},
 		{name: "pr draft", req: with("pr", 110002), want: "is a draft"},
 		{name: "pr closed", req: with("pr", 110003), want: "is closed, not open"},
 		{name: "pr missing", req: with("pr", 119999), want: "not found"},
@@ -317,15 +317,15 @@ func TestApproveRefusals(t *testing.T) {
 		{name: "ask deleted", req: reqJSON(good()), teams: func(f *fakeTeams) {
 			f.msgs[1].Properties = map[string]any{"deletetime": "1794516490000"}
 		}, want: "is not a live message"},
-		{name: "ask names another PR", req: reqJSON(good()), teams: func(f *fakeTeams) { f.msgs[1].Content = "please approve #110005" }, want: "does not name"},
-		{name: "ask names app-studio#N", req: reqJSON(good()), teams: func(f *fakeTeams) { f.msgs[1].Content = "approve app-studio#110001 please" },
+		{name: "ask names another PR", req: reqJSON(good()), teams: func(f *fakeTeams) { f.msgs[1].Content = "please approve #91005" }, want: "does not name"},
+		{name: "ask names app-studio#N", req: reqJSON(good()), teams: func(f *fakeTeams) { f.msgs[1].Content = "approve app-studio#91001 please" },
 			want: "does not name"},
 		{name: "ask links another repo", req: reqJSON(good()), teams: func(f *fakeTeams) {
-			f.msgs[1].Content = `<a href="https://microsoft.ghe.com/bic/app-studio/pull/110001">#110001</a>`
+			f.msgs[1].Content = `<a href="https://microsoft.ghe.com/other-org/other-repo/pull/91001">#91001</a>`
 		}, want: "does not name"},
 		{name: "ask no arrival", req: reqJSON(good()), teams: func(f *fakeTeams) { f.msgs[1].Arrival = "" }, want: "no server arrival time"},
 		{name: "ask stale", req: reqJSON(good()), hub: func(h *fakeHub) {
-			h.reviews[110001] = append(h.reviews[110001], Review{ID: 3, State: "APPROVED", Body: "ok", SubmittedAt: "2026-11-12T20:48:06.156Z"})
+			h.reviews[91001] = append(h.reviews[91001], Review{ID: 3, State: "APPROVED", Body: "ok", SubmittedAt: "2026-11-12T20:48:06.156Z"})
 		}, want: "is not newer than approval 3"},
 		// A failed or lost POST is no refusal in its round under #27 B: TestAPostErrorIsReadBackNeverRetried.
 	}
@@ -377,7 +377,7 @@ func TestApproveOrderGrantBeforeScope(t *testing.T) {
 	// A non-aether request with no grant names the grant: checks run in order.
 	h, tm := world()
 	f := good()
-	f["repo"] = "bic/app-studio"
+	f["repo"] = "other-org/other-repo"
 	out, _ := run(t, h, tm, map[string]json.RawMessage{"r1": reqJSON(f)}, func(p *Pass) {
 		p.Grants = func() ([]grants.Grant, error) { return nil, nil }
 	})
@@ -416,7 +416,7 @@ func TestApproveAskUsedOnce(t *testing.T) {
 
 func TestApproveRecoversAPostWithoutResult(t *testing.T) {
 	h, tm := world()
-	h.reviews[110001] = append(h.reviews[110001], Review{ID: 555, State: "APPROVED", Body: PostBody(watch.Asker(), msgID, "r1"), SubmittedAt: "2026-11-12T20:55:00Z"})
+	h.reviews[91001] = append(h.reviews[91001], Review{ID: 555, State: "APPROVED", Body: PostBody(watch.Asker(), msgID, "r1"), SubmittedAt: "2026-11-12T20:55:00Z"})
 	out, _ := run(t, h, tm, map[string]json.RawMessage{"r1": reqJSON(good())})
 	if r := out.Results["r1"]; !r.OK || r.ReviewID != 555 || h.posts() != 0 {
 		t.Fatalf("recovery: %+v posts %d", r, h.posts())
@@ -425,8 +425,8 @@ func TestApproveRecoversAPostWithoutResult(t *testing.T) {
 
 func TestApproveDryRunPostsNothing(t *testing.T) {
 	h, tm := world()
-	out, err := run(t, h, tm, map[string]json.RawMessage{"r1": reqJSON(good()), "r2": reqJSON(map[string]any{"repo": "bic/app-studio",
-		"pr": 4009, "teams_msg_id": msgID, "chat": "ahmed"})}, func(p *Pass) { p.DryRun = true })
+	out, err := run(t, h, tm, map[string]json.RawMessage{"r1": reqJSON(good()), "r2": reqJSON(map[string]any{"repo": "other-org/other-repo",
+		"pr": 4009, "teams_msg_id": msgID, "chat": "asker"})}, func(p *Pass) { p.DryRun = true })
 	if err != nil || len(out.Results) != 0 || len(out.Pings) != 0 || h.posts() != 0 || len(h.calls) == 0 {
 		t.Fatalf("dry run: results %+v pings %+v posts %d calls %d err %v", out.Results, out.Pings, h.posts(), len(h.calls), err)
 	}
@@ -459,7 +459,7 @@ func TestApproveCapsARound(t *testing.T) {
 	reqs := map[string]json.RawMessage{}
 	for i := 0; i < MaxPerRound+2; i++ {
 		f := good()
-		f["repo"] = "bic/app-studio"
+		f["repo"] = "other-org/other-repo"
 		reqs[fmt.Sprintf("r%d", i)] = reqJSON(f)
 	}
 	out, _ := run(t, h, tm, reqs)
@@ -481,20 +481,20 @@ func TestNamesPR(t *testing.T) {
 		s    string
 		want bool
 	}{
-		{"approve #110001 please", true},
-		{"approve #110001.", true},
-		{"(#110001)", true},
-		{"https://microsoft.ghe.com/bic/aether/pull/110001/files", true},
+		{"approve #91001 please", true},
+		{"approve #91001.", true},
+		{"(#91001)", true},
+		{"https://microsoft.ghe.com/example-org/example-repo/pull/91001/files", true},
 		{"#1100011", false},
 		{"#11000", false},
-		{"app-studio#110001", false},
-		{"bic/aether#110001", false},
-		{"https://microsoft.ghe.com/bic/aether/pull/1100011", false},
-		{`<a href="https://microsoft.ghe.com/bic/app-studio/pull/110001">#110001</a>`, false},
-		{"https://microsoft.ghe.com/bic/app-studio/pull/110001 and #110001", false},
-		{"pr 110001", false},
+		{"app-studio#91001", false},
+		{"example-org/example-repo#91001", false},
+		{"https://microsoft.ghe.com/example-org/example-repo/pull/1100011", false},
+		{`<a href="https://microsoft.ghe.com/other-org/other-repo/pull/91001">#91001</a>`, false},
+		{"https://microsoft.ghe.com/other-org/other-repo/pull/91001 and #91001", false},
+		{"pr 91001", false},
 	} {
-		if got := namesPR(c.s, 110001); got != c.want {
+		if got := namesPR(c.s, "example-org/example-repo", 91001); got != c.want {
 			t.Errorf("namesPR(%q) = %v, want %v", c.s, got, c.want)
 		}
 	}
@@ -523,14 +523,14 @@ func TestLiveGrantShape(t *testing.T) {
 func TestApproveRecoveryNeedsAnApproval(t *testing.T) {
 	h, tm := world()
 	// A review carrying the ask's Body in a non-approve state: the ask is taken, never posted; a final refusal.
-	h.reviews[110001] = append(h.reviews[110001], Review{ID: 556, State: "COMMENTED", Body: Body(watch.Asker(), msgID), SubmittedAt: "2026-11-12T20:55:00Z"})
+	h.reviews[91001] = append(h.reviews[91001], Review{ID: 556, State: "COMMENTED", Body: Body(watch.Asker(), msgID), SubmittedAt: "2026-11-12T20:55:00Z"})
 	out, _ := run(t, h, tm, map[string]json.RawMessage{"r1": reqJSON(good())})
 	if r := out.Results["r1"]; r.OK || r.Reason != ReadBackFailed+"review 556 carries the request's marker in state COMMENTED" || h.posts() != 0 {
 		t.Fatalf("a comment with the ask's body: %+v posts %d", r, h.posts())
 	}
 	// The marker on a non-approve review: ours, never posted again, a final refusal (not ok).
 	h, tm = world()
-	h.reviews[110001] = append(h.reviews[110001], Review{ID: 558, State: "COMMENTED", Body: PostBody(watch.Asker(), msgID, "r1"), SubmittedAt: "2026-11-12T20:55:00Z"})
+	h.reviews[91001] = append(h.reviews[91001], Review{ID: 558, State: "COMMENTED", Body: PostBody(watch.Asker(), msgID, "r1"), SubmittedAt: "2026-11-12T20:55:00Z"})
 	out, _ = run(t, h, tm, map[string]json.RawMessage{"r1": reqJSON(good())})
 	if r := out.Results["r1"]; r.OK || r.Reason != ReadBackFailed+"review 558 carries the request's marker in state COMMENTED" || h.posts() != 0 {
 		t.Fatalf("marker on a comment: %+v posts %d", r, h.posts())
@@ -542,7 +542,7 @@ func TestApproveRecoveryNeedsAnApproval(t *testing.T) {
 // and its review body names its own asker.
 func TestApproveTwoAskersOneForm(t *testing.T) {
 	sid := good()
-	sid["chat"], sid["teams_msg_id"], sid["pr"] = "siddhant", "1794516486157", 110001
+	sid["chat"], sid["teams_msg_id"], sid["pr"] = "otherasker", "1794000000157", 91001
 	bad := good()
 	bad["chat"] = 3
 	reqs := map[string]json.RawMessage{"a1": reqJSON(good()), "s1": reqJSON(sid), "x1": reqJSON(bad)}
@@ -553,31 +553,31 @@ func TestApproveTwoAskersOneForm(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(out.Results) != 1 || !out.Results["a1"].OK {
-		t.Fatalf("ahmed critic: results %+v (want a1 ok only; s1 and x1 untouched)", out.Results)
+		t.Fatalf("asker critic: results %+v (want a1 ok only; s1 and x1 untouched)", out.Results)
 	}
 	last := h.calls[len(h.calls)-2]
 	if !strings.HasSuffix(strings.Join(last, " "), "on Pat Doe's ask "+msgID+".\n\n<!-- figaro-ask:a1 -->") || !strings.Contains(out.Pings[0].Text, "Pat Doe") {
-		t.Fatalf("ahmed body %q ping %q", last, out.Pings[0].Text)
+		t.Fatalf("asker body %q ping %q", last, out.Pings[0].Text)
 	}
 
-	// The siddhant critic, same form: decides s1 only. Its ask check runs
+	// The otherasker critic, same form: decides s1 only. Its ask check runs
 	// against its own chat, which this fake world does not hold, so s1 is
 	// refused at the ask step: that is a decision, made by the right critic.
 	h2, tm2 := world()
 	out2, err := run(t, h2, tm2, reqs, func(p *Pass) {
-		p.Watch.ChatAlias, p.Watch.AskName = "siddhant", "Siddhant Lahoti"
+		p.Watch.ChatAlias, p.Watch.AskName = "otherasker", "Other Asker"
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, ok := out2.Results["s1"]; !ok || len(out2.Results) != 1 {
-		t.Fatalf("siddhant critic: results %+v (want s1 only)", out2.Results)
+		t.Fatalf("otherasker critic: results %+v (want s1 only)", out2.Results)
 	}
-	if got := Body("Siddhant Lahoti", "1"); got != "Approved on Jack's behalf (Figaro), on Siddhant Lahoti's ask 1." {
+	if got := Body("Other Asker", "1"); got != "Approved on Jack's behalf (Figaro), on Other Asker's ask 1." {
 		t.Fatalf("body %q", got)
 	}
 	// Default asker: the alias.
-	if (&model.ApproveWatch{ChatAlias: "siddhant"}).Asker() != "siddhant" {
+	if (&model.ApproveWatch{ChatAlias: "otherasker"}).Asker() != "otherasker" {
 		t.Fatal("default asker is not the alias")
 	}
 }
@@ -587,7 +587,7 @@ func TestCheckWatchAskName(t *testing.T) {
 	if err := ghcfg.CheckApprove(&w); err != nil {
 		t.Fatalf("good name refused: %v", err)
 	}
-	for _, bad := range []string{"Ahmed\nKotb", "<b>x</b>", "x`y`", "1abc"} {
+	for _, bad := range []string{"Asker\nKotb", "<b>x</b>", "x`y`", "1abc"} {
 		w.AskName = bad
 		if err := ghcfg.CheckApprove(&w); err == nil || !strings.Contains(err.Error(), "ask name") {
 			t.Errorf("%q: %v", bad, err)
@@ -620,7 +620,7 @@ func TestQueryReadsOnly(t *testing.T) {
 	}
 }
 
-// bic/aether#129969 under design B: a read-back error after the post is never a retry that could post again. The
+// example-org/example-repo#129969 under design B: a read-back error after the post is never a retry that could post again. The
 // post round leaves no result; later rounds only read back; LostAfter (10 min) after the post, a final refusal and a
 // ping. Exactly one POST throughout.
 func TestReadBackErrorAfterThePostIsFinal(t *testing.T) {
@@ -655,9 +655,9 @@ func TestReadBackErrorAfterThePostIsFinal(t *testing.T) {
 func TestAnApproveOnPageTwoIsFound(t *testing.T) {
 	h, tm := world()
 	for i := 0; i < 150; i++ {
-		h.reviews[110001] = append(h.reviews[110001], Review{ID: int64(100 + i), State: "COMMENTED", Body: "x", SubmittedAt: "2026-11-12T20:00:00Z"})
+		h.reviews[91001] = append(h.reviews[91001], Review{ID: int64(100 + i), State: "COMMENTED", Body: "x", SubmittedAt: "2026-11-12T20:00:00Z"})
 	}
-	h.reviews[110001] = append(h.reviews[110001], Review{ID: 777, State: "APPROVED", Body: PostBody(watch.Asker(), msgID, "r1"), SubmittedAt: "2026-11-12T20:55:00Z"})
+	h.reviews[91001] = append(h.reviews[91001], Review{ID: 777, State: "APPROVED", Body: PostBody(watch.Asker(), msgID, "r1"), SubmittedAt: "2026-11-12T20:55:00Z"})
 	out, _ := run(t, h, tm, map[string]json.RawMessage{"r1": reqJSON(good())})
 	if r := out.Results["r1"]; !r.OK || r.ReviewID != 777 || h.posts() != 0 {
 		t.Fatalf("page 2: %+v posts %d", out.Results, h.posts())
@@ -669,7 +669,7 @@ func TestAnApproveOnPageTwoIsFound(t *testing.T) {
 func TestDismissedApproveCountsAsPosted(t *testing.T) {
 	h, tm := world()
 	// The original intent (bd08e58): our approve as the interim posted it (Body, no marker), dismissed by a push.
-	h.reviews[110001] = append(h.reviews[110001], Review{ID: 557, State: "DISMISSED", Body: Body(watch.Asker(), msgID), SubmittedAt: "2026-11-12T20:55:00Z"})
+	h.reviews[91001] = append(h.reviews[91001], Review{ID: 557, State: "DISMISSED", Body: Body(watch.Asker(), msgID), SubmittedAt: "2026-11-12T20:55:00Z"})
 	out, _ := run(t, h, tm, map[string]json.RawMessage{"r1": reqJSON(good())})
 	if r := out.Results["r1"]; !r.OK || r.ReviewID != 557 || h.posts() != 0 {
 		t.Fatalf("dismissed approve: %+v posts %d", r, h.posts())
@@ -686,5 +686,15 @@ func TestSentButUnreadAskIsUsed(t *testing.T) {
 	out, _ := run(t, h, tm, reqs)
 	if r := out.Results["r2"]; r.OK || !strings.Contains(r.Reason, "already approved through request r1") || h.posts() != 0 {
 		t.Fatalf("re-filed: %+v posts %d", r, h.posts())
+	}
+}
+
+// #147b: the approve door's repository comes from the trusted config only; a watch without one refuses the whole round
+// (no built-in default: public ebac names no repository).
+func TestNoTrustedRepoRefusesTheRound(t *testing.T) {
+	w := watch
+	w.Repo = ""
+	if _, err := Run(context.Background(), &GH{}, nil, Pass{Watch: w, Now: time.Now(), Op: plugin.OpRound}); err == nil || !strings.Contains(err.Error(), "approve_repo") {
+		t.Fatalf("no repo: err %v, want a refusal naming approve_repo", err)
 	}
 }

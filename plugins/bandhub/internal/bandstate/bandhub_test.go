@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"github.com/gluck/ebac/sdk/bandhub"
-	cfgbandhub "github.com/gluck/ebac/sdk/cfg/bandhub"
 	"net"
 	"net/http"
 	"os"
@@ -327,13 +326,13 @@ func TestStepWritesOnlyOnChange(t *testing.T) {
 	ctx := context.Background()
 	h := fixture(t)
 	now := time.UnixMilli(h.Stats.Hub.Now)
-	r := Step(ctx, State{}, h, Config{}, now, nil, nil)
+	r := Step(ctx, State{}, h, Config{Repo: testRepo}, now, nil, nil)
 	if strings.Join(r.Changed, ",") != "nodes,dupes,queues,node_load" || len(r.Set) != 5 || r.Set["updated"] == nil || strings.Join(r.Unset, ",") != "live" {
 		t.Fatalf("first round: changed %v, %d keys, unset %v", r.Changed, len(r.Set), r.Unset)
 	}
 	t.Logf("first round: %d bytes", setBytes(r.Set))
 	h.Stats.Hub.Now += 60_000
-	r2 := Step(ctx, r.State, h, Config{}, now.Add(time.Minute), nil, nil)
+	r2 := Step(ctx, r.State, h, Config{Repo: testRepo}, now.Add(time.Minute), nil, nil)
 	if len(r2.Set) != 0 || len(r2.Unset) != 0 {
 		t.Fatalf("a quiet re-poll wrote %v, unset %v", r2.Changed, r2.Unset)
 	}
@@ -344,7 +343,7 @@ func TestStepWritesOnlyOnChange(t *testing.T) {
 	h.Live = append(h.Live, j)
 	bump(h, j.Queue)
 	h.Stats.Hub.Now += 60_000
-	r3 := Step(ctx, r2.State, h, Config{}, now.Add(2*time.Minute), nil, nil)
+	r3 := Step(ctx, r2.State, h, Config{Repo: testRepo}, now.Add(2*time.Minute), nil, nil)
 	if len(r3.Set) != 0 {
 		t.Fatalf("a new job between heartbeats wrote %v", r3.Changed)
 	}
@@ -359,13 +358,13 @@ func TestStepWritesOnlyOnChange(t *testing.T) {
 		}
 	}
 	h.Stats.Hub.Now += 60_000
-	r4 := Step(ctx, r3.State, h, Config{}, now.Add(3*time.Minute), nil, nil)
+	r4 := Step(ctx, r3.State, h, Config{Repo: testRepo}, now.Add(3*time.Minute), nil, nil)
 	if len(r4.Set) != 0 {
 		t.Fatalf("a claim between heartbeats wrote %v", r4.Changed)
 	}
 	// The heartbeat carries both: queues, node_load and updated, within the gatekeeper's 1 KB budget per change.
 	h.Stats.Hub.Now += int64(UpdatedEvery / time.Millisecond)
-	r5 := Step(ctx, r4.State, h, Config{}, now.Add(13*time.Minute), nil, nil)
+	r5 := Step(ctx, r4.State, h, Config{Repo: testRepo}, now.Add(13*time.Minute), nil, nil)
 	if strings.Join(r5.Changed, ",") != "queues,node_load" || r5.Set["updated"] == nil {
 		t.Fatalf("heartbeat: changed %v; want queues,node_load + updated", r5.Changed)
 	}
@@ -384,7 +383,7 @@ func TestStepTipCadenceAndFailure(t *testing.T) {
 	fail := false
 	tip := func(_ context.Context, repo string, branches []string) (map[string]string, error) {
 		calls++ // one call for every branch
-		if repo != cfgbandhub.DefaultRepo || len(branches) == 0 {
+		if repo != testRepo || len(branches) == 0 {
 			t.Fatalf("repo %q branches %v", repo, branches)
 		}
 		if fail {
@@ -397,16 +396,16 @@ func TestStepTipCadenceAndFailure(t *testing.T) {
 		return out, nil
 	}
 	desc := func(context.Context, string, string, string) (bool, error) { return true, nil }
-	r := Step(ctx, State{}, h, Config{}, now, tip, desc)
+	r := Step(ctx, State{}, h, Config{Repo: testRepo}, now, tip, desc)
 	if calls != 1 || !has(r.State.View.Dupes, "superseded 4246") {
 		t.Fatalf("first round: %d calls, dupes %v", calls, r.State.View.Dupes)
 	}
-	r = Step(ctx, r.State, h, Config{}, now.Add(TipEvery-time.Minute), tip, desc)
+	r = Step(ctx, r.State, h, Config{Repo: testRepo}, now.Add(TipEvery-time.Minute), tip, desc)
 	if calls != 1 {
 		t.Fatalf("tips asked again within %s: %d calls", TipEvery, calls)
 	}
 	fail = true
-	r = Step(ctx, r.State, h, Config{}, now.Add(TipEvery+time.Minute), tip, desc)
+	r = Step(ctx, r.State, h, Config{Repo: testRepo}, now.Add(TipEvery+time.Minute), tip, desc)
 	if calls != 2 || r.State.TipErr == "" || !has(r.State.View.Dupes, "superseded 4246") {
 		t.Fatalf("a failed refresh must keep the old tips and say so: calls %d err %q dupes %v", calls, r.State.TipErr, r.State.View.Dupes)
 	}
@@ -464,11 +463,11 @@ func TestStepDescent(t *testing.T) {
 		}
 		return head == newer, nil // the forge's compare: newer is ahead of the job's sha, older is behind it
 	}
-	r := Step(ctx, State{}, h, Config{}, now, tip, desc)
+	r := Step(ctx, State{}, h, Config{Repo: testRepo}, now, tip, desc)
 	if has(r.State.View.Dupes, "superseded") || len(calls) != 1 {
 		t.Fatalf("older tip: dupes %v, calls %v", r.State.View.Dupes, calls)
 	}
-	r = Step(ctx, r.State, h, Config{}, now.Add(time.Minute), tip, desc)
+	r = Step(ctx, r.State, h, Config{Repo: testRepo}, now.Add(time.Minute), tip, desc)
 	for p, n := range calls {
 		if n != 1 {
 			t.Fatalf("pair %s asked %d times; cached verdicts cost one call", p, n)
@@ -476,21 +475,38 @@ func TestStepDescent(t *testing.T) {
 	}
 	// The forge catches up: the tip is now a descendant (asked at the next tip refresh).
 	cur, fail = newer, true
-	r = Step(ctx, r.State, h, Config{}, now.Add(TipEvery+time.Minute), tip, desc)
+	r = Step(ctx, r.State, h, Config{Repo: testRepo}, now.Add(TipEvery+time.Minute), tip, desc)
 	if has(r.State.View.Dupes, "superseded") || r.State.DescErr == "" {
 		t.Fatalf("a failed compare must be unknown and say so: dupes %v err %q", r.State.View.Dupes, r.State.DescErr)
 	}
 	before := len(calls)
 	fail = false
-	r = Step(ctx, r.State, h, Config{}, now.Add(TipEvery+2*time.Minute), tip, desc)
+	r = Step(ctx, r.State, h, Config{Repo: testRepo}, now.Add(TipEvery+2*time.Minute), tip, desc)
 	if len(calls) != before || calls[Pair("1c93d0cbdb78231be750c9e188777b9b47124a9d", newer)] != 1 {
 		t.Fatalf("retried inside the back-off: %v", calls)
 	}
-	r = Step(ctx, r.State, h, Config{}, now.Add(TipEvery+time.Minute+DescRetry+time.Minute), tip, desc)
+	r = Step(ctx, r.State, h, Config{Repo: testRepo}, now.Add(TipEvery+time.Minute+DescRetry+time.Minute), tip, desc)
 	if !has(r.State.View.Dupes, "superseded 4246") || r.State.DescErr != "" {
 		t.Fatalf("descendant tip not flagged after the back-off: dupes %v err %q", r.State.View.Dupes, r.State.DescErr)
 	}
 	if len(r.State.Desc) != 1 {
 		t.Fatalf("cache keeps only pairs live jobs need: %v", r.State.Desc)
+	}
+}
+
+// testRepo is a synthetic repo (#147b: the real one is the critic's band_hub.repo; there is no default).
+const testRepo = "example-org/example-repo"
+
+// #147b: with no repo configured the tips and descendant reads refuse (a named error), never a built-in default.
+func TestNoRepoRefusesTheForgeReads(t *testing.T) {
+	ctx := context.Background()
+	h := fixture(t)
+	now := time.UnixMilli(h.Stats.Hub.Now)
+	called := false
+	tip := func(context.Context, string, []string) (map[string]string, error) { called = true; return nil, nil }
+	desc := func(context.Context, string, string, string) (bool, error) { called = true; return false, nil }
+	r := Step(ctx, State{}, h, Config{}, now, tip, desc)
+	if called || !strings.Contains(r.State.TipErr, "no repo") {
+		t.Fatalf("no repo: called %v, tip_err %q, desc_err %q", called, r.State.TipErr, r.State.DescErr)
 	}
 }

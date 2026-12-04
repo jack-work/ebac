@@ -52,7 +52,7 @@ func TestValidateForms(t *testing.T) {
 // the form's own keys, or a dotted key; at most model.MaxChildren of them.
 func TestValidateFormsKeelBranches(t *testing.T) {
 	kb := &model.Critic{Name: "aether-work", Source: model.SourceKeelBranches}
-	ok := plugin.FormWrite{Key: "john-kelliher--effort-x", Set: map[string]json.RawMessage{"head": raw(`"abc"`), "branch": raw(`"work/John-Kelliher/effort-x"`)}}
+	ok := plugin.FormWrite{Key: "user-o--effort-x", Set: map[string]json.RawMessage{"head": raw(`"abc"`), "branch": raw(`"work/user-o/effort-x"`)}}
 	if err := ValidateForms(kb, &plugin.Reply{Forms: []plugin.FormWrite{ok, {Key: "a--b", Retire: true}}}); err != nil {
 		t.Fatalf("valid writes refused: %v", err)
 	}
@@ -134,7 +134,7 @@ func TestValidateFormsGHCache(t *testing.T) {
 		{"target-aria", plugin.FormWrite{Key: "aether-pr-1", Set: map[string]json.RawMessage{"target-aria": raw(`"x"`)}}, `may not set "target-aria" on child aether-pr-1 (owner or core key)`},
 		{"dotted gh key", plugin.FormWrite{Key: "aether-pr-1", Set: map[string]json.RawMessage{"gh.title": raw(`"x"`)}}, `may not set "gh.title" (top-level keys only)`},
 		{"unset system", plugin.FormWrite{Key: "aether-pr-1", Unset: []string{"system"}}, `may not unset "system" on child aether-pr-1 (owner or core key)`},
-		{"repo with slash", plugin.FormWrite{Key: "bic/aether-pr-1", Set: ok.Set}, `child key "bic/aether-pr-1" is not [a-z0-9-], 1-100`},
+		{"repo with slash", plugin.FormWrite{Key: "example-org/example-repo-pr-1", Set: ok.Set}, `child key "example-org/example-repo-pr-1" is not [a-z0-9-], 1-100`},
 		{"upper case", plugin.FormWrite{Key: "Aether-pr-1", Set: ok.Set}, `child key "Aether-pr-1" is not [a-z0-9-], 1-100`},
 		{"inputs form", plugin.FormWrite{Inputs: true, Set: map[string]json.RawMessage{"ledger_outbox": raw(`{}`)}}, "github-cache writes only child forms (want a key)"},
 	} {
@@ -254,7 +254,7 @@ func TestLiveScoutFormsThroughTheCore(t *testing.T) {
 	}
 	name := "livetest-scout-" + strings.TrimPrefix(critForm, "@")[:8]
 	w := &model.Critic{Name: name, Source: model.SourceScout, FormID: critForm, BoardForm: boardForm, InputsForm: inputsForm,
-		Scout: &model.ScoutWatch{Repo: "bic/aether", Authors: []string{"x"}}, EverySec: 120, CreatedAt: time.Now().UTC()}
+		Scout: &model.ScoutWatch{Repo: "example-org/example-repo", Authors: []string{"x"}}, EverySec: 120, CreatedAt: time.Now().UTC()}
 	if err := st.SaveCriticRecordingForTest(ctx, w); err != nil {
 		t.Fatal(err)
 	}
@@ -424,7 +424,7 @@ func TestLiveChildFormsThroughTheCore(t *testing.T) {
 		}
 		return k
 	}
-	const key = "john-kelliher--effort-x"
+	const key = "user-o--effort-x"
 	var kids []string
 	t.Cleanup(func() {
 		for _, id := range kids {
@@ -432,7 +432,7 @@ func TestLiveChildFormsThroughTheCore(t *testing.T) {
 		}
 	})
 
-	reply = plugin.Reply{Forms: []plugin.FormWrite{{Key: key, Set: map[string]json.RawMessage{"branch": raw(`"work/John-Kelliher/effort-x"`), "head": raw(`"abc"`)}}},
+	reply = plugin.Reply{Forms: []plugin.FormWrite{{Key: key, Set: map[string]json.RawMessage{"branch": raw(`"work/user-o/effort-x"`), "head": raw(`"abc"`)}}},
 		Set: map[string]json.RawMessage{"branches": raw(`{}`)}}
 	if err := p.Poll(ctx, name); err != nil {
 		t.Fatalf("round 1: %v\n%s", err, out.String())

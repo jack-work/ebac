@@ -131,7 +131,7 @@ func TestOwnTopLevelPRCommentDoesNotWake(t *testing.T) {
 // Observed live in production use: the Automaton
 // review bot posts a pure queue-position ping ("expect it typically about
 // an hour and a half...") through a real human GitHub account ("bob" /
-// the lukas reviewer, __typename User, not Bot) -- isBot() cannot catch this
+// the agent-reviewer reviewer, __typename User, not Bot) -- isBot() cannot catch this
 // by author identity, only the embedded "automaton-ack" marker can. It woke
 // the seat for zero actionable content, twice in one round.
 func TestAutomatonAckDoesNotWakeButRealVerdictDoes(t *testing.T) {

@@ -71,7 +71,7 @@ func (pl Plugin) Handle(ctx context.Context, req plugin.Request) (*plugin.Reply,
 		// Every write is authorized against the trusted scope the core
 		// applied to this critic (model.GHWrite), never the form's config.
 		Auth:       func(e model.GHEntity, field string) string { return model.AuthorizeGHWrite(w, e, field) },
-		Maintainer: w.Maintainer, PraxisNew: praxisAsks, PRNew: prAsks, Import: importAsks, Wake: wakeSet(req.Wake)}
+		Maintainer: w.Maintainer, Reviewers: w.Reviewers, PraxisNew: praxisAsks, PRNew: prAsks, Import: importAsks, Wake: wakeSet(req.Wake)}
 	if w.GHWrite != nil {
 		pass.Ours = w.GHWrite.Ours
 		pass.Schemas = w.GHWrite.PRBodySchemas

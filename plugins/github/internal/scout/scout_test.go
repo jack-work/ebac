@@ -372,7 +372,7 @@ const (
 	headA = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 	headB = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 	headC = "cccccccccccccccccccccccccccccccccccccccc"
-	ours  = "John-Kelliher"
+	ours  = "user-o"
 	his   = "user-q"
 )
 
@@ -417,7 +417,7 @@ func newWorld(t *testing.T) *world {
 	now := time.Date(2026, 11, 11, 1, 0, 0, 0, time.UTC)
 	w := &world{t: t, now: now, hub: &fakeHub{tests: map[int64]int{}},
 		in: map[string]json.RawMessage{},
-		watch: model.ScoutWatch{Repo: "bic/aether", Authors: []string{ours, his}, Labels: []string{"effort-router"},
+		watch: model.ScoutWatch{Repo: "example-org/example-repo", Authors: []string{ours, his}, Labels: []string{"effort-router"},
 			TitleMatch: `^\[(Effort|MD1)[^\]]*\]`, Paths: []string{"**/decision_judge/**", "**/system1*"}}}
 	old := now.Add(-time.Hour)
 	w.gh = &fakeGH{t: t, items: map[int]*item{
@@ -452,7 +452,7 @@ func (w *world) try(dt time.Duration) (Result, error) {
 			*fakeRefs
 		}{w.gh, w.refs}
 	}
-	r, err := Run(context.Background(), gh, w.hub, w.st, Pass{Watch: w.watch, Inputs: w.in, Board: w.board, Now: w.now, Cap: w.cap, OwnKeys: w.own})
+	r, err := Run(context.Background(), gh, w.hub, w.st, Pass{Reviewers: testRV, Watch: w.watch, Inputs: w.in, Board: w.board, Now: w.now, Cap: w.cap, OwnKeys: w.own})
 	if err == nil {
 		w.st = r.State
 		// The inputs form's outbox as the core merges the writes into it.
@@ -574,13 +574,13 @@ func TestEntryFieldsExactlyTheList(t *testing.T) {
 			"body": "<!-- architect-review -->\nArchitect review \u2014 PR #101 @ `aaaaaaaa`\n\n**APPROVE**\n"},
 		{"author": map[string]any{"login": "bob"}, "createdAt": "2026-11-10T21:00:00Z", "body": "<!-- automaton:101:aaaaaaaa verdict:request_changes -->\n## Automaton Review"},
 	}
-	p.reviews = []map[string]any{{"author": map[string]any{"login": "lukas"}, "state": "APPROVED", "commit": map[string]any{"oid": headA}}}
+	p.reviews = []map[string]any{{"author": map[string]any{"login": "agent-reviewer"}, "state": "APPROVED", "commit": map[string]any{"oid": headA}}}
 	p.body = "a long body that must never reach the form " + strings.Repeat("x", 3000)
 	p.unresolved = 2
 	w.hub.jobs = []HubJob{hubJob(9, "aether.check-ni", headA, "done", true)}
 	r := w.pass(0)
 	e := entry(t, r, "pr:101")
-	want := "a ar au bj c cr fk h lk ln mg ms s t th u" // b (main) and rd (= cr) left out
+	want := "a ag ar au bj c cr fk h ln mg ms s t th u" // b (main) and rd (= cr) left out
 	var got []string
 	for k := range e {
 		got = append(got, k)
@@ -612,7 +612,7 @@ func TestEntryFieldsExactlyTheList(t *testing.T) {
 	}
 }
 
-// Verdicts: the architect's (and a newer hold), lukas's review, the Automaton's marker (its queue ack is not a
+// Verdicts: the architect's (and a newer hold), agent-reviewer's review, the Automaton's marker (its queue ack is not a
 // verdict), each with the head it read.
 func TestVerdicts(t *testing.T) {
 	w := newWorld(t)
@@ -625,7 +625,7 @@ func TestVerdicts(t *testing.T) {
 		{"author": map[string]any{"login": "bob"}, "createdAt": "2026-11-10T22:00:00Z", "body": "<!-- automaton-ack:101:aaaaaaaa -->"},
 		{"author": map[string]any{"login": "bob"}, "createdAt": "2026-11-10T22:30:00Z", "body": "<!-- automaton:999:aaaaaaaa verdict:approve -->"},
 	}
-	p.reviews = []map[string]any{{"author": map[string]any{"login": "lukas"}, "state": "CHANGES_REQUESTED", "commit": map[string]any{"oid": headB}}}
+	p.reviews = []map[string]any{{"author": map[string]any{"login": "agent-reviewer"}, "state": "CHANGES_REQUESTED", "commit": map[string]any{"oid": headB}}}
 	e := entry(t, w.pass(0), "pr:101")
 	if s := vs(e["ar"]); s != "APPROVE_WITH_NOTES@<nil>@2026-11-10T20:00:00Z" { // at the entry's head: h left out
 		t.Fatalf("architect %s", s)
@@ -633,8 +633,8 @@ func TestVerdicts(t *testing.T) {
 	if s := vs(e["au"]); s != "APPROVE@bbbbbbbb@" {
 		t.Fatalf("automaton %s", s)
 	}
-	if s := vs(e["lk"]); s != "CHANGES_REQUESTED@bbbbbbbb@" {
-		t.Fatalf("lukas %s", s)
+	if s := vs(e["ag"]); s != "CHANGES_REQUESTED@bbbbbbbb@" {
+		t.Fatalf("agent-reviewer %s", s)
 	}
 	p.comments = append(p.comments, map[string]any{"author": map[string]any{"login": "architect-review[bot]"}, "createdAt": "2026-11-10T23:00:00Z",
 		"body": "<!-- architect-review-hold -->\npass in progress"})
@@ -699,7 +699,7 @@ func TestIssuesLinkedFromPRs(t *testing.T) {
 	w.pass(0)
 	// 101's body now links 302 (not updated since), PR 103 (untracked: a PR, not an issue) and 9999 (nothing).
 	p := w.gh.items[101]
-	p.body, p.updated = "Part of https://x/bic/aether/issues/302; needs #1030 and see #9999 and step #1.", w.now.Add(time.Minute)
+	p.body, p.updated = "Part of https://x/example-org/example-repo/issues/302; needs #1030 and see #9999 and step #1.", w.now.Add(time.Minute)
 	w.gh.items[1030] = &item{n: 1030, author: "someone", title: "a pr", state: "OPEN", head: headB, updated: w.now.Add(-time.Hour)}
 	r := w.pass(2 * time.Minute)
 	// call 1 the search, call 2 the linked batch (fails: 9999 does not exist), so nothing linked is tracked yet.
@@ -709,7 +709,7 @@ func TestIssuesLinkedFromPRs(t *testing.T) {
 	if r := w.pass(2 * time.Minute); r.GHCalls != 1 {
 		t.Fatalf("a failed link was retried before MissingRetry: %d calls", r.GHCalls)
 	}
-	p.body, p.updated = "Part of https://x/bic/aether/issues/302; needs #1030.", w.now.Add(time.Minute)
+	p.body, p.updated = "Part of https://x/example-org/example-repo/issues/302; needs #1030.", w.now.Add(time.Minute)
 	r = w.pass(MissingRetry)
 	if r.GHCalls != 2 || r.Set["issue:302"] == nil || w.st.Missing[1030] == 0 || w.st.Missing[302] != 0 {
 		t.Fatalf("linked issue: %d calls, set %v, missing %v", r.GHCalls, setKeys(r), w.st.Missing)
@@ -784,7 +784,7 @@ func TestMergeStateAndBandJobs(t *testing.T) {
 	if r := w.pass(0); ms(r, "101") != "waiting: bot approval" || ms(r, "102") != "draft" {
 		t.Fatalf("no approval: %v; draft: %v", ms(r, "101"), ms(r, "102"))
 	}
-	w.gh.items[101].reviews = []map[string]any{{"author": map[string]any{"login": "lukas"}, "state": "APPROVED", "commit": map[string]any{"oid": headA}}}
+	w.gh.items[101].reviews = []map[string]any{{"author": map[string]any{"login": "agent-reviewer"}, "state": "APPROVED", "commit": map[string]any{"oid": headA}}}
 	w.gh.items[101].updated = w.now.Add(time.Minute)
 	w.hub.jobs = []HubJob{hubJob(7, "aether.check-ni", headA, "leased", false), hubJob(8, "aether.gate-kit", headA, "failed", false)}
 	r0 := w.pass(2 * time.Minute)
@@ -840,7 +840,7 @@ func TestReadyWhileChecksRun(t *testing.T) {
 	ms := func(r Result) any { return entry(t, r, "pr:101")["ms"] }
 	p := w.gh.items[101]
 	p.checks = []map[string]any{{"name": "Aether Runtime PR Pipeline", "status": "IN_PROGRESS"}}
-	p.reviews = []map[string]any{{"author": map[string]any{"login": "Ilya-Grebnov"}, "state": "APPROVED", "commit": map[string]any{"oid": headA}}}
+	p.reviews = []map[string]any{{"author": map[string]any{"login": "arch-person"}, "state": "APPROVED", "commit": map[string]any{"oid": headA}}}
 	if got := ms(w.pass(0)); got != "ready" {
 		t.Fatalf("approved, Runtime CI running: %v", got)
 	}
@@ -1104,7 +1104,7 @@ func TestFailedReadDoesNotAdvanceLastSuccess(t *testing.T) {
 	w := newWorld(t)
 	now := w.now
 	pl := Plugin{GH: w.gh, Hub: w.hub, Now: func() time.Time { return now }}
-	c := model.Critic{Name: "effort-github", Source: model.SourceScout, Scout: &w.watch}
+	c := model.Critic{Name: "effort-github", Source: model.SourceScout, Reviewers: testRV, Scout: &w.watch}
 	rep, err := pl.Handle(context.Background(), plugin.Request{Op: plugin.OpRound, Critic: c, Inputs: w.in})
 	if err != nil || rep.Error != "" || !rep.Critic.Runtime.LastSuccess.Equal(now) || len(rep.Set) != 4 {
 		t.Fatalf("good round: %v %q success %v set %d", err, rep.Error, rep.Critic.Runtime.LastSuccess, len(rep.Set))
@@ -1132,8 +1132,8 @@ func TestFailedReadDoesNotAdvanceLastSuccess(t *testing.T) {
 // HTML entity, not a duplicate.
 func TestLinks(t *testing.T) {
 	var n ghNode
-	n.Number = 108401
-	n.Body = "Closes #96000. See #96000 again, step #1, &#1234; x#5555, (#108401) and https://h/bic/aether/issues/97001\n#97002"
+	n.Number = 98401
+	n.Body = "Closes #96000. See #96000 again, step #1, &#1234; x#5555, (#98401) and https://h/example-org/example-repo/issues/97001\n#97002"
 	n.Closing.Nodes = append(n.Closing.Nodes, struct {
 		Number int `json:"number"`
 	}{95000})

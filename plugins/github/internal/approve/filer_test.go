@@ -41,11 +41,11 @@ func TestFilerFilesAndReads(t *testing.T) {
 	t.Cleanup(func() { _ = srv.Close() })
 	f := grants.Filer{Socket: sock}
 	ctx := context.Background()
-	id, err := f.File(ctx, "ebac-approve.org", 2*time.Hour, "APPROVE bic/aether#1 at aaaaaaa")
+	id, err := f.File(ctx, "ebac-approve.org", 2*time.Hour, "APPROVE example-org/example-repo#1 at aaaaaaa")
 	if err != nil || id != "0123456789ab" {
 		t.Fatalf("file: %q %v", id, err)
 	}
-	if got["credential"] != "ebac-approve.org" || got["ttl_s"].(float64) != 7200 || got["reason"] != "APPROVE bic/aether#1 at aaaaaaa" {
+	if got["credential"] != "ebac-approve.org" || got["ttl_s"].(float64) != 7200 || got["reason"] != "APPROVE example-org/example-repo#1 at aaaaaaa" {
 		t.Fatalf("body %v", got)
 	}
 	st, err := f.State(ctx, id)

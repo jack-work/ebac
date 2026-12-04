@@ -263,7 +263,7 @@ const page2JSON = `{"data":{"repository":{"pullRequest":{
   "reviewThreads":{"pageInfo":{"hasNextPage":false,"endCursor":""},"nodes":[]}
 }}}}`
 
-// Observed live on bic/aether#24485: by the time it had gone through a dozen
+// Observed live on example-org/example-repo#24485: by the time it had gone through a dozen
 // automated review rounds it carried well over a hundred individual Review
 // nodes, all fetched through a single `reviews(last:30)` with no cursor at
 // all. FetchPR only ever looked at page 0, so anything before the newest 30
@@ -300,7 +300,7 @@ func reviewIDs(st *model.PRState) []string {
 }
 
 func TestForgeHost(t *testing.T) {
-	ghe := model.PRRef{URL: "https://microsoft.ghe.com/bic/aether/pull/42612"}
+	ghe := model.PRRef{URL: "https://microsoft.ghe.com/example-org/example-repo/pull/42612"}
 	pub := model.PRRef{URL: "https://github.com/acme/widget/pull/1"}
 	slug := model.PRRef{Owner: "acme", Repo: "widget", Number: 2}
 	for _, tc := range []struct {
@@ -369,12 +369,12 @@ func TestIsBot(t *testing.T) {
 func TestDescends(t *testing.T) {
 	g := fakeGH(t, "compare")
 	for head, want := range map[string]bool{"ahead": true, "behind": false, "diverged": false, "identical": false, "gone": false, "nobase": false} {
-		got, err := g.Descends(context.Background(), "bic/aether", "jobsha", head)
+		got, err := g.Descends(context.Background(), "example-org/example-repo", "jobsha", head)
 		if err != nil || got != want {
 			t.Errorf("%s: %v, %v; want %v, no error", head, got, err, want)
 		}
 	}
-	if got, err := g.Descends(context.Background(), "bic/aether", "jobsha", "boom"); err == nil || got || !strings.Contains(err.Error(), "502") {
+	if got, err := g.Descends(context.Background(), "example-org/example-repo", "jobsha", "boom"); err == nil || got || !strings.Contains(err.Error(), "502") {
 		t.Fatalf("a failed call: %v, %v; want an error naming it", got, err)
 	}
 }
@@ -391,7 +391,7 @@ func TestShownArgsHideTheQuery(t *testing.T) {
 // Every branch tip in ONE GraphQL call (it was one REST call a branch); a gone branch is "".
 func TestBranchTipsOneCall(t *testing.T) {
 	g := fakeGH(t, "refs")
-	tips, err := g.BranchTips(context.Background(), "bic/aether", []string{"main", "stack/x", "gone"})
+	tips, err := g.BranchTips(context.Background(), "example-org/example-repo", []string{"main", "stack/x", "gone"})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -14,13 +14,13 @@ const (
 
 // base is an open PR at head with Runtime CI still running and nothing else: mergeable, no conflict.
 func base() In {
-	return In{Facts: Facts{Oid: head, Tree: tree, State: "OPEN", Heavy: true, Mergeable: "MERGEABLE", MergeState: "BLOCKED",
+	return In{Bots: BotsOf(testRV), Facts: Facts{Oid: head, Tree: tree, State: "OPEN", Heavy: true, Mergeable: "MERGEABLE", MergeState: "BLOCKED",
 		Contexts: []Context{{Name: Runtime + " (Build)", State: "PENDING"}}}, Files: []string{"aether_rust/x.rs"}}
 }
 
 func state(c In) string {
 	s := StateOf(&c.Facts, Checklist(c))
-	if b := ArchBlock(&c.Facts, c.Arch); b != "" && s != "waiting: conflict" {
+	if b := ArchBlock(&c.Facts, c.Arch, testRV.Approver); b != "" && s != "waiting: conflict" {
 		s = b
 	}
 	return s
@@ -38,30 +38,30 @@ func TestBotApproval(t *testing.T) {
 		want string
 	}{
 		{"no approval", func(*In) {}, "waiting: bot approval"},
-		{"lukas approved the head, Runtime CI pending", func(c *In) { c.Facts.Reviews = []Review{rev(Lukas, "APPROVED", head, tree)} }, "ready"},
+		{"agent-reviewer approved the head, Runtime CI pending", func(c *In) { c.Facts.Reviews = []Review{rev(AgentReviewer, "APPROVED", head, tree)} }, "ready"},
 		{"automaton review", func(c *In) { c.Facts.Reviews = []Review{rev(Automaton, "APPROVED", head, "")} }, "ready"},
-		{"Ilya review", func(c *In) { c.Facts.Reviews = []Review{rev(Ilya, "APPROVED", head, "")} }, "ready"},
+		{"architect person review", func(c *In) { c.Facts.Reviews = []Review{rev(archPerson, "APPROVED", head, "")} }, "ready"},
 		{"a human approval is not a bot's", func(c *In) { c.Facts.Reviews = []Review{rev("user-q", "APPROVED", head, tree)} }, "waiting: bot approval"},
-		{"bot changes requested", func(c *In) { c.Facts.Reviews = []Review{rev(Lukas, "CHANGES_REQUESTED", head, tree)} }, "waiting: bot approval"},
+		{"bot changes requested", func(c *In) { c.Facts.Reviews = []Review{rev(AgentReviewer, "CHANGES_REQUESTED", head, tree)} }, "waiting: bot approval"},
 		// A written verdict counts whatever GitHub records (the architect's comment; the automaton's marker).
 		{"architect written APPROVE", func(c *In) { c.Arch = &Arch{Verdict: "APPROVE", Sha: head[:8]} }, "ready"},
 		{"architect APPROVE_WITH_NOTES, 7-hex sha", func(c *In) { c.Arch = &Arch{Verdict: "APPROVE_WITH_NOTES", Sha: head[:7]} }, "ready"},
 		{"automaton written approve", func(c *In) { c.Written = []Written{{By: Automaton, Verdict: "APPROVE", Sha: head[:8]}} }, "ready"},
 		{"automaton written RC", func(c *In) { c.Written = []Written{{By: Automaton, Verdict: "REQUEST_CHANGES", Sha: head[:8]}} }, "waiting: bot approval"},
 		// Another head: kept only when its tree is the head's.
-		{"approval at an older head", func(c *In) { c.Facts.Reviews = []Review{rev(Lukas, "APPROVED", old, other)} }, "waiting: bot approval"},
-		{"review at a same-tree head", func(c *In) { c.Facts.Reviews = []Review{rev(Lukas, "APPROVED", old, tree)} }, "ready"},
+		{"approval at an older head", func(c *In) { c.Facts.Reviews = []Review{rev(AgentReviewer, "APPROVED", old, other)} }, "waiting: bot approval"},
+		{"review at a same-tree head", func(c *In) { c.Facts.Reviews = []Review{rev(AgentReviewer, "APPROVED", old, tree)} }, "ready"},
 		{"written verdict at a same-tree head", func(c *In) { c.Arch = &Arch{Verdict: "APPROVE", Sha: old[:8], Tree: tree[:12]} }, "ready"},
 		{"written verdict, tree not known", func(c *In) { c.Arch = &Arch{Verdict: "APPROVE", Sha: old[:8]} }, "waiting: bot approval"},
 		{"head tree not known", func(c *In) {
 			c.Facts.Tree = ""
-			c.Facts.Reviews = []Review{rev(Lukas, "APPROVED", old, tree)}
+			c.Facts.Reviews = []Review{rev(AgentReviewer, "APPROVED", old, tree)}
 		}, "waiting: bot approval"},
 		// An architect pass in progress is a pending wait only while nothing approves the head.
 		{"hold, no approval", func(c *In) { c.Arch = &Arch{Hold: true, HoldAt: "t", HoldSha: head} }, "waiting: bot approval"},
-		{"hold, lukas approved", func(c *In) {
+		{"hold, agent-reviewer approved", func(c *In) {
 			c.Arch = &Arch{Hold: true, HoldAt: "t", HoldSha: head}
-			c.Facts.Reviews = []Review{rev(Lukas, "APPROVED", head, tree)}
+			c.Facts.Reviews = []Review{rev(AgentReviewer, "APPROVED", head, tree)}
 		}, "ready"},
 	} {
 		c := base()
@@ -76,15 +76,15 @@ func TestBotApproval(t *testing.T) {
 		t.Fatalf("hold row: %+v", r)
 	}
 	c = base()
-	c.Facts.Reviews = []Review{rev(Lukas, "APPROVED", old, tree)}
-	if r := Checklist(c)[0]; !strings.Contains(r.Note, "lukas (same tree)") {
+	c.Facts.Reviews = []Review{rev(AgentReviewer, "APPROVED", old, tree)}
+	if r := Checklist(c)[0]; !strings.Contains(r.Note, "agent-reviewer (same tree)") {
 		t.Fatalf("same-tree row: %+v", r)
 	}
 }
 
 // A red at the head is ours until proven main-side; pending or absent never blocks.
 func TestNoRed(t *testing.T) {
-	ok := func(c *In) { c.Facts.Reviews = []Review{rev(Lukas, "APPROVED", head, tree)} }
+	ok := func(c *In) { c.Facts.Reviews = []Review{rev(AgentReviewer, "APPROVED", head, tree)} }
 	for _, tc := range []struct {
 		name string
 		mod  func(*In)
@@ -143,7 +143,7 @@ func TestConflict(t *testing.T) {
 		c.Facts.Contexts = []Context{{Name: Runtime, State: "FAILURE"}}
 		if tc.approved {
 			c.Facts.Contexts = nil
-			c.Facts.Reviews = []Review{rev(Lukas, "APPROVED", head, tree)}
+			c.Facts.Reviews = []Review{rev(AgentReviewer, "APPROVED", head, tree)}
 		}
 		if got := state(c); got != tc.want {
 			t.Errorf("%s/%s last %q: %q, want %q", tc.mg, tc.ms, tc.last, got, tc.want)
@@ -174,15 +174,15 @@ func TestConditionsManual(t *testing.T) {
 	}
 }
 
-// An architect RC blocks while it names the head (or a same-tree head) and no later Ilya approval replaced it.
+// An architect RC blocks while it names the head (or a same-tree head) and no later architect-login approval replaced it.
 func TestArchBlock(t *testing.T) {
 	open := &Facts{State: "OPEN", Oid: head, Tree: tree}
 	rc := func(sha, tr string) *Arch {
 		return &Arch{Verdict: "REQUEST_CHANGES", Sha: sha, Tree: tr, At: "2026-11-12T10:00:00Z"}
 	}
-	ilya := func(at string) *Facts {
+	archAppr := func(at string) *Facts {
 		f := *open
-		f.Reviews = []Review{{Login: Ilya, State: "APPROVED", At: at}}
+		f.Reviews = []Review{{Login: archPerson, State: "APPROVED", At: at}}
 		return &f
 	}
 	for _, tc := range []struct {
@@ -195,17 +195,17 @@ func TestArchBlock(t *testing.T) {
 		{"RC at a same-tree head", open, rc(old[:8], tree[:12]), "blocked: architect RC at bbbbbbbb"},
 		{"RC at an older head: the fix is pushed", open, rc(old[:8], other[:12]), ""},
 		{"RC at an older head, tree unknown", open, rc(old[:8], ""), ""},
-		{"Ilya approved after", ilya("2026-11-12T12:00:00Z"), rc(head[:8], ""), ""},
-		{"Ilya approved before", ilya("2026-11-12T09:00:00Z"), rc(head[:8], ""), "blocked: architect RC at aaaaaaaa"},
-		{"lukas approved after: not the architect", &Facts{State: "OPEN", Oid: head, Reviews: []Review{{Login: Lukas, State: "APPROVED", At: "2026-11-12T12:00:00Z"}}}, rc(head[:8], ""), "blocked: architect RC at aaaaaaaa"},
-		{"Ilya changes requested after", &Facts{State: "OPEN", Oid: head, Reviews: []Review{{Login: Ilya, State: "CHANGES_REQUESTED", At: "2026-11-12T12:00:00Z"}}}, rc(head[:8], ""), "blocked: architect RC at aaaaaaaa"},
-		{"RC time unparseable: never superseded", ilya("2026-11-12T12:00:00Z"), &Arch{Verdict: "REQUEST_CHANGES", Sha: head[:8], At: "garbage"}, "blocked: architect RC at aaaaaaaa"},
+		{"architect person approved after", archAppr("2026-11-12T12:00:00Z"), rc(head[:8], ""), ""},
+		{"architect person approved before", archAppr("2026-11-12T09:00:00Z"), rc(head[:8], ""), "blocked: architect RC at aaaaaaaa"},
+		{"agent-reviewer approved after: not the architect", &Facts{State: "OPEN", Oid: head, Reviews: []Review{{Login: AgentReviewer, State: "APPROVED", At: "2026-11-12T12:00:00Z"}}}, rc(head[:8], ""), "blocked: architect RC at aaaaaaaa"},
+		{"architect person changes requested after", &Facts{State: "OPEN", Oid: head, Reviews: []Review{{Login: archPerson, State: "CHANGES_REQUESTED", At: "2026-11-12T12:00:00Z"}}}, rc(head[:8], ""), "blocked: architect RC at aaaaaaaa"},
+		{"RC time unparseable: never superseded", archAppr("2026-11-12T12:00:00Z"), &Arch{Verdict: "REQUEST_CHANGES", Sha: head[:8], At: "garbage"}, "blocked: architect RC at aaaaaaaa"},
 		{"draft", &Facts{State: "OPEN", Draft: true, Oid: head}, rc(head[:8], ""), ""},
 		{"merged", &Facts{State: "MERGED", Oid: head}, rc(head[:8], ""), ""},
 		{"no verdict", open, nil, ""},
 		{"approve", open, &Arch{Verdict: "APPROVE", Sha: head[:8]}, ""},
 	} {
-		if got := ArchBlock(tc.f, tc.a); got != tc.want {
+		if got := ArchBlock(tc.f, tc.a, testRV.Approver); got != tc.want {
 			t.Errorf("%s: %q, want %q", tc.name, got, tc.want)
 		}
 	}

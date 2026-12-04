@@ -165,7 +165,7 @@ func newPBRig(t *testing.T, ghBody string) *pbRig {
 func (r *pbRig) syncer() *syncer {
 	return &syncer{ctx: context.Background(), gh: r.gh, now: r.now, logf: func(f string, a ...any) { r.logs = append(r.logs, fmt.Sprintf(f, a...)) },
 		children: map[string]string{"k": "@form1"}, pbEdits: map[string]int{},
-		p: Pass{Config: &Config{}, Ours: "ours", Maintainer: "@maint", Now: r.now, Schemas: map[string]json.RawMessage{"example/repo": r.schema},
+		p: Pass{Reviewers: testRV, Config: &Config{}, Ours: "ours", Maintainer: "@maint", Now: r.now, Schemas: map[string]json.RawMessage{"example/repo": r.schema},
 			Auth: func(e model.GHEntity, field string) string {
 				w := &model.Critic{Write: true, GHWrite: &model.GHWrite{Scope: model.GHScope{Repos: []string{"example/repo"}, Authors: []string{"ours"}}, Fields: r.fields, Ours: "ours"}}
 				return model.AuthorizeGHWrite(w, e, field)

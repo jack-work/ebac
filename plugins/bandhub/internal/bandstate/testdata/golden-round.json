@@ -15,7 +15,8 @@
         "utility": [
           "leob",
           "ross"
-        ]
+        ],
+        "repo": "example-org/example-repo"
       },
       "stop": {
         "until_all_closed": false,
@@ -110,7 +111,8 @@
         "utility": [
           "leob",
           "ross"
-        ]
+        ],
+        "repo": "example-org/example-repo"
       },
       "stop": {
         "until_all_closed": false,

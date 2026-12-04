@@ -56,7 +56,7 @@ func TestAPRNumberListedAmongARulesIssuesIsTrackedAsAPR(t *testing.T) {
 func TestANonexistentListedNumberIsNamedAndTheRoundGoesOn(t *testing.T) {
 	gh := exampleWorld(t)
 	c, ttl := cfg(t, `{"repos":["example/repo"],"rules":[{"repo":"example/repo","issues":[999],"prs":[42]}]}`)
-	r, err := Run(t.Context(), gh, State{}, Pass{Config: c, ClosedTTL: ttl, Now: t0})
+	r, err := Run(t.Context(), gh, State{}, Pass{Reviewers: testRV, Config: c, ClosedTTL: ttl, Now: t0})
 	if err != nil {
 		t.Fatalf("the round failed: %v", err)
 	}

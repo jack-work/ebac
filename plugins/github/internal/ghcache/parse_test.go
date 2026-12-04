@@ -78,15 +78,15 @@ func TestParseBody(t *testing.T) {
 }
 
 // Ruling: one row per outcome of its closed set (approved, BLOCKING, ruled every item not BLOCKING, commented),
-// including the builder's two cases the Python test pins (Ken's APPROVE header; yugo's all-not-blocking).
+// including the builder's two cases the Python test pins (Peer-a's APPROVE header; peer-b's all-not-blocking).
 func TestRuling(t *testing.T) {
 	for _, c := range []struct{ desc, body, want string }{
-		{"header approve", "## Ken peer review: APPROVE at abc\n\nBLOCKING nothing", "approved"},
-		{"header request changes", "## yugo: REQUEST_CHANGES at abc", "BLOCKING"},
-		{"body BLOCKING", "## yugo at abc\n\n1. BLOCKING: x", "BLOCKING"},
-		{"not blocking only", "## yugo at abc\n\n1. not BLOCKING\n2. non-blocking", "ruled every item not BLOCKING"},
-		{"approval word in body", "## yugo at abc\n\nI approve this.", "approved"},
-		{"nothing", "## yugo at abc\n\nlooks fine", "commented"},
+		{"header approve", "## Peer-a peer review: APPROVE at abc\n\nBLOCKING nothing", "approved"},
+		{"header request changes", "## peer-b: REQUEST_CHANGES at abc", "BLOCKING"},
+		{"body BLOCKING", "## peer-b at abc\n\n1. BLOCKING: x", "BLOCKING"},
+		{"not blocking only", "## peer-b at abc\n\n1. not BLOCKING\n2. non-blocking", "ruled every item not BLOCKING"},
+		{"approval word in body", "## peer-b at abc\n\nI approve this.", "approved"},
+		{"nothing", "## peer-b at abc\n\nlooks fine", "commented"},
 		{"empty", "", "commented"},
 	} {
 		if got := Ruling(c.body); got != c.want {
@@ -111,8 +111,8 @@ func review(who, state, at, sha, body string) Review {
 }
 
 // Bot arms not in the fixture: a malformed marker becomes an error (raw kept), a FIDO marker with bad JSON reads
-// unparsed, a hold newer than the last verdict is in progress, a praxis gate for another PR is ignored, lukas
-// without the on-behalf line is no lukas verdict, a COMMENTED automaton review is not decisive.
+// unparsed, a hold newer than the last verdict is in progress, a praxis gate for another PR is ignored, agent-reviewer
+// without the on-behalf line is no agent-reviewer verdict, a COMMENTED automaton review is not decisive.
 func TestBotArms(t *testing.T) {
 	pr := &PR{Number: 7, Head: "abcdef0123"}
 	pr.Comments.Nodes = []Comment{
@@ -123,11 +123,11 @@ func TestBotArms(t *testing.T) {
 		comment("user-d2", "2026-01-05T00:00:00Z", `<!-- review-verdict {"v":1,broken} -->`),
 	}
 	pr.Reviews.Nodes = []Review{
-		review("lukas", "CHANGES_REQUESTED", "2026-01-06T00:00:00Z", "abcdef0123", "a person's review"),
+		review("agent-reviewer", "CHANGES_REQUESTED", "2026-01-06T00:00:00Z", "abcdef0123", "a person's review"),
 		review("automaton", "COMMENTED", "2026-01-07T00:00:00Z", "abcdef0123", "Early findings"),
 		review("automaton", "CHANGES_REQUESTED", "2026-01-06T00:00:00Z", "0000", "> **⚠ 1 Blocking finding**"),
 	}
-	p := Parse(pr)
+	p := Parse(pr, testRV)
 	got, _ := json.Marshal(struct {
 		B Bots
 		E []string
@@ -191,7 +191,7 @@ func TestThePraxisGateNewestByTimeWins(t *testing.T) {
 		comment("user-q", "2026-01-05T00:00:00Z", "## Praxis merge gate — PR #7 @ abcdef0\n\n**SAFE TO MERGE**"),
 		comment("user-q", "2026-01-04T00:00:00Z", "## Praxis merge gate — PR #7 @ 1111111\n\n**NOT SAFE**"),
 	}
-	got := Parse(pr).Bots.Praxis
+	got := Parse(pr, testRV).Bots.Praxis
 	if got == nil || got.Verdict != "safe" || got.At != "2026-01-05T00:00:00Z" || got.Head != "abcdef0" {
 		t.Fatalf("praxis: %+v", got)
 	}

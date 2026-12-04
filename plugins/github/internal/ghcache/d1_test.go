@@ -138,7 +138,7 @@ func (w *d1World) round(t *testing.T, now time.Time) Result {
 	if err := json.Unmarshal(w.st, &prev); err != nil {
 		t.Fatal(err)
 	}
-	r, err := Run(context.Background(), w.gh, prev, Pass{Config: w.cfg, ClosedTTL: 24 * time.Hour, Now: now, Children: maps.Clone(w.kids),
+	r, err := Run(context.Background(), w.gh, prev, Pass{Reviewers: testRV, Config: w.cfg, ClosedTTL: 24 * time.Hour, Now: now, Children: maps.Clone(w.kids),
 		Owned: w.owned, Landed: w.landed, Critic: "ghc", Maintainer: "@maint"})
 	if err != nil {
 		t.Fatal(err)
@@ -458,7 +458,7 @@ func validateFor(c *model.Critic, fws []plugin.FormWrite) error {
 // The over-bound.state episodes of the cut before #71gg D1 end as before (#71bb2): an entity read deep since its
 // cut has its hashes back and leaves, once; one not read since stays over.
 func TestAStateEpisodeEndsOnceItsEntityIsReadDeepSinceItsCut(t *testing.T) {
-	sy := &syncer{now: t0, logf: func(string, ...any) {}, p: Pass{Maintainer: "@maint"}}
+	sy := &syncer{now: t0, logf: func(string, ...any) {}, p: Pass{Reviewers: testRV, Maintainer: "@maint"}}
 	read, unread := &Entity{DeepAt: t0}, &Entity{DeepAt: t0}
 	sy.overEnter("read", read, "state", "cut")
 	sy.overEnter("unread", unread, "state", "cut")
@@ -657,14 +657,14 @@ func TestOurBodyWriteSurvivesItsFormWriteKeptBack(t *testing.T) {
 		t.Fatal(err)
 	}
 	read := map[string]map[string]json.RawMessage{k: {"cache": storeReencode(raw0)}}
-	hydrate(Pass{Children: kids, Owned: read}, st.Entities, func(string, ...any) {})
+	hydrate(Pass{Reviewers: testRV, Children: kids, Owned: read}, st.Entities, func(string, ...any) {})
 	e := st.Entities[k]
 	if e.PB == nil || e.PB.Body != "aaaaaaaaaaaa" {
 		t.Fatalf("fixture: not read back: %+v", e.PB)
 	}
 	e.PB = &PBState{Base: json.RawMessage(`{"risk":"low"}`), Body: "bbbbbbbbbbbb", Edits: []time.Time{t0}} // our body write landed on GitHub
 	forms := []plugin.FormWrite{{Key: k, Set: map[string]json.RawMessage{"gh": json.RawMessage(`{}`)}, Expect: map[string]json.RawMessage{"gh": json.RawMessage(`{}`)}}}
-	cacheWrites(Pass{Children: kids}, st.Entities, nil, forms, func(string, ...any) {})
+	cacheWrites(Pass{Reviewers: testRV, Children: kids}, st.Entities, nil, forms, func(string, ...any) {})
 	if forms[0].Set["cache"] == nil {
 		t.Fatalf("fixture: the cache did not go with the gh write: %+v", forms)
 	}
@@ -672,7 +672,7 @@ func TestOurBodyWriteSurvivesItsFormWriteKeptBack(t *testing.T) {
 	if err := json.Unmarshal(mustJSON(st), &next); err != nil {
 		t.Fatal(err)
 	}
-	hydrate(Pass{Children: kids, Owned: read}, next.Entities, func(string, ...any) {}) // the form still holds raw0
+	hydrate(Pass{Reviewers: testRV, Children: kids, Owned: read}, next.Entities, func(string, ...any) {}) // the form still holds raw0
 	if got := next.Entities[k].PB; got == nil || got.Body != "bbbbbbbbbbbb" || len(got.Edits) != 1 {
 		t.Fatalf("after the kept-back write: body bookkeeping %+v, want the one our write left (body bbbbbbbbbbbb, 1 edit)", got)
 	}

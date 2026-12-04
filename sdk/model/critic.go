@@ -242,6 +242,9 @@ type Critic struct {
 	// thread automated (ApproveBlockers). Both from the trusted config only.
 	Maintainer       string   `json:"maintainer,omitempty"`
 	AutomatedMarkers []string `json:"automated_markers,omitempty"`
+	// Reviewers are the review identities the GitHub parsers read, from the
+	// trusted config only (Authority.Apply; #147b: public ebac names none).
+	Reviewers *Reviewers `json:"reviewers,omitempty"`
 
 	// Worktree, when set, is where a reviewer checks out each PR head:
 	// <Root>/<critic>-pr<N>, fetched through Clone.

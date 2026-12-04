@@ -1,8 +1,8 @@
 // Package approve serves approve-requests (ebac-approve): a sandboxed
-// principal that holds no GHE credential asks ebac to APPROVE a bic/aether
+// principal that holds no GHE credential asks ebac to APPROVE a example-org/example-repo
 // pull request by writing requests.<id> on the critic's inputs form; ebac
 // posts the review only when every check passes, in order, and writes
-// requests.<id>.result (GO-20261112-secretary-ahmed).
+// requests.<id>.result (the owner's approval door).
 //
 // Every request field is untrusted: the requester can write anything on the
 // inputs form, including a claim about who it is (by is ignored). The
@@ -30,8 +30,6 @@ import (
 )
 
 const (
-	// Repo is the only repository this source can approve in.
-	Repo = "bic/aether"
 	// AskWindow is how many of the chat's newest messages the ask is looked
 	// for in.
 	AskWindow = 50
@@ -116,11 +114,11 @@ func parse(id string, raw json.RawMessage) (request, string) {
 	return r, ""
 }
 
-// namesPR reports whether a Teams message names bic/aether pull request n:
+// namesPR reports whether a Teams message names repo's pull request n:
 // its URL, or #n standing alone (not owner/repo#n or another repo's link).
-func namesPR(content string, n int) bool {
+func namesPR(content, repo string, n int) bool {
 	num := strconv.Itoa(n)
-	if regexp.MustCompile(`(?i)\b` + regexp.QuoteMeta(ghcfg.Host) + `/` + regexp.QuoteMeta(Repo) + `/pull/` + num + `\b`).MatchString(content) {
+	if regexp.MustCompile(`(?i)\b` + regexp.QuoteMeta(ghcfg.Host) + `/` + regexp.QuoteMeta(repo) + `/pull/` + num + `\b`).MatchString(content) {
 		return true
 	}
 	// Another repository's /pull/n link makes a bare #n ambiguous: refuse.
@@ -184,6 +182,10 @@ func Run(ctx context.Context, gh *GH, teams Teams, p Pass) (Out, error) {
 		c := *r
 		out.Posts[id] = &c
 	}
+	if p.Watch.Repo == "" {
+		return out, errors.New("approve: no repo: the trusted config sets approve_repo (#147b)")
+	}
+	gh.Repo = p.Watch.Repo
 	if p.Op == plugin.OpCommit {
 		return out, commit(ctx, gh, p, &out)
 	}
@@ -283,10 +285,10 @@ func record(out *Out, p Pass, id string, res Result, used map[string]string) {
 	switch {
 	case res.OK:
 		out.Pings = append(out.Pings, plugin.Ping{To: p.Watch.PingTo, Text: fmt.Sprintf(
-			"ebac approve: %s#%d approved, review %d, on %s's ask %s (request %s)", Repo, r.PR, res.ReviewID, p.Watch.Asker(), r.MsgID, id)})
+			"ebac approve: %s#%d approved, review %d, on %s's ask %s (request %s)", p.Watch.Repo, r.PR, res.ReviewID, p.Watch.Asker(), r.MsgID, id)})
 	case sent:
 		out.Pings = append(out.Pings, plugin.Ping{To: p.Watch.PingTo, Text: fmt.Sprintf(
-			"ebac approve: %s#%d approve may have been SENT but was not read back (request %s): check the PR by hand; ebac will not post again", Repo, r.PR, id)})
+			"ebac approve: %s#%d approve may have been SENT but was not read back (request %s): check the PR by hand; ebac will not post again", p.Watch.Repo, r.PR, id)})
 	}
 }
 
@@ -401,23 +403,23 @@ func decide(ctx context.Context, gh *GH, teams Teams, p Pass, id string, used ma
 	if why := grants.LiveGrant(gs, w.Principal, w.Grant, p.Now.Unix()); why != "" {
 		return refuse("grant: " + why)
 	}
-	// 2. scope: bic/aether exactly, open, not draft. The event is APPROVE by
+	// 2. scope: the trusted repo exactly, open, not draft. The event is APPROVE by
 	// construction (GH.Approve is the only write).
-	if r.Repo != Repo {
-		return refuse(fmt.Sprintf("scope: repo %q is not %s", r.Repo, Repo))
+	if r.Repo != p.Watch.Repo {
+		return refuse(fmt.Sprintf("scope: repo %q is not %s", r.Repo, p.Watch.Repo))
 	}
 	pr, err := gh.PR(ctx, r.PR)
 	if err != nil {
 		if strings.Contains(err.Error(), "Not Found") || strings.Contains(err.Error(), "404") {
-			return refuse(fmt.Sprintf("scope: %s#%d not found", Repo, r.PR))
+			return refuse(fmt.Sprintf("scope: %s#%d not found", p.Watch.Repo, r.PR))
 		}
 		return Result{}, false, fmt.Errorf("%w: read PR: %v", errTransient, err)
 	}
 	if pr.State != "open" {
-		return refuse(fmt.Sprintf("scope: %s#%d is %s, not open", Repo, r.PR, pr.State))
+		return refuse(fmt.Sprintf("scope: %s#%d is %s, not open", p.Watch.Repo, r.PR, pr.State))
 	}
 	if pr.Draft {
-		return refuse(fmt.Sprintf("scope: %s#%d is a draft", Repo, r.PR))
+		return refuse(fmt.Sprintf("scope: %s#%d is a draft", p.Watch.Repo, r.PR))
 	}
 	// 3. ask: in the chat, from the asker, naming this PR, not used before,
 	// newer than the PR's last approval (server timestamps, both UTC).
@@ -439,8 +441,8 @@ func decide(ctx context.Context, gh *GH, teams Teams, p Pass, id string, used ma
 		return refuse(fmt.Sprintf("ask: message %s is not a live message", r.MsgID))
 	case ask.SenderID() != w.AskFrom:
 		return refuse(fmt.Sprintf("ask: message %s is from %s, not the asker", r.MsgID, ask.SenderID()))
-	case !namesPR(ask.Content, r.PR):
-		return refuse(fmt.Sprintf("ask: message %s does not name %s#%d", r.MsgID, Repo, r.PR))
+	case !namesPR(ask.Content, p.Watch.Repo, r.PR):
+		return refuse(fmt.Sprintf("ask: message %s does not name %s#%d", r.MsgID, p.Watch.Repo, r.PR))
 	}
 	if prev, ok := used[r.MsgID]; ok {
 		return refuse(fmt.Sprintf("ask: message %s already approved through request %s", r.MsgID, prev))
@@ -487,7 +489,7 @@ func decide(ctx context.Context, gh *GH, teams Teams, p Pass, id string, used ma
 	out.Posts[id] = &model.PostRecord{PR: r.PR, Marker: Marker(id), Token: p.Token, PreparedAt: p.Now.UTC().Format(time.RFC3339)}
 	out.Commit = true
 	used[r.MsgID] = id
-	out.Log = append(out.Log, fmt.Sprintf("request %s: checks passed; approve of %s#%d prepared (posted at commit)", id, Repo, r.PR))
+	out.Log = append(out.Log, fmt.Sprintf("request %s: checks passed; approve of %s#%d prepared (posted at commit)", id, p.Watch.Repo, r.PR))
 	return Result{}, false, nil
 }
 

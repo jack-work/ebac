@@ -230,7 +230,7 @@ func TestTheBoundKeepsOnlyOursAndClearsItsAlarm(t *testing.T) {
 	g.Comments["IC_OURS0001"] = CachedComment{Author: "Ours", Body: "x", CreatedAt: "2026-11-01T00:00:00Z"} // the oldest of all
 	b.Comments["IC_OURS0001"] = "h"
 	e := &Entity{Alarms: map[string]Alarm{"over-bound.comments": {Detail: "an earlier round"}}}
-	s := &syncer{p: Pass{Ours: "ours"}, now: t0, logf: func(string, ...any) {}}
+	s := &syncer{p: Pass{Reviewers: testRV, Ours: "ours"}, now: t0, logf: func(string, ...any) {}}
 	s.boundBase("k", e, &b, &g)
 	var kept []string
 	for id := range b.Comments {

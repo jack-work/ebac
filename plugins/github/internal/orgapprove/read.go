@@ -30,11 +30,11 @@ type LeanPR struct {
 }
 
 // LeanQuery is the round's one search query: an alias per login.
-func LeanQuery(logins []string) string {
+func LeanQuery(repo string, logins []string) string {
 	var b strings.Builder
 	b.WriteString("query{")
 	for i, l := range logins {
-		q, _ := json.Marshal(fmt.Sprintf("repo:%s is:pr is:open author:%s", Repo, l))
+		q, _ := json.Marshal(fmt.Sprintf("repo:%s is:pr is:open author:%s", repo, l))
 		fmt.Fprintf(&b, " u%d: search(type:ISSUE, first:50, query:%s){nodes{%s}}", i, q, leanFields)
 	}
 	b.WriteString(" }")
@@ -42,17 +42,17 @@ func LeanQuery(logins []string) string {
 }
 
 // lean reads every open PR of the logins, Jack's own excluded, by number.
-func lean(ctx context.Context, rd Reader, logins []string) ([]LeanPR, error) {
+func lean(ctx context.Context, rd Reader, w ident, logins []string) ([]LeanPR, error) {
 	var ok []string
 	for _, l := range logins {
-		if ghcfg.ValidLogin(l) && l != Self {
+		if ghcfg.ValidLogin(l) && !model.SameLogin(l, w.self) {
 			ok = append(ok, l)
 		}
 	}
 	if len(ok) == 0 {
 		return nil, fmt.Errorf("no logins to read")
 	}
-	data, err := rd.Query(ctx, LeanQuery(ok))
+	data, err := rd.Query(ctx, LeanQuery(w.repo, ok))
 	if err != nil {
 		return nil, fmt.Errorf("lean search: %w", err)
 	}
@@ -65,7 +65,7 @@ func lean(ctx context.Context, rd Reader, logins []string) ([]LeanPR, error) {
 	byN := map[int]LeanPR{}
 	for i := range ok {
 		for _, n := range d["u"+strconv.Itoa(i)].Nodes {
-			if n.Number > 0 && n.Author.Login != Self {
+			if n.Number > 0 && !model.SameLogin(n.Author.Login, w.self) {
 				byN[n.Number] = n
 			}
 		}
@@ -163,8 +163,8 @@ type DeepPR struct {
 }
 
 // DeepQuery reads nums in one aliased query.
-func DeepQuery(nums []int) string {
-	owner, name, _ := strings.Cut(Repo, "/")
+func DeepQuery(repo string, nums []int) string {
+	owner, name, _ := strings.Cut(repo, "/")
 	var b strings.Builder
 	fmt.Fprintf(&b, "query{ repository(owner:%q,name:%q){", owner, name)
 	for _, n := range nums {
@@ -174,8 +174,8 @@ func DeepQuery(nums []int) string {
 	return b.String()
 }
 
-func deepRead(ctx context.Context, rd Reader, nums []int) (map[int]*DeepPR, error) {
-	data, err := rd.Query(ctx, DeepQuery(nums))
+func deepRead(ctx context.Context, rd Reader, repo string, nums []int) (map[int]*DeepPR, error) {
+	data, err := rd.Query(ctx, DeepQuery(repo, nums))
 	if err != nil {
 		return nil, fmt.Errorf("deep read: %w", err)
 	}
@@ -194,13 +194,13 @@ func deepRead(ctx context.Context, rd Reader, nums []int) (map[int]*DeepPR, erro
 	return out, nil
 }
 
-func isBot(a *actor) bool {
-	return a != nil && (a.Typename == "Bot" || isBotLogin(a.Login))
+func isBot(a *actor, w ident) bool {
+	return a != nil && (a.Typename == "Bot" || isBotLogin(a.Login, w))
 }
 
 // score is score.py (the leader's first candidate scan) in Go: six criteria,
 // the exclusions (extra) and the sensitive paths.
-func score(pr *model.OrgPR, d *DeepPR, knownBreaks []string, now time.Time) {
+func score(pr *model.OrgPR, d *DeepPR, knownBreaks []string, now time.Time, w ident) {
 	var fails, reasons, extra []string
 	check := func(name string, ok bool) {
 		if !ok {
@@ -218,7 +218,7 @@ func score(pr *model.OrgPR, d *DeepPR, knownBreaks []string, now time.Time) {
 	// the author, no standing bot change request.
 	botThreads, openBot := 0, 0
 	for _, t := range d.ReviewThreads.Nodes {
-		if len(t.First.Nodes) == 0 || !isBot(t.First.Nodes[0].Author) {
+		if len(t.First.Nodes) == 0 || !isBot(t.First.Nodes[0].Author, w) {
 			continue
 		}
 		botThreads++
@@ -233,7 +233,7 @@ func score(pr *model.OrgPR, d *DeepPR, knownBreaks []string, now time.Time) {
 		if r.Author == nil {
 			continue
 		}
-		if isBot(r.Author) {
+		if isBot(r.Author, w) {
 			botReviews++
 			botLatest[r.Author.Login] = r.State
 			continue
@@ -308,7 +308,7 @@ func score(pr *model.OrgPR, d *DeepPR, knownBreaks []string, now time.Time) {
 	if d.ReviewDecision == "APPROVED" {
 		extra = append(extra, "already APPROVED")
 	}
-	if s, ok := humanLatest[Self]; ok {
+	if s, ok := humanLatest[w.self]; ok {
 		extra = append(extra, "Jack already "+s)
 	}
 	var sens []string

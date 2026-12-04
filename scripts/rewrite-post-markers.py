@@ -9,12 +9,11 @@ never needs to read the old form.
 Run it AFTER the new binary is live (the old binary searches the old marker for a post in flight).
 Dry run by default; --apply edits. Needs gh logged in to the host as the posting account.
 
-  rewrite-post-markers.py [--since 2026-10-20] [--org bic] [--apply]
+  rewrite-post-markers.py [--since 2026-10-20] --org ORG --login LOGIN [--apply]
 """
 import argparse, datetime, hashlib, json, re, subprocess, sys, time
 
 HOST = "microsoft.ghe.com"
-LOGIN = "John-Kelliher"  # the search login of the posting account
 OLD = re.compile(r"<!-- ebac:post:([^:\s]+):([A-Za-z0-9_-]+) -->")
 
 
@@ -51,20 +50,23 @@ def pages(path, **params):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--since", default="2026-10-20")
-    ap.add_argument("--org", default="bic")
+    ap.add_argument("--org", required=True, help="the org searched (no default: #147b)")
+    ap.add_argument("--login", required=True, help="the search login of the posting account (no default: #147b)")
     ap.add_argument("--apply", action="store_true")
     a = ap.parse_args()
+    if not a.org.strip() or not a.login.strip():
+        ap.error("--org and --login must be non-empty (no default: #147b)")
 
     # search returns at most 1000 hits per query: walk weekly windows of last-update date.
     prs, day, end = {}, datetime.date.fromisoformat(a.since), datetime.date.today()
     while day <= end:
         nxt = day + datetime.timedelta(days=7)
-        q = f"involves:{LOGIN} org:{a.org} is:pr updated:{day}..{nxt}"
+        q = f"involves:{a.login} org:{a.org} is:pr updated:{day}..{nxt}"
         for it in pages("search/issues", q=q, per_page=100):
             repo = it["repository_url"].split("/repos/")[1]
             prs[(repo, it["number"])] = 1
         day = nxt + datetime.timedelta(days=1)
-    print(f"{len(prs)} PRs involving {LOGIN} since {a.since}", file=sys.stderr)
+    print(f"{len(prs)} PRs involving {a.login} since {a.since}", file=sys.stderr)
 
     todo = []  # (kind, repo, n, id, body)
     for repo, n in sorted(prs):
@@ -75,7 +77,7 @@ def main():
         for c in pages(f"repos/{repo}/pulls/{n}/reviews", per_page=100):
             todo.append(("review", repo, n, c["id"], c.get("body") or "", c["user"]["login"]))
 
-    hits = [t for t in todo if t[5].lower() == LOGIN.lower() and OLD.search(t[4])]
+    hits = [t for t in todo if t[5].lower() == a.login.lower() and OLD.search(t[4])]
     print(f"{len(todo)} texts read, {len(hits)} carry the old marker", file=sys.stderr)
     done = 0
     for kind, repo, n, cid, body, _ in hits:

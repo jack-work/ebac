@@ -80,7 +80,7 @@ func (f *fakeWrite) Approve(_ context.Context, n int, body string) error {
 		return nil
 	}
 	r := approve.Review{ID: 77, State: "APPROVED", Body: body}
-	r.User.Login, r.User.Type = Self, "User"
+	r.User.Login, r.User.Type = testSelf, "User"
 	f.reviews = append(f.reviews, r)
 	return nil
 }
@@ -155,12 +155,12 @@ type rig struct {
 
 func newRig() *rig {
 	r := &rig{
-		rd: &fakeRead{lean: map[string][]map[string]any{"slahoti": {leanPR(115803, "slahoti", headA, t0.Add(-5*24*time.Hour), false)}},
-			deep: map[int]map[string]any{115803: deepPR(115803, "slahoti", headA)}},
+		rd: &fakeRead{lean: map[string][]map[string]any{"user-s2": {leanPR(115803, "user-s2", headA, t0.Add(-5*24*time.Hour), false)}},
+			deep: map[int]map[string]any{115803: deepPR(115803, "user-s2", headA)}},
 		wr:  &fakeWrite{info: approve.PRInfo{State: "open"}},
 		fl:  &fakeFile{states: map[string]string{}},
 		st:  &model.OrgApproveState{},
-		w:   model.OrgApproveWatch{Logins: []string{"slahoti", "John-Kelliher"}, Grant: "ebac-approve.org", Principal: "org-approve", Approver: "jack", PingTo: "@ping"},
+		w:   model.OrgApproveWatch{Repo: testRepo, Self: testSelf, Logins: []string{"user-s2", testSelf}, Grant: "ebac-approve.org", Principal: "org-approve", Approver: "jack", PingTo: "@ping"},
 		now: t0,
 	}
 	r.wr.info.Head.SHA = headA
@@ -170,7 +170,7 @@ func newRig() *rig {
 func (r *rig) round(t *testing.T, dry bool) Out {
 	t.Helper()
 	r.n++
-	p := Pass{Watch: r.w, State: r.st, Now: r.now, DryRun: dry, Op: plugin.OpRound, Token: fmt.Sprintf("%016x", r.n),
+	p := Pass{Reviewers: testRV, Watch: r.w, State: r.st, Now: r.now, DryRun: dry, Op: plugin.OpRound, Token: fmt.Sprintf("%016x", r.n),
 		Grants: func() ([]grants.Grant, error) { return r.grant, nil }}
 	o, err := Run(context.Background(), r.rd, r.wr, r.fl, p)
 	if err != nil {
@@ -208,10 +208,10 @@ func (r *rig) round(t *testing.T, dry bool) Out {
 
 func TestLeanQueryOneAliasPerLoginSelfExcluded(t *testing.T) {
 	r := newRig()
-	r.w.Logins = []string{"slahoti", "John-Kelliher", "bad login", "ahkotb"}
+	r.w.Logins = []string{"user-s2", testSelf, "bad login", "ahkotb"}
 	r.round(t, true)
 	q := r.rd.queries[0]
-	if strings.Count(q, "search(") != 2 || strings.Contains(q, "John-Kelliher") || strings.Contains(q, "bad login") {
+	if strings.Count(q, "search(") != 2 || strings.Contains(q, testSelf) || strings.Contains(q, "bad login") {
 		t.Fatalf("lean query: %s", q)
 	}
 	if strings.Contains(q, "body") || strings.Contains(q, "comments") {
@@ -226,7 +226,7 @@ func TestCandidateAskedOnceWithRequestAndBoardQ(t *testing.T) {
 	if id != "oa-115803-aaaaaaa" {
 		t.Fatalf("qid %s", id)
 	}
-	if len(r.fl.filed) != 1 || r.fl.filed[0] != "APPROVE bic/aether#115803 at aaaaaaa" {
+	if len(r.fl.filed) != 1 || r.fl.filed[0] != "APPROVE example-org/example-repo#115803 at aaaaaaa" {
 		t.Fatalf("filed %v", r.fl.filed)
 	}
 	q := o.Q[id]
@@ -329,8 +329,8 @@ func TestPostTimeChecksRefuse(t *testing.T) {
 func TestHeadMoveWithdrawsAndReasksAtNewHead(t *testing.T) {
 	r := newRig()
 	r.round(t, false)
-	r.rd.lean["slahoti"][0]["headRefOid"] = headB
-	r.rd.deep[115803] = deepPR(115803, "slahoti", headB)
+	r.rd.lean["user-s2"][0]["headRefOid"] = headB
+	r.rd.deep[115803] = deepPR(115803, "user-s2", headB)
 	r.approveTap("jack") // approved for the OLD head: must not post, even if
 	// the REST read still shows the old head (GHE's views lag each other)
 	o := r.round(t, false)
@@ -358,10 +358,10 @@ func TestOpenAsksCappedAtBandGrantsMaxPending(t *testing.T) {
 	var ls []map[string]any
 	for i := 0; i < 7; i++ {
 		n := 200 + i
-		ls = append(ls, leanPR(n, "slahoti", headA, t0.Add(-5*24*time.Hour), false))
-		r.rd.deep[n] = deepPR(n, "slahoti", headA)
+		ls = append(ls, leanPR(n, "user-s2", headA, t0.Add(-5*24*time.Hour), false))
+		r.rd.deep[n] = deepPR(n, "user-s2", headA)
 	}
-	r.rd.lean["slahoti"] = ls
+	r.rd.lean["user-s2"] = ls
 	r.round(t, false) // deep reads 4
 	r.round(t, false) // deep reads 3
 	if len(r.fl.filed) != MaxOpenAsks {
@@ -381,7 +381,7 @@ func scoreOf(t *testing.T, mut func(d map[string]any), breaks ...string) *model.
 		t.Fatal(err)
 	}
 	pr := &model.OrgPR{Number: 1, Head: headA, DeepAt: "x"}
-	score(pr, &dp, breaks, t0)
+	score(pr, &dp, breaks, t0, testWho)
 	return pr
 }
 
@@ -431,7 +431,7 @@ func TestScore(t *testing.T) {
 		"approved":    func(d map[string]any) { d["reviewDecision"] = "APPROVED" },
 		"jack reviewed": func(d map[string]any) {
 			d["reviews"] = nodes(map[string]any{"state": "COMMENTED", "author": who("automaton")},
-				map[string]any{"state": "APPROVED", "author": who(Self)})
+				map[string]any{"state": "APPROVED", "author": who(testSelf)})
 		},
 	} {
 		if p := scoreOf(t, mut); p.Candidate() || len(p.Extra) == 0 {
@@ -499,7 +499,7 @@ func TestTapGrantRefusesNonPersonApprovers(t *testing.T) {
 	}
 }
 
-// bic/aether#129969 under design B: an approve sent but not read back (read error, or not seen) is read back only;
+// example-org/example-repo#129969 under design B: an approve sent but not read back (read error, or not seen) is read back only;
 // LostAfter (10 min) after the post the ask closes done with a ping. Exactly one POST.
 func TestSentButNotReadBackIsNeverRetried(t *testing.T) {
 	for name, set := range map[string]func(*fakeWrite){
@@ -553,7 +553,7 @@ func TestACrashBeforeTheCommitNeverPosts(t *testing.T) {
 		t.Fatalf("prepare: approved %v post %+v", r.wr.approved, a.Post)
 	}
 	// A commit under a foreign token posts nothing.
-	o, _ := Run(context.Background(), r.rd, r.wr, r.fl, Pass{Watch: r.w, State: r.st, Now: r.now, Op: plugin.OpCommit, Token: "ffffffffffffffff"})
+	o, _ := Run(context.Background(), r.rd, r.wr, r.fl, Pass{Reviewers: testRV, Watch: r.w, State: r.st, Now: r.now, Op: plugin.OpCommit, Token: "ffffffffffffffff"})
 	if len(r.wr.approved) != 0 || len(o.Q) != 0 {
 		t.Fatalf("foreign token: approved %v", r.wr.approved)
 	}
@@ -591,7 +591,7 @@ func TestALostCommitReplyNeverReposts(t *testing.T) {
 		t.Fatalf("reposted: %v", r.wr.approved)
 	}
 	rv := approve.Review{ID: 91, State: "APPROVED", Body: PostBody(QID(115803, headA)), CommitID: headA}
-	rv.User.Login, rv.User.Type = Self, "User"
+	rv.User.Login, rv.User.Type = testSelf, "User"
 	r.wr.reviews = append(r.wr.reviews, rv)
 	r.now = r.now.Add(time.Minute)
 	o := r.round(t, false)
@@ -611,7 +611,7 @@ func TestChecksDoNotRerunAfterTheRecord(t *testing.T) {
 	r.wr.info.Head.SHA = "ccccccc3333333333333333333333333333333333"
 	r.grant = nil
 	rv := approve.Review{ID: 92, State: "DISMISSED", Body: PostBody(QID(115803, headA)), CommitID: headA}
-	rv.User.Login, rv.User.Type = Self, "User"
+	rv.User.Login, rv.User.Type = testSelf, "User"
 	r.wr.reviews = append(r.wr.reviews, rv)
 	r.now = r.now.Add(time.Minute)
 	o := r.round(t, false)
@@ -632,7 +632,7 @@ func TestOursAtHeadInAnyState(t *testing.T) {
 			r.round(t, false)
 			r.approveTap("jack")
 			rv := approve.Review{ID: 66, State: "DISMISSED", Body: Body, CommitID: c.commit}
-			rv.User.Login, rv.User.Type = Self, "User"
+			rv.User.Login, rv.User.Type = testSelf, "User"
 			r.wr.reviews = append(r.wr.reviews, rv)
 			r.now = r.now.Add(15 * time.Minute)
 			r.round(t, false)
