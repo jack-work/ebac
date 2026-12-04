@@ -1,0 +1,18 @@
+# #92s2 mutants (Unmapped by fact tokens, 17; supersede #92s's U rows): id file line old new package test-regex
+T1-substring-holds	sdk/prbody/unmapped.go	128	if (j == 0 || !isWord(s[j-1])) && (e == len(s) || !isWord(s[e])) {	if e >= 0 {	./sdk/prbody	^TestUnmapped(NamesEachLineWhoseFactsTheRenderDoesNotCarry|OnARecordedBody)$
+T2-left-edge-open	sdk/prbody/unmapped.go	128	(j == 0 || !isWord(s[j-1])) && 	true && 	./sdk/prbody	^TestUnmappedNamesEachLineWhoseFactsTheRenderDoesNotCarry$
+T3-right-edge-open	sdk/prbody/unmapped.go	128	(e == len(s) || !isWord(s[e]))	(e >= 0)	./sdk/prbody	^TestUnmappedNamesEachLineWhoseFactsTheRenderDoesNotCarry$
+T4-comment-carries	sdk/prbody/unmapped.go	72	carried := commentSpanRE.ReplaceAllString(rendered, "")	carried := rendered	./sdk/prbody	^TestUnmappedNamesEachLineWhoseFactsTheRenderDoesNotCarry$
+T5-no-code-spans	sdk/prbody/unmapped.go	98	codeSpanRE.FindAllStringSubmatch(line, -1)	codeSpanRE.FindAllStringSubmatch(line, 0)	./sdk/prbody	^TestUnmappedNamesEachLineWhoseFactsTheRenderDoesNotCarry$
+T6-hex-words-are-shas	sdk/prbody/unmapped.go	104	if hexRE.MatchString(t) && !digitRE.MatchString(t) {	if false {	./sdk/prbody	^TestUnmappedNamesEachLineWhoseFactsTheRenderDoesNotCarry$
+T7-two-digit-numbers	sdk/prbody/unmapped.go	88	\b\d{3,}\b	\b\d{2,}\b	./sdk/prbody	^TestUnmappedNamesEachLineWhoseFactsTheRenderDoesNotCarry$
+T8-four-digit-numbers	sdk/prbody/unmapped.go	88	\b\d{3,}\b	\b\d{4,}\b	./sdk/prbody	^TestUnmapped(NamesEachLineWhoseFactsTheRenderDoesNotCarry|OnARecordedBody)$
+T9-six-char-hex	sdk/prbody/unmapped.go	88	\b[0-9a-f]{7,40}\b|	\b[0-9a-f]{6,40}\b|	./sdk/prbody	^TestUnmappedNamesEachLineWhoseFactsTheRenderDoesNotCarry$
+T10-no-refs	sdk/prbody/unmapped.go	88	#\d+|	#\d+x|	./sdk/prbody	^TestUnmapped(NamesEachLineWhoseFactsTheRenderDoesNotCarry|OnARecordedBody)$
+T11-no-identifiers	sdk/prbody/unmapped.go	88	(?:_[A-Za-z0-9]+)+\b`	(?:_[A-Za-z0-9]+)+\bQZQ`	./sdk/prbody	^TestUnmappedNamesEachLineWhoseFactsTheRenderDoesNotCarry$
+T12-structure-named	sdk/prbody/unmapped.go	55	if r == "" || structRE.MatchString(r) || seen[r] {	if r == "" || seen[r] {	./sdk/prbody	^Test(UnmappedNamesEachLineWhoseFactsTheRenderDoesNotCarry|ProseLinesLeaveStructureOut)$
+T13-no-dedupe	sdk/prbody/unmapped.go	62	seen[r] = true	_ = seen	./sdk/prbody	^Test(UnmappedNamesEachLineWhoseFactsTheRenderDoesNotCarry|ProseLinesLeaveStructureOut)$
+T14-body-spanning-comment	sdk/prbody/unmapped.go	50	body = commentSpanRE.ReplaceAllString(body, "")	_ = commentSpanRE	./sdk/prbody	^TestUnmappedNamesEachLineWhoseFactsTheRenderDoesNotCarry$
+T15-glued-refs-count	sdk/prbody/unmapped.go	107	if t[0] == '#' && !hasToken(line, t) {	if false {	./sdk/prbody	^TestUnmappedNamesEachLineWhoseFactsTheRenderDoesNotCarry$
+T16-glued-ref-number-lost	sdk/prbody/unmapped.go	109	if len(t) < 3 || !hasToken(line, t) {	if true {	./sdk/prbody	^TestUnmappedNamesEachLineWhoseFactsTheRenderDoesNotCarry$
+T17-glued-short-ref-counts	sdk/prbody/unmapped.go	109	len(t) < 3 || 	false || 	./sdk/prbody	^TestUnmappedNamesEachLineWhoseFactsTheRenderDoesNotCarry$

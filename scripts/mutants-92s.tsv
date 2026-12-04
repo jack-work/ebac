@@ -1,13 +1,4 @@
 # #92s r2 mutants (exact unmapped prose, intake, gate, ack, generator): id file line old new package test-regex
-U1-substring-holds	sdk/prbody/unmapped.go	81	if held[n] {	if held[n] || strings.Contains(strings.Join(rn, " "), n) {	./sdk/prbody	^TestUnmappedNamesEachLineTheRenderDoesNotCarry$
-U2-plain-not-split	sdk/prbody/unmapped.go	74	if h, b, a, ok := splitBA(n); ok {	if h, b, a, ok := splitBA(n); false && ok {	./sdk/prbody	^TestUnmappedNamesEachLineTheRenderDoesNotCarry$
-U3-two-parts-hold	sdk/prbody/unmapped.go	84	ok && held[strings.TrimSpace(h)] && held[b] && held[a] {	ok && held[strings.TrimSpace(h)] && held[b] && a == a {	./sdk/prbody	^TestUnmappedNamesEachLineTheRenderDoesNotCarry$
-U4-structure-named	sdk/prbody/unmapped.go	54	if r == "" || structRE.MatchString(r) || seen[r] {	if r == "" || seen[r] {	./sdk/prbody	^Test(UnmappedNamesEachLineTheRenderDoesNotCarry|ProseLinesLeaveStructureOut)$
-U5-no-dedupe	sdk/prbody/unmapped.go	61	seen[r] = true	_ = seen	./sdk/prbody	^Test(UnmappedNamesEachLineTheRenderDoesNotCarry|ProseLinesLeaveStructureOut)$
-U6-links-kept	sdk/prbody/unmapped.go	38	t = mdLinkRE.ReplaceAllString(t, "$1")	_ = mdLinkRE	./sdk/prbody	^TestUnmappedNamesEachLineTheRenderDoesNotCarry$
-U7-ticks-kept	sdk/prbody/unmapped.go	39	t = strings.NewReplacer("**", "", "__", "", "`", "").Replace(t)	t = strings.NewReplacer("**", "", "__", "").Replace(t)	./sdk/prbody	^TestUnmappedNamesEachLineTheRenderDoesNotCarry$
-U8-list-markers-kept	sdk/prbody/unmapped.go	40	t = listRE.ReplaceAllString(t, "")	_ = listRE	./sdk/prbody	^TestUnmappedNamesEachLineTheRenderDoesNotCarry$
-U9-spanning-comment	sdk/prbody/unmapped.go	49	body = commentSpanRE.ReplaceAllString(body, "") // a comment spanning lines is template text	_ = commentSpanRE	./sdk/prbody	^TestUnmappedNamesEachLineTheRenderDoesNotCarry$
 G1-deferred-sets-proof	plugins/github/internal/ghcache/prbody.go	503	if s.writes >= MaxWrites {\n\t\ts.rewake(k, now.Add(PBSettle))\n\t\treturn deferred	if s.writes >= MaxWrites {\n\t\ts.rewake(k, now.Add(PBSettle))\n\t\treturn set	./plugins/github/internal/ghcache	^TestPB92sADeferredRenderSetsNoProofOnTheForm$
 G2-deferred-carries-gen	plugins/github/internal/ghcache/prbody.go	474	if reverted {	if true {	./plugins/github/internal/ghcache	^TestPB92sADeferredRenderSetsNoProofOnTheForm$
 G3-no-pull-intake	plugins/github/internal/ghcache/prbody.go	616	e.PB.Intake, e.PB.LostAt, e.PB.Narrowed = prbody.ProseLines(body), "", false	e.PB.LostAt, e.PB.Narrowed = "", false	./plugins/github/internal/ghcache	^TestPB92sAPulledLineNoSlotHoldsIsNamedAndNothingIsWritten$
