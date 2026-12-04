@@ -219,3 +219,54 @@ func TestA162FutileAskCases(t *testing.T) {
 		}
 	}
 }
+
+// #162 review B1: a seat-asked write HELD for the next round (the round's MaxWrites spent) moved nothing by design;
+// it is not judged futile, so a later round reads it deep again and writes it. Input: 41 PRs of ours each asked one
+// label in the same round: 20 land, 21 wait; the next round 20 land and 1 waits a SECOND time (its form as the
+// cache last wrote it, so the same ask). RED if the futile judge does not skip a spent round: that one is gated
+// with a futile-redo alarm and its label never lands.
+func TestA162AWriteHeldAtTheCapIsNotFutile(t *testing.T) {
+	w := newWriteWorld(t, explicitPRs)
+	ours := []int{7}
+	for n := 10; n <= 49; n++ {
+		w.gh.prs["acme/widget"][n] = synthPR(t, n, "our-author", nil, false, 0)
+		ours = append(ours, n)
+	}
+	prs := append([]int{8}, ours...)
+	w.c, w.ttl = cfg(t, string(mustJSON(map[string]any{"repos": []string{"acme/widget"}, "rules": []any{map[string]any{"repo": "acme/widget", "prs": prs}}})))
+	for i := 0; i < 4; i++ {
+		w.round()
+	}
+	for _, n := range ours {
+		if _, ok := w.forms[ChildKey("acme/widget", n)]["gh"]; !ok {
+			t.Fatalf("fixture: #%d has no form after the minting rounds", n)
+		}
+	}
+	w.mutations()
+	for _, n := range ours {
+		w.edit(ChildKey("acme/widget", n), addLabel("needs-review"))
+	}
+	for i, what := range []string{"the asking round", "the next round"} {
+		w.round()
+		if m := w.mutations(); len(m) != MaxWrites {
+			t.Fatalf("fixture: %s (%d) wrote %d, want the cap %d (some held)", what, i, len(m), MaxWrites)
+		}
+	}
+	for i := 0; i < 3; i++ {
+		w.round()
+	}
+	for _, n := range ours {
+		pr := w.gh.prs["acme/widget"][n]
+		got := false
+		for _, l := range pr.Labels.Nodes {
+			got = got || l.Name == "needs-review"
+		}
+		e := w.st.Entities[ChildKey("acme/widget", n)]
+		if !got {
+			t.Errorf("#%d: its held label never landed (futile %q, alarms %v)", n, e.Futile, alarms(e))
+		}
+		if _, ok := e.Alarms[AlarmFutile+".pending-write"]; ok {
+			t.Errorf("#%d: a held write raised %s", n, AlarmFutile)
+		}
+	}
+}
