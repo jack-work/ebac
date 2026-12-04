@@ -55,6 +55,32 @@ var verbHelp = map[string]struct{ synopsis, example string }{
 	},
 }
 
+// asksHelp: the verb's own flag parse answers flag.ErrHelp (a help flag in split/adopt's positional slot counts);
+// parsing only, nothing runs.
+func asksHelp(verb string, rest []string) bool {
+	var fs *flag.FlagSet
+	switch verb {
+	case "new":
+		fs = newFlagSet(&newFlags{})
+	case "split", "adopt":
+		if len(rest) == 0 {
+			return false
+		}
+		if isHelpArg(rest[0]) {
+			return true
+		}
+		if verb == "split" {
+			fs = splitFlagSet(new([]string), new(string))
+		} else {
+			fs = adoptFlagSet(new(string))
+		}
+		rest = rest[1:]
+	default:
+		return false
+	}
+	return errors.Is(fs.Parse(rest), flag.ErrHelp)
+}
+
 // usage renders a verb's help: synopsis, every flag the verb defines (name, argument, meaning), one example.
 func usage(verb string) string {
 	var fs *flag.FlagSet
