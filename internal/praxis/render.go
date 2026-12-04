@@ -27,6 +27,28 @@ func sortedChildren(i Issue) []Child {
 	return cs
 }
 
+// stackN is the n of i's children: an issue 0's n is its stack size; a split piece's own n is its
+// parent's stack size, so its children count is its stack's (#170).
+func stackN(i Issue) int {
+	if i.K == 0 {
+		return i.N
+	}
+	return len(i.Children)
+}
+
+// stackPrefix is the whole path the children of i sit under: i's path, and i's own [k-n] when i is a
+// piece (#170, as the children's titles render it).
+func stackPrefix(i Issue) string {
+	var b strings.Builder
+	for _, st := range i.Path {
+		fmt.Fprintf(&b, "[%d-%d]", st.K, st.N)
+	}
+	if i.K > 0 {
+		fmt.Fprintf(&b, "[%d-%d]", i.K, i.N)
+	}
+	return b.String()
+}
+
 func childLine(i Issue, c Child) string {
 	ref := "(not created yet)"
 	if c.Number != 0 {
@@ -40,7 +62,7 @@ func childLine(i Issue, c Child) string {
 	if c.Summary != "" {
 		sum = " " + c.Summary
 	}
-	return fmt.Sprintf("- [%d-%d] %s%s%s", c.K, i.N, ref, sum, st)
+	return fmt.Sprintf("- %s[%d-%d] %s%s%s", stackPrefix(i), c.K, stackN(i), ref, sum, st)
 }
 
 // Body renders the issue body: a child opens with "Part of #<parent>", "Stack: <k> of <n>",
@@ -61,7 +83,7 @@ func Body(i Issue) string {
 	if i.LiveChange != "" {
 		fmt.Fprintf(&b, "Live change: %s\n", i.LiveChange)
 	}
-	if i.K == 0 {
+	if i.K == 0 || len(i.Children) > 0 { // #170: a split piece lists its stack too
 		b.WriteString("\n## Stack\n")
 		cs := sortedChildren(i)
 		if len(cs) == 0 {
@@ -102,7 +124,7 @@ func StatusComment(i Issue) string {
 // SplitComment is posted when the issue splits into its children; it lists them in k order.
 func SplitComment(i Issue) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "**Status:** split into a stack of %s\n\n", pieces(i.N))
+	fmt.Fprintf(&b, "**Status:** split into a stack of %s\n\n", pieces(stackN(i)))
 	for _, c := range sortedChildren(i) {
 		b.WriteString(childLine(i, c) + "\n")
 	}

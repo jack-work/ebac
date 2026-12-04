@@ -52,11 +52,12 @@ const DeepEpoch = 2
 
 // RenderEpoch numbers what the praxis renderer writes to an issue: raise it
 // when the render of unchanged praxis keys changes (1: #71dd the title; 2: #157
-// the whole path from the root in the title). An
+// the whole path from the root in the title; 3: #170 a split piece's stack and
+// whole-path stack lines). An
 // issue judged at a lower epoch is read deep once and judged again (why
 // "render", within the EpochPerRound slots): GitHub already holding the
 // output settles it, another output is written Expect-guarded.
-const RenderEpoch = 2
+const RenderEpoch = 3
 
 // EpochPerRound bounds the epoch re-reads of one round (one deep batch), so a
 // raised epoch spreads its catch-up over rounds instead of one spike.
