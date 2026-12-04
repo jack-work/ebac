@@ -54,20 +54,29 @@ func (s *Store) Census(ctx context.Context) (*Census, error) {
 	read := make([]*CriticForm, len(cands))
 	done := make([]bool, len(cands))
 	claimed := map[string]string{} // child id -> the name the core gave it (ebac-<critic>-<key>)
+	critics := map[string]bool{}   // names of the critics read so far
+	orphans := map[string]bool{}   // names proven to be a live critic's unlisted children (#156b)
 	reads := 0
 	for {
 		var ready []int
+		first := map[string]int{} // the first unread form of each name: its twins wait for it
 		for i, r := range cands {
 			if done[i] {
 				continue
 			}
-			if isClaimed(r, claimed) {
+			if isClaimed(r, claimed) || orphans[r.Name] {
 				done[i] = true // a live critic's child: never read
 				continue
 			}
-			if !waitsOnParent(i, cands, done, claimed) {
-				ready = append(ready, i)
+			if _, seen := first[r.Name]; !seen {
+				first[r.Name] = i
 			}
+		}
+		for i := range cands {
+			if done[i] || first[cands[i].Name] != i || waitsOnParent(i, cands, done, claimed) {
+				continue
+			}
+			ready = append(ready, i)
 		}
 		if len(ready) == 0 {
 			break
@@ -86,9 +95,13 @@ func (s *Store) Census(ctx context.Context) (*Census, error) {
 			read[i] = forms[k]
 			if f := forms[k]; f != nil {
 				if w, err := f.Critic(); err == nil {
+					critics[w.Name] = true
 					for key, id := range f.ebac().Runtime.Children {
 						claimed[bareID(id)] = "ebac-" + w.Name + "-" + key
 					}
+				}
+				if p := orphanOf(f, cands[i].Name, critics); p != "" {
+					orphans[cands[i].Name] = true // its twins (same name) are the same critic's children: not read
 				}
 			}
 		}
@@ -123,6 +136,33 @@ func waitsOnParent(i int, cands []rpc.FigaroInfoResponse, done []bool, claimed m
 	}
 	return false
 }
+
+// A critic's orphan children repeat one name (a critic that cannot record
+// its children re-mints them every round: aether-work, ~9.6k forms over ~93
+// names, 12-04). Census reads the first form of a name; when it proves to be
+// a read critic's child (orphanOf), its twins are never read (#156b). A
+// critic name is unique, so twins are never two live critics.
+
+// orphanOf is the critic whose child f is when f is a core-minted child
+// (kind ebac.child) of a critic already read, carrying the name the core
+// gives that critic's children (ebac-<critic>-<key>); else "".
+func orphanOf(f *CriticForm, name string, critics map[string]bool) string {
+	if f.Kind() != childKindName {
+		return ""
+	}
+	var p string
+	if json.Unmarshal(f.Keys["parent_critic"], &p) != nil || p == "" || !critics[p] {
+		return ""
+	}
+	if !strings.HasPrefix(name, "ebac-"+p+"-") {
+		return ""
+	}
+	return p
+}
+
+// childKindName is the kind the core writes on a critic's child form
+// (internal/poll childKind).
+const childKindName = "ebac.child"
 
 // readAll reads cands[idx] with at most ReadConcurrency in flight (#100); a
 // form gone between the list and the read is nil.
