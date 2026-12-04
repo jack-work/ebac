@@ -159,13 +159,16 @@ func TestNewRequestCarriesThePraxisFieldsTheSyncReads(t *testing.T) {
 	f.answer = func(id string, req map[string]any) map[string]any { got = req; return created(f)(id, req) }
 	seedIssue(f, 1476, map[string]any{"topic": "Effort", "k": 0, "n": 3, "summary": "P", "delivers": "PD", "status": "claimed"})
 	app, _ := testApp(f)
-	if err := app.Dispatch(context.Background(), strings.Fields(
-		"issue new --topic Effort --k 2 --n 3 --parent 1476 --summary S --delivers D --assignee ours --live-change no")); err != nil {
+	if err := app.Dispatch(context.Background(), append(strings.Fields(
+		"issue new --topic Effort --k 2 --n 3 --parent 1476 --summary S --delivers D --assignee ours --live-change no"), leafFlags()...)); err != nil {
 		t.Fatal(err)
 	}
 	want := map[string]any{"topic": "Effort", "k": 2.0, "n": 3.0, "parent": 1476.0, "summary": "S", "delivers": "D",
 		"contract": "", "status": "claimed", "assignee": "ours", "id": "aaaaaaaaaaa1", "live_change": "no",
-		"repo": "example/repo", "by": "@000000c1", "at": "2026-11-25T06:00:00Z"}
+		"repo": "example/repo", "by": "@000000c1", "at": "2026-11-25T06:00:00Z",
+		// #157: the leaf sections (the parent is a root issue 0, so no path)
+		"why": "W", "approach": "A", "files": []any{"f.go: F"}, "needs": []any{"none"}, "verify": []any{"go test ./..."},
+		"mutation": "drop the guard; the test fails; revert", "must_not_break": []any{"golden g"}, "size": "about 10 lines", "risks": []any{"R"}}
 	if b1, b2 := jsonOf(got), jsonOf(want); b1 != b2 {
 		t.Fatalf("request\n got %s\nwant %s", b1, b2)
 	}
@@ -238,8 +241,8 @@ func TestSplitCreatesTheChildrenThenMarksTheParentSplit(t *testing.T) {
 	f.answer = created(f)
 	seedIssue(f, 1476, map[string]any{"topic": "Effort ledger live", "k": 0, "n": 1, "summary": "P", "delivers": "PD", "status": "claimed"})
 	app, out := testApp(f)
-	err := app.Dispatch(context.Background(), []string{"issue", "split", "1476",
-		"--live-change", "no", "--child", "first|does one", "--child", "second|does two"})
+	err := app.Dispatch(context.Background(), append([]string{"issue", "split", "1476", "--live-change", "no"},
+		childFiles(t, leafSpec("first", "does one", nil), leafSpec("second", "does two", nil))...))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -359,17 +362,18 @@ func TestNewLiveChangeIncompleteOrMissingWritesNothing(t *testing.T) {
 	}
 }
 
-// Review N4: split --live-change yes is refused at once (its children carry no verify).
-func TestSplitLiveChangeYesIsRefusedBeforeAnyWrite(t *testing.T) {
+// Review N4 (#157): split --live-change yes needs each child's repro, verify and risks; a child without
+// repro is refused before any write.
+func TestSplitLiveChangeYesWithoutReproIsRefusedBeforeAnyWrite(t *testing.T) {
 	f := newFake()
 	f.ensure(reg)
 	f.answer = created(f)
 	seedIssue(f, 1476, map[string]any{"topic": "Effort ledger live", "k": 0, "n": 1, "summary": "P", "delivers": "PD", "status": "claimed"})
 	app, _ := testApp(f)
-	err := app.Dispatch(context.Background(), []string{"issue", "split", "1476",
-		"--live-change", "yes", "--child", "first|does one", "--child", "second|does two"})
-	if err == nil || !strings.Contains(err.Error(), "issue new") {
-		t.Fatalf("err = %v, want split --live-change yes refused pointing at issue new", err)
+	err := app.Dispatch(context.Background(), append([]string{"issue", "split", "1476", "--live-change", "yes"},
+		childFiles(t, leafSpec("first", "does one", nil), leafSpec("second", "does two", nil))...))
+	if err == nil || !strings.Contains(err.Error(), "repro") {
+		t.Fatalf("err = %v, want a live child refused naming repro", err)
 	}
 	if len(f.sets) != 0 {
 		t.Fatalf("sets = %v, want none", f.sets)

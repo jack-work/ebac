@@ -19,8 +19,8 @@ func TestSplitIntoThreeSetsTheParentsNToThreeWithTheChildren(t *testing.T) {
 	f.answer = created(f)
 	seedIssue(f, 1476, map[string]any{"topic": "Effort ledger live", "k": 0, "n": 1, "summary": "P", "delivers": "PD", "status": "claimed"})
 	app, _ := testApp(f)
-	err := app.Dispatch(context.Background(), []string{"issue", "split", "1476", "--live-change", "no",
-		"--child", "first|does one", "--child", "second|does two", "--child", "third|does three"})
+	err := app.Dispatch(context.Background(), append([]string{"issue", "split", "1476", "--live-change", "no"},
+		childFiles(t, leafSpec("first", "does one", nil), leafSpec("second", "does two", nil), leafSpec("third", "does three", nil))...))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -87,8 +87,8 @@ func TestSplitOfAParentWithChildrenIsRefusedBeforeAnyWrite(t *testing.T) {
 		"children": []map[string]any{{"number": 5001, "k": 1, "summary": "a", "status": "claimed"},
 			{"number": 5002, "k": 2, "summary": "b", "status": "claimed"}, {"number": 5003, "k": 3, "summary": "c", "status": "claimed"}}})
 	app, _ := testApp(f)
-	err := app.Dispatch(context.Background(), []string{"issue", "split", "1476", "--live-change", "no",
-		"--child", "x|does x", "--child", "y|does y"})
+	err := app.Dispatch(context.Background(), append([]string{"issue", "split", "1476", "--live-change", "no"},
+		childFiles(t, leafSpec("x", "does x", nil), leafSpec("y", "does y", nil))...))
 	if err == nil || err.Error() != "parent #1476 already has 3 children: split once, add a piece with praxis issue new" {
 		t.Fatalf("err = %v", err)
 	}
@@ -106,8 +106,8 @@ func TestSplitOfAPieceIsRefusedBeforeAnyCreate(t *testing.T) {
 	seedIssue(f, 1476, map[string]any{"topic": "Effort ledger live", "k": 0, "n": 3, "summary": "P", "delivers": "PD", "status": "split"})
 	seedIssue(f, 5002, map[string]any{"topic": "Effort ledger live", "k": 2, "n": 3, "parent": 1476, "summary": "b", "delivers": "B", "status": "claimed"})
 	app, _ := testApp(f)
-	err := app.Dispatch(context.Background(), []string{"issue", "split", "5002", "--live-change", "no",
-		"--child", "x|does x", "--child", "y|does y"})
+	err := app.Dispatch(context.Background(), append([]string{"issue", "split", "5002", "--live-change", "no"},
+		childFiles(t, leafSpec("x", "does x", nil), leafSpec("y", "does y", nil))...))
 	if err == nil || err.Error() != "#5002 is piece 2 of 3: only an issue 0 splits; add a piece under it with praxis issue new" {
 		t.Fatalf("err = %v", err)
 	}
