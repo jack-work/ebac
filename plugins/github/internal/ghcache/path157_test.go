@@ -66,3 +66,10 @@ func TestRenderEpochIsBumpedForWholePathTitles(t *testing.T) {
 		t.Fatalf("RenderEpoch = %d: the whole-path title must re-judge every praxis issue once (want >= 2)", RenderEpoch)
 	}
 }
+
+// #170: a split piece's stack and the whole-path stack lines change the body of unchanged keys.
+func TestRenderEpochIsBumpedForSplitPieceStacks(t *testing.T) {
+	if RenderEpoch < 3 {
+		t.Fatalf("RenderEpoch = %d: the split-piece stack must re-judge every praxis issue once (want >= 3)", RenderEpoch)
+	}
+}
