@@ -111,8 +111,15 @@ type Step struct {
 	N int `json:"n"`
 }
 
-// PositionN is piece i's n in the stack it sits in (red: not yet taken from its issue 0).
+// PositionN is piece i's n in the stack it sits in. A piece directly under an issue 0 takes that
+// issue 0's n (the validated stack size: k_over_parent_n checks against it): a piece split before
+// the split rule moved to issue 0s carries its children's count as its own n (live 12-04: piece 3
+// of 7 read [3-11]). Elsewhere (a piece under a piece, an unknown parent, an issue 0 itself, a
+// parent with no n) i keeps its own n.
 func PositionN(i Issue, parent *Issue) int {
+	if i.K >= 1 && parent != nil && parent.K == 0 && parent.N >= 1 {
+		return parent.N
+	}
 	return i.N
 }
 
@@ -122,7 +129,11 @@ func AncestorPath(chain []Issue) []Step {
 	var path []Step
 	for n := len(chain) - 1; n >= 0; n-- {
 		if a := chain[n]; a.K >= 1 {
-			path = append(path, Step{K: a.K, N: a.N})
+			var parent *Issue
+			if n+1 < len(chain) {
+				parent = &chain[n+1]
+			}
+			path = append(path, Step{K: a.K, N: PositionN(a, parent)})
 		}
 	}
 	return path
