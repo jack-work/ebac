@@ -291,6 +291,13 @@ func (p *Poller) writeChild(ctx context.Context, w *model.Critic, fw plugin.Form
 	if fw.Unarchive {
 		return p.unarchiveChild(ctx, w, fw.Key)
 	}
+	if reuseArchived(w, fw) {
+		// Re-admitted: the retired form comes back with every key, then this
+		// write lands on it (never a second copy).
+		if err := p.unarchiveChild(ctx, w, fw.Key); err != nil {
+			return err
+		}
+	}
 	id := w.Runtime.Children[fw.Key]
 	if id == "" && fw.Retire {
 		return nil // never minted: nothing to retire
@@ -344,11 +351,8 @@ func (p *Poller) writeChild(ctx context.Context, w *model.Critic, fw plugin.Form
 				if err := p.Fig.RenewLeases(ctx, []string{id}, model.ChildLease); err != nil {
 					fmt.Fprintf(p.Out, "%s: archived child %s: lease: %v (kept until its last renewal's end)\n", w.Name, fw.Key, err)
 				}
-				if w.Runtime.ArchivedChildren == nil {
-					w.Runtime.ArchivedChildren = map[string]model.ArchivedChild{}
-				}
-				w.Runtime.ArchivedChildren[fw.Key] = model.ArchivedChild{ID: id, Until: time.Now().UTC().Add(model.ChildLease)}
 			}
+			noteRetired(w, fw.Key, id, fw.Keep, time.Now().UTC())
 		}
 		return nil
 	}
