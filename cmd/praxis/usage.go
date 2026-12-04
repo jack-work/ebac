@@ -1,0 +1,62 @@
+package main
+
+import (
+	"errors"
+	"flag"
+	"io"
+)
+
+// errHelp: the verb's usage was printed on request (-h, --help); run exits 0 on it (#146).
+var errHelp = errors.New("help printed")
+
+var _ = isHelpArg
+
+// isHelpArg: a help flag in a verb's positional slot (split <parent>, adopt <n>).
+func isHelpArg(s string) bool {
+	switch s {
+	case "-h", "-help", "--h", "--help":
+		return true
+	}
+	return false
+}
+
+// splitFlagSet defines every 'issue split' flag; cmdSplit parses with it and usage renders it.
+func splitFlagSet(kids *[]string, live *string) *flag.FlagSet {
+	fs := flag.NewFlagSet("split", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	fs.Func("child", "'summary|delivers' of one child (repeatable; at least two)", func(s string) error { *kids = append(*kids, s); return nil })
+	fs.StringVar(live, "live-change", "", "yes|no for every child (required; a live child needs repro, verify and risks: create it with issue new)")
+	return fs
+}
+
+// adoptFlagSet defines every 'issue adopt' flag; cmdAdopt parses with it and usage renders it.
+func adoptFlagSet(spec *string) *flag.FlagSet {
+	fs := flag.NewFlagSet("adopt", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	fs.StringVar(spec, "spec", "", "JSON object: the praxis group (file)")
+	return fs
+}
+
+// verbHelp is the synopsis and one worked example of each verb with flags; the flag list itself is rendered from the
+// very FlagSet the verb parses with, so a flag defined there cannot be missing from its usage.
+var verbHelp = map[string]struct{ synopsis, example string }{
+	"new": {
+		"praxis issue new --topic T --k K --n N [--parent P] --summary S --delivers D --live-change yes|no [flags]",
+		"praxis issue new --topic 'Effort ledger live' --k 2 --n 3 --parent 1476 --summary 'cap the live pick' " +
+			"--delivers 'a capped pick' --live-change yes --repro-file repro.md --verify 'go test ./...' --risk 'a slow pick'",
+	},
+	"split": {
+		"praxis issue split <parent> --live-change no --child 'summary|delivers' --child 'summary|delivers' [--child ...]",
+		"praxis issue split 1476 --live-change no --child 'docs first|the docs' --child 'code next|the code'",
+	},
+	"adopt": {
+		"praxis issue adopt <n> --spec FILE",
+		"praxis issue adopt 1300 --spec praxis-1300.json",
+	},
+}
+
+// usage renders a verb's help (RED stub: nothing yet).
+func usage(verb string) string { return "" }
+
+// helpRequested (RED stub).
+func helpRequested(args []string) bool { return false }
