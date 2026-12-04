@@ -35,16 +35,28 @@ func (a *App) Dispatch(ctx context.Context, args []string) error {
 		return errors.New("usage: praxis issue new|split|status|done|adopt ...")
 	}
 	verb, rest := args[1], args[2:]
-	// #146: with no repo only a real help request runs (a verb's own flag parse says ErrHelp); anything else, even a
-	// command line where -h is a flag's value, is refused before it can write a form for an empty repo.
+	// #146b: --repo names the repository (it wins over PRAXIS_REPO); there is no installed default.
+	repo, rest, err := takeRepo(rest)
+	if err != nil {
+		return err
+	}
+	if repo != "" {
+		a.Repo = repo
+	}
+	// #146b: a value flag whose separate value starts with '-' is refused before anything runs ('--summary -h' filed
+	// a real issue (12-04) with the summary '-h'); '--summary=-h' is the way to mean such a value.
+	if err := refuseDashValues(verbFlagSet(verb), rest); err != nil {
+		return err
+	}
+	// #146: with no repo only a real help request runs (a verb's own flag parse says ErrHelp); anything else is
+	// refused before it can write a form.
 	if a.Repo == "" {
 		if asksHelp(verb, rest) {
 			fmt.Fprint(a.Out, usage(verb))
 			return errHelp
 		}
-		return errors.New("PRAXIS_REPO is required (owner/name)")
+		return errNoRepo
 	}
-	var err error
 	switch verb {
 	case "new":
 		err = a.cmdNew(ctx, rest)
@@ -407,6 +419,15 @@ func (a *App) cmdSplit(ctx context.Context, args []string) error {
 
 func parsePRs(args []string) ([]int, []string, error) {
 	var prs []int
+	fs := prsFlagSet(&prs)
+	if err := fs.Parse(args); err != nil {
+		return nil, nil, err
+	}
+	return prs, fs.Args(), nil
+}
+
+// prsFlagSet defines the flags of 'issue status' and 'issue done'.
+func prsFlagSet(prs *[]int) *flag.FlagSet {
 	fs := flag.NewFlagSet("prs", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	fs.Func("pr", "PR number", func(s string) error {
@@ -414,13 +435,10 @@ func parsePRs(args []string) ([]int, []string, error) {
 		if err != nil {
 			return err
 		}
-		prs = append(prs, n)
+		*prs = append(*prs, n)
 		return nil
 	})
-	if err := fs.Parse(args); err != nil {
-		return nil, nil, err
-	}
-	return prs, fs.Args(), nil
+	return fs
 }
 
 func (a *App) setStatus(ctx context.Context, n int, st praxis.Status, prs []int) error {

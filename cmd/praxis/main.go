@@ -3,6 +3,7 @@
 // renders and creates the GitHub issue from those forms; praxis never
 // calls GitHub.
 //
+//	praxis issue <verb> --repo owner/name (or PRAXIS_REPO; required, no default) ...
 //	praxis issue new    --topic T --k K --n N [--parent P] --summary S --delivers D --live-change yes|no
 //	                    [--contract-file F] [--assignee A] [--repro-file F] [--evidence-query Q --evidence-window W
 //	                    --evidence-counts C] [--file P ...] [--verify CMD ...] [--must-not-break B ...] [--size S]
@@ -43,10 +44,7 @@ func main() {
 		Sleep:    time.Sleep,
 		Out:      os.Stdout,
 	}
-	if app.Repo == "" && !helpRequested(os.Args[1:]) {
-		fmt.Fprintln(os.Stderr, "praxis: PRAXIS_REPO is required (owner/name)")
-		os.Exit(2)
-	}
+	// The repository comes from --repo or PRAXIS_REPO (Dispatch refuses neither); there is no default (#146b).
 	os.Exit(run(ctx, app, os.Args[1:], os.Stderr))
 }
 
@@ -59,16 +57,6 @@ func run(ctx context.Context, app *App, args []string, errw io.Writer) int {
 		return 1
 	}
 	return 0
-}
-
-// helpRequested: the command line asks a verb for its usage, which needs no PRAXIS_REPO (#146).
-func helpRequested(args []string) bool {
-	for _, a := range args {
-		if isHelpArg(a) {
-			return true
-		}
-	}
-	return false
 }
 
 func envOr(k, def string) string {
