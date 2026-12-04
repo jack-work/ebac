@@ -241,13 +241,14 @@ func cmdSet(ctx context.Context, g globals, args []string) error {
 	renew := fs.Bool("renew", false, "restart an expires_after end from now")
 	purgeAt := fs.String("purge-at", "", "an archived critic: when its forms are killed (2026-11-26 or RFC3339)")
 	cache := fs.String("cache", "", "a github review critic: the GitHub-cache critic whose entity forms drive it (#107: woken per moved PR, its own cadence a slow backstop, no discovery); \"\" clears")
+	view := fs.Bool("view", false, "a cache-driven github review critic: build every PR from the cache's entity forms and read nothing from the forge (--view=false: read the forge again)")
 	_ = fs.Parse(args)
 	given := map[string]bool{}
 	fs.Visit(func(f *flag.Flag) { given[f.Name] = true })
 	scoped := given["threads"] || given["inbox"] || given["mirror"]
 	ends := given["end"] || given["renew"] || given["purge-at"]
-	if *pingEvery < 0 && !scoped && !ends && !given["ask-name"] && !given["every"] && !given["logins"] && !given["known-breaks"] && !given["cache"] {
-		return fmt.Errorf("nothing to set: give --every D, --ping-every D (0 turns collect mode off), for a keel critic --threads, --inbox or --mirror, for an approve critic --ask-name, or for an org-approve critic --logins or --known-breaks")
+	if *pingEvery < 0 && !scoped && !ends && !given["ask-name"] && !given["every"] && !given["logins"] && !given["known-breaks"] && !given["cache"] && !given["view"] {
+		return fmt.Errorf("nothing to set: give --every D, --ping-every D (0 turns collect mode off), for a keel critic --threads, --inbox or --mirror, for an approve critic --ask-name, for an org-approve critic --logins or --known-breaks, or for a github review critic --cache or --view")
 	}
 	st, err := form.NewStore(figaro.NewFigaro(g.figaro))
 	if err != nil {
@@ -330,6 +331,19 @@ func cmdSet(ctx context.Context, g globals, args []string) error {
 			fmt.Printf("%s: polls GitHub itself again, every %s (ebacd)\n", w.Name, w.Interval())
 		} else {
 			fmt.Printf("%s: driven by %s's entity forms: woken per moved PR, no discovery; its every_sec is the backstop (keep it slow, e.g. 30m)\n", w.Name, w.Cache)
+		}
+	}
+	if given["view"] {
+		if err := setView(w, *view); err != nil {
+			return err
+		}
+		if err := st.SaveCritic(ctx, w); err != nil {
+			return err
+		}
+		if w.View {
+			fmt.Printf("%s: a view of %s: every PR from its entity forms, nothing read from the forge\n", w.Name, w.Cache)
+		} else {
+			fmt.Printf("%s: reads its woken PRs from the forge again\n", w.Name)
 		}
 	}
 	if given["ask-name"] {
@@ -640,6 +654,14 @@ func parseWhen(s string) (time.Time, error) {
 		return t, nil
 	}
 	return time.Parse(time.RFC3339, s)
+}
+
+// setView makes a cache-driven critic a view of its cache (on) or a reader
+// of the forge again (off). A view needs the cache: one without it would
+// read nothing at all. Clearing the cache (--cache "") clears the view.
+func setView(w *model.Critic, on bool) error {
+	w.View = on
+	return nil
 }
 
 // setCache points a github review critic at a GitHub-cache critic (#107):

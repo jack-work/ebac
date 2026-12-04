@@ -1,0 +1,626 @@
+[
+ {
+  "name": "an open PR: every field the cache holds lands, threads keep their comments in order, each decisive review is one per login, conversation comments by node id",
+  "ref": "acme/widget#5",
+  "gh": {
+   "kind": "pr",
+   "number": 5,
+   "url": "https://github.example/acme/widget/pull/5",
+   "title": "Pin the cap",
+   "state": "OPEN",
+   "draft": false,
+   "author": "alice",
+   "head": "h1",
+   "tree": "t1",
+   "base": "main",
+   "branch": "alice/cap",
+   "created_at": "2026-10-30T00:00:00Z",
+   "updated_at": "2026-12-01T00:00:00Z",
+   "mergeable": "MERGEABLE",
+   "merge_state": "CLEAN",
+   "lines": [
+    3,
+    1
+   ],
+   "rollup": "SUCCESS",
+   "checks": {
+    "Rust PR": {
+     "state": "pass"
+    }
+   },
+   "fixes": [],
+   "review_decision": "APPROVED",
+   "threads_total": 1,
+   "threads": {
+    "T1": {
+     "path": "src/a.rs",
+     "resolved": true,
+     "last_by": "alice",
+     "n": 2,
+     "comments": {
+      "C2": {
+       "author": "alice",
+       "body": "done",
+       "created_at": "2026-11-02T00:00:00Z",
+       "updated_at": "2026-11-02T00:00:00Z",
+       "url": "https://github.example/acme/widget/pull/5#discussion_r2"
+      },
+      "C1": {
+       "author": "bob",
+       "body": "fix",
+       "created_at": "2026-11-01T00:00:00Z",
+       "updated_at": "2026-11-01T00:00:00Z",
+       "url": "https://github.example/acme/widget/pull/5#discussion_r1"
+      }
+     }
+    }
+   },
+   "reviews": {
+    "bob": {
+     "state": "APPROVED",
+     "sha": "h1",
+     "at": "2026-11-03T00:00:00Z"
+    },
+    "dave": {
+     "state": "DISMISSED",
+     "sha": "h0",
+     "at": "2026-10-31T00:00:00Z"
+    }
+   },
+   "comments": {
+    "IC1": {
+     "author": "carol",
+     "body": "lgtm",
+     "created_at": "2026-11-04T00:00:00Z",
+     "updated_at": "2026-11-04T00:00:00Z",
+     "url": "https://github.example/acme/widget/pull/5#issuecomment-1"
+    }
+   },
+   "comments_total": 1,
+   "body": {
+    "bytes": 0,
+    "hash": "",
+    "text": ""
+   }
+  },
+  "want": {
+   "key": "acme/widget#5",
+   "owner": "acme",
+   "repo": "widget",
+   "number": 5,
+   "url": "https://github.example/acme/widget/pull/5",
+   "title": "Pin the cap",
+   "author": "alice",
+   "state": "OPEN",
+   "is_draft": false,
+   "head_sha": "h1",
+   "base_ref": "main",
+   "updated_at": "2026-12-01T00:00:00Z",
+   "review_decision": "APPROVED",
+   "threads": {
+    "T1": {
+     "id": "T1",
+     "path": "src/a.rs",
+     "is_resolved": true,
+     "comments": [
+      {
+       "id": "C1",
+       "author": "bob",
+       "body": "fix",
+       "created_at": "2026-11-01T00:00:00Z",
+       "updated_at": "2026-11-01T00:00:00Z",
+       "url": "https://github.example/acme/widget/pull/5#discussion_r1",
+       "digest": "1c6e6c4c02e55178"
+      },
+      {
+       "id": "C2",
+       "author": "alice",
+       "body": "done",
+       "created_at": "2026-11-02T00:00:00Z",
+       "updated_at": "2026-11-02T00:00:00Z",
+       "url": "https://github.example/acme/widget/pull/5#discussion_r2",
+       "digest": "a4c3ed04a95a3da1"
+      }
+     ]
+    }
+   },
+   "reviews": {
+    "cache:bob@2026-11-03T00:00:00Z": {
+     "id": "cache:bob@2026-11-03T00:00:00Z",
+     "author": "bob",
+     "state": "APPROVED",
+     "submitted_at": "2026-11-03T00:00:00Z"
+    },
+    "cache:dave@2026-10-31T00:00:00Z": {
+     "id": "cache:dave@2026-10-31T00:00:00Z",
+     "author": "dave",
+     "state": "DISMISSED",
+     "submitted_at": "2026-10-31T00:00:00Z"
+    }
+   },
+   "comments": {
+    "IC1": {
+     "id": "IC1",
+     "author": "carol",
+     "body": "lgtm",
+     "created_at": "2026-11-04T00:00:00Z",
+     "updated_at": "2026-11-04T00:00:00Z",
+     "url": "https://github.example/acme/widget/pull/5#issuecomment-1",
+     "digest": "cf336867433a7a7f"
+    }
+   },
+   "complete": true,
+   "from_cache": true
+  }
+ },
+ {
+  "name": "a merged draft keeps MERGED and its draft flag; an entity with no threads, reviews or comments has empty sets, not none",
+  "ref": "acme/widget#5",
+  "gh": {
+   "kind": "pr",
+   "number": 5,
+   "url": "https://github.example/acme/widget/pull/5",
+   "title": "t",
+   "state": "MERGED",
+   "draft": true,
+   "author": "alice",
+   "head": "h9",
+   "base": "release",
+   "updated_at": "2026-12-02T00:00:00Z",
+   "threads_total": 0,
+   "comments_total": 0
+  },
+  "want": {
+   "key": "acme/widget#5",
+   "owner": "acme",
+   "repo": "widget",
+   "number": 5,
+   "url": "https://github.example/acme/widget/pull/5",
+   "title": "t",
+   "author": "alice",
+   "state": "MERGED",
+   "is_draft": true,
+   "head_sha": "h9",
+   "base_ref": "release",
+   "updated_at": "2026-12-02T00:00:00Z",
+   "threads": {},
+   "reviews": {},
+   "comments": {},
+   "complete": true,
+   "from_cache": true
+  }
+ },
+ {
+  "name": "a bot is judged by its login: a [bot] suffix, a -bot suffix and a named app are bots; a person whose name ends in bot is not",
+  "ref": "acme/widget#5",
+  "gh": {
+   "kind": "pr",
+   "number": 5,
+   "url": "https://github.example/acme/widget/pull/5",
+   "title": "t",
+   "state": "OPEN",
+   "author": "alice",
+   "head": "h1",
+   "base": "main",
+   "updated_at": "u",
+   "threads_total": 0,
+   "comments_total": 4,
+   "reviews": {
+    "review-bot": {
+     "state": "CHANGES_REQUESTED",
+     "sha": "h1",
+     "at": "2026-11-05T00:00:00Z"
+    }
+   },
+   "comments": {
+    "IC1": {
+     "author": "renovate[bot]",
+     "body": "a",
+     "created_at": "2026-11-01T00:00:00Z",
+     "updated_at": "2026-11-01T00:00:00Z"
+    },
+    "IC2": {
+     "author": "review-bot",
+     "body": "b",
+     "created_at": "2026-11-02T00:00:00Z",
+     "updated_at": "2026-11-02T00:00:00Z"
+    },
+    "IC3": {
+     "author": "copilot",
+     "body": "c",
+     "created_at": "2026-11-03T00:00:00Z",
+     "updated_at": "2026-11-03T00:00:00Z"
+    },
+    "IC4": {
+     "author": "robot",
+     "body": "x",
+     "created_at": "2026-11-04T00:00:00Z",
+     "updated_at": "2026-11-04T00:00:00Z"
+    }
+   }
+  },
+  "want": {
+   "key": "acme/widget#5",
+   "owner": "acme",
+   "repo": "widget",
+   "number": 5,
+   "url": "https://github.example/acme/widget/pull/5",
+   "title": "t",
+   "author": "alice",
+   "state": "OPEN",
+   "head_sha": "h1",
+   "base_ref": "main",
+   "updated_at": "u",
+   "threads": {},
+   "reviews": {
+    "cache:review-bot@2026-11-05T00:00:00Z": {
+     "id": "cache:review-bot@2026-11-05T00:00:00Z",
+     "author": "review-bot",
+     "is_bot": true,
+     "state": "CHANGES_REQUESTED",
+     "submitted_at": "2026-11-05T00:00:00Z"
+    }
+   },
+   "comments": {
+    "IC1": {
+     "id": "IC1",
+     "author": "renovate[bot]",
+     "is_bot": true,
+     "body": "a",
+     "created_at": "2026-11-01T00:00:00Z",
+     "updated_at": "2026-11-01T00:00:00Z",
+     "digest": "ca978112ca1bbdca"
+    },
+    "IC2": {
+     "id": "IC2",
+     "author": "review-bot",
+     "is_bot": true,
+     "body": "b",
+     "created_at": "2026-11-02T00:00:00Z",
+     "updated_at": "2026-11-02T00:00:00Z",
+     "digest": "3e23e8160039594a"
+    },
+    "IC3": {
+     "id": "IC3",
+     "author": "copilot",
+     "is_bot": true,
+     "body": "c",
+     "created_at": "2026-11-03T00:00:00Z",
+     "updated_at": "2026-11-03T00:00:00Z",
+     "digest": "2e7d2c03a9507ae2"
+    },
+    "IC4": {
+     "id": "IC4",
+     "author": "robot",
+     "body": "x",
+     "created_at": "2026-11-04T00:00:00Z",
+     "updated_at": "2026-11-04T00:00:00Z",
+     "digest": "2d711642b726b044"
+    }
+   },
+   "complete": true,
+   "from_cache": true
+  }
+ },
+ {
+  "name": "resolved threads the form trim cut leave the scan partial (no thread may be inferred gone)",
+  "ref": "acme/widget#5",
+  "gh": {
+   "kind": "pr",
+   "number": 5,
+   "url": "https://github.example/acme/widget/pull/5",
+   "title": "t",
+   "state": "OPEN",
+   "author": "alice",
+   "head": "h1",
+   "base": "main",
+   "updated_at": "u",
+   "threads_total": 3,
+   "threads_resolved_cut": 2,
+   "threads": {
+    "T1": {
+     "path": "a.go",
+     "resolved": false,
+     "last_by": "bob",
+     "n": 0
+    }
+   }
+  },
+  "want": {
+   "key": "acme/widget#5",
+   "owner": "acme",
+   "repo": "widget",
+   "number": 5,
+   "url": "https://github.example/acme/widget/pull/5",
+   "title": "t",
+   "author": "alice",
+   "state": "OPEN",
+   "head_sha": "h1",
+   "base_ref": "main",
+   "updated_at": "u",
+   "threads": {
+    "T1": {
+     "id": "T1",
+     "path": "a.go",
+     "comments": []
+    }
+   },
+   "reviews": {},
+   "comments": {},
+   "complete": false,
+   "from_cache": true
+  }
+ },
+ {
+  "name": "thread comments in creation order, a tie broken by node id, one with no created_at placed by its updated_at",
+  "ref": "acme/widget#5",
+  "gh": {
+   "kind": "pr",
+   "number": 5,
+   "url": "https://github.example/acme/widget/pull/5",
+   "title": "t",
+   "state": "OPEN",
+   "author": "alice",
+   "head": "h1",
+   "base": "main",
+   "updated_at": "u",
+   "threads_total": 1,
+   "threads": {
+    "T1": {
+     "path": "a.go",
+     "resolved": false,
+     "last_by": "bob",
+     "n": 3,
+     "comments": {
+      "C3": {
+       "author": "bob",
+       "body": "c",
+       "created_at": "2026-11-01T00:00:00Z",
+       "updated_at": "2026-11-01T00:00:00Z"
+      },
+      "C2": {
+       "author": "bob",
+       "body": "b",
+       "created_at": "2026-11-01T00:00:00Z",
+       "updated_at": "2026-11-01T00:00:00Z"
+      },
+      "C9": {
+       "author": "bob",
+       "body": "a",
+       "updated_at": "2026-10-01T00:00:00Z"
+      }
+     }
+    }
+   }
+  },
+  "want": {
+   "key": "acme/widget#5",
+   "owner": "acme",
+   "repo": "widget",
+   "number": 5,
+   "url": "https://github.example/acme/widget/pull/5",
+   "title": "t",
+   "author": "alice",
+   "state": "OPEN",
+   "head_sha": "h1",
+   "base_ref": "main",
+   "updated_at": "u",
+   "threads": {
+    "T1": {
+     "id": "T1",
+     "path": "a.go",
+     "comments": [
+      {
+       "id": "C9",
+       "author": "bob",
+       "body": "a",
+       "created_at": "2026-10-01T00:00:00Z",
+       "updated_at": "2026-10-01T00:00:00Z",
+       "digest": "ca978112ca1bbdca"
+      },
+      {
+       "id": "C2",
+       "author": "bob",
+       "body": "b",
+       "created_at": "2026-11-01T00:00:00Z",
+       "updated_at": "2026-11-01T00:00:00Z",
+       "digest": "3e23e8160039594a"
+      },
+      {
+       "id": "C3",
+       "author": "bob",
+       "body": "c",
+       "created_at": "2026-11-01T00:00:00Z",
+       "updated_at": "2026-11-01T00:00:00Z",
+       "digest": "2e7d2c03a9507ae2"
+      }
+     ]
+    }
+   },
+   "reviews": {},
+   "comments": {},
+   "complete": true,
+   "from_cache": true
+  }
+ },
+ {
+  "name": "unicode, delimiters, nested JSON, whitespace and an empty body keep their bytes and their digests",
+  "ref": "acme/widget#5",
+  "gh": {
+   "kind": "pr",
+   "number": 5,
+   "url": "https://github.example/acme/widget/pull/5",
+   "title": "\u2713 a]b[c {\"x\":[1]}",
+   "state": "OPEN",
+   "author": "alice",
+   "head": "h1",
+   "base": "main",
+   "updated_at": "u",
+   "threads_total": 0,
+   "comments": {
+    "IC1": {
+     "author": "bob",
+     "body": "Pipeline \u2713 passed: {\"jobs\":[1,2]} a]b[c",
+     "created_at": "2026-11-01T00:00:00Z",
+     "updated_at": "2026-11-01T00:00:00Z"
+    },
+    "IC2": {
+     "author": "bob",
+     "body": "  ",
+     "created_at": "2026-11-02T00:00:00Z",
+     "updated_at": "2026-11-02T00:00:00Z"
+    },
+    "IC3": {
+     "author": "bob",
+     "body": "",
+     "created_at": "2026-11-03T00:00:00Z",
+     "updated_at": "2026-11-03T00:00:00Z"
+    }
+   }
+  },
+  "want": {
+   "key": "acme/widget#5",
+   "owner": "acme",
+   "repo": "widget",
+   "number": 5,
+   "url": "https://github.example/acme/widget/pull/5",
+   "title": "\u2713 a]b[c {\"x\":[1]}",
+   "author": "alice",
+   "state": "OPEN",
+   "head_sha": "h1",
+   "base_ref": "main",
+   "updated_at": "u",
+   "threads": {},
+   "reviews": {},
+   "comments": {
+    "IC1": {
+     "id": "IC1",
+     "author": "bob",
+     "body": "Pipeline \u2713 passed: {\"jobs\":[1,2]} a]b[c",
+     "created_at": "2026-11-01T00:00:00Z",
+     "updated_at": "2026-11-01T00:00:00Z",
+     "digest": "b0c31400b471bf15"
+    },
+    "IC2": {
+     "id": "IC2",
+     "author": "bob",
+     "body": "  ",
+     "created_at": "2026-11-02T00:00:00Z",
+     "updated_at": "2026-11-02T00:00:00Z",
+     "digest": "6c179f21e6f62b62"
+    },
+    "IC3": {
+     "id": "IC3",
+     "author": "bob",
+     "body": "",
+     "created_at": "2026-11-03T00:00:00Z",
+     "updated_at": "2026-11-03T00:00:00Z",
+     "digest": "e3b0c44298fc1c14"
+    }
+   },
+   "complete": true,
+   "from_cache": true
+  }
+ },
+ {
+  "name": "an owner and repository in another case are the same PR (GitHub's names are case-insensitive)",
+  "ref": "acme/widget#5",
+  "gh": {
+   "kind": "pr",
+   "number": 5,
+   "url": "https://github.example/Acme/Widget/pull/5",
+   "title": "t",
+   "state": "OPEN",
+   "author": "alice",
+   "head": "h1",
+   "base": "main",
+   "updated_at": "u",
+   "threads_total": 0
+  },
+  "want": {
+   "key": "acme/widget#5",
+   "owner": "acme",
+   "repo": "widget",
+   "number": 5,
+   "url": "https://github.example/Acme/Widget/pull/5",
+   "title": "t",
+   "author": "alice",
+   "state": "OPEN",
+   "head_sha": "h1",
+   "base_ref": "main",
+   "updated_at": "u",
+   "threads": {},
+   "reviews": {},
+   "comments": {},
+   "complete": true,
+   "from_cache": true
+  }
+ },
+ {
+  "name": "an issue entity is refused",
+  "ref": "acme/widget#5",
+  "gh": {
+   "kind": "issue",
+   "number": 5,
+   "url": "https://github.example/acme/widget/issues/5",
+   "title": "t",
+   "state": "OPEN",
+   "author": "alice"
+  },
+  "error": "cache entity of acme/widget#5 is kind \"issue\", not \"pr\""
+ },
+ {
+  "name": "another number is refused",
+  "ref": "acme/widget#5",
+  "gh": {
+   "kind": "pr",
+   "number": 6,
+   "url": "https://github.example/acme/widget/pull/6",
+   "title": "t",
+   "state": "OPEN"
+  },
+  "error": "cache entity is https://github.example/acme/widget/pull/6 (number 6), not acme/widget#5"
+ },
+ {
+  "name": "an entity of another number at this PR's URL is refused",
+  "ref": "acme/widget#5",
+  "gh": {
+   "kind": "pr",
+   "number": 6,
+   "url": "https://github.example/acme/widget/pull/5",
+   "title": "t",
+   "state": "OPEN"
+  },
+  "error": "cache entity is https://github.example/acme/widget/pull/5 (number 6), not acme/widget#5"
+ },
+ {
+  "name": "the same number in another repository is refused",
+  "ref": "acme/widget#5",
+  "gh": {
+   "kind": "pr",
+   "number": 5,
+   "url": "https://github.example/other/widget/pull/5",
+   "title": "t",
+   "state": "OPEN"
+  },
+  "error": "cache entity is https://github.example/other/widget/pull/5 (number 5), not acme/widget#5"
+ },
+ {
+  "name": "a number whose URL names a longer number is refused (pull/15 is not pull/5)",
+  "ref": "acme/widget#5",
+  "gh": {
+   "kind": "pr",
+   "number": 5,
+   "url": "https://github.example/acme/widget/pull/15",
+   "title": "t",
+   "state": "OPEN"
+  },
+  "error": "cache entity is https://github.example/acme/widget/pull/15 (number 5), not acme/widget#5"
+ },
+ {
+  "name": "a gh that is not an entity object is refused",
+  "ref": "acme/widget#5",
+  "gh": "oops",
+  "error": "cache gh of acme/widget#5: json: cannot unmarshal string into Go value of type ghcache.GH"
+ }
+]

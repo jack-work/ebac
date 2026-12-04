@@ -75,6 +75,12 @@ type PRState struct {
 	// its threads, reviews and comments were lost with the detail file, so
 	// the differ re-baselines them instead of reporting each as new.
 	NoDetail bool `json:"no_detail,omitempty"`
+
+	// FromCache marks a state built from a GitHub-cache entity form (a view
+	// critic, Critic.View), not read from the forge. The two sources name
+	// reviews differently, so a PR whose source changed between rounds is
+	// re-baselined, not diffed.
+	FromCache bool `json:"from_cache,omitempty"`
 }
 
 type PendingReview struct {

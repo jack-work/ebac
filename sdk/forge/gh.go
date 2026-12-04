@@ -281,7 +281,14 @@ func isBot(a gqlAuthor) bool {
 	if a.Typename == "Bot" || a.Typename == "EnterpriseUserAccount" {
 		return true
 	}
-	l := strings.ToLower(a.Login)
+	return IsBotLogin(a.Login)
+}
+
+// IsBotLogin is isBot by the login alone, for a source that keeps no
+// __typename (a GitHub-cache entity form): a Bot or EnterpriseUserAccount
+// whose login matches none of these reads as a person.
+func IsBotLogin(login string) bool {
+	l := strings.ToLower(login)
 	if strings.HasSuffix(l, "[bot]") || strings.HasSuffix(l, "-bot") {
 		return true
 	}

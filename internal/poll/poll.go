@@ -238,6 +238,11 @@ func (p *Poller) pollRound(ctx context.Context, name string) (err error) {
 		// local forms only, never the forge (#137).
 		req.Inputs, req.Owned, err = p.readGoalBeat(ctx, w)
 	}
+	if err == nil && w.CacheView() {
+		// A view builds its PR states from the GitHub cache's entity forms:
+		// the core reads each one's gh (local forms only, never the forge).
+		req.Owned, err = p.readView(ctx, w, woken)
+	}
 	if err == nil && w.SourceName() == model.SourceApprove {
 		// approve-requests decides the requests on its inputs form.
 		req.Inputs, err = p.readInputs(ctx, w)
