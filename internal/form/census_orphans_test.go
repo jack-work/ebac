@@ -76,13 +76,20 @@ func TestACensusReadsOneOrphanPerName(t *testing.T) {
 	}
 }
 
-// The does-not side: twins whose first form is NOT a read critic's child (its
-// parent critic is gone) are all read, so nothing is hidden on its name alone.
+// The does-not side: twins whose first form names a parent that is NOT a read
+// critic (here ebac-gone is a plain form, not a critic) are all read, so
+// nothing is hidden on its name alone.
 func TestACensusReadsTwinsOfAnUnprovenName(t *testing.T) {
 	t.Setenv("EBAC_STATE", t.TempDir())
-	fa, _, orphans := orphanDoor(t, 2, 5)
-	for _, o := range orphans {
-		fa.Forms[o] = `{"kind":"ebac.child","parent_critic":"gone"}`
+	ids := figarotest.FormIDs(11)
+	fa := figarotest.New(t)
+	fa.Rows = []rpc.FigaroInfoResponse{{ID: ids[0], Kind: "form", Name: "ebac-gone"}}
+	fa.Forms = map[string]string{ids[0]: `{"kind":"notes","name":"ebac-gone"}`}
+	var twins []string
+	for k := 1; k <= 10; k++ {
+		fa.Rows = append(fa.Rows, rpc.FigaroInfoResponse{ID: ids[k], Kind: "form", Name: fmt.Sprintf("ebac-gone-branch--%d", k%2)})
+		fa.Forms[ids[k]] = `{"kind":"ebac.child","parent_critic":"gone"}`
+		twins = append(twins, ids[k])
 	}
 	f := figaro.NewFigaro(fa.Sock)
 	defer f.Close()
@@ -93,7 +100,7 @@ func TestACensusReadsTwinsOfAnUnprovenName(t *testing.T) {
 	if _, err := st.criticForms(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if got := orphanReads(fa, orphans); got != 10 {
+	if got := orphanReads(fa, twins); got != 10 {
 		t.Fatalf("reads of unproven twins: %d; want all 10", got)
 	}
 }
