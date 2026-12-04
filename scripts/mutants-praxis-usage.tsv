@@ -1,0 +1,9 @@
+# praxis #146 usage text mutants: id file line old new package test-regex
+U1-no-help-branch	cmd/praxis/app.go	54	if errors.Is(err, flag.ErrHelp) {	if false && errors.Is(err, flag.ErrHelp) {	./cmd/praxis	TestHelpOnEachVerbPrintsItsUsageAndExitsZero
+U2-usage-to-nowhere	cmd/praxis/app.go	55	fmt.Fprint(a.Out, usage(verb))	fmt.Fprint(io.Discard, usage(verb))	./cmd/praxis	TestHelpOnEachVerbPrintsItsUsageAndExitsZero
+U3-split-slot-help-dropped	cmd/praxis/app.go	336	[--child ...]")\n\t}\n\tif isHelpArg(args[0]) {	[--child ...]")\n\t}\n\tif false && isHelpArg(args[0]) {	./cmd/praxis	TestHelpOnEachVerbPrintsItsUsageAndExitsZero/split_--help_in_the_parent_slot
+U4-adopt-slot-help-dropped	cmd/praxis/app.go	484	--spec FILE")\n\t}\n\tif isHelpArg(args[0]) {	--spec FILE")\n\t}\n\tif false && isHelpArg(args[0]) {	./cmd/praxis	TestHelpOnEachVerbPrintsItsUsageAndExitsZero/adopt_--help_in_the_issue_slot
+U5-help-exits-one	cmd/praxis/main.go	55	if errors.Is(err, errHelp) {	if false && errors.Is(err, errHelp) {	./cmd/praxis	TestHelpOnEachVerbPrintsItsUsageAndExitsZero
+U6-help-needs-repo	cmd/praxis/main.go	67	if isHelpArg(a) {	if false && isHelpArg(a) {	./cmd/praxis	TestAHelpRequestNeedsNoRepoAndAnythingElseDoes
+U7-short-h-not-help	cmd/praxis/usage.go	17	case "-h", "-help", "--h", "--help":	case "-help", "--h", "--help":	./cmd/praxis	TestAHelpRequestNeedsNoRepoAndAnythingElseDoes
+U8-a-flag-left-out	cmd/praxis/usage.go	74	fs.VisitAll(func(f *flag.Flag) {	fs.VisitAll(func(f *flag.Flag) {\n\t\tif f.Name == "risk" {\n\t\t\treturn\n\t\t}	./cmd/praxis	TestEveryDefinedFlagIsNamedInItsVerbsUsage
