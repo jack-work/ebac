@@ -367,7 +367,10 @@ func round(ctx context.Context, gh *forge.GH, req plugin.Request, me string, rep
 	}
 	var fetchErrs []string
 	var gone []model.PRRef
-	sts, errs, carried := readSome(ctx, gh, w, prev, woken, rep)
+	var sts []*model.PRState
+	var errs []error
+	var carried []bool
+	sts, errs, carried = readSome(ctx, gh, w, prev, woken, rep)
 	for i, ref := range w.PRs {
 		st, ferr := sts[i], errs[i]
 		if carried != nil && carried[i] {

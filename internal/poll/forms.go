@@ -664,25 +664,80 @@ func goalBeatInputs(keys map[string]json.RawMessage) map[string]json.RawMessage 
 // or a form without gh is absent; the figaro daemon not answering fails the
 // round (never a silent empty diff).
 func goalBeatOwned(list []int, repo string, children map[string]string, read func(id string) (map[string]json.RawMessage, error)) (map[string]map[string]json.RawMessage, error) {
-	owned := map[string]map[string]json.RawMessage{}
+	keys := make([]string, 0, len(list))
 	for _, n := range list {
-		key := model.GHCachePRKey(repo, n)
+		keys = append(keys, model.GHCachePRKey(repo, n))
+	}
+	return cacheGH(keys, children, read)
+}
+
+// cacheGH is the gh key of each named cache child (by child key), read from
+// its live form: a key with no live child, a form gone between the listing
+// and the read, or a form without gh is absent; the figaro daemon not
+// answering fails the round.
+func cacheGH(keys []string, children map[string]string, read func(id string) (map[string]json.RawMessage, error)) (map[string]map[string]json.RawMessage, error) {
+	owned := map[string]map[string]json.RawMessage{}
+	for _, key := range keys {
 		id := children[key]
 		if id == "" {
 			continue
 		}
-		keys, err := read(id)
+		f, err := read(id)
 		if err != nil {
 			if figaro.Unavailable(err) {
 				return nil, err
 			}
 			continue
 		}
-		if v, ok := keys["gh"]; ok {
+		if v, ok := f["gh"]; ok {
 			owned[key] = map[string]json.RawMessage{"gh": v}
 		}
 	}
 	return owned, nil
+}
+
+// readView is a view critic's round input (viewOwned) from the store.
+func (p *Poller) readView(ctx context.Context, w *model.Critic, woken []string) (map[string]map[string]json.RawMessage, error) {
+	return viewOwned(w, woken, func(name string) (*model.Critic, error) { return p.Store.LoadCritic(ctx, name) },
+		func(id string) (map[string]json.RawMessage, error) {
+			cf, err := p.Store.ReadForm(ctx, id)
+			if err != nil {
+				return nil, err
+			}
+			return cf.Keys, nil
+		})
+}
+
+// viewOwned is the gh key of each of a view's PRs' entity forms on the
+// GitHub cache it names (w.Cache), and of each woken PR (it joins the critic
+// this round), by cache child key. A PR the cache does not hold is absent
+// (the plugin reports it); a cache that is not a GitHub cache fails the
+// round. Local forms only: never the forge.
+func viewOwned(w *model.Critic, woken []string, load func(name string) (*model.Critic, error), read func(id string) (map[string]json.RawMessage, error)) (map[string]map[string]json.RawMessage, error) {
+	return nil, nil // red scaffolding: the view's input is not read yet
+}
+
+// viewKeys are the cache child keys of a view's PRs and its woken PRs, each
+// once, in order; a wake key that is not a PR is skipped.
+func viewKeys(prs []model.PRRef, woken []string) []string {
+	var out []string
+	seen := map[string]bool{}
+	add := func(r model.PRRef) {
+		k := model.GHCachePRKey(r.Owner+"/"+r.Repo, r.Number)
+		if !seen[k] {
+			seen[k] = true
+			out = append(out, k)
+		}
+	}
+	for _, r := range prs {
+		add(r)
+	}
+	for _, s := range woken {
+		if r, err := model.ParsePRRef(s); err == nil {
+			add(r)
+		}
+	}
+	return out
 }
 
 // readInputs is the critic's inputs form for the plugin: every top-level key

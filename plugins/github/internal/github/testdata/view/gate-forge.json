@@ -1,0 +1,201 @@
+{
+ "data": {
+  "repository": {
+   "pullRequest": {
+    "number": 7,
+    "url": "https://github.example/acme/widget/pull/7",
+    "title": "The first write wins a concurrent first pin",
+    "state": "OPEN",
+    "isDraft": true,
+    "merged": false,
+    "reviewDecision": "CHANGES_REQUESTED",
+    "updatedAt": "2026-12-02T00:31:17Z",
+    "baseRefName": "main",
+    "author": {
+     "login": "Alice-Dev",
+     "__typename": "User"
+    },
+    "headRefOid": "e2a78215a9fac9860ad392929d89044d880b1642",
+    "pending": {
+     "nodes": [
+      {
+       "id": "PRR_pend1",
+       "databaseId": 901,
+       "createdAt": "2026-12-01T09:00:00Z",
+       "author": {
+        "login": "me",
+        "__typename": "User"
+       },
+       "comments": {
+        "totalCount": 1
+       }
+      }
+     ]
+    },
+    "reviews": {
+     "pageInfo": {
+      "hasNextPage": false,
+      "endCursor": ""
+     },
+     "nodes": [
+      {
+       "id": "PRR_r1",
+       "state": "COMMENTED",
+       "submittedAt": "2026-11-12T11:24:40Z",
+       "body": "Two findings inline.",
+       "author": {
+        "login": "bob",
+        "__typename": "User"
+       }
+      },
+      {
+       "id": "PRR_r2",
+       "state": "APPROVED",
+       "submittedAt": "2026-11-13T08:00:00Z",
+       "body": "",
+       "author": {
+        "login": "Carol",
+        "__typename": "User"
+       }
+      },
+      {
+       "id": "PRR_r3",
+       "state": "CHANGES_REQUESTED",
+       "submittedAt": "2026-11-14T10:00:00Z",
+       "body": "Blocking: the cap is off by one.",
+       "author": {
+        "login": "automaton",
+        "__typename": "Bot"
+       }
+      }
+     ]
+    },
+    "comments": {
+     "pageInfo": {
+      "hasNextPage": false
+     },
+     "nodes": [
+      {
+       "id": "IC_c1",
+       "url": "https://github.example/acme/widget/pull/7#issuecomment-1",
+       "body": "Pipeline \u2713 passed: {\"jobs\":[1,2]} a]b[c",
+       "createdAt": "2026-11-11T00:00:00Z",
+       "updatedAt": "2026-11-11T00:00:00Z",
+       "author": {
+        "login": "github-actions",
+        "__typename": "Bot"
+       }
+      },
+      {
+       "id": "IC_c2",
+       "url": "https://github.example/acme/widget/pull/7#issuecomment-2",
+       "body": "Rebased on main.",
+       "createdAt": "2026-11-15T00:00:00Z",
+       "updatedAt": "2026-11-15T00:00:00Z",
+       "author": {
+        "login": "Alice-Dev",
+        "__typename": "User"
+       }
+      }
+     ]
+    },
+    "reviewThreads": {
+     "pageInfo": {
+      "hasNextPage": false,
+      "endCursor": ""
+     },
+     "nodes": [
+      {
+       "id": "PRRT_t1",
+       "isResolved": false,
+       "isOutdated": false,
+       "path": "src/pin.rs",
+       "line": 68,
+       "comments": {
+        "pageInfo": {
+         "hasNextPage": false
+        },
+        "nodes": [
+         {
+          "id": "PRRC_a",
+          "url": "https://github.example/acme/widget/pull/7#discussion_r1",
+          "body": "The fault arm has no test.",
+          "state": "SUBMITTED",
+          "createdAt": "2026-11-12T11:24:40Z",
+          "updatedAt": "2026-11-12T11:24:40Z",
+          "author": {
+           "login": "bob",
+           "__typename": "User"
+          }
+         },
+         {
+          "id": "PRRC_b",
+          "url": "https://github.example/acme/widget/pull/7#discussion_r2",
+          "body": "Added in e2a7821.",
+          "state": "SUBMITTED",
+          "createdAt": "2026-11-12T12:00:00Z",
+          "updatedAt": "2026-11-12T12:00:00Z",
+          "author": {
+           "login": "Alice-Dev",
+           "__typename": "User"
+          }
+         },
+         {
+          "id": "PRRC_c",
+          "url": "https://github.example/acme/widget/pull/7#discussion_r3",
+          "body": "The read-back arm too?",
+          "state": "SUBMITTED",
+          "createdAt": "2026-11-12T13:00:00Z",
+          "updatedAt": "2026-11-12T13:00:00Z",
+          "author": {
+           "login": "bob",
+           "__typename": "User"
+          }
+         },
+         {
+          "id": "PRRC_d",
+          "url": "https://github.example/acme/widget/pull/7#discussion_r4",
+          "body": "Both now.",
+          "state": "SUBMITTED",
+          "createdAt": "2026-11-12T14:00:00Z",
+          "updatedAt": "2026-11-12T14:00:00Z",
+          "author": {
+           "login": "Alice-Dev",
+           "__typename": "User"
+          }
+         }
+        ]
+       }
+      },
+      {
+       "id": "PRRT_t2",
+       "isResolved": true,
+       "isOutdated": true,
+       "path": "src/cap.rs",
+       "line": 12,
+       "comments": {
+        "pageInfo": {
+         "hasNextPage": false
+        },
+        "nodes": [
+         {
+          "id": "PRRC_e",
+          "url": "https://github.example/acme/widget/pull/7#discussion_r5",
+          "body": "Consider a named constant.",
+          "state": "SUBMITTED",
+          "createdAt": "2026-11-10T00:00:00Z",
+          "updatedAt": "2026-11-10T00:00:00Z",
+          "author": {
+           "login": "automaton",
+           "__typename": "Bot"
+          }
+         }
+        ]
+       }
+      }
+     ]
+    }
+   }
+  }
+ }
+}

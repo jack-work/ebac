@@ -221,6 +221,13 @@ type Critic struct {
 	// gone PR (404 x prGoneAfter) and catches a lost wake.
 	Cache string `json:"cache,omitempty"`
 
+	// View makes a cache-driven critic a VIEW of its cache: every round
+	// builds each PR's state from the cache's entity form (its gh key, handed
+	// in by the core) and asks the forge nothing. A PR the cache does not hold
+	// is reported, never read from the forge. Writes (the outbox) are
+	// unchanged. Only with Cache (CacheView).
+	View bool `json:"view,omitempty"`
+
 	// IssueRepo is where a develop-mode seat files harness defects.
 	IssueRepo string `json:"issue_repo,omitempty"`
 
@@ -420,6 +427,12 @@ func (w *Critic) SourceName() string {
 // forms (#107): woken per moved PR, no discovery; its cadence is the backstop.
 func (w *Critic) CacheDriven() bool {
 	return w.Cache != "" && w.SourceName() == "github-pr"
+}
+
+// CacheView: a cache-driven critic that reads no PR from the forge; its PR
+// states are built from the cache's entity forms (View).
+func (w *Critic) CacheView() bool {
+	return false
 }
 
 // CacheTakes says whether a cache-driven critic takes the PR of a moved

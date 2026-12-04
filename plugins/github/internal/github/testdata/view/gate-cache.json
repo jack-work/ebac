@@ -1,0 +1,209 @@
+{
+ "id": "PR_kwDOAAA7",
+ "number": 7,
+ "url": "https://github.example/acme/widget/pull/7",
+ "title": "The first write wins a concurrent first pin",
+ "body": "## Summary\nThe first write wins.\n",
+ "state": "OPEN",
+ "isDraft": true,
+ "mergeable": "CONFLICTING",
+ "mergeStateStatus": "DIRTY",
+ "headRefOid": "e2a78215a9fac9860ad392929d89044d880b1642",
+ "headRefName": "alice/pin",
+ "baseRefName": "main",
+ "additions": 631,
+ "deletions": 0,
+ "updatedAt": "2026-12-02T00:31:17Z",
+ "createdAt": "2026-11-10T19:48:09Z",
+ "author": {
+  "login": "Alice-Dev"
+ },
+ "latestOpinionatedReviews": {
+  "totalCount": 2,
+  "nodes": [
+   {
+    "author": {
+     "login": "Carol"
+    },
+    "state": "APPROVED",
+    "body": "",
+    "submittedAt": "2026-11-13T08:00:00Z",
+    "commit": {
+     "oid": "13881bf31c3cba399c4701f47b891685a8b02979"
+    }
+   },
+   {
+    "author": {
+     "login": "automaton"
+    },
+    "state": "CHANGES_REQUESTED",
+    "body": "Blocking: the cap is off by one.",
+    "submittedAt": "2026-11-14T10:00:00Z",
+    "commit": {
+     "oid": "e2a78215a9fac9860ad392929d89044d880b1642"
+    }
+   }
+  ]
+ },
+ "reviewDecision": "CHANGES_REQUESTED",
+ "labels": {
+  "totalCount": 0,
+  "nodes": []
+ },
+ "ready": {
+  "nodes": []
+ },
+ "commits": {
+  "nodes": [
+   {
+    "commit": {
+     "tree": {
+      "oid": "7a7a"
+     },
+     "statusCheckRollup": {
+      "state": "FAILURE",
+      "contexts": {
+       "totalCount": 0,
+       "nodes": []
+      }
+     }
+    }
+   }
+  ]
+ },
+ "closingIssuesReferences": {
+  "nodes": []
+ },
+ "reviews": {
+  "totalCount": 3,
+  "nodes": [
+   {
+    "author": {
+     "login": "bob"
+    },
+    "state": "COMMENTED",
+    "submittedAt": "2026-11-12T11:24:40Z",
+    "body": "Two findings inline.",
+    "commit": {
+     "oid": "13881bf31c3cba399c4701f47b891685a8b02979"
+    }
+   },
+   {
+    "author": {
+     "login": "Carol"
+    },
+    "state": "APPROVED",
+    "submittedAt": "2026-11-13T08:00:00Z",
+    "body": "",
+    "commit": {
+     "oid": "13881bf31c3cba399c4701f47b891685a8b02979"
+    }
+   },
+   {
+    "author": {
+     "login": "automaton"
+    },
+    "state": "CHANGES_REQUESTED",
+    "submittedAt": "2026-11-14T10:00:00Z",
+    "body": "Blocking: the cap is off by one.",
+    "commit": {
+     "oid": "e2a78215a9fac9860ad392929d89044d880b1642"
+    }
+   }
+  ]
+ },
+ "comments": {
+  "totalCount": 2,
+  "nodes": [
+   {
+    "id": "IC_c1",
+    "author": {
+     "login": "github-actions"
+    },
+    "body": "Pipeline \u2713 passed: {\"jobs\":[1,2]} a]b[c",
+    "createdAt": "2026-11-11T00:00:00Z",
+    "updatedAt": "2026-11-11T00:00:00Z",
+    "url": "https://github.example/acme/widget/pull/7#issuecomment-1"
+   },
+   {
+    "id": "IC_c2",
+    "author": {
+     "login": "Alice-Dev"
+    },
+    "body": "Rebased on main.",
+    "createdAt": "2026-11-15T00:00:00Z",
+    "updatedAt": "2026-11-15T00:00:00Z",
+    "url": "https://github.example/acme/widget/pull/7#issuecomment-2"
+   }
+  ]
+ },
+ "reviewThreads": {
+  "totalCount": 2,
+  "pageInfo": {
+   "hasNextPage": false,
+   "endCursor": ""
+  },
+  "nodes": [
+   {
+    "id": "PRRT_t1",
+    "path": "src/pin.rs",
+    "isResolved": false,
+    "comments": {
+     "totalCount": 4,
+     "nodes": [
+      {
+       "id": "PRRC_b",
+       "author": {
+        "login": "Alice-Dev"
+       },
+       "body": "Added in e2a7821.",
+       "createdAt": "2026-11-12T12:00:00Z",
+       "updatedAt": "2026-11-12T12:00:00Z",
+       "url": "https://github.example/acme/widget/pull/7#discussion_r2"
+      },
+      {
+       "id": "PRRC_c",
+       "author": {
+        "login": "bob"
+       },
+       "body": "The read-back arm too?",
+       "createdAt": "2026-11-12T13:00:00Z",
+       "updatedAt": "2026-11-12T13:00:00Z",
+       "url": "https://github.example/acme/widget/pull/7#discussion_r3"
+      },
+      {
+       "id": "PRRC_d",
+       "author": {
+        "login": "Alice-Dev"
+       },
+       "body": "Both now.",
+       "createdAt": "2026-11-12T14:00:00Z",
+       "updatedAt": "2026-11-12T14:00:00Z",
+       "url": "https://github.example/acme/widget/pull/7#discussion_r4"
+      }
+     ]
+    }
+   },
+   {
+    "id": "PRRT_t2",
+    "path": "src/cap.rs",
+    "isResolved": true,
+    "comments": {
+     "totalCount": 1,
+     "nodes": [
+      {
+       "id": "PRRC_e",
+       "author": {
+        "login": "automaton"
+       },
+       "body": "Consider a named constant.",
+       "createdAt": "2026-11-10T00:00:00Z",
+       "updatedAt": "2026-11-10T00:00:00Z",
+       "url": "https://github.example/acme/widget/pull/7#discussion_r5"
+      }
+     ]
+    }
+   }
+  ]
+ }
+}
