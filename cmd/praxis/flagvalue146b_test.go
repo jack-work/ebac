@@ -34,6 +34,10 @@ func TestAFlagValueThatLooksLikeAFlagIsRefusedWritingNothing(t *testing.T) {
 		name, flag, value string
 		args              []string
 	}{
+		// The live record, verbatim (the 12-04 incident's control command line, source:
+		// the operator log of 2026-12-04, the live proof of #146, line 84).
+		{"new: the live incident command line", "--summary", "-h", []string{"issue", "new", "--summary", "-h", "--topic", "x",
+			"--k", "0", "--n", "1", "--delivers", "D", "--live-change", "no"}},
 		{"new --summary -h (the incident)", "--summary", "-h", []string{"issue", "new", "--topic", "Effort", "--k", "0", "--n", "1",
 			"--summary", "-h", "--delivers", "D", "--live-change", "no"}},
 		{"new --topic --help", "--topic", "--help", []string{"issue", "new", "--topic", "--help", "--k", "0", "--n", "1",
