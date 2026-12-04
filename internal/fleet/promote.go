@@ -29,7 +29,10 @@ import (
 type Promoter struct {
 	Store *form.Store
 	Fig   *figaro.Figaro
-	GH    *forge.GH
+	// FormID is the queue form, found once by the caller (FindForms):
+	// Promote never looks for the queue and never mints one (#156).
+	FormID string
+	GH     *forge.GH
 	// Plugins adopts a promoted critic's current state with a dry round.
 	Plugins plugin.Caller
 	Out     io.Writer
@@ -48,17 +51,29 @@ type PromoteResult struct {
 }
 
 func (p *Promoter) Promote(ctx context.Context) (*PromoteResult, error) {
-	formID, err := QueueForm(ctx, p.Fig)
+	formID := p.FormID
+	if formID == "" {
+		return nil, fmt.Errorf("promote: no queue form given")
+	}
+	figaro.Renew(ctx, p.Fig, formID)
+
+	// The queue first, the critics only if it needs them (#156): an idle
+	// queue (nothing pending, nothing promoted to close) is one read, where
+	// the critic census reads every live ebac form.
+	items, cfg, _, err := ReadQueue(ctx, p.Fig, formID)
 	if err != nil {
 		return nil, err
 	}
-	figaro.Renew(ctx, p.Fig, formID)
+	res := &PromoteResult{Max: cfg.MaxActive, Items: items}
+	if !needsCritics(items) {
+		fmt.Fprintf(p.Out, "queue: idle: %d item(s), none pending or promoted: critic census skipped\n", len(items))
+		return res, nil
+	}
 
 	critics, err := p.Store.ListCritics(ctx)
 	if err != nil {
 		return nil, err
 	}
-	res := &PromoteResult{}
 	res.Active = activeCritics(critics)
 
 	// Each promotion changes the queue, so the version is re-read every
@@ -277,6 +292,17 @@ func activeCritics(critics []*model.Critic) int {
 		}
 	}
 	return n
+}
+
+// needsCritics: the queue holds an item the loop must judge against the
+// critics: one pending (coverage and capacity) or promoted (its close-out).
+func needsCritics(items []QueueItem) bool {
+	for _, it := range items {
+		if it.State == QPending || it.State == QPromoted {
+			return true
+		}
+	}
+	return false
 }
 
 // reapPromoted closes out promoted items whose critic is archived or gone.

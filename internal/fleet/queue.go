@@ -36,7 +36,7 @@ import (
 // has no order and iteration order is not one.
 
 const (
-	queueFormName = "ebac-queue"
+	QueueFormName = "ebac-queue"
 	queueItemPfx  = "q_"
 )
 
@@ -86,19 +86,18 @@ func DefaultQueueConfig() QueueConfig {
 
 // ---------- the form ----------
 
-// QueueForm finds the queue by PROPERTY -- the form carrying kind
-// "ebac.queue" -- and mints it on first use.
+// QueueForm finds the queue (FindForms: named ebac-queue, kind ebac.queue)
+// and mints it on first use.
 //
 // Deliberately NOT recorded in a file. Writing the queue's id into
 // state/queue.json would put the one pointer that matters back on disk and
-// undercut the reason the queue is a form at all. Discovery costs one
-// ListGlobal plus a form read per form, at a cadence measured in minutes.
+// undercut the reason the queue is a form at all.
 //
 // Two queue forms is a real possibility (a lost race at first mint), so this
 // refuses rather than picking one: silently choosing means half the enqueues
 // land in a queue nobody drains.
 func QueueForm(ctx context.Context, fig *figaro.Figaro) (string, error) {
-	found, err := FindFormsByKind(ctx, fig, "ebac.queue")
+	found, err := FindForms(ctx, fig, QueueFormName, "ebac.queue")
 	if err != nil {
 		return "", err
 	}
@@ -106,7 +105,7 @@ func QueueForm(ctx context.Context, fig *figaro.Figaro) (string, error) {
 	case 1:
 		return found[0], nil
 	case 0:
-		id, err := fig.FormNew(ctx, queueFormName)
+		id, err := fig.FormNew(ctx, QueueFormName)
 		if err != nil {
 			return "", err
 		}
@@ -123,13 +122,24 @@ func QueueForm(ctx context.Context, fig *figaro.Figaro) (string, error) {
 	}
 }
 
-// FindFormsByKind returns every form declaring a kind. Detection by property,
-// never by name: a form named "ebac-queue" that we did not write is not ours,
-// and one somebody renamed still is.
-func FindFormsByKind(ctx context.Context, fig *figaro.Figaro, kind string) ([]string, error) {
-	ids, err := fig.ListFormIDs(ctx)
+// FindFormsMaxNamed caps the forms FindForms reads: more forms than this
+// sharing one ebac singleton's name is a fault to resolve, not to read.
+const FindFormsMaxNamed = 8
+
+// FindForms returns the forms named name that declare kind: ONE figaro list,
+// then a read of each form carrying exactly that name, never of any other
+// form (#156: ebac queue promote read every form in figaro, ~10,700, twice
+// every 10 minutes, to find one). The name picks the candidates and the kind
+// confirms them: a form we did not write that took the name is not ours, and
+// a renamed singleton is not found (its verb mints or refuses, loudly).
+func FindForms(ctx context.Context, fig *figaro.Figaro, name, kind string) ([]string, error) {
+	ids, err := fig.FormsNamed(ctx, name)
 	if err != nil {
 		return nil, err
+	}
+	if len(ids) > FindFormsMaxNamed {
+		return nil, fmt.Errorf("find %s: %d forms named %s, over the cap of %d: none read; remove the strays",
+			kind, len(ids), name, FindFormsMaxNamed)
 	}
 	var out []string
 	for _, id := range ids {

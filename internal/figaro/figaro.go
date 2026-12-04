@@ -448,8 +448,10 @@ func (f *Figaro) AriaExists(ctx context.Context, id string) bool {
 	return true
 }
 
-// ListFormIDs enumerates every unbound form the daemon knows about.
-func (f *Figaro) ListFormIDs(ctx context.Context) ([]string, error) {
+// FormsNamed lists figaro once and returns the ids of the unbound forms
+// named exactly name, from the rows alone: no form is read (#156: finding
+// one form used to read every form in figaro).
+func (f *Figaro) FormsNamed(ctx context.Context, name string) ([]string, error) {
 	ctx, cancel := f.bound(ctx)
 	defer cancel()
 	ang, err := f.Angelus()
@@ -462,7 +464,7 @@ func (f *Figaro) ListFormIDs(ctx context.Context) ([]string, error) {
 	}
 	var ids []string
 	for _, r := range resp.Figaros {
-		if r.Kind == "form" && len(r.ID) > 0 && r.ID[0] == '@' {
+		if r.Kind == "form" && r.Name == name && len(r.ID) > 0 && r.ID[0] == '@' {
 			ids = append(ids, r.ID)
 		}
 	}

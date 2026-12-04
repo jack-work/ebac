@@ -57,10 +57,22 @@ func TestAuditOffWritesNothing(t *testing.T) {
 	defer func() { auditMu.Lock(); auditOut = orig; auditMu.Unlock() }()
 	client, server := net.Pipe()
 	defer server.Close()
-	if c := auditTap(client); c != client {
-		t.Fatal("tap wrapped the conn with audit off")
+	go io.Copy(io.Discard, server)
+	before := RPCCounts()
+	msg, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": 1, "method": "figaro.form",
+		"params": map[string]any{rpc.AriaKey: "a31862792eee330e1ad3674da63124a0"}})
+	if _, err := auditTap(client).Write(append(msg, '\n')); err != nil {
+		t.Fatal(err)
 	}
 	auditRPC("figaro.kill", "x") // must not panic with a nil writer
+	// #156: the tally counts with the audit log off.
+	after := RPCCounts()
+	if got := after["figaro.form"] - before["figaro.form"]; got != 1 {
+		t.Errorf("figaro.form tally moved by %d; want 1", got)
+	}
+	if got := after["figaro.kill"] - before["figaro.kill"]; got != 1 {
+		t.Errorf("figaro.kill tally moved by %d; want 1", got)
+	}
 }
 
 func TestLiveAuditSeesEveryCallOfAFormLifecycle(t *testing.T) {
