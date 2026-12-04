@@ -1,0 +1,87 @@
+package model
+
+import (
+	"crypto/sha256"
+	"encoding/json"
+	"regexp"
+	"slices"
+)
+
+// QueueWrite is a github-cache critic's authority to post work entries on
+// team queue forms (#165, August auto-requeue): the only forms it may
+// write, by full @id. It comes from ebac's trusted configuration only
+// (Authority.Apply); a form-held copy is ignored and flagged. Unset: no
+// queue write at all (fail closed).
+type QueueWrite struct {
+	Forms []string `json:"forms"`
+}
+
+// Allows reports whether form is one the grant lists.
+func (q *QueueWrite) Allows(form string) bool {
+	return q != nil && form != "" && slices.Contains(q.Forms, form)
+}
+
+// A queue form's entries follow its contract v0: queue.<id>, the id two
+// hyphenated lowercase words, unique on the form.
+var (
+	QueueEntryKeyRe = regexp.MustCompile(`^queue\.[a-z]+-[a-z]+$`)
+	QueueFormRe     = regexp.MustCompile(`^@[0-9a-f]{32}$`)
+	PraxisIDRe      = regexp.MustCompile(`^[0-9a-f]{12}$`)
+)
+
+// The results the core records for a queue write (Runtime.QueueResults):
+// landed (written), exists (an entry for the same praxis id is already
+// there: nothing written), or refused:<reason>.
+const (
+	QueueLanded  = "landed"
+	QueueExists  = "exists"
+	QueueRefused = "refused:"
+	// QueueError: the store failed (the queue form unreadable or gone): nothing written; the plugin retries.
+	QueueError = "error:"
+
+	QueueNoGrant   = "no-grant"   // no trusted queue_write
+	QueueNotListed = "not-listed" // the form is not in the grant
+	QueueBadShape  = "bad-shape"  // other targets or fields set, or not exactly one entry
+	QueueBadKey    = "bad-key"    // the key is not queue.<word>-<word>
+	QueueBadEntry  = "bad-entry"  // not an object, or no praxis id, or not kind work / state posted
+	QueueCollision = "collision"  // the key holds another praxis id's entry: never overwritten
+	QueueBadForm   = "bad-form"   // the form's queue key is not an object: never replaced
+)
+
+// QueueEntryKey is the queue key of the work entry for praxis id: two words
+// derived from the id's sha256, so a replay names the same entry.
+func QueueEntryKey(praxisID string) string {
+	h := sha256.Sum256([]byte(praxisID))
+	return "queue." + queueWords[h[0]] + "-" + queueWords[h[1]]
+}
+
+// QueueEntryPraxisID is the praxis_id an entry value carries ("" if none).
+func QueueEntryPraxisID(v json.RawMessage) string {
+	var e struct {
+		PraxisID string `json:"praxis_id"`
+	}
+	if json.Unmarshal(v, &e) != nil {
+		return ""
+	}
+	return e.PraxisID
+}
+
+// queueWords are the 256 words of a queue entry id (lowercase letters only).
+var queueWords = [256]string{
+	"acorn", "alder", "amber", "anchor", "anvil", "apple", "apricot", "arbor", "arch", "aspen", "aster", "atlas", "attic", "aurora", "autumn", "azure",
+	"badger", "bamboo", "banjo", "barley", "basil", "basin", "beacon", "beaver", "bell", "berry", "birch", "bison", "blossom", "bluff", "bonnet", "boulder",
+	"bramble", "breeze", "brick", "bridge", "brook", "buckle", "bugle", "burrow", "cabin", "cactus", "camel", "canal", "candle", "canyon", "capstan", "cargo",
+	"cedar", "cellar", "chalk", "chapel", "cherry", "chestnut", "cider", "cinder", "clover", "cobble", "comet", "copper", "coral", "cottage", "crane", "creek",
+	"cricket", "crown", "cypress", "daisy", "delta", "dew", "dingo", "dolphin", "dove", "dune", "eagle", "ember", "elm", "falcon", "fennel", "fern",
+	"ferry", "fig", "finch", "fjord", "flint", "forge", "fox", "frost", "garnet", "gecko", "geyser", "ginger", "glacier", "glade", "granite", "grove",
+	"gull", "harbor", "harp", "hazel", "heath", "hedge", "heron", "hickory", "hill", "holly", "honey", "hornet", "ibis", "iris", "island", "ivy",
+	"jade", "jasper", "juniper", "kelp", "kestrel", "kettle", "kiln", "kite", "lagoon", "lantern", "larch", "lark", "laurel", "ledge", "lemon", "lichen",
+	"lily", "linden", "lotus", "lynx", "maple", "marble", "marsh", "meadow", "mesa", "mill", "mint", "moss", "moth", "nectar", "nettle", "nutmeg",
+	"oak", "oasis", "ocean", "olive", "onyx", "orchid", "osprey", "otter", "owl", "oyster", "palm", "panda", "pebble", "pecan", "pelican", "pepper",
+	"pine", "plum", "pond", "poplar", "poppy", "prairie", "quail", "quarry", "quartz", "quill", "rabbit", "raven", "reed", "ridge", "river", "robin",
+	"rook", "rose", "rowan", "ruby", "saffron", "sage", "salmon", "sapphire", "sequoia", "shale", "shell", "shore", "sierra", "silver", "slate", "sparrow",
+	"spruce", "squirrel", "starling", "stone", "summit", "swallow", "swan", "sycamore", "tamarind", "teal", "thistle", "thrush", "thyme", "tide", "timber", "topaz",
+	"torch", "tulip", "tundra", "valley", "velvet", "violet", "walnut", "warbler", "wasp", "willow", "wren", "yarrow", "yew", "zephyr", "zinnia", "badlands",
+	"bay", "bluebell", "brine", "canopy", "cliff", "cloud", "cove", "crag", "dale", "dusk", "estuary", "fable", "field", "fold", "glen", "gorge",
+	"haven", "inlet", "knoll", "lake", "loch", "moor", "nook", "orchard", "peak", "pier", "rapids", "reef", "shoal", "spring", "strait", "vale",
+}

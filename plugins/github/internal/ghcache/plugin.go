@@ -65,18 +65,7 @@ func (pl Plugin) Handle(ctx context.Context, req plugin.Request) (*plugin.Reply,
 			prev = State{}
 		}
 	}
-	praxisAsks, prAsks, importAsks := oursAsks(req.Keys[model.GHCacheOursKey])
-	pass := Pass{Config: cfg, ClosedTTL: ttl, Now: now(), Children: w.Runtime.Children, Landed: w.Runtime.FormsLanded, Archived: w.Runtime.ArchivedChildren,
-		Owned: req.Owned, Critic: w.Name,
-		// Every write is authorized against the trusted scope the core
-		// applied to this critic (model.GHWrite), never the form's config.
-		Auth:       func(e model.GHEntity, field string) string { return model.AuthorizeGHWrite(w, e, field) },
-		Maintainer: w.Maintainer, Reviewers: w.Reviewers, PraxisNew: praxisAsks, PRNew: prAsks, Import: importAsks, Wake: wakeSet(req.Wake)}
-	if w.GHWrite != nil {
-		pass.Ours = w.GHWrite.Ours
-		pass.Schemas = w.GHWrite.PRBodySchemas
-	}
-	r, err := Run(ctx, gh, prev, pass)
+	r, err := Run(ctx, gh, prev, passOf(w, req, cfg, ttl, now()))
 	for _, l := range r.Log {
 		rep.Logf("%s: %s", w.Name, l)
 	}
@@ -120,4 +109,21 @@ func wakeSet(keys []string) map[string]bool {
 		out[k] = true
 	}
 	return out
+}
+
+// passOf is the round's Pass from the critic the core sent: its runtime (children, what landed, the core's
+// queue answers) and its trusted fields, never the form's config.
+func passOf(w *model.Critic, req plugin.Request, cfg *Config, ttl time.Duration, now time.Time) Pass {
+	praxisAsks, prAsks, importAsks := oursAsks(req.Keys[model.GHCacheOursKey])
+	pass := Pass{Config: cfg, ClosedTTL: ttl, Now: now, Children: w.Runtime.Children, Landed: w.Runtime.FormsLanded, Archived: w.Runtime.ArchivedChildren,
+		Owned: req.Owned, Critic: w.Name,
+		// Every write is authorized against the trusted scope the core
+		// applied to this critic (model.GHWrite), never the form's config.
+		Auth:       func(e model.GHEntity, field string) string { return model.AuthorizeGHWrite(w, e, field) },
+		Maintainer: w.Maintainer, Reviewers: w.Reviewers, PraxisNew: praxisAsks, PRNew: prAsks, Import: importAsks, Wake: wakeSet(req.Wake)}
+	if w.GHWrite != nil {
+		pass.Ours = w.GHWrite.Ours
+		pass.Schemas = w.GHWrite.PRBodySchemas
+	}
+	return pass
 }

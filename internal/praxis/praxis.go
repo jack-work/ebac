@@ -72,6 +72,10 @@ type Issue struct {
 	// ID is the new-issue id (12 hex); the body carries it as a hidden marker so a retried
 	// create adopts the issue it already made.
 	ID string `json:"id,omitempty"`
+	// Queue is the team queue form (@ and 32 hex) whose work entry the sync posts when the issue is
+	// created (#165, August auto-requeue); the praxis CLI copies a parent's into each new child. Not
+	// rendered: it routes work, GitHub never shows it.
+	Queue string `json:"queue,omitempty"`
 
 	// The optional quality keys (#94), each rendered as its own section of the body. LiveChange
 	// ("yes" or "no") is required when an issue is created (ValidateNew); "yes" (the piece changes

@@ -48,6 +48,8 @@ flags:
         what it waits on, 'none' when nothing (repeatable; required on a piece)
   --parent int
         parent issue number
+  --queue string
+        team queue form (@ and 32 hex) for the work entry; default: the parent's
   --repro-file string
         Repro section body (file)
   --risk value

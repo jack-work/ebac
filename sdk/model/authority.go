@@ -59,6 +59,9 @@ type Authority struct {
 	ApproveRepo string     `json:"approve_repo,omitempty"`
 	Self        string     `json:"self,omitempty"`
 	Reviewers   *Reviewers `json:"reviewers,omitempty"`
+	// QueueWrite is a github-cache critic's grant to post work entries on team queue forms (#165,
+	// model.QueueWrite): unset, it posts none.
+	QueueWrite *QueueWrite `json:"queue_write,omitempty"`
 }
 
 // AuthorityOf reads a critic's authority fields.
@@ -204,4 +207,11 @@ func noSchemas(g *GHWrite) *GHWrite {
 	c := *g
 	c.PRBodySchemas = nil
 	return &c
+}
+
+func cloneQueueWrite(q *QueueWrite) *QueueWrite {
+	if q == nil {
+		return nil
+	}
+	return &QueueWrite{Forms: slices.Clone(q.Forms)}
 }

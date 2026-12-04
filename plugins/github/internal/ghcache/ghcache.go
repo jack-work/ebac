@@ -299,6 +299,9 @@ type Pass struct {
 	Import map[string]json.RawMessage
 	// Schemas are the trusted PR body schemas by repo (prbody.go).
 	Schemas map[string]json.RawMessage
+	// QueueResults are the core's verdicts on the last round's queue writes, by praxis id
+	// (runtime.queue_results; #165): landed, exists, refused:<why> or error:<why>.
+	QueueResults map[string]string
 	// Disclose replaces the disclose list's verdict (tests); nil is the list.
 	Disclose func(string) string
 	// Wake are the entities a seat changed (Request.Wake): a non-empty Wake

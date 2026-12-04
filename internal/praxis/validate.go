@@ -32,6 +32,7 @@ const (
 	RuleLeafIncomplete       Rule = "leaf_incomplete"
 	RuleBadEdge              Rule = "bad_edge"
 	RuleBadReason            Rule = "bad_reason"
+	RuleBadQueue             Rule = "bad_queue"
 )
 
 // Refusal is the validator's typed error.
