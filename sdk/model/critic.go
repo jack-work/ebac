@@ -270,6 +270,10 @@ type Critic struct {
 	// Undeclared: ebac's configuration declares critics (registrations) and
 	// not this one (rework step 3 flags it; a later switch archives it).
 	Undeclared bool `json:"-"`
+	// StateRefused, set by the store when listing (never stored), is the
+	// critic's own refused state write (#150): while it stands the critic
+	// mints no child and ebac ls shows it unhealthy. "" when none.
+	StateRefused string `json:"-"`
 
 	// Source names the upstream this critic translates (source.go); empty
 	// means github-pr.

@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/jack-work/figaro/api/rpc"
 
@@ -303,6 +304,9 @@ func (s *Store) CriticsOf(c *Census) []*model.Critic {
 		seen[w.Name] = f.ID
 		s.setForm(w.Name, f.ID)
 		s.remember(f.ID, f.Keys["critic"])
+		if r, refused := s.StateRefused(f.ID); refused {
+			w.StateRefused = "since " + r.At.UTC().Format(time.RFC3339) + ": " + model.FirstLine(r.Error)
+		}
 		out = append(out, w)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
