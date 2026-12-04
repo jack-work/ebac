@@ -90,6 +90,7 @@ func AuthorityOf(w *Critic) Authority {
 		rv.Architect, rv.Lair = slices.Clone(rv.Architect), slices.Clone(rv.Lair)
 		a.Reviewers = &rv
 	}
+	a.QueueWrite = cloneQueueWrite(w.QueueWrite)
 	return a
 }
 
@@ -167,6 +168,11 @@ func (a Authority) Apply(w *Critic) []string {
 		rv.Architect, rv.Lair = slices.Clone(rv.Architect), slices.Clone(rv.Lair)
 		w.Reviewers = &rv
 	}
+	// #165: a form value that differs is ignored and named; the trusted grant applies (none: no queue write).
+	if w.QueueWrite != nil && string(MustJSON(w.QueueWrite)) != string(MustJSON(a.QueueWrite)) {
+		ignored = append(ignored, "queue_write")
+	}
+	w.QueueWrite = cloneQueueWrite(a.QueueWrite)
 	return ignored
 }
 

@@ -45,6 +45,13 @@ func ValidateForms(w *model.Critic, rep *plugin.Reply) error {
 		return nil
 	}
 	src := w.SourceName()
+	// #165: only the GitHub cache writes a queue form; its queue writes are judged one by one when landed
+	// (queueRefusal), so a refusal never refuses the reply.
+	for i, fw := range rep.Forms {
+		if fw.Queue != "" && src != model.SourceGHCache {
+			return fmt.Errorf("form write %d: source %s may not write a queue form: reply refused", i, src)
+		}
+	}
 	if src == model.SourceApprove {
 		return validateApproveForms(w, rep)
 	}
@@ -60,6 +67,9 @@ func ValidateForms(w *model.Critic, rep *plugin.Reply) error {
 	}
 	for i, fw := range rep.Forms {
 		where := fmt.Sprintf("form write %d", i)
+		if fw.Queue != "" {
+			continue // a queue write mints no child (#165)
+		}
 		if src == model.SourceScout {
 			switch {
 			case !fw.Inputs || fw.Key != "" || fw.Retire || len(fw.Unset) > 0:
@@ -181,8 +191,11 @@ func (p *Poller) landForms(ctx context.Context, w *model.Critic, rep *plugin.Rep
 	}
 	var err error
 	w.Runtime.FormsLanded = 0
+	w.Runtime.QueueResults = nil
 	for _, fw := range rep.Forms {
-		if fw.Inputs && src == model.SourceApprove {
+		if fw.Queue != "" {
+			p.writeQueue(ctx, w, fw) // first: a queue write goes nowhere else, whatever else it sets
+		} else if fw.Inputs && src == model.SourceApprove {
 			err = p.commitResults(ctx, w.InputsForm, fw.Set)
 		} else if fw.Inputs && src == model.SourceOrgApprove {
 			err = p.commitAsks(ctx, w.InputsForm, fw.Set)

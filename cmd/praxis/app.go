@@ -179,6 +179,8 @@ func praxisKeys(is praxis.Issue) map[string]any {
 	set("mutation", is.Mutation, is.Mutation != "")
 	set("why", is.Why, is.Why != "")
 	set("approach", is.Approach, is.Approach != "")
+	// #165: the queue the sync posts the work entry on; a child inherits its parent's
+	set("queue", is.Queue, is.Queue != "")
 	return m
 }
 
@@ -304,13 +306,21 @@ func (a *App) cmdNew(ctx context.Context, args []string) error {
 		contract = strings.TrimSpace(string(b))
 	}
 	is := praxis.Issue{Topic: f.topic, K: f.k, N: f.n, Parent: f.parent, Summary: f.summary,
-		Delivers: f.delivers, Contract: contract, Assignee: f.assignee, Status: praxis.Claimed}
+		Delivers: f.delivers, Contract: contract, Assignee: f.assignee, Status: praxis.Claimed, Queue: f.queue}
 	if err := f.q.apply(&is); err != nil {
 		return err
 	}
 	ps, err := a.parentState(ctx, is.Parent)
 	if err != nil {
 		return err
+	}
+	if is.Queue == "" && is.Parent != 0 {
+		// #165: a child posts its work entry where its parent does
+		pi, _, err := a.loadIssue(ctx, is.Parent)
+		if err != nil {
+			return fmt.Errorf("parent #%d: %w", is.Parent, err)
+		}
+		is.Queue = pi.Queue
 	}
 	n, form, err := a.newIssue(ctx, is, ps)
 	if err != nil {
@@ -451,6 +461,9 @@ func (a *App) cmdSplit(ctx context.Context, args []string) error {
 		child.Summary, child.Delivers = strings.TrimSpace(child.Summary), strings.TrimSpace(child.Delivers)
 		if strings.TrimSpace(child.LiveChange) == "" {
 			child.LiveChange = strings.TrimSpace(live)
+		}
+		if child.Queue == "" {
+			child.Queue = p.Queue // #165: each child's work entry goes on its parent's queue
 		}
 		// every child is checked before any is created: a bad third child leaves no orphan first two
 		if err := praxis.ValidateNew(*child, ps); err != nil {

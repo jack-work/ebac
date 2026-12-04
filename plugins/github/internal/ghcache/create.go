@@ -227,6 +227,7 @@ func (c *creator) issues(asks map[string]json.RawMessage) []plugin.FormWrite {
 				out = append(out, c.mint(cr))
 			}
 			c.regSet("praxis_new", id, map[string]any{"state": "created", "issue": cr.Issue, "form": c.p.Children[cr.Key], "at": cr.At.Format(time.RFC3339)})
+			c.queueStep(id, cr)
 			continue
 		}
 		if cr != nil && cr.State == "creating" {
@@ -341,6 +342,9 @@ func (c *creator) record(id string, raw json.RawMessage) *Create {
 		}
 	}
 	cr.State, cr.Title, cr.Body, cr.Praxis = "creating", r.Title, r.Body, raw
+	if q, _ := m["queue"].(string); q != "" {
+		cr.Queue = q // validated with the rest (praxis bad_queue): the work entry goes there once created (#165)
+	}
 	return cr
 }
 
@@ -561,6 +565,7 @@ func (c *creator) created(id string, cr *Create, n int, url string) []plugin.For
 	if p, _ := px["parent"].(float64); p != 0 {
 		c.regSet("praxis_children_add", fmt.Sprint(int(p)), n)
 	}
+	c.queueCreated(cr, px)
 	if c.st.Entities == nil {
 		c.st.Entities = map[string]*Entity{}
 	}

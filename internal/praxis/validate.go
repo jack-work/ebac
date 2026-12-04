@@ -216,6 +216,10 @@ func ValidateUpdate(i Issue, parent *ParentState) error {
 	if err := Validate(i, parent); err != nil {
 		return err
 	}
+	// #165: a queue is a full form id (the sync posts the work entry there); checked where a seat writes it
+	if i.Queue != "" && !queueForm.MatchString(i.Queue) {
+		return &Refusal{Rule: RuleBadQueue, Detail: fmt.Sprintf("queue %q is not a form id (@ and 32 hex)", i.Queue)}
+	}
 	if i.K >= 1 && len(i.Children) == 0 {
 		if missing := leafMissing(i); len(missing) > 0 {
 			return &Refusal{Rule: RuleLeafIncomplete, Detail: "a piece carries every leaf section; missing: " + strings.Join(missing, ", ")}
@@ -296,3 +300,6 @@ func nonEmpty(xs []string) int {
 	}
 	return n
 }
+
+// queueForm is a full form id: a queue names one exactly (#165).
+var queueForm = regexp.MustCompile(`^@[0-9a-f]{32}$`)
