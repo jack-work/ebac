@@ -266,6 +266,7 @@ type writeWorld struct {
 	ours    string          // the trusted ours login the core passes ("" none)
 	unread  map[string]bool // the next round the core cannot read these forms (#71gg D1: cold); cleared after it
 	raw     []byte          // the last round's state as the core keeps it (JSON)
+	schemas map[string]json.RawMessage // the PR body schemas the core passes (nil: none)
 }
 
 func newWriteWorld(t *testing.T, config string) *writeWorld {
@@ -321,7 +322,7 @@ func (w *writeWorld) round() Result {
 		kids[k] = v
 	}
 	r, err := Run(context.Background(), w.gh, w.st, Pass{Reviewers: testRV, Config: w.c, ClosedTTL: w.ttl, Now: w.now, Children: kids, Landed: w.gh.landed,
-		Owned: owned, Critic: w.critic.Name, Maintainer: w.critic.Maintainer, Wake: w.wake, Ours: w.ours,
+		Owned: owned, Critic: w.critic.Name, Maintainer: w.critic.Maintainer, Wake: w.wake, Ours: w.ours, Schemas: w.schemas,
 		Auth: func(e model.GHEntity, field string) string { return model.AuthorizeGHWrite(w.critic, e, field) }})
 	if err != nil {
 		w.t.Fatalf("round at %s: %v", w.now, err)

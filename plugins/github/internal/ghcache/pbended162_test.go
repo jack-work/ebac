@@ -1,0 +1,177 @@
+package ghcache
+
+import (
+	_ "embed"
+	"encoding/json"
+	"os"
+	"strings"
+	"testing"
+
+	"github.com/gluck/ebac/sdk/prbody"
+)
+
+// #162 incident replay: a CLOSED PR (another author's) whose form a seat enrolled (prbody.enrolled true, slots on
+// the form, no PB state) is never read deep again: not on a wake (the renderer's timed settle wake, or the core's
+// follow of the cache's own form write) and not on the cadence. RED before #162: pbPending asked a body write
+// every round (an ended entity holds no PB state, shed at each round's end) and each render re-armed a settle
+// wake: a deep read every ~30 s.
+func TestPB162AnEndedEnrolledPRIsNotReadDeepAgain(t *testing.T) {
+	w := newWriteWorld(t, explicitPRs)
+	w.schemas = map[string]json.RawMessage{"acme/widget": pbSchema(t)}
+	k := ChildKey("acme/widget", 8)
+	pr := w.gh.prs["acme/widget"][8]
+	pr.State = "CLOSED"
+	bump(pr)
+	w.gh.calls = nil
+	w.round()
+	if n := deepOf(w.gh.calls, 8); n == 0 || w.st.Entities[k].EndedAt.IsZero() {
+		t.Fatalf("fixture: the closing round read #8 deep %d time(s), ended at %v; want a deep read and an end", n, w.st.Entities[k].EndedAt)
+	}
+	w.editRaw(k, "prbody", mustJSON(map[string]bool{"enrolled": true}))
+	w.editRaw(k, "body", mustJSON(oldValues))
+	for i, wake := range []bool{true, true, true, false} {
+		w.gh.calls = nil
+		if wake {
+			w.wake = map[string]bool{k: true}
+		}
+		r := w.round()
+		if n := deepOf(w.gh.calls, 8); n != 0 {
+			t.Fatalf("round %d (wake %v): the ended #8 read deep %d time(s), want 0", i, wake, n)
+		}
+		if at, ok := r.Rewake[k]; ok {
+			t.Fatalf("round %d (wake %v): a settle wake of the ended #8 asked at %v", i, wake, at)
+		}
+	}
+	if m := w.mutations(); len(m) != 0 {
+		t.Fatalf("GitHub written for an ended PR: %q", m)
+	}
+}
+
+// An ended PR's body is never rendered, even a seat's settled edit (#162): its write path is shed at the round's
+// end, so a render could only re-arm a settle wake for ever. The OPEN row is the control: the same edit writes.
+// RED if prbody's ended gate goes.
+func TestPB162AnEndedPRIsNeverRendered(t *testing.T) {
+	edit := prbody.Values{"summary": []string{"new"}, "risk": "none - old", "na": false}
+	for _, c := range []struct {
+		state  string
+		writes int
+	}{{"OPEN", 1}, {"CLOSED", 0}, {"MERGED", 0}} {
+		r := newPBRig(t, ghOld)
+		r.enrol()
+		r.round(edit, yes()) // the edit starts its settle (the PR open)
+		r.now = r.now.Add(PBSettle)
+		s := r.syncer()
+		owned := map[string]json.RawMessage{"body": mustJSON(edit), "prbody": mustJSON(map[string]bool{"enrolled": true})}
+		out := s.prbody("k", r.e, &PR{ID: "PR_7", Number: 7, State: c.state, Body: r.gh.body, Author: &Login{Login: "ours"}}, r.g, readForm(owned))
+		if len(r.gh.mutations) != c.writes {
+			t.Fatalf("%s: %d body write(s) %q, want %d", c.state, len(r.gh.mutations), r.gh.mutations, c.writes)
+		}
+		if c.writes == 0 && (out.body != nil || out.prbody != nil || len(s.rewakes) != 0) {
+			t.Fatalf("%s: rendered: body %s prbody %s rewakes %v", c.state, out.body, out.prbody, s.rewakes)
+		}
+	}
+}
+
+// #162 bound: a seat-asked deep read that changes nothing is not fired again for the same ask. Input: an open PR
+// of ours enrolled by its form in a repo whose schema does not load, so the renderer never takes it (pbPending
+// still asks). The ask's first wake reads it deep once; the same ask then costs no deep read on a wake or the
+// cadence, and raises ONE futile-redo alarm. A changed ask fires once more; an ask that went away and came back
+// fires once more. RED before #162: a deep read every round.
+func TestA162AFutileSeatAskIsReadDeepOnceThenAlarms(t *testing.T) {
+	w := newWriteWorld(t, explicitPRs)
+	bad := json.RawMessage(`{"repo":"acme/widget"}`)
+	if _, err := prbody.Load(bad); err == nil {
+		t.Fatal("fixture: the schema loads")
+	}
+	w.schemas = map[string]json.RawMessage{"acme/widget": bad}
+	k := ChildKey("acme/widget", 7)
+	key := "futile-redo.pending-write"
+	pings := 0
+	round := func(wake bool) int {
+		w.t.Helper()
+		w.gh.calls = nil
+		if wake {
+			w.wake = map[string]bool{k: true}
+		}
+		r := w.round()
+		for _, p := range r.Pings {
+			if strings.Contains(p.Text, key) {
+				pings++
+			}
+		}
+		return deepOf(w.gh.calls, 7)
+	}
+	quiet := func(what string) {
+		w.t.Helper()
+		for i, wake := range []bool{true, true, false} {
+			if n := round(wake); n != 0 {
+				t.Fatalf("%s, round %d (wake %v): #7 read deep %d time(s), want 0", what, i, wake, n)
+			}
+		}
+	}
+	w.editRaw(k, "prbody", mustJSON(map[string]bool{"enrolled": true}))
+	if n := round(true); n != 1 {
+		t.Fatalf("the ask's first wake read #7 deep %d time(s), want 1", n)
+	}
+	quiet("the same ask")
+	if _, ok := w.st.Entities[k].Alarms[key]; !ok || pings != 1 {
+		t.Fatalf("alarms %v, %d ping(s) naming %s: want it raised once", alarms(w.st.Entities[k]), pings, key)
+	}
+	// A changed ask (the seat sets slots): read deep once more, then quiet again.
+	w.editRaw(k, "body", mustJSON(oldValues))
+	if n := round(true); n != 1 {
+		t.Fatalf("a changed ask: #7 read deep %d time(s), want 1", n)
+	}
+	quiet("the changed ask")
+	// The ask goes (unenrolled by removing the key) and comes back the same: the bound and its alarm went with it.
+	delete(w.forms[k], "prbody")
+	round(false)
+	if _, ok := w.st.Entities[k].Alarms[key]; ok {
+		t.Fatalf("the ask gone: alarms %v; want %s cleared", alarms(w.st.Entities[k]), key)
+	}
+	w.editRaw(k, "prbody", mustJSON(map[string]bool{"enrolled": true}))
+	if n := round(true); n != 1 {
+		t.Fatalf("the ask back: #7 read deep %d time(s), want 1", n)
+	}
+}
+
+// test-data: testdata/ended-enrolled-cache.json, SHAPE-verbatim of a live gh-cache child form's cache key (a closed
+// PR, read 2026-12-04 while the loop ran; its form's prbody was {"enrolled":true}, no PB state): the same fields,
+// case, lengths and separators, with the thread ids, head and digest replaced. EBAC_LIVE_FIXTURE=<path> runs the
+// same test on the live record itself (kept outside this repo).
+//
+//go:embed testdata/ended-enrolled-cache.json
+var endedCacheFixture []byte
+
+// endedCache is the record the replay reads: the live one at EBAC_LIVE_FIXTURE when set, else the embedded copy.
+func endedCache(t *testing.T) []byte {
+	t.Helper()
+	p := os.Getenv("EBAC_LIVE_FIXTURE")
+	if p == "" {
+		return endedCacheFixture
+	}
+	raw, err := os.ReadFile(p)
+	if err != nil {
+		t.Fatalf("EBAC_LIVE_FIXTURE: %v", err)
+	}
+	t.Logf("the live record %s (%d B)", p, len(raw))
+	return raw
+}
+
+// The ended record (a closed PR, no PB state) under a form enrolled with slots asks no body write.
+// RED before #162 (pbPending: no PB state + enrolled = pending, every round).
+func TestPB162TheLiveEndedRecordAsksNoBodyWrite(t *testing.T) {
+	var c entityCache
+	if err := json.Unmarshal(endedCache(t), &c); err != nil {
+		t.Fatal(err)
+	}
+	e := &Entity{Repo: "example/repo"}
+	e.setCache(c)
+	if e.State != "CLOSED" || e.PB != nil {
+		t.Fatalf("fixture: state %q pb %+v, want CLOSED and none", e.State, e.PB)
+	}
+	fv := readForm(map[string]json.RawMessage{"prbody": json.RawMessage(`{"enrolled":true}`), "body": mustJSON(oldValues)})
+	if pbPending(fv, e) {
+		t.Fatal("the live ended record asks a body write: read deep every round")
+	}
+}
