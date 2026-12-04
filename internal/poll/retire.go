@@ -17,7 +17,11 @@ const maxArchived = 200
 // retire in place, re-admit = un-retire). A retire never un-retires, and the
 // plugin's own Unarchive keeps its own path.
 func reuseArchived(w *model.Critic, fw plugin.FormWrite) bool {
-	return false
+	if fw.Unarchive || fw.Retire || w.Runtime.Children[fw.Key] != "" {
+		return false
+	}
+	_, ok := w.Runtime.ArchivedChildren[fw.Key]
+	return ok
 }
 
 // noteRetired records every retired child among the archived ones, kept or
@@ -25,9 +29,6 @@ func reuseArchived(w *model.Critic, fw plugin.FormWrite) bool {
 // kept one ends no later. pruneArchived drops it once lapsed, and an
 // unarchive of a lapsed form mints afresh (unarchiveChild).
 func noteRetired(w *model.Critic, key, id string, keep bool, now time.Time) {
-	if !keep {
-		return
-	}
 	if w.Runtime.ArchivedChildren == nil {
 		w.Runtime.ArchivedChildren = map[string]model.ArchivedChild{}
 	}
