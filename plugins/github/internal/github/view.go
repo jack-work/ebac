@@ -29,7 +29,18 @@ import (
 //     comments plus ours, so a long thread's opener may be absent;
 //   - conversation comments: the newest 30;
 //   - no pending (unsubmitted) reviews, and no comment marked PENDING;
-//   - a body the cache cut is digested as cut.
+//   - a body the cache cut is digested as cut;
+//   - resolved threads the cache's size trim cut (threads_resolved_cut): the
+//     PR reads incomplete, so no thread of it is ever inferred deleted, and a
+//     cut thread that is reopened reads as a new thread, not an unresolve;
+//   - a thread longer than its whole read (partial): our replies past it;
+//   - a bot verdict stamped under a person is found by timing only (the
+//     forge also reads the body's marker).
+//
+// An OPEN PR the cache stops holding (no rule matches it any longer, or its
+// form was retired) is ALARMed "not in cache" every round, never read and
+// never retired: the operator drops the PR from the critic, or turns the
+// view off (ebac critic <name> --view=false) to let the forge read retire it.
 
 // errNotInCache: the cache holds no live entity form for the PR. The view
 // never falls back to the forge.
@@ -152,6 +163,9 @@ func rebaseline(prev, next *model.Snapshot) *model.Snapshot {
 		}
 		cp := *pp
 		cp.NoDetail = true
+		// Pending reviews are not compared across the switch either: a source
+		// that cannot see one must not report it submitted (or opened anew).
+		cp.Pending = np.Pending
 		out.PRs[k] = &cp
 	}
 	if out == nil {

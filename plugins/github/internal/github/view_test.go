@@ -417,8 +417,10 @@ func kinds(rep *plugin.Reply) []string {
 // A PR whose state source changed (forge last round, cache now) is
 // re-baselined, not diffed: the cache names reviews differently, so a diff
 // would report every review as newly submitted. Once both rounds are views
-// a new review is reported again (the control). RED if the cutover round
-// reports review_submitted, or a view-to-view round misses a new review.
+// a new review is reported again (the control). Pending reviews are not
+// compared across the switch (the view cannot see the forge's). RED if the
+// cutover round reports review_submitted or pending_review_gone, or a
+// view-to-view round misses a new review.
 func TestAPRWhoseSourceChangedIsRebaselinedNotReportedNew(t *testing.T) {
 	d := newPRDir(t)
 	d.put("7.json", gateForge)
@@ -437,10 +439,10 @@ func TestAPRWhoseSourceChangedIsRebaselinedNotReportedNew(t *testing.T) {
 	rep := &plugin.Reply{}
 	round(context.Background(), gh, plugin.Request{Op: plugin.OpRound, Critic: viewCritic(7), Snapshot: snapOf(sts),
 		Owned: cacheOwned(map[int]string{7: string(raw)})}, "me", rep)
-	if got, want := strings.Join(kinds(rep), " "), "pending_review_gone thread_new"; got != want {
-		t.Fatalf("cutover round events %q, want %q", got, want)
+	if got, want := strings.Join(kinds(rep), " "), "thread_new"; got != want {
+		t.Fatalf("cutover round events %q, want %q (no pending_review_gone: the view cannot see the pending review, it was not submitted)", got, want)
 	}
-	if e := rep.Events[1]; e.Tier != model.TierRecord || e.Detail != "1 unresolved thread(s) re-baselined: the previous round's detail was lost" {
+	if e := rep.Events[0]; e.Tier != model.TierRecord || e.Detail != "1 unresolved thread(s) re-baselined: the previous round's detail was lost" {
 		t.Fatalf("cutover thread_new %+v; want the record-tier re-baseline", e.Event)
 	}
 
