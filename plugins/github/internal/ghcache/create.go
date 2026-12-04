@@ -698,6 +698,7 @@ func (s *syncer) comments(k string, e *Entity, ent model.GHEntity, node string, 
 		} else if s.inflight+len(body) > MaxInFlightBytes {
 			// No room in the state this round: not recorded, asked again next round.
 			s.logf("%s: %s: %d bytes of creates in flight (max %d): recorded next round", k, field, s.inflight, MaxInFlightBytes)
+			s.hold(k)
 			delete(e.CommentNew, key)
 			return nil
 		} else {
@@ -724,6 +725,7 @@ func (s *syncer) comments(k string, e *Entity, ent model.GHEntity, node string, 
 			got, ok := s.findComment(node, marker, cn.At.Add(-adoptSlack))
 			if !ok {
 				s.logf("%s: %s: reading the subject's comments failed or was inconclusive (retried next round)", k, field)
+				s.hold(k)
 				break
 			}
 			if got != nil {

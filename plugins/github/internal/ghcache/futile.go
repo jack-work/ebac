@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"maps"
 	"strings"
+	"time"
 )
 
 // AlarmFutile: a seat-asked deep read changed nothing, and the form asks the
@@ -81,3 +82,27 @@ func clearFutile(e *Entity) {
 
 // futileProbe is one seat-asked deep read's ask and the write state before it.
 type futileProbe struct{ ask, before string }
+
+// judgeFutile is the round's end (#162): a seat-asked deep read that moved none
+// of the write state records its ask (Entity.Futile), so the same ask is not
+// read deep again; one that moved it (or an entity read deep for any reason
+// whose write state moved) clears the bound. Not judged: an entity not read
+// deep this round, one whose write waits for the next round by design (held),
+// and every entity of a round whose write budget is spent (any of their writes
+// may wait at the cap: review B1).
+func judgeFutile(asked map[string]futileProbe, ents map[string]*Entity, now time.Time, held map[string]bool, spent bool) {
+	if spent {
+		return
+	}
+	for k, a := range asked {
+		e := ents[k]
+		if e == nil || !e.DeepAt.Equal(now) || held[k] {
+			continue
+		}
+		if writeState(e) == a.before {
+			e.Futile = a.ask
+		} else {
+			clearFutile(e)
+		}
+	}
+}

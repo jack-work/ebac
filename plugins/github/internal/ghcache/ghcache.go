@@ -1453,20 +1453,7 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 			e.shed()
 		}
 	}
-	// #162: a seat-asked deep read that moved none of the write state leaves
-	// its ask recorded, so the same ask is not read deep again; one that
-	// moved it (or an entity read deep for any reason that moved) clears it.
-	for k, a := range asked {
-		e := ents[k]
-		if e == nil || !e.DeepAt.Equal(now) {
-			continue // not read deep this round (a batch or the cap held it): judged when it is
-		}
-		if writeState(e) == a.before {
-			e.Futile = a.ask
-		} else {
-			clearFutile(e)
-		}
-	}
+	judgeFutile(asked, ents, now, sy.held, sy.writes >= MaxWrites)
 
 	r.Track = trackOf(ents)
 	boundState(&r, sy)

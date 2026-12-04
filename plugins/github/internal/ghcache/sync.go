@@ -515,6 +515,11 @@ type syncer struct {
 	schemas map[string]*prbody.Schema
 	drift   map[string]*Drift // the templates' blobs as last read (drift.go)
 	rewakes map[string]time.Time
+	// held are the entities whose write this round waits for the next one
+	// though the round's write budget is not spent (the in-flight bytes, an
+	// inconclusive read): nothing moved, by design, so no futile judgement is
+	// made of them (#162, judgeFutile).
+	held map[string]bool
 	pbEdits map[string]int
 }
 
@@ -664,6 +669,14 @@ func (s *syncer) readFresh(repo, node string, threads, add []string) (*fresh, er
 }
 
 // mutate sends one write, counted against MaxWrites, and records it.
+// hold records that k's write waits for the next round (syncer.held).
+func (s *syncer) hold(k string) {
+	if s.held == nil {
+		s.held = map[string]bool{}
+	}
+	s.held[k] = true
+}
+
 func (s *syncer) mutate(q string, vars map[string]string) (json.RawMessage, error) {
 	s.writes++
 	data, err := s.gh.Mutate(s.ctx, q, vars)
