@@ -98,7 +98,7 @@ func prsTree(s *model.Snapshot) map[string]*formPR {
 		f := &formPR{Key: p.Key, Owner: p.Owner, Repo: p.Repo, Number: p.Number, URL: p.URL, Title: p.Title,
 			Author: p.Author, State: p.State, IsDraft: p.IsDraft, HeadSHA: p.HeadSHA, ReviewDecision: p.ReviewDecision,
 			UpdatedAt: p.UpdatedAt, Complete: p.Complete, Pending: p.Pending, NoDetail: p.NoDetail, FromCache: p.FromCache,
-			Threads: map[string]*formThread{}, Reviews: map[string]*formItem{}, Comments: map[string]*formItem{}}
+			ReviewSource: p.ReviewSource, Threads: map[string]*formThread{}, Reviews: map[string]*formItem{}, Comments: map[string]*formItem{}}
 		for id, th := range p.Threads {
 			t := &formThread{R: th.IsResolved, O: th.IsOutdated, C: map[string]*formItem{}}
 			for i, c := range th.Comments {
@@ -205,7 +205,7 @@ func prsFromTree(raw json.RawMessage) (map[model.PRKey]*model.PRState, error) {
 		p := &model.PRState{Key: f.Key, Owner: f.Owner, Repo: f.Repo, Number: f.Number, URL: f.URL, Title: f.Title,
 			Author: f.Author, State: f.State, IsDraft: f.IsDraft, HeadSHA: f.HeadSHA, ReviewDecision: f.ReviewDecision,
 			UpdatedAt: f.UpdatedAt, Complete: f.Complete, Pending: f.formPR.Pending, NoDetail: f.formPR.NoDetail || len(f.N) > 0, FromCache: f.formPR.FromCache,
-			Threads: map[string]*model.Thread{}, Reviews: map[string]*model.Review{}, Comments: map[string]*model.Comment{}}
+			ReviewSource: f.formPR.ReviewSource, Threads: map[string]*model.Thread{}, Reviews: map[string]*model.Review{}, Comments: map[string]*model.Comment{}}
 		for id, t := range f.Threads {
 			if t == nil {
 				continue
