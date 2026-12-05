@@ -219,5 +219,5 @@ func cloneQueueWrite(q *QueueWrite) *QueueWrite {
 	if q == nil {
 		return nil
 	}
-	return &QueueWrite{Forms: slices.Clone(q.Forms)}
+	return &QueueWrite{Forms: slices.Clone(q.Forms), Alert: q.Alert}
 }

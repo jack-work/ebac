@@ -219,6 +219,7 @@ func (p *Poller) landForms(ctx context.Context, w *model.Critic, rep *plugin.Rep
 		}
 		w.Runtime.FormsLanded++
 	}
+	p.queueAlerts(ctx, w) // #165b: the day's skipped entries, once a day
 	p.renewChildren(ctx, w)
 	if err == nil {
 		p.sendPings(ctx, w, rep.Pings)

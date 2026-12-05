@@ -48,9 +48,18 @@ func (c *creator) queueCreated(cr *Create, px map[string]any) {
 	if by == "" {
 		by = c.p.Maintainer
 	}
+	// #165b: source and requested_by name the cache and its trigger (the praxis create or split that caused it)
+	trigger, _ := px["trigger"].(string)
+	if trigger != "split" && trigger != "new" {
+		trigger = "create"
+	}
+	src := fmt.Sprintf("%s praxis %s: %s#%d (praxis id %s)", c.p.Critic, trigger, cr.Repo, cr.Issue, cr.ID)
+	if p, _ := px["parent"].(float64); p != 0 {
+		src = fmt.Sprintf("%s praxis %s of %s#%d: %s#%d (praxis id %s)", c.p.Critic, trigger, cr.Repo, int(p), cr.Repo, cr.Issue, cr.ID)
+	}
 	e := map[string]any{"kind": "work", "state": "posted", "state_at": cr.At.UTC().Format(time.RFC3339), "title": cut(cr.Title, QueueTextMax),
 		"praxis_id": cr.ID, "issue": cr.Issue, "url": cr.URL, "repo": cr.Repo,
-		"source": fmt.Sprintf("praxis sync: %s#%d", cr.Repo, cr.Issue), "owner": by, "requested_by": by,
+		"source": src, "owner": by, "requested_by": fmt.Sprintf("%s for %s (praxis %s)", c.p.Critic, by, trigger),
 		"priority": QueuePriority, "by": "sync"}
 	if d, _ := px["delivers"].(string); d != "" {
 		e["acceptance"] = cut(d, QueueTextMax)
@@ -98,6 +107,8 @@ func (c *creator) queueStep(id string, cr *Create) {
 
 func queueDetail(why string) string {
 	switch why {
+	case model.QueueOverDay:
+		return fmt.Sprintf("over the queue form's cap of %d entries a day (the queue owner's condition): not posted; the grant's alert role gets at most one note a day, which may not name this entry; post it by hand if it is still wanted", model.QueueMaxPerDay)
 	case model.QueueNoGrant, model.QueueNotListed:
 		return "the cache may not post on this queue form (trusted queue_write): post the entry by hand, or declare the form"
 	case model.QueueCollision:
