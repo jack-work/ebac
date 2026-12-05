@@ -33,21 +33,27 @@ const QueueTextMax = 200
 const QueueBadID = "bad-id"
 
 // queueCreated builds cr's work entry the round its issue is created, and
-// writes it (no queue named: nothing).
+// writes it (no queue named: nothing). Its fields are model.QueueEntryFields,
+// the texts cut to QueueTextMax.
 func (c *creator) queueCreated(cr *Create, px map[string]any) {
 	if cr.Queue == "" {
+		return
+	}
+	if !model.PraxisIDRe.MatchString(cr.ID) {
+		cr.QState, cr.QWhy = "refused", QueueBadID
+		c.queueStep(cr.ID, cr) // the alarm, this round already
 		return
 	}
 	by, _ := px["by"].(string)
 	if by == "" {
 		by = c.p.Maintainer
 	}
-	e := map[string]any{"kind": "work", "state": "posted", "state_at": cr.At.UTC().Format(time.RFC3339), "title": cr.Title,
+	e := map[string]any{"kind": "work", "state": "posted", "state_at": cr.At.UTC().Format(time.RFC3339), "title": cut(cr.Title, QueueTextMax),
 		"praxis_id": cr.ID, "issue": cr.Issue, "url": cr.URL, "repo": cr.Repo,
 		"source": fmt.Sprintf("praxis sync: %s#%d", cr.Repo, cr.Issue), "owner": by, "requested_by": by,
 		"priority": QueuePriority, "by": "sync"}
 	if d, _ := px["delivers"].(string); d != "" {
-		e["acceptance"] = d
+		e["acceptance"] = cut(d, QueueTextMax)
 	}
 	if p, _ := px["parent"].(float64); p != 0 {
 		e["parent"] = fmt.Sprintf("%s#%d", cr.Repo, int(p))
@@ -65,7 +71,7 @@ func queueWrite(cr *Create) plugin.FormWrite {
 // round the record stays); no answer (the write never reached the core, or
 // the store failed) writes it again.
 func (c *creator) queueStep(id string, cr *Create) {
-	if cr.Queue == "" || len(cr.QEntry) == 0 || cr.QState == "done" {
+	if cr.Queue == "" || cr.QState == "done" {
 		return
 	}
 	if cr.QState == "" {
@@ -96,6 +102,8 @@ func queueDetail(why string) string {
 		return "the cache may not post on this queue form (trusted queue_write): post the entry by hand, or declare the form"
 	case model.QueueCollision:
 		return "the entry's key holds another entry: post this one by hand under another id"
+	case QueueBadID:
+		return "the ask's id is not a praxis id (12 hex): post the entry by hand"
 	}
 	return "the core refused the work entry: post it by hand"
 }

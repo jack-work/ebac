@@ -192,9 +192,11 @@ func (p *Poller) landForms(ctx context.Context, w *model.Critic, rep *plugin.Rep
 	var err error
 	w.Runtime.FormsLanded = 0
 	w.Runtime.QueueResults = nil
+	queued := 0
 	for _, fw := range rep.Forms {
 		if fw.Queue != "" {
-			p.writeQueue(ctx, w, fw) // first: a queue write goes nowhere else, whatever else it sets
+			queued++
+			p.writeQueue(ctx, w, fw, queued) // first: a queue write goes nowhere else, whatever else it sets
 		} else if fw.Inputs && src == model.SourceApprove {
 			err = p.commitResults(ctx, w.InputsForm, fw.Set)
 		} else if fw.Inputs && src == model.SourceOrgApprove {

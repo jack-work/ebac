@@ -1024,9 +1024,10 @@ func applyAuthority(w *model.Critic) []string {
 	least.Write, least.Approve = false, false
 	least.Grant, least.Principal, least.Approver, least.AskFrom, least.Chat, least.ChatAlias = "", "", "", "", "", ""
 	least.InputsForm, least.BoardForm = "", ""
-	least.Source, least.Mode = "", "" // a critic with no authority runs nothing (review r1 B2)
+	least.Source, least.Mode = "", "" // a critic with no authority runs nothing (review f0f3a1d9 B2)
 	least.TeamsChat, least.Logins, least.KnownBreaks = "", nil, nil
 	least.Scope, least.WriteFields, least.Maintainer, least.ApprovePRs, least.AutomatedMarkers = nil, nil, "", nil, nil
+	least.QueueWrite = nil // no queue form either (#165 r1 W2)
 	_ = least.Apply(w)
 	return nil
 }
@@ -1059,7 +1060,7 @@ func readAuthority(formID string) (model.Authority, bool) {
 // creation paths (ebac add-*, queue promote: CreateCritic), never inferred
 // from a form. It records the LEAST authority (model.CreationAuthority: no
 // write, no approve, no approval settings, never reviewer mode): every seat
-// can run ebac add through the sudo door (review r1 B1), so anything
+// can run ebac add through the sudo door (review f0f3a1d9 B1), so anything
 // more comes only from the trusted config. It never overwrites a record.
 func (s *Store) RegisterAuthority(w *model.Critic) error {
 	p, ok := authorityPath(w.FormID)
