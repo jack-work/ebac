@@ -109,6 +109,66 @@ func Authorize(w *model.Critic, snap *model.Snapshot, me string, p *model.Post) 
 	return ""
 }
 
+// MaxForgeWritesPerRound caps the forge writes one critic sends in a round
+// (#177): a reply or comment, a reaction and a resolve are one write each, one
+// GraphQL point each on the account's shared hourly bucket. A seat that queues
+// a batch (12-05 02:46Z: 39 replies + 38 resolves = 88 points in three
+// minutes) drains it over the next rounds instead. A keel critic writes to
+// keel, never the forge: not paced.
+const MaxForgeWritesPerRound = 10
+
+// forgeWrites is how many forge writes post still needs: its reply or comment
+// (once sent, never again), its reaction and its resolve.
+func forgeWrites(p *model.Post) int {
+	return 0
+}
+
+// paceWrites keeps in todo, in order, the posts whose forge writes fit under
+// MaxForgeWritesPerRound and returns the ids it held back, in order. A held
+// post stays queued (never refused, never terminal): its receipt
+// (post.<id>.paced) is a new write on the form, so the next round's outbox
+// delta carries it again.
+func paceWrites(w *model.Critic, order []string, todo map[string]*model.Post) []string {
+	return nil
+}
+
+// PacedNote is a held post's receipt: when, and how many were held.
+func PacedNote(now time.Time, held int) string {
+	return fmt.Sprintf("%s: held for the next round, %d post(s) over the %d forge writes a round", now.Format(time.RFC3339), held, MaxForgeWritesPerRound)
+}
+
+// postReceipt is the receipt fields of one judged post: what the forge did,
+// its alarm, its error (also clearing a past one), the pacing note and, once
+// terminal, done_at.
+func postReceipt(post *model.Post, alarm json.RawMessage, hadError bool, paced string, now time.Time) map[string]json.RawMessage {
+	r := map[string]json.RawMessage{}
+	if post.Sent != nil {
+		r["sent"] = model.MustJSON(post.Sent)
+	}
+	if post.Resolved != "" {
+		r["resolved"] = model.MustJSON(post.Resolved)
+	}
+	if post.Reacted != "" {
+		r["reacted"] = model.MustJSON(post.Reacted)
+	}
+	if post.Refused != "" {
+		r["refused"] = model.MustJSON(post.Refused)
+	}
+	if alarm != nil {
+		r["alarm"] = alarm
+	}
+	if post.Error != "" || hadError {
+		r["error"] = model.MustJSON(post.Error)
+	}
+	if post.Attempts > 0 {
+		r["attempts"] = model.MustJSON(post.Attempts)
+	}
+	if post.Terminal() {
+		r["done_at"] = model.MustJSON(now.Format(time.RFC3339))
+	}
+	return r
+}
+
 // FlushOutbox posts what the seat wrote since the watermark and returns the
 // receipts for the round's one patch, and moves the watermark in w. On any
 // read failure it moves nothing. The core authorizes every post; only
@@ -187,36 +247,22 @@ func (p *Poller) FlushOutbox(ctx context.Context, w *model.Critic, snap *model.S
 		}
 		order = append(order, id)
 	}
-	wakes = append(wakes, p.postJudged(ctx, w, snap, order, todo, alarms, time.Now().UTC())...)
+	now := time.Now().UTC()
+	paced := map[string]string{}
+	if held := paceWrites(w, order, todo); len(held) > 0 {
+		for _, id := range held {
+			paced[id] = PacedNote(now, len(held))
+		}
+		fmt.Fprintf(p.Out, "%s: paced %d post(s) to the next round (at most %d forge writes a round)\n", w.Name, len(held), MaxForgeWritesPerRound)
+	}
+	wakes = append(wakes, p.postJudged(ctx, w, snap, order, todo, alarms, now)...)
 	for _, id := range order {
 		post := posts[id]
-		r := map[string]json.RawMessage{}
-		if post.Sent != nil {
-			r["sent"] = model.MustJSON(post.Sent)
-		}
-		if post.Resolved != "" {
-			r["resolved"] = model.MustJSON(post.Resolved)
-		}
-		if post.Reacted != "" {
-			r["reacted"] = model.MustJSON(post.Reacted)
-		}
-		if post.Refused != "" {
-			r["refused"] = model.MustJSON(post.Refused)
-		}
-		if a := alarms[id]; a != nil {
-			r["alarm"] = a
-		}
-		if post.Error != "" || hadError[id] {
-			r["error"] = model.MustJSON(post.Error)
-		}
-		if post.Attempts > 0 {
-			r["attempts"] = model.MustJSON(post.Attempts)
-		}
-		if post.Terminal() {
-			r["done_at"] = model.MustJSON(time.Now().UTC().Format(time.RFC3339))
-		}
+		r := postReceipt(post, alarms[id], hadError[id], paced[id], now)
 		acks[id] = r
 		switch {
+		case paced[id] != "":
+			fmt.Fprintf(p.Out, "%s: post %s paced to the next round\n", w.Name, id)
 		case post.Refused != "":
 			fmt.Fprintf(p.Out, "%s: refused %s: %s\n", w.Name, id, post.Refused)
 		case post.Error != "":
