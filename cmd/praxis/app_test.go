@@ -169,7 +169,7 @@ func TestNewRequestCarriesThePraxisFieldsTheSyncReads(t *testing.T) {
 	}
 	want := map[string]any{"topic": "Effort", "k": 2.0, "n": 3.0, "parent": 1476.0, "summary": "S", "delivers": "D",
 		"contract": "", "status": "claimed", "assignee": "ours", "id": "aaaaaaaaaaa1", "live_change": "no",
-		"repo": "example/repo", "by": "@000000c1", "at": "2026-11-25T06:00:00Z",
+		"repo": "example/repo", "by": "@000000c1", "at": "2026-11-25T06:00:00Z", "trigger": "new", // #165b
 		// #157: the leaf sections (the parent is a root issue 0, so no path)
 		"why": "W", "approach": "A", "files": []any{"f.go: F"}, "needs": []any{"none"}, "verify": []any{"go test ./..."},
 		"mutation": "drop the guard; the test fails; revert", "must_not_break": []any{"golden g"}, "size": "about 10 lines", "risks": []any{"R"}}

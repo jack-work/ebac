@@ -135,6 +135,8 @@ type Runtime struct {
 	// entry's praxis id (else its key): QueueLanded, QueueExists or QueueRefused+reason. Core-owned: the plugin
 	// reads them the next round (#165).
 	QueueResults map[string]string `json:"queue_results,omitempty"`
+	// QueueDays are, per queue form, this UTC day's entries landed and skipped (#165b). Core-owned.
+	QueueDays map[string]QueueDay `json:"queue_days,omitempty"`
 	// KeelBranches is a keel-branches critic's state, opaque to the core
 	// (the plugin's keelbranch.State).
 	KeelBranches json.RawMessage `json:"keel_branches,omitempty"`

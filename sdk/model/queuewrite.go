@@ -14,6 +14,9 @@ import (
 // queue write at all (fail closed).
 type QueueWrite struct {
 	Forms []string `json:"forms"`
+	// Alert is the role the core alerts, once a day, naming the entries it skipped past QueueMaxPerDay on a form
+	// (#165b; "": skipped silently, the sync's alarm only).
+	Alert string `json:"alert,omitempty"`
 }
 
 // Allows reports whether form is one the grant lists.
@@ -49,6 +52,8 @@ const (
 	QueueBadField  = "bad-field"  // a key outside QueueEntryFields, or a value of another type
 	QueueTooBig    = "too-big"    // the entry is over QueueEntryMax bytes
 	QueueOverCap   = "over-cap"   // past QueueMaxPerReply queue writes in one reply
+	QueueOverDay   = "over-day"   // past QueueMaxPerDay entries landed on the form this UTC day (#165b)
+	QueueNoSource  = "no-source"  // source or requested_by missing, or not naming the critic (#165b)
 )
 
 // QueueEntryFields are the only keys a work entry may carry (exactly as the GitHub cache writes them), each with
@@ -63,6 +68,9 @@ var QueueEntryFields = map[string]string{
 const (
 	QueueEntryMax    = 1024
 	QueueMaxPerReply = 20
+	// QueueMaxPerDay bounds the entries the core lands on one queue form per UTC day (#165b, the queue owner's
+	// condition): past it nothing is written and the grant's Alert is told once that day.
+	QueueMaxPerDay = 10
 )
 
 // QueueEntryKey is the queue key of the work entry for praxis id: two words
@@ -101,4 +109,13 @@ var queueWords = [256]string{
 	"torch", "tulip", "tundra", "valley", "velvet", "violet", "walnut", "warbler", "wasp", "willow", "wren", "yarrow", "yew", "zephyr", "zinnia", "badlands",
 	"bay", "bluebell", "brine", "canopy", "cliff", "cloud", "cove", "crag", "dale", "dusk", "estuary", "fable", "field", "fold", "glen", "gorge",
 	"haven", "inlet", "knoll", "lake", "loch", "moor", "nook", "orchard", "peak", "pier", "rapids", "reef", "shoal", "spring", "strait", "vale",
+}
+
+// QueueDay is one queue form's UTC day as the core counts it (#165b): the entries it landed, the praxis ids it
+// skipped past QueueMaxPerDay, and whether the grant's Alert was told.
+type QueueDay struct {
+	Day     string   `json:"day"`
+	Posted  int      `json:"posted"`
+	Skipped []string `json:"skipped,omitempty"`
+	Alerted bool     `json:"alerted,omitempty"`
 }

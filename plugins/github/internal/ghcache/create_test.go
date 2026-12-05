@@ -113,7 +113,7 @@ func ask(over map[string]any) map[string]json.RawMessage {
 // creator for its register and the form writes.
 func createRound(t *testing.T, gh *createGH, st *State, asks map[string]json.RawMessage, now time.Time, children map[string]string) (*creator, int) {
 	t.Helper()
-	p := Pass{Reviewers: testRV, Now: now, Auth: scopeAuth("example/repo"), Ours: "ours", Children: children}
+	p := Pass{Reviewers: testRV, Now: now, Auth: scopeAuth("example/repo"), Ours: "ours", Children: children, Critic: "gh-cache"}
 	sy := &syncer{ctx: context.Background(), gh: gh, p: p, now: now, logf: func(string, ...any) {}, children: children}
 	c := &creator{s: sy, st: st, p: p, reg: map[string]any{}}
 	fws := c.issues(asks)
