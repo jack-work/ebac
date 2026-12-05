@@ -68,6 +68,10 @@ func (pl Plugin) Handle(ctx context.Context, req plugin.Request) (*plugin.Reply,
 	st.InFlight = 0 // the core settles each ping before the next round (GoalBeatDelivered)
 	w.Runtime.GoalBeat = st
 	rep := &plugin.Reply{Critic: w, Done: true}
+	// Every path below succeeds: the round clears a failure the core recorded
+	// earlier (#137b, as orgapprove), so ebac ls reads the beat's health.
+	w.Runtime.ConsecutiveFailures, w.Runtime.LastError = 0, ""
+	w.Runtime.LastSuccess = now().UTC()
 	defer func() {
 		if req.DryRun {
 			w.Runtime.GoalBeat = before

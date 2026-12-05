@@ -98,8 +98,10 @@ func AuthorityOf(w *Critic) Authority {
 // whose form value differed (ignored; ebac ls flags them).
 func (a Authority) Apply(w *Critic) []string {
 	var ignored []string
+	// A form with no value carries nothing to ignore (#137b, as #173): only a
+	// set, differing value is named. The trusted value applies either way.
 	set := func(name string, form, trusted string, dst *string) {
-		if form != trusted {
+		if form != "" && form != trusted {
 			ignored = append(ignored, name)
 		}
 		*dst = trusted
