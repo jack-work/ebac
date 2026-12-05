@@ -322,7 +322,7 @@ func (a *App) cmdNew(ctx context.Context, args []string) error {
 		}
 		is.Queue = pi.Queue
 	}
-	n, form, err := a.newIssue(ctx, is, ps)
+	n, form, err := a.newIssue(ctx, is, ps, "new")
 	if err != nil {
 		return err
 	}
@@ -332,7 +332,7 @@ func (a *App) cmdNew(ctx context.Context, args []string) error {
 
 // newIssue validates is against its parent's state ps, writes the register request, waits for
 // the sync's answer and returns the issue number and its form.
-func (a *App) newIssue(ctx context.Context, is praxis.Issue, ps *praxis.ParentState) (int, string, error) {
+func (a *App) newIssue(ctx context.Context, is praxis.Issue, ps *praxis.ParentState, trigger string) (int, string, error) {
 	if err := praxis.ValidateNew(is, ps); err != nil {
 		return 0, "", err
 	}
@@ -344,6 +344,7 @@ func (a *App) newIssue(ctx context.Context, is praxis.Issue, ps *praxis.ParentSt
 	delete(req, "children")
 	req["repo"] = a.Repo
 	req["by"] = a.By
+	req["trigger"] = trigger // #165b: the verb that asked (new or split): the work entry names it
 	req["at"] = a.Now().UTC().Format(time.RFC3339)
 	key := "ours.praxis_new." + id
 	if err := a.Forms.Set(ctx, a.Register, key, req); err != nil {
@@ -472,7 +473,7 @@ func (a *App) cmdSplit(ctx context.Context, args []string) error {
 	}
 	for i := range specs {
 		child := specs[i]
-		n, form, err := a.newIssue(ctx, child, ps)
+		n, form, err := a.newIssue(ctx, child, ps, "split")
 		if err != nil {
 			return fmt.Errorf("child %d/%d: %w", i+1, len(kids), err)
 		}

@@ -538,6 +538,7 @@ func (c *creator) mint(cr *Create) plugin.FormWrite {
 	var px map[string]any
 	_ = json.Unmarshal(cr.Praxis, &px)
 	delete(px, "repo")
+	delete(px, "trigger") // #165b: which verb asked; the queue entry names it, the form never
 	px["number"], px["id"] = cr.Issue, cr.ID
 	gh := map[string]any{"kind": "issue", "number": cr.Issue, "url": cr.URL, "state": "OPEN", "title": cr.Title, "author": c.p.Ours}
 	c.mints++

@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
+	"time"
 
 	"github.com/gluck/ebac/internal/form"
 	"github.com/gluck/ebac/sdk/model"
@@ -50,20 +52,69 @@ func (p *Poller) writeQueue(ctx context.Context, w *model.Critic, fw plugin.Form
 		record(model.QueueRefused + why)
 		return
 	}
+	// #165b: at most QueueMaxPerDay entries land on a form per UTC day; past it a NEW entry is skipped (named to the
+	// grant's Alert once that day, queueAlerts). An entry already there (exists) or refused on the form is judged
+	// as before: the cap counts posts only.
+	day := p.now().UTC().Format("2006-01-02")
+	d := w.Runtime.QueueDays[fw.Queue]
+	if d.Day != day {
+		d = model.QueueDay{Day: day}
+	}
+	defer func() {
+		if w.Runtime.QueueDays == nil {
+			w.Runtime.QueueDays = map[string]model.QueueDay{}
+		}
+		w.Runtime.QueueDays[fw.Queue] = d
+	}()
+	full := d.Posted >= model.QueueMaxPerDay
 	res := ""
 	err := p.Store.Commit(ctx, fw.Queue, func(cur map[string]json.RawMessage, _ form.EbacState) (map[string]json.RawMessage, []string) {
 		var out map[string]json.RawMessage
 		out, res = queuePatch(cur, key, entry)
+		if res == model.QueueLanded && full {
+			out, res = nil, model.QueueRefused+model.QueueOverDay
+		}
 		return out, nil
 	})
 	if err != nil {
 		record(model.QueueError + err.Error())
 		return
 	}
-	if res == model.QueueLanded {
+	switch res {
+	case model.QueueLanded:
 		p.countWrite()
+		d.Posted++
+	case model.QueueRefused + model.QueueOverDay:
+		if !slices.Contains(d.Skipped, id) {
+			d.Skipped = append(d.Skipped, id)
+		}
 	}
 	record(res)
+}
+
+// queueAlerts tells the grant's Alert, once per queue form per UTC day, which entries the day's cap skipped
+// (#165b). No Alert: none (the sync's per-entry alarm stays).
+func (p *Poller) queueAlerts(ctx context.Context, w *model.Critic) {
+	if w.QueueWrite == nil || w.QueueWrite.Alert == "" {
+		return
+	}
+	for form, d := range w.Runtime.QueueDays {
+		if len(d.Skipped) == 0 || d.Alerted {
+			continue
+		}
+		p.sendPings(ctx, w, []plugin.Ping{{To: w.QueueWrite.Alert, Text: fmt.Sprintf("%s: %d work entries not posted on queue %s on %s (cap %d a day): praxis ids %s; post them by hand",
+			w.Name, len(d.Skipped), form, d.Day, model.QueueMaxPerDay, strings.Join(d.Skipped, ", "))}})
+		d.Alerted = true // once a day, sent or not: never a ping per round
+		w.Runtime.QueueDays[form] = d
+	}
+}
+
+// now is the poller's clock.
+func (p *Poller) now() time.Time {
+	if p.Now != nil {
+		return p.Now()
+	}
+	return time.Now()
 }
 
 // queueEntry is a queue write's one entry key and value ("" when it has not exactly one).
@@ -105,6 +156,13 @@ func queueCheck(w *model.Critic, fw plugin.FormWrite) (json.RawMessage, string) 
 	pid, _ := e["praxis_id"].(string)
 	if !model.PraxisIDRe.MatchString(pid) || e["kind"] != "work" || e["state"] != "posted" {
 		return nil, model.QueueBadEntry
+	}
+	// #165b: the entry names the critic and its trigger (the queue owner's condition): source and requested_by
+	// both start with the critic's name.
+	src, _ := e["source"].(string)
+	by, _ := e["requested_by"].(string)
+	if !strings.HasPrefix(src, w.Name+" ") || !strings.HasPrefix(by, w.Name+" ") {
+		return nil, model.QueueNoSource
 	}
 	if key != model.QueueEntryKey(pid) {
 		return nil, model.QueueBadKey // the key is the praxis id's (two words, contract v0): never another entry
