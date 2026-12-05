@@ -112,3 +112,15 @@ func TestQueueEntryKeyShape(t *testing.T) {
 		t.Error("QueueEntryPraxisID")
 	}
 }
+
+// #165b: the grant's Alert role comes with it from the trusted config (a form's differing alert is named). RED if
+// Apply drops or keeps a form's alert.
+func TestQueueWriteAlertIsTrusted(t *testing.T) {
+	const form = "@0000000000000000000000000000e663"
+	trusted := Authority{Source: SourceGHCache, QueueWrite: &QueueWrite{Forms: []string{form}, Alert: "@0000000a"}}
+	w := &Critic{Source: SourceGHCache, QueueWrite: &QueueWrite{Forms: []string{form}, Alert: "@0000000b"}}
+	ign := trusted.Apply(w)
+	if w.QueueWrite == nil || w.QueueWrite.Alert != "@0000000a" || !slices.Contains(ign, "queue_write") {
+		t.Fatalf("after Apply %+v, ignored %v", w.QueueWrite, ign)
+	}
+}

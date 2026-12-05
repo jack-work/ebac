@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gluck/ebac/internal/form"
 	"github.com/gluck/ebac/internal/praxis"
@@ -29,7 +30,7 @@ const (
 
 func qEntry(id string) json.RawMessage {
 	return raw(`{"kind":"work","state":"posted","state_at":"2026-12-04T23:00:00Z","title":"[Example][1-2] One outcome","praxis_id":"` + id +
-		`","issue":1001,"owner":"@0000000a","requested_by":"@0000000a","priority":5,"acceptance":"A checkable result","source":"praxis sync: example/repo#1001","by":"sync"}`)
+		`","issue":1001,"owner":"@0000000a","requested_by":"gh-cache for @0000000a (praxis split)","priority":5,"acceptance":"A checkable result","source":"gh-cache praxis split of example/repo#900: example/repo#1001 (praxis id ` + id + `)","by":"sync"}`)
 }
 
 func qWrite(key string, entry json.RawMessage) plugin.FormWrite {
@@ -229,7 +230,14 @@ func TestEveryQueueRefusalIsRecordedNotLanded(t *testing.T) {
 		{"title a number", qCritic(), entry(`{"kind":"work","state":"posted","praxis_id":"` + qID + `","title":5}`), model.QueueBadField},
 		{"title null", qCritic(), entry(`{"kind":"work","state":"posted","praxis_id":"` + qID + `","title":null}`), model.QueueBadField},
 		{"title an object", qCritic(), entry(`{"kind":"work","state":"posted","praxis_id":"` + qID + `","title":{"a":1}}`), model.QueueBadField},
-		{"over the size bound", qCritic(), entry(`{"kind":"work","state":"posted","praxis_id":"` + qID + `","title":"` + strings.Repeat("a", model.QueueEntryMax) + `"}`), model.QueueTooBig},
+		{"over the size bound", qCritic(), entry(`{"kind":"work","state":"posted","praxis_id":"` + qID + `","source":"gh-cache praxis new: x","requested_by":"gh-cache for x","title":"` + strings.Repeat("a", model.QueueEntryMax) + `"}`), model.QueueTooBig},
+		// #165b: the entry names the critic (gh-cache) and its trigger in source and requested_by.
+		{"no source", qCritic(), entry(`{"kind":"work","state":"posted","praxis_id":"` + qID + `","requested_by":"gh-cache for @0000000a (praxis new)"}`), model.QueueNoSource},
+		{"no requested_by", qCritic(), entry(`{"kind":"work","state":"posted","praxis_id":"` + qID + `","source":"gh-cache praxis new: example/repo#1001"}`), model.QueueNoSource},
+		{"source not naming the cache", qCritic(), entry(`{"kind":"work","state":"posted","praxis_id":"` + qID + `","source":"praxis sync: example/repo#1001","requested_by":"gh-cache for @0000000a (praxis new)"}`), model.QueueNoSource},
+		{"requested_by a bare role", qCritic(), entry(`{"kind":"work","state":"posted","praxis_id":"` + qID + `","source":"gh-cache praxis new: example/repo#1001","requested_by":"@0000000a"}`), model.QueueNoSource},
+		{"source: a longer name sharing the prefix", qCritic(), entry(`{"kind":"work","state":"posted","praxis_id":"` + qID + `","source":"gh-cachex praxis new: x","requested_by":"gh-cache for x"}`), model.QueueNoSource},
+		{"requested_by: a longer name sharing the prefix", qCritic(), entry(`{"kind":"work","state":"posted","praxis_id":"` + qID + `","source":"gh-cache praxis new: x","requested_by":"gh-cachex for x"}`), model.QueueNoSource},
 	} {
 		forms := map[string]map[string]json.RawMessage{qForm: shapeForm(t), qOther: shapeForm(t)}
 		commits := map[string]int{}
@@ -268,13 +276,13 @@ func TestTheStoredEntryIsTheCheckedOneReEncoded(t *testing.T) {
 	forms := map[string]map[string]json.RawMessage{qForm: shapeForm(t)}
 	p := &Poller{Store: queueStore(t, forms, map[string]int{}, nil), Out: &strings.Builder{}}
 	w := qCritic()
-	in := raw(`{ "state" : "posted", "kind":"handoff", "kind":"work", "praxis_id":"` + qID + `", "issue": 1001, "title":"a <b> & c" }`)
+	in := raw(`{ "state" : "posted", "kind":"handoff", "kind":"work", "praxis_id":"` + qID + `", "issue": 1001, "title":"a <b> & c", "source":"gh-cache s", "requested_by":"gh-cache r" }`)
 	if err := p.landForms(context.Background(), w, &plugin.Reply{Forms: []plugin.FormWrite{qWrite(qKey, in)}}); err != nil || w.Runtime.QueueResults[qID] != model.QueueLanded {
 		t.Fatalf("%v %v", err, w.Runtime.QueueResults)
 	}
 	var q map[string]json.RawMessage
 	_ = json.Unmarshal(forms[qForm]["queue"], &q)
-	const want = `{"issue":1001,"kind":"work","praxis_id":"000000000001","state":"posted","title":"a <b> & c"}`
+	const want = `{"issue":1001,"kind":"work","praxis_id":"000000000001","requested_by":"gh-cache r","source":"gh-cache s","state":"posted","title":"a <b> & c"}`
 	if got := string(q["burrow-walnut"]); got != want {
 		t.Fatalf("stored\n got %s\nwant %s", got, want)
 	}
@@ -296,8 +304,9 @@ func TestQueueWritesPerReplyAreCapped(t *testing.T) {
 	if err := p.landForms(context.Background(), w, &plugin.Reply{Forms: fws}); err != nil {
 		t.Fatal(err)
 	}
-	if commits[qForm] != model.QueueMaxPerReply || w.Runtime.QueueResults[ids[model.QueueMaxPerReply]] != model.QueueRefused+model.QueueOverCap ||
-		w.Runtime.QueueResults[ids[model.QueueMaxPerReply-1]] == model.QueueRefused+model.QueueOverCap {
+	// #165b: the day cap (10) also holds: the writes between it and the reply cap are judged (one read each) and over-day, not over-cap.
+	if commits[qForm] != model.QueueMaxPerReply || len(model.ObjectOf(forms[qForm]["queue"])) != 2+model.QueueMaxPerDay || w.Runtime.QueueResults[ids[model.QueueMaxPerReply]] != model.QueueRefused+model.QueueOverCap ||
+		w.Runtime.QueueResults[ids[model.QueueMaxPerReply-1]] != model.QueueRefused+model.QueueOverDay {
 		t.Fatalf("commits %d, last %q, the one before %q", commits[qForm], w.Runtime.QueueResults[ids[model.QueueMaxPerReply]], w.Runtime.QueueResults[ids[model.QueueMaxPerReply-1]])
 	}
 }
@@ -403,8 +412,9 @@ func TestTheQueueWriteOnALiveQueueForm(t *testing.T) {
 	n, _ := gh["number"].(float64)
 	by, _ := px["by"].(string)
 	e := map[string]any{"kind": "work", "state": "posted", "state_at": "2026-12-05T00:00:00Z", "title": gh["title"], "praxis_id": pid,
-		"issue": int64(n), "url": url, "repo": repo, "source": fmt.Sprintf("praxis sync: %s#%d", repo, int64(n)), "owner": by, "requested_by": by,
-		"priority": 5, "by": "sync", "acceptance": px["delivers"]}
+		"issue": int64(n), "url": url, "repo": repo, "source": fmt.Sprintf("gh-cache praxis split of %s#%d: %s#%d (praxis id %s)", repo, int64(px["parent"].(float64)), repo, int64(n), pid), "owner": by,
+		"requested_by": fmt.Sprintf("gh-cache for %s (praxis split)", by),
+		"priority":     5, "by": "sync", "acceptance": px["delivers"]}
 	if p, _ := px["parent"].(float64); p != 0 {
 		e["parent"] = fmt.Sprintf("%s#%d", repo, int64(p))
 	}
@@ -455,4 +465,85 @@ func TestTheQueueWriteOnALiveQueueForm(t *testing.T) {
 		break
 	}
 	t.Logf("records: %s LIVE_OK %d entries, issue praxis id %s", dir, len(before), pid)
+}
+
+// #165b (the queue owner's condition): at most model.QueueMaxPerDay entries land on one queue form per UTC day.
+// Past it a new entry is NOT posted (read, never written), the result says over-day, and the grant's Alert is told ONCE
+// that day, naming the skipped praxis ids; later skips that day are recorded, not re-alerted. An entry that already
+// exists does not count. The next UTC day starts at zero. RED if an 11th entry lands, the alert goes per round, or
+// the count never resets.
+func TestAQueueFormTakesAtMostTenEntriesADay(t *testing.T) {
+	forms := map[string]map[string]json.RawMessage{qForm: shapeForm(t)}
+	commits := map[string]int{}
+	var pings []string
+	clock := time.Date(2026, 12, 5, 10, 0, 0, 0, time.UTC)
+	p := &Poller{Store: queueStore(t, forms, commits, nil), Out: &strings.Builder{}, Now: func() time.Time { return clock },
+		Send:   func(_ context.Context, to, msg string) error { pings = append(pings, to+" "+msg); return nil },
+		Holder: func(context.Context, string) bool { return true }}
+	w := qCritic()
+	w.QueueWrite.Alert = "@0000000f"
+	id := func(i int) string { return fmt.Sprintf("%012x", i) }
+	write := func(i int) plugin.FormWrite { return qWrite(model.QueueEntryKey(id(i)), qEntry(id(i))) }
+	round := func(is ...int) {
+		t.Helper()
+		var fws []plugin.FormWrite
+		for _, i := range is {
+			fws = append(fws, write(i))
+		}
+		if err := p.landForms(context.Background(), w, &plugin.Reply{Forms: fws}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	round(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12)
+	if commits[qForm] != 12 || w.Runtime.QueueResults[id(10)] != model.QueueLanded ||
+		w.Runtime.QueueResults[id(11)] != model.QueueRefused+model.QueueOverDay || w.Runtime.QueueResults[id(12)] != model.QueueRefused+model.QueueOverDay {
+		t.Fatalf("day 1: commits %d results %v", commits[qForm], w.Runtime.QueueResults)
+	}
+	if after := model.ObjectOf(forms[qForm]["queue"]); len(after) != 12 { // the fixture's 2 + 10
+		t.Fatalf("day 1: %d entries on the form, want 12", len(after))
+	}
+	want := "@0000000f gh-cache: 2 work entries not posted on queue " + qForm + " on 2026-12-05 (cap 10 a day): praxis ids " + id(11) + ", " + id(12) + "; post them by hand"
+	if len(pings) != 1 || pings[0] != want {
+		t.Fatalf("day 1 alert:\n got %q\nwant %q", pings, want)
+	}
+	// Later that day: skipped and recorded, no second alert; a replay of a landed entry does not count.
+	clock = clock.Add(5 * time.Hour)
+	round(1, 13)
+	if w.Runtime.QueueResults[id(1)] != model.QueueExists || w.Runtime.QueueResults[id(13)] != model.QueueRefused+model.QueueOverDay || len(pings) != 1 ||
+		len(w.Runtime.QueueDays[qForm].Skipped) != 3 || w.Runtime.QueueDays[qForm].Posted != 10 {
+		t.Fatalf("later day 1: results %v pings %d day %+v", w.Runtime.QueueResults, len(pings), w.Runtime.QueueDays[qForm])
+	}
+	round(13) // the same skipped entry again: recorded once
+	if len(w.Runtime.QueueDays[qForm].Skipped) != 3 || len(pings) != 1 {
+		t.Fatalf("a repeated skip: day %+v pings %d", w.Runtime.QueueDays[qForm], len(pings))
+	}
+	// The next UTC day: the count starts again.
+	clock = time.Date(2026, 12, 6, 0, 0, 1, 0, time.UTC)
+	round(13)
+	if w.Runtime.QueueResults[id(13)] != model.QueueLanded || w.Runtime.QueueDays[qForm].Day != "2026-12-06" || w.Runtime.QueueDays[qForm].Posted != 1 ||
+		len(w.Runtime.QueueDays[qForm].Skipped) != 0 || len(pings) != 1 {
+		t.Fatalf("day 2: results %v day %+v pings %d", w.Runtime.QueueResults, w.Runtime.QueueDays[qForm], len(pings))
+	}
+}
+
+// Without an Alert in the grant the cap still holds; nobody is pinged. RED if the cap depends on the alert.
+func TestTheDayCapHoldsWithoutAnAlertRole(t *testing.T) {
+	forms := map[string]map[string]json.RawMessage{qForm: shapeForm(t)}
+	commits := map[string]int{}
+	pinged := 0
+	p := &Poller{Store: queueStore(t, forms, commits, nil), Out: &strings.Builder{}, Now: func() time.Time { return time.Date(2026, 12, 5, 10, 0, 0, 0, time.UTC) },
+		Send:   func(context.Context, string, string) error { pinged++; return nil },
+		Holder: func(context.Context, string) bool { return true }}
+	w := qCritic()
+	var fws []plugin.FormWrite
+	for i := 1; i <= model.QueueMaxPerDay+1; i++ {
+		pid := fmt.Sprintf("%012x", i)
+		fws = append(fws, qWrite(model.QueueEntryKey(pid), qEntry(pid)))
+	}
+	if err := p.landForms(context.Background(), w, &plugin.Reply{Forms: fws}); err != nil {
+		t.Fatal(err)
+	}
+	if len(model.ObjectOf(forms[qForm]["queue"])) != 2+model.QueueMaxPerDay || w.Runtime.QueueResults[fmt.Sprintf("%012x", model.QueueMaxPerDay+1)] != model.QueueRefused+model.QueueOverDay || pinged != 0 {
+		t.Fatalf("commits %d results %v pinged %d", commits[qForm], w.Runtime.QueueResults, pinged)
+	}
 }

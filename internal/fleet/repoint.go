@@ -36,7 +36,8 @@ var AlertPaths = []string{"author_watch.alert_role", "keel.alert_role", "release
 // NotRolePaths are the @-valued configuration fields that are not role
 // addresses.
 var NotRolePaths = []string{"board_form", "inputs_form", "runtime.end_warned_for", // a time, not an address
-	"queue_write.forms[]"} // queue forms (#165): unbound forms, never a role
+	"queue_write.forms[]", // queue forms (#165): unbound forms, never a role
+	"queue_write.alert"}   // a role, but trusted (the fleet config, #165b): a move is a fleet change, never a repoint
 
 // Change is one address rewritten (or, on a dry run, to be).
 type Change struct {

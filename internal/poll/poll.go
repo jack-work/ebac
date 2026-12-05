@@ -70,6 +70,8 @@ type Poller struct {
 	RoleCheck func(ctx context.Context, caller, role string) (form, why string, err error)
 	// dir is this round's identity directory (Directory), read at most once.
 	dir *identity.Directory
+	// Now replaces the clock in tests (nil: time.Now); the queue writes' day cap reads it (#165b).
+	Now func() time.Time
 	// RSS replaces figarod's resident-memory reading in tests (nil: /proc).
 	RSS func() int64
 	// cost is the running round's cost record (cost.go); costCalled is set

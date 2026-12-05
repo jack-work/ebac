@@ -48,6 +48,9 @@ func TestSplitChildrenInheritTheParentsQueue(t *testing.T) {
 			if r["queue"] != tc.queue {
 				t.Errorf("%s: child %d ask queue %v, want %v", tc.name, i+1, r["queue"], tc.queue)
 			}
+			if r["trigger"] != "split" { // #165b: the work entry names the verb that caused it
+				t.Errorf("%s: child %d ask trigger %v, want split", tc.name, i+1, r["trigger"])
+			}
 		}
 		// The parent's queue stays on its form (the split rewrites the parent's praxis keys).
 		if got := f.forms["@ebac-gh-cache-repo-issue-1476"]["praxis.queue"]; got != tc.queue {

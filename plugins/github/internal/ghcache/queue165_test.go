@@ -54,8 +54,8 @@ func TestACreatedIssueWritesItsWorkEntryOnItsQueue(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := map[string]any{"kind": "work", "state": "posted", "praxis_id": askID, "issue": float64(1001), "repo": "example/repo",
-		"owner": "@00000001", "requested_by": "@00000001", "acceptance": "A checkable result", "parent": "example/repo#900",
-		"priority": float64(5), "by": "sync", "source": "praxis sync: example/repo#1001", "state_at": "2026-12-04T23:01:00Z"}
+		"owner": "@00000001", "requested_by": "gh-cache for @00000001 (praxis create)", "acceptance": "A checkable result", "parent": "example/repo#900",
+		"priority": float64(5), "by": "sync", "source": "gh-cache praxis create of example/repo#900: example/repo#1001 (praxis id 000000000001)", "state_at": "2026-12-04T23:01:00Z"}
 	for k, v := range want {
 		if e[k] != v {
 			t.Errorf("entry %s = %v, want %v", k, e[k], v)
@@ -239,5 +239,55 @@ func TestAnAskWithANonHexIDGetsAnAlarmNotAnEntry(t *testing.T) {
 	a, _ := q[bad].(map[string]any)
 	if len(c.queued) != 0 || a == nil || a["why"] != QueueBadID {
 		t.Fatalf("writes %d, alarm %v", len(c.queued), a)
+	}
+}
+
+// #165b: source and requested_by name the cache and the verb that caused the entry (the ask's trigger: split or
+// new; none: create), and the issue form never keeps the trigger. RED if the entry stops naming them, or the trigger
+// lands on the form.
+func TestTheWorkEntryNamesTheCacheAndItsTrigger(t *testing.T) {
+	t0 := time.Date(2026, 12, 4, 23, 0, 0, 0, time.UTC)
+	for _, tc := range []struct{ trigger, src, by string }{
+		{"split", "gh-cache praxis split of example/repo#900: example/repo#1001 (praxis id 000000000001)", "gh-cache for @00000001 (praxis split)"},
+		{"new", "gh-cache praxis new of example/repo#900: example/repo#1001 (praxis id 000000000001)", "gh-cache for @00000001 (praxis new)"},
+		{"bogus", "gh-cache praxis create of example/repo#900: example/repo#1001 (praxis id 000000000001)", "gh-cache for @00000001 (praxis create)"},
+	} {
+		asks := q165Ask()
+		var m map[string]any
+		_ = json.Unmarshal(asks[askID], &m)
+		m["trigger"] = tc.trigger
+		asks[askID] = mustJSON(m)
+		st := &State{}
+		c := createdRounds(t, &createGH{}, st, asks, t0)
+		var e map[string]any
+		_ = json.Unmarshal(c.queued[0].Set[q165Key], &e)
+		if e["source"] != tc.src || e["requested_by"] != tc.by {
+			t.Errorf("%s: source %q requested_by %q", tc.trigger, e["source"], e["requested_by"])
+		}
+		var px map[string]any
+		_ = json.Unmarshal(c.mint(st.Creates[askID]).Set["praxis"], &px)
+		if _, kept := px["trigger"]; kept || px["summary"] == nil {
+			t.Errorf("%s: the minted praxis keeps the trigger: %v", tc.trigger, px)
+		}
+	}
+}
+
+// An entry the core skipped past the day's cap alarms with the cap named and is never sent again. RED if the
+// over-day refusal is written again or alarms without saying why.
+func TestAnOverDayEntryAlarmsOnceRefusedNeverAgain(t *testing.T) {
+	t0 := time.Date(2026, 12, 4, 23, 0, 0, 0, time.UTC)
+	gh, st := &createGH{}, &State{}
+	createdRounds(t, gh, st, q165Ask(), t0)
+	p := Pass{Reviewers: testRV, Now: t0.Add(2 * time.Minute), Auth: scopeAuth("example/repo"), Ours: "ours", Critic: "gh-cache",
+		Children: map[string]string{"repo-issue-1001": "@000000f1"}, QueueResults: map[string]string{askID: model.QueueRefused + model.QueueOverDay}}
+	sy := &syncer{ctx: context.Background(), gh: gh, p: p, now: p.Now, logf: func(string, ...any) {}, children: p.Children}
+	c := &creator{s: sy, st: st, p: p, reg: map[string]any{}}
+	c.issues(q165Ask())
+	al, _ := c.reg["alarm"].(map[string]any)
+	q, _ := al[AlarmQueue].(map[string]any)
+	a, _ := q[askID].(map[string]any)
+	detail, _ := a["detail"].(string)
+	if len(c.queued) != 0 || a["why"] != model.QueueOverDay || !strings.Contains(detail, "cap of 10 entries a day") || !strings.Contains(detail, "at most one note a day, which may not name this entry") || strings.Contains(detail, "was told") { // review r1 B1: never claims a delivery
+		t.Fatalf("writes %d alarm %v", len(c.queued), a)
 	}
 }
