@@ -105,7 +105,7 @@ func renderPraxisAt(raw json.RawMessage, n int, ancestor func(int) (json.RawMess
 			if len(chain) > 0 {
 				// its own [k-n] and Stack line: chain[0] is the parent read this round (even
 				// when the chain above it could not be walked)
-				is.N = praxisstd.PositionN(is, &chain[0])
+				is.PosN = praxisstd.PositionN(is, &chain[0]) // its place; is.N stays its children's range (titlen-b)
 			}
 		}
 	}

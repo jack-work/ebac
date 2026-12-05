@@ -17,7 +17,7 @@ func Title(i Issue) string {
 	for _, s := range i.Path {
 		fmt.Fprintf(&b, "[%d-%d]", s.K, s.N)
 	}
-	fmt.Fprintf(&b, "[%d-%d] %s", i.K, i.N, strings.TrimSpace(i.Summary))
+	fmt.Fprintf(&b, "[%d-%d] %s", i.K, ownN(i), strings.TrimSpace(i.Summary))
 	return b.String()
 }
 
@@ -33,6 +33,9 @@ func stackN(i Issue) int {
 	if i.K == 0 {
 		return i.N
 	}
+	if i.PosN >= 1 && i.PosN != i.N {
+		return i.N // a pre-rule split piece: its stored n is its children's stack (titlen-b)
+	}
 	return len(i.Children)
 }
 
@@ -44,7 +47,7 @@ func stackPrefix(i Issue) string {
 		fmt.Fprintf(&b, "[%d-%d]", st.K, st.N)
 	}
 	if i.K > 0 {
-		fmt.Fprintf(&b, "[%d-%d]", i.K, i.N)
+		fmt.Fprintf(&b, "[%d-%d]", i.K, ownN(i))
 	}
 	return b.String()
 }
@@ -77,7 +80,7 @@ func Body(i Issue) string {
 		fmt.Fprintf(&b, "Part of #%d\n", i.Parent)
 	}
 	if i.K >= 1 {
-		fmt.Fprintf(&b, "Stack: %d of %d\n", i.K, i.N)
+		fmt.Fprintf(&b, "Stack: %d of %d\n", i.K, ownN(i))
 	}
 	fmt.Fprintf(&b, "Delivers: %s\n", strings.TrimSpace(i.Delivers))
 	if i.LiveChange != "" {
