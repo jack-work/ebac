@@ -3,8 +3,10 @@ package ghcache
 import (
 	"context"
 	"encoding/json"
+	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/gluck/ebac/sdk/model"
 	"github.com/gluck/ebac/sdk/plugin"
@@ -175,5 +177,67 @@ func TestTheRoundTakesTheCoresQueueAnswersFromTheCritic(t *testing.T) {
 	p := passOf(w, plugin.Request{}, &Config{Repos: []string{"example/repo"}}, time.Hour, time.Unix(0, 0))
 	if p.QueueResults[askID] != model.QueueLanded || len(p.QueueResults) != 1 || p.Landed != 3 || p.Children["repo-issue-1001"] != "@000000f1" {
 		t.Fatalf("pass: queue %v landed %d children %v", p.QueueResults, p.Landed, p.Children)
+	}
+}
+
+// The entry the sync writes carries only model.QueueEntryFields, each of its declared type, and stays under the
+// core's bound even when the title and Delivers are long (each cut to QueueTextMax bytes). RED if the sync writes a
+// field the core refuses, or an entry the core would refuse too-big.
+func TestTheWorkEntryFitsTheCoresWhitelistAndBound(t *testing.T) {
+	t0 := time.Date(2026, 12, 4, 23, 0, 0, 0, time.UTC)
+	asks := q165Ask()
+	var m map[string]any
+	_ = json.Unmarshal(asks[askID], &m)
+	m["delivers"] = strings.Repeat("é", 3000) // multi-byte: the cut lands on a rune boundary
+	m["summary"] = strings.Repeat("s", 3000)
+	asks[askID] = mustJSON(m)
+	c := createdRounds(t, &createGH{}, &State{}, asks, t0)
+	if len(c.queued) != 1 {
+		t.Fatalf("queue writes %d", len(c.queued))
+	}
+	raw := c.queued[0].Set[q165Key]
+	if len(raw) > model.QueueEntryMax {
+		t.Fatalf("entry of %d bytes, over the core's %d", len(raw), model.QueueEntryMax)
+	}
+	var e map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &e); err != nil {
+		t.Fatal(err)
+	}
+	for k, v := range e {
+		typ, ok := model.QueueEntryFields[k]
+		if !ok {
+			t.Errorf("field %s is not one the core takes", k)
+			continue
+		}
+		isString := len(v) > 0 && v[0] == '"'
+		if (typ == "string") != isString {
+			t.Errorf("field %s = %s, want a %s", k, v, typ)
+		}
+	}
+	var acc string
+	_ = json.Unmarshal(e["acceptance"], &acc)
+	if len(acc) > QueueTextMax || !utf8.ValidString(acc) || acc == "" {
+		t.Errorf("acceptance of %d bytes (valid UTF-8 %v)", len(acc), utf8.ValidString(acc))
+	}
+}
+
+// An ask whose id is no praxis id (12 hex) gets no work entry: the core could never answer it under that id, so
+// the sync alarms bad-id at once and writes nothing (review r1 W3: before, it was sent again every round, silently).
+// RED if the sync writes it.
+func TestAnAskWithANonHexIDGetsAnAlarmNotAnEntry(t *testing.T) {
+	t0 := time.Date(2026, 12, 4, 23, 0, 0, 0, time.UTC)
+	const bad = "not-a-praxis"
+	asks := map[string]json.RawMessage{bad: q165Ask()[askID]}
+	gh, st := &createGH{}, &State{}
+	createRound(t, gh, st, asks, t0, nil)
+	c, _ := createRound(t, gh, st, asks, t0.Add(time.Minute), nil)
+	if st.Creates[bad] == nil || st.Creates[bad].State != "created" {
+		t.Fatalf("not created: %+v", st.Creates[bad])
+	}
+	al, _ := c.reg["alarm"].(map[string]any)
+	q, _ := al[AlarmQueue].(map[string]any)
+	a, _ := q[bad].(map[string]any)
+	if len(c.queued) != 0 || a == nil || a["why"] != QueueBadID {
+		t.Fatalf("writes %d, alarm %v", len(c.queued), a)
 	}
 }
