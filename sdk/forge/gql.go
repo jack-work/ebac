@@ -61,7 +61,9 @@ func (g *GH) Spent() Spend {
 	g.spendMu.Lock()
 	defer g.spendMu.Unlock()
 	s := g.spend
-	if s.Calls == 0 {
+	if !g.remainingKnown {
+		// Only a read's rateLimit says what is left; a write-only op (a post)
+		// must log "? left", never a false "0 left" (#177 B1).
 		s.Remaining = -1
 	}
 	return s
@@ -148,6 +150,7 @@ func (g *GH) query(ctx context.Context, q string) (json.RawMessage, []gqlError, 
 		g.spendMu.Lock()
 		g.spend.Points += extra
 		g.spend.Remaining = rl.Remaining
+		g.remainingKnown = true
 		g.spend.ResetAt = rl.ResetAt
 		g.spendMu.Unlock()
 		chargeProcess(0, 0, extra, rl.Remaining)

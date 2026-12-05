@@ -1,4 +1,4 @@
-# #177 forge-write pacing mutants: id file line old new package test-regex
+# #177 forge-write pacing mutants (P10: r1 B1, write-only ops log "? left"): id file line old new package test-regex
 P1-cap-off	internal/poll/outbox.go	118	MaxForgeWritesPerRound = 10	MaxForgeWritesPerRound = 1000	./internal/poll	^TestPaceWritesDrainsTheLiveBurstTenAtATime$
 P2-keel-paced	internal/poll/outbox.go	142	if w.Mode == model.ModeKeel {\n\t\treturn nil\n\t}\n\tvar held	if false {\n\t\treturn nil\n\t}\n\tvar held	./internal/poll	^TestPaceWritesHoldsNothingUnderTheCapOrOnKeel$
 P3-skip-ahead	internal/poll/outbox.go	153	if len(held) > 0 || writes+n > MaxForgeWritesPerRound {	if writes+n > MaxForgeWritesPerRound {	./internal/poll	^TestPaceWritesNeverSkipsAhead$
@@ -8,3 +8,4 @@ P6-resolve-uncounted	internal/poll/outbox.go	130	if p.Resolve && p.Resolved == "
 P7-sent-recounted	internal/poll/outbox.go	124	if p.HasBody() && p.Sent == nil {	if p.HasBody() {	./internal/poll	^TestForgeWritesCountsWhatIsLeft$
 P8-react-uncounted	internal/poll/outbox.go	127	if p.React != "" && p.Reacted == "" {	if false {	./internal/poll	^TestForgeWritesCountsWhatIsLeft$
 P9-no-post-log	plugins/github/internal/github/source_github.go	60	rep.Logf("%s: posts %d: %s", req.Critic.Name, len(req.Posts), gh.Spent())	_ = gh.Spent()	./plugins/github/internal/github	^TestPostOpLogsItsWriteSpend$
+P10-remaining-from-calls	sdk/forge/gql.go	64	if !g.remainingKnown {	if s.Calls == 0 {	./plugins/github/internal/github	^TestPostOpLogsItsWriteSpend$
