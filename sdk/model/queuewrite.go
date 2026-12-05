@@ -42,10 +42,27 @@ const (
 	QueueNoGrant   = "no-grant"   // no trusted queue_write
 	QueueNotListed = "not-listed" // the form is not in the grant
 	QueueBadShape  = "bad-shape"  // other targets or fields set, or not exactly one entry
-	QueueBadKey    = "bad-key"    // the key is not queue.<word>-<word>
+	QueueBadKey    = "bad-key"    // the key is not the praxis id's queue.<word>-<word>
 	QueueBadEntry  = "bad-entry"  // not an object, or no praxis id, or not kind work / state posted
 	QueueCollision = "collision"  // the key holds another praxis id's entry: never overwritten
-	QueueBadForm   = "bad-form"   // the form's queue key is not an object: never replaced
+	QueueBadForm   = "bad-form"   // the form is no v0 queue form, or its queue key is not an object: never replaced
+	QueueBadField  = "bad-field"  // a key outside QueueEntryFields, or a value of another type
+	QueueTooBig    = "too-big"    // the entry is over QueueEntryMax bytes
+	QueueOverCap   = "over-cap"   // past QueueMaxPerReply queue writes in one reply
+)
+
+// QueueEntryFields are the only keys a work entry may carry (exactly as the GitHub cache writes them), each with
+// its JSON type: "string", or "integer" (a whole number). The core stores the entry re-encoded from these alone.
+var QueueEntryFields = map[string]string{
+	"kind": "string", "state": "string", "state_at": "string", "title": "string", "praxis_id": "string", "issue": "integer",
+	"url": "string", "repo": "string", "source": "string", "owner": "string", "requested_by": "string", "priority": "integer",
+	"by": "string", "acceptance": "string", "parent": "string",
+}
+
+// QueueEntryMax bounds one work entry (bytes, as stored); QueueMaxPerReply the queue writes of one reply.
+const (
+	QueueEntryMax    = 1024
+	QueueMaxPerReply = 20
 )
 
 // QueueEntryKey is the queue key of the work entry for praxis id: two words

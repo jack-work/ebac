@@ -24,6 +24,14 @@ const AlarmQueue = "queue"
 // QueuePriority is a sync-posted entry's priority: the queue's owner reorders it.
 const QueuePriority = 5
 
+// QueueTextMax bounds the entry's title and acceptance (bytes, cut on a rune boundary): the core refuses an entry over
+// model.QueueEntryMax bytes.
+const QueueTextMax = 200
+
+// QueueBadID is a refusal the sync makes itself: the ask's id is no praxis id (12 hex), so the core could not
+// answer it under that id (review r1 W3).
+const QueueBadID = "bad-id"
+
 // queueCreated builds cr's work entry the round its issue is created, and
 // writes it (no queue named: nothing).
 func (c *creator) queueCreated(cr *Create, px map[string]any) {
