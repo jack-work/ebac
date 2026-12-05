@@ -1,0 +1,4 @@
+# #156 live-record mutants: id file line old new package test-regex
+L1-name-filter	internal/figaro/figaro.go	467	r.Kind == "form" && r.Name == name &&	r.Kind == "form" &&	./internal/fleet	^TestFindFormsAndPromoteOnLiveRecords$
+L2-kind-check	internal/fleet/queue.go	155	if k, _ := f["kind"].(string); k == kind {	if k, _ := f["kind"].(string); k != kind {	./internal/fleet	^TestFindFormsAndPromoteOnLiveRecords$
+L3-idle-skips-census	internal/fleet/promote.go	68	if !needsCritics(items) {	if false {	./internal/fleet	^TestFindFormsAndPromoteOnLiveRecords$
