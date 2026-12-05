@@ -1,7 +1,7 @@
 # #177 forge-write pacing mutants: id file line old new package test-regex
 P1-cap-off	internal/poll/outbox.go	118	MaxForgeWritesPerRound = 10	MaxForgeWritesPerRound = 1000	./internal/poll	^TestPaceWritesDrainsTheLiveBurstTenAtATime$
 P2-keel-paced	internal/poll/outbox.go	142	if w.Mode == model.ModeKeel {\n\t\treturn nil\n\t}\n\tvar held	if false {\n\t\treturn nil\n\t}\n\tvar held	./internal/poll	^TestPaceWritesHoldsNothingUnderTheCapOrOnKeel$
-P3-skip-ahead	internal/poll/outbox.go	153	if len(held) > 0 || writes+n > MaxForgeWritesPerRound {	if writes+n > MaxForgeWritesPerRound {	./internal/poll	^TestPaceWritesDrainsTheLiveBurstTenAtATime$
+P3-skip-ahead	internal/poll/outbox.go	153	if len(held) > 0 || writes+n > MaxForgeWritesPerRound {	if writes+n > MaxForgeWritesPerRound {	./internal/poll	^TestPaceWritesNeverSkipsAhead$
 P4-held-dropped	internal/poll/outbox.go	154	held = append(held, id)	_ = id	./internal/poll	^TestPaceWritesDrainsTheLiveBurstTenAtATime$
 P5-no-paced-receipt	internal/poll/outbox.go	189	r["paced"] = model.MustJSON(paced)	_ = paced	./internal/poll	^TestPacedReceiptKeepsThePostQueued$
 P6-resolve-uncounted	internal/poll/outbox.go	130	if p.Resolve && p.Resolved == "" {	if false {	./internal/poll	^TestForgeWritesCountsWhatIsLeft$
