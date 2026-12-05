@@ -49,8 +49,8 @@ func TestAnIssueJudgedByAnOlderRendererIsReRenderedOnce(t *testing.T) {
 		t.Fatalf("%d updates, title %q (want 2 and %q, body unchanged): log %v", bodyEdits(w), is.Title, praxisSplitTitle, r.Log)
 	}
 	e := w.st.Entities[IssueKey("acme/widget", 41)]
-	if b := w.forms[IssueKey("acme/widget", 41)]["cache"]; e == nil || !strings.Contains(string(b), `"render":4`) { // literal oracle: the stored render epoch, on its form's cache (#71gg D1; 2 since #157, 3 since #170)
-		t.Fatalf("after the re-render the entity stores %s, want render 4", b)
+	if b := w.forms[IssueKey("acme/widget", 41)]["cache"]; e == nil || !strings.Contains(string(b), `"render":5`) { // literal oracle: the stored render epoch, on its form's cache (#71gg D1; 2 since #157, 3 since #170, 4 position n, 5 titlen-b)
+		t.Fatalf("after the re-render the entity stores %s, want render 5", b)
 	}
 	// The write moved GitHub's mark: the round after reads it for that (why
 	// "mark"), never "render", and writes nothing; then nothing is read.
@@ -124,8 +124,8 @@ func TestAFirstRenderStoresTheRenderEpochAndAPRNone(t *testing.T) {
 	w, _ := bodyWorld(t, "our-author")
 	w.adopt(praxisSpec)
 	w.next()
-	if e := w.st.Entities[IssueKey("acme/widget", 41)]; e.Render != 4 { // 2 since #157 (whole-path titles), 3 since #170 (split-piece stacks), 4 a piece's n from its issue 0
-		t.Fatalf("an issue rendered now stores render %d, want 4", e.Render)
+	if e := w.st.Entities[IssueKey("acme/widget", 41)]; e.Render != 5 { // 2 since #157 (whole-path titles), 3 since #170 (split-piece stacks), 4 a piece's n from its issue 0, 5 titlen-b (position n vs stack n)
+		t.Fatalf("an issue rendered now stores render %d, want 5", e.Render)
 	}
 	pw := newWriteWorld(t, explicitPRs)
 	for k, e := range pw.st.Entities {
