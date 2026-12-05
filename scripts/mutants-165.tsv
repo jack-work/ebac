@@ -1,46 +1,61 @@
-# #165 August auto-requeue mutants: id file line old new package test-regex (scripts/mutate.py)
-Q1-no-grant	internal/poll/queue.go	74	case w.QueueWrite == nil || len(w.QueueWrite.Forms) == 0:	case false:	./internal/poll	^TestEveryQueueRefusalIsRecordedNotLanded$
-Q2-not-listed-allows	internal/poll/queue.go	76	!w.QueueWrite.Allows(fw.Queue) || 		./internal/poll	^TestEveryQueueRefusalIsRecordedNotLanded$
-Q3-not-listed-form-id	internal/poll/queue.go	76	 || !model.QueueFormRe.MatchString(fw.Queue)		./internal/poll	^TestEveryQueueRefusalIsRecordedNotLanded$
-Q4-shape-inputs	internal/poll/queue.go	78	fw.Inputs, 		./internal/poll	^TestEveryQueueRefusalIsRecordedNotLanded$
-Q5-shape-key	internal/poll/queue.go	78	fw.Key != "", 		./internal/poll	^TestEveryQueueRefusalIsRecordedNotLanded$
-Q6-shape-retire	internal/poll/queue.go	78	fw.Retire, 		./internal/poll	^TestEveryQueueRefusalIsRecordedNotLanded$
-Q7-shape-keep	internal/poll/queue.go	78	fw.Keep, 		./internal/poll	^TestEveryQueueRefusalIsRecordedNotLanded$
-Q8-shape-unarchive	internal/poll/queue.go	78	fw.Unarchive, 		./internal/poll	^TestEveryQueueRefusalIsRecordedNotLanded$
-Q9-shape-unset	internal/poll/queue.go	78	len(fw.Unset) > 0, 		./internal/poll	^TestEveryQueueRefusalIsRecordedNotLanded$
-Q10-shape-expect	internal/poll/queue.go	78	len(fw.Expect) > 0, 		./internal/poll	^TestEveryQueueRefusalIsRecordedNotLanded$
-Q11-shape-expect-absent	internal/poll/queue.go	78	len(fw.ExpectAbsent) > 0, 		./internal/poll	^TestEveryQueueRefusalIsRecordedNotLanded$
-Q12-shape-one-entry	internal/poll/queue.go	78	, len(fw.Set) != 1		./internal/poll	^TestEveryQueueRefusalIsRecordedNotLanded$
-Q13-entry-praxis-id	internal/poll/queue.go	88	!model.PraxisIDRe.MatchString(e.PraxisID) || 		./internal/poll	^TestEveryQueueRefusalIsRecordedNotLanded$
-Q14-entry-kind	internal/poll/queue.go	88	e.Kind != "work" || 		./internal/poll	^TestEveryQueueRefusalIsRecordedNotLanded$
-Q15-entry-state	internal/poll/queue.go	88	 || e.State != "posted"		./internal/poll	^TestEveryQueueRefusalIsRecordedNotLanded$
-Q16-key-is-the-ids	internal/poll/queue.go	91	if key != model.QueueEntryKey(e.PraxisID) {	if key == "" && key != model.QueueEntryKey(e.PraxisID) {	./internal/poll	^TestEveryQueueRefusalIsRecordedNotLanded$
-Q17-bad-form-err	internal/poll/queue.go	104	err != nil || q == nil	(err != nil && q == nil) || q == nil	./internal/poll	^TestATakenKeyOrABadQueueIsNeverOverwritten$
-Q18-bad-form-null	internal/poll/queue.go	104	err != nil || q == nil	err != nil	./internal/poll	^TestATakenKeyOrABadQueueIsNeverOverwritten$
-Q19-overwrite-taken	internal/poll/queue.go	109	if old, taken := q[id]; taken {	if old, taken := q[id]; false && taken {	./internal/poll	^TestATakenKeyOrABadQueueIsNeverOverwritten$
-Q20-replay-collides	internal/poll/queue.go	110	if model.QueueEntryPraxisID(old) == model.QueueEntryPraxisID(entry) {	if model.QueueEntryPraxisID(old) == "never" {	./internal/poll	^TestAGrantedQueueWriteLandsOnceBesideTheOtherEntries$
+# #165 August auto-requeue mutants (r1 fixes included): id file line old new package test-regex (scripts/mutate.py)
+Q1-no-grant	internal/poll/queue.go	87	case w.QueueWrite == nil || len(w.QueueWrite.Forms) == 0:	case false:	./internal/poll	^TestEveryQueueRefusalIsRecordedNotLanded$
+Q2-not-listed-allows	internal/poll/queue.go	89	!w.QueueWrite.Allows(fw.Queue) || 		./internal/poll	^TestEveryQueueRefusalIsRecordedNotLanded$
+Q3-not-listed-form-id	internal/poll/queue.go	89	 || !model.QueueFormRe.MatchString(fw.Queue)		./internal/poll	^TestEveryQueueRefusalIsRecordedNotLanded$
+Q4-shape-inputs	internal/poll/queue.go	91	fw.Inputs, 		./internal/poll	^TestEveryQueueRefusalIsRecordedNotLanded$
+Q5-shape-key	internal/poll/queue.go	91	fw.Key != "", 		./internal/poll	^TestEveryQueueRefusalIsRecordedNotLanded$
+Q6-shape-retire	internal/poll/queue.go	91	fw.Retire, 		./internal/poll	^TestEveryQueueRefusalIsRecordedNotLanded$
+Q7-shape-keep	internal/poll/queue.go	91	fw.Keep, 		./internal/poll	^TestEveryQueueRefusalIsRecordedNotLanded$
+Q8-shape-unarchive	internal/poll/queue.go	91	fw.Unarchive, 		./internal/poll	^TestEveryQueueRefusalIsRecordedNotLanded$
+Q9-shape-unset	internal/poll/queue.go	91	len(fw.Unset) > 0, 		./internal/poll	^TestEveryQueueRefusalIsRecordedNotLanded$
+Q10-shape-expect	internal/poll/queue.go	91	len(fw.Expect) > 0, 		./internal/poll	^TestEveryQueueRefusalIsRecordedNotLanded$
+Q11-shape-expect-absent	internal/poll/queue.go	91	len(fw.ExpectAbsent) > 0, 		./internal/poll	^TestEveryQueueRefusalIsRecordedNotLanded$
+Q12-shape-one-entry	internal/poll/queue.go	91	, len(fw.Set) != 1		./internal/poll	^TestEveryQueueRefusalIsRecordedNotLanded$
+Q13-entry-praxis-id	internal/poll/queue.go	106	!model.PraxisIDRe.MatchString(pid) || 		./internal/poll	^TestEveryQueueRefusalIsRecordedNotLanded$
+Q14-entry-kind	internal/poll/queue.go	106	e["kind"] != "work" || 		./internal/poll	^TestEveryQueueRefusalIsRecordedNotLanded$
+Q15-entry-state	internal/poll/queue.go	106	 || e["state"] != "posted"		./internal/poll	^TestEveryQueueRefusalIsRecordedNotLanded$
+Q16-key-is-the-ids	internal/poll/queue.go	109	if key != model.QueueEntryKey(pid) {	if key == "" && key != model.QueueEntryKey(pid) {	./internal/poll	^TestEveryQueueRefusalIsRecordedNotLanded$
+Q17-bad-form-err	internal/poll/queue.go	156	err != nil || q == nil	(err != nil && q == nil) || q == nil	./internal/poll	^TestATakenKeyOrABadQueueIsNeverOverwritten$
+Q18-bad-form-null	internal/poll/queue.go	156	err != nil || q == nil	err != nil	./internal/poll	^TestATakenKeyOrABadQueueIsNeverOverwritten$
+Q19-overwrite-taken	internal/poll/queue.go	161	if old, taken := q[id]; taken {	if old, taken := q[id]; false && taken {	./internal/poll	^TestATakenKeyOrABadQueueIsNeverOverwritten$
+Q20-replay-collides	internal/poll/queue.go	162	if model.QueueEntryPraxisID(old) == model.QueueEntryPraxisID(entry) {	if model.QueueEntryPraxisID(old) == "never" {	./internal/poll	^TestAGrantedQueueWriteLandsOnceBesideTheOtherEntries$
 Q21-other-source	internal/poll/forms.go	51	if fw.Queue != "" && src != model.SourceGHCache {	if fw.Queue != "" && src == "never" {	./internal/poll	^TestOnlyTheGitHubCacheWritesAQueueForm$
 Q22-validate-as-child	internal/poll/forms.go	70	if fw.Queue != "" {\n\t\t\tcontinue // a queue write	if false {\n\t\t\tcontinue // a queue write	./internal/poll	^TestAGrantedQueueWriteLandsOnceBesideTheOtherEntries$
 Q23-results-kept	internal/poll/forms.go	194	w.Runtime.QueueResults = nil		./internal/poll	^TestAQueueStoreFailureIsRecordedAndTheRoundGoesOn$
-Q24-dispatch	internal/poll/forms.go	196	if fw.Queue != "" {\n\t\t\tp.writeQueue	if false {\n\t\t\tp.writeQueue	./internal/poll	^TestAGrantedQueueWriteLandsOnceBesideTheOtherEntries$
+Q24-dispatch	internal/poll/forms.go	197	if fw.Queue != "" {\n\t\t\tqueued++	if false {\n\t\t\tqueued++	./internal/poll	^TestAGrantedQueueWriteLandsOnceBesideTheOtherEntries$
+Q25-field-value-stored	internal/poll/queue.go	103	e[k] = val	_ = val	./internal/poll	^TestAGrantedQueueWriteLandsOnceBesideTheOtherEntries$
+Q26-string-type	internal/poll/queue.go	127	if json.Unmarshal(v, &s) != nil {	if false {	./internal/poll	^TestEveryQueueRefusalIsRecordedNotLanded$
+Q27-integer-type	internal/poll/queue.go	133	if json.Unmarshal(v, &i) != nil {	if false {	./internal/poll	^TestEveryQueueRefusalIsRecordedNotLanded$
+Q28-null	internal/poll/queue.go	121	if string(v) == "null" {	if false {	./internal/poll	^TestEveryQueueRefusalIsRecordedNotLanded$
+Q29-unknown-field	internal/poll/queue.go	137	\t}\n\treturn nil, false\n}	\t}\n\treturn v, true\n}	./internal/poll	^TestEveryQueueRefusalIsRecordedNotLanded$
+Q30-size-bound	internal/poll/queue.go	113	if len(stored) > model.QueueEntryMax {	if false {	./internal/poll	^TestEveryQueueRefusalIsRecordedNotLanded$
+Q31-raw-stored	internal/poll/queue.go	116	return stored, ""	return raw, ""	./internal/poll	^TestTheStoredEntryIsTheCheckedOneReEncoded$
+Q32-html-escaped	internal/poll/queue.go	112	stored := json.RawMessage(model.LiteralJSON(e))	stored := model.MustJSON(e)	./internal/poll	^TestTheStoredEntryIsTheCheckedOneReEncoded$
+Q33-reply-cap	internal/poll/queue.go	44	if n > model.QueueMaxPerReply {	if false {	./internal/poll	^TestQueueWritesPerReplyAreCapped$
+Q34-reply-count	internal/poll/forms.go	198	\t\t\tqueued++\n		./internal/poll	^TestQueueWritesPerReplyAreCapped$
+Q35-contract-v0	internal/poll/queue.go	151	if contract.Version != "v0" {	if false {	./internal/poll	^TestATakenKeyOrABadQueueIsNeverOverwritten$
 A1-apply-named	sdk/model/authority.go	172	if w.QueueWrite != nil && string(MustJSON(w.QueueWrite)) != string(MustJSON(a.QueueWrite)) {	if false {	./sdk/model	^TestQueueWriteIsTrustedOnly$
 A2-apply-nil-named	sdk/model/authority.go	172	if w.QueueWrite != nil && 	if 	./sdk/model	^TestQueueWriteIsTrustedOnly$
 A3-apply-trusted	sdk/model/authority.go	175	w.QueueWrite = cloneQueueWrite(a.QueueWrite)		./sdk/model	^TestQueueWriteIsTrustedOnly$
 A4-authority-of	sdk/model/authority.go	93	a.QueueWrite = cloneQueueWrite(w.QueueWrite)		./sdk/model	^TestQueueWriteIsTrustedOnly$
 A5-clone-shares	sdk/model/authority.go	222	return &QueueWrite{Forms: slices.Clone(q.Forms)}	return q	./sdk/model	^TestQueueWriteIsTrustedOnly$
 A6-allows-any	sdk/model/queuewrite.go	21	 && slices.Contains(q.Forms, form)	 && !slices.Contains([]string(nil), form)	./sdk/model	^TestQueueWriteAllows$
-A7-key-derivation	sdk/model/queuewrite.go	55	queueWords[h[1]]	queueWords[h[2]]	./sdk/model	^TestQueueEntryKeyIsTwoWordsFromThePraxisID$
+A7-key-derivation	sdk/model/queuewrite.go	72	queueWords[h[1]]	queueWords[h[2]]	./sdk/model	^TestQueueEntryKeyIsTwoWordsFromThePraxisID$
+A8-no-authority-grant	internal/form/formstate.go	1030	least.QueueWrite = nil // no queue form either (#165 r1 W2)		./internal/form	^TestNoAuthorityKeepsNoQueueGrant$
 S1-ask-queue-read	plugins/github/internal/ghcache/create.go	346	cr.Queue = q // validated	_ = q // validated	./plugins/github/internal/ghcache	^TestACreatedIssueWritesItsWorkEntryOnItsQueue$
 S2-created-writes	plugins/github/internal/ghcache/create.go	568	c.queueCreated(cr, px)		./plugins/github/internal/ghcache	^TestACreatedIssueWritesItsWorkEntryOnItsQueue$
 S3-step-called	plugins/github/internal/ghcache/create.go	230	c.queueStep(id, cr)		./plugins/github/internal/ghcache	^TestTheCoresAnswerEndsRetriesOrAlarmsTheWorkEntry$
-S4-landed-ends	plugins/github/internal/ghcache/queue.go	66	res == model.QueueLanded || 		./plugins/github/internal/ghcache	^TestTheCoresAnswerEndsRetriesOrAlarmsTheWorkEntry$
-S5-exists-ends	plugins/github/internal/ghcache/queue.go	66	 || res == model.QueueExists		./plugins/github/internal/ghcache	^TestTheCoresAnswerEndsRetriesOrAlarmsTheWorkEntry$
-S6-refused-ends	plugins/github/internal/ghcache/queue.go	69	case strings.HasPrefix(res, model.QueueRefused):	case false:	./plugins/github/internal/ghcache	^TestTheCoresAnswerEndsRetriesOrAlarmsTheWorkEntry$
-S7-error-alarm	plugins/github/internal/ghcache/queue.go	73	model.QueueError); failed {	model.QueueError); false && failed {	./plugins/github/internal/ghcache	^TestTheCoresAnswerEndsRetriesOrAlarmsTheWorkEntry$
-S8-no-answer-again	plugins/github/internal/ghcache/queue.go	77	c.queued = append(c.queued, queueWrite(cr))\n\t\t\treturn	return	./plugins/github/internal/ghcache	^TestTheCoresAnswerEndsRetriesOrAlarmsTheWorkEntry$
-S9-refused-alarm	plugins/github/internal/ghcache/queue.go	81	c.regAlarm(AlarmQueue, id, map[string]any{"form": cr.Queue, "key": model.QueueEntryKey(cr.ID), "issue": cr.Issue, "why"	_ = (map[string]any{"form": cr.Queue, "key": model.QueueEntryKey(cr.ID), "issue": cr.Issue, "why"	./plugins/github/internal/ghcache	^TestTheCoresAnswerEndsRetriesOrAlarmsTheWorkEntry$
+S4-landed-ends	plugins/github/internal/ghcache/queue.go	80	res == model.QueueLanded || 		./plugins/github/internal/ghcache	^TestTheCoresAnswerEndsRetriesOrAlarmsTheWorkEntry$
+S5-exists-ends	plugins/github/internal/ghcache/queue.go	80	 || res == model.QueueExists		./plugins/github/internal/ghcache	^TestTheCoresAnswerEndsRetriesOrAlarmsTheWorkEntry$
+S6-refused-ends	plugins/github/internal/ghcache/queue.go	83	case strings.HasPrefix(res, model.QueueRefused):	case false:	./plugins/github/internal/ghcache	^TestTheCoresAnswerEndsRetriesOrAlarmsTheWorkEntry$
+S7-error-alarm	plugins/github/internal/ghcache/queue.go	87	model.QueueError); failed {	model.QueueError); false && failed {	./plugins/github/internal/ghcache	^TestTheCoresAnswerEndsRetriesOrAlarmsTheWorkEntry$
+S8-no-answer-again	plugins/github/internal/ghcache/queue.go	91	c.queued = append(c.queued, queueWrite(cr))\n\t\t\treturn	return	./plugins/github/internal/ghcache	^TestTheCoresAnswerEndsRetriesOrAlarmsTheWorkEntry$
+S9-refused-alarm	plugins/github/internal/ghcache/queue.go	95	c.regAlarm(AlarmQueue, id, map[string]any{"form": cr.Queue, "key": model.QueueEntryKey(cr.ID), "issue": cr.Issue, "why"	_ = (map[string]any{"form": cr.Queue, "key": model.QueueEntryKey(cr.ID), "issue": cr.Issue, "why"	./plugins/github/internal/ghcache	^TestTheCoresAnswerEndsRetriesOrAlarmsTheWorkEntry$
 S10-run-sends	plugins/github/internal/ghcache/ghcache.go	1539	r.Forms = append(r.Forms, cr.queued...)		./plugins/github/internal/ghcache	^TestRunSendsTheQueueWriteLastAndOutsideWrote$
 S11-pass-answers	plugins/github/internal/ghcache/plugin.go	124	QueueResults: w.Runtime.QueueResults}	QueueResults: nil}	./plugins/github/internal/ghcache	^TestTheRoundTakesTheCoresQueueAnswersFromTheCritic$
+S12-bad-id	plugins/github/internal/ghcache/queue.go	42	if !model.PraxisIDRe.MatchString(cr.ID) {	if false {	./plugins/github/internal/ghcache	^TestAnAskWithANonHexIDGetsAnAlarmNotAnEntry$
+S13-title-cut	plugins/github/internal/ghcache/queue.go	51	"title": cut(cr.Title, QueueTextMax)	"title": cr.Title	./plugins/github/internal/ghcache	^TestTheWorkEntryFitsTheCoresWhitelistAndBound$
+S14-acceptance-cut	plugins/github/internal/ghcache/queue.go	56	e["acceptance"] = cut(d, QueueTextMax)	e["acceptance"] = d	./plugins/github/internal/ghcache	^TestTheWorkEntryFitsTheCoresWhitelistAndBound$
 P1-bad-queue	internal/praxis/validate.go	220	if i.Queue != "" && !queueForm.MatchString(i.Queue) {	if false {	./cmd/praxis	^TestNewTakesItsParentsQueueOrItsOwn$
 P2-ask-carries	cmd/praxis/app.go	183	set("queue", is.Queue, is.Queue != "")		./cmd/praxis	^Test(SplitChildrenInheritTheParentsQueue|NewTakesItsParentsQueueOrItsOwn)$
 P3-own-flag	cmd/praxis/app.go	309	Status: praxis.Claimed, Queue: f.queue}	Status: praxis.Claimed}	./cmd/praxis	^TestNewTakesItsParentsQueueOrItsOwn$

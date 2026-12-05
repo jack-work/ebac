@@ -1027,6 +1027,7 @@ func applyAuthority(w *model.Critic) []string {
 	least.Source, least.Mode = "", "" // a critic with no authority runs nothing (review f0f3a1d9 B2)
 	least.TeamsChat, least.Logins, least.KnownBreaks = "", nil, nil
 	least.Scope, least.WriteFields, least.Maintainer, least.ApprovePRs, least.AutomatedMarkers = nil, nil, "", nil, nil
+	least.QueueWrite = nil // no queue form either (#165 r1 W2)
 	_ = least.Apply(w)
 	return nil
 }
