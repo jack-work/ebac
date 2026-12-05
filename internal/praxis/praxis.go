@@ -99,6 +99,13 @@ type Issue struct {
 	// the parent chain (AncestorPath); a form may also carry it as praxis.path.
 	Path []Step `json:"path,omitempty"`
 
+	// PosN is the n of the stack this piece sits in when it differs from its own form's n
+	// (titlen-b): a piece split before the split rule moved to issue 0s carries its CHILDREN's stack
+	// size as praxis.n, so its place in its issue 0 (own [k-n], 'Stack: k of n') comes from the
+	// issue 0 (PositionN) while its stored n stays its children's range. Set by the sync, never
+	// stored; 0 = use N.
+	PosN int `json:"-"`
+
 	// The leaf sections (#157 part B, the leaf shape): a new LEAF (a piece, k >= 1, with no
 	// children) and a piece rewritten by adopt carry all of them, with Files, Verify, Must not
 	// break, Size and Risks above. Needs may be ["none"]; Mutation is the change that must turn the
@@ -123,6 +130,14 @@ type Step struct {
 func PositionN(i Issue, parent *Issue) int {
 	if i.K >= 1 && parent != nil && parent.K == 0 && parent.N >= 1 {
 		return parent.N
+	}
+	return i.N
+}
+
+// ownN is the n of i's own [k-n] and 'Stack: k of n': its position n when the sync set one.
+func ownN(i Issue) int {
+	if i.PosN >= 1 {
+		return i.PosN
 	}
 	return i.N
 }
