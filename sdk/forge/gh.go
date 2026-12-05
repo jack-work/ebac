@@ -46,6 +46,8 @@ type GH struct {
 	// spend counts this process's GraphQL reads and their cost (gql.go).
 	spendMu sync.Mutex
 	spend   Spend
+	// remainingKnown: a read's rateLimit reported spend.Remaining; writes never do.
+	remainingKnown bool
 	// batchN is the PRs per full read and per probe this round (0: the cap)
 	// and slowest each read's longest GraphQL reply so far (batch.go, #121).
 	batchN  [2]int

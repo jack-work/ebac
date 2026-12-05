@@ -34,7 +34,7 @@ func TestPostOpLogsItsWriteSpend(t *testing.T) {
 		}
 	}
 	log := strings.Join(rep.Log, "\n")
-	if !strings.Contains(log, "ledger-front: posts 2: graphql 4 call(s), 4 point(s)") {
-		t.Fatalf("post op log %q: want the critic's write spend (2 replies + 2 resolves = 4 points)", log)
+	if !strings.Contains(log, "ledger-front: posts 2: graphql 4 call(s), 4 point(s), ? left") {
+		t.Fatalf("post op log %q: want the critic's write spend (2 replies + 2 resolves = 4 points) and '? left' (writes never report what is left)", log)
 	}
 }
