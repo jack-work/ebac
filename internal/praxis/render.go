@@ -80,7 +80,8 @@ func Body(i Issue) string {
 		fmt.Fprintf(&b, "Part of #%d\n", i.Parent)
 	}
 	if i.K >= 1 {
-		fmt.Fprintf(&b, "Stack: %d of %d\n", i.K, ownN(i))
+		of := ownN(i) // its place in its issue 0, not its own children's range (titlen-b)
+		fmt.Fprintf(&b, "Stack: %d of %d\n", i.K, of)
 	}
 	fmt.Fprintf(&b, "Delivers: %s\n", strings.TrimSpace(i.Delivers))
 	if i.LiveChange != "" {
