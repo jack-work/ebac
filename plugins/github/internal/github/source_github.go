@@ -57,6 +57,7 @@ func (pl Plugin) Handle(ctx context.Context, req plugin.Request) (*plugin.Reply,
 			sendPost(ctx, gh, &req.Critic, req.Snapshot, me, id, post)
 			rep.Posts[id] = post
 		}
+		rep.Logf("%s: posts %d: %s", req.Critic.Name, len(req.Posts), gh.Spent())
 	case plugin.OpBrief:
 		rep.Brief = brief.BuildBrief(&req.Critic, req.Snapshot, plugin.Unwire(req.Pending), me, req.Retry)
 	default:

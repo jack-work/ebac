@@ -120,7 +120,17 @@ const MaxForgeWritesPerRound = 10
 // forgeWrites is how many forge writes post still needs: its reply or comment
 // (once sent, never again), its reaction and its resolve.
 func forgeWrites(p *model.Post) int {
-	return 0
+	n := 0
+	if p.HasBody() && p.Sent == nil {
+		n++
+	}
+	if p.React != "" && p.Reacted == "" {
+		n++
+	}
+	if p.Resolve && p.Resolved == "" {
+		n++
+	}
+	return n
 }
 
 // paceWrites keeps in todo, in order, the posts whose forge writes fit under
@@ -129,7 +139,25 @@ func forgeWrites(p *model.Post) int {
 // (post.<id>.paced) is a new write on the form, so the next round's outbox
 // delta carries it again.
 func paceWrites(w *model.Critic, order []string, todo map[string]*model.Post) []string {
-	return nil
+	if w.Mode == model.ModeKeel {
+		return nil
+	}
+	var held []string
+	writes := 0
+	for _, id := range order {
+		post := todo[id]
+		if post == nil {
+			continue
+		}
+		n := forgeWrites(post)
+		if len(held) > 0 || writes+n > MaxForgeWritesPerRound {
+			held = append(held, id)
+			delete(todo, id)
+			continue
+		}
+		writes += n
+	}
+	return held
 }
 
 // PacedNote is a held post's receipt: when, and how many were held.
@@ -156,6 +184,9 @@ func postReceipt(post *model.Post, alarm json.RawMessage, hadError bool, paced s
 	}
 	if alarm != nil {
 		r["alarm"] = alarm
+	}
+	if paced != "" {
+		r["paced"] = model.MustJSON(paced)
 	}
 	if post.Error != "" || hadError {
 		r["error"] = model.MustJSON(post.Error)
