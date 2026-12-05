@@ -127,3 +127,21 @@ func TestPacedReceiptKeepsThePostQueued(t *testing.T) {
 		t.Fatalf("an unpaced receipt carries paced: %s", r["paced"])
 	}
 }
+
+// Held posts keep their place: once one post is held, every later post waits
+// too, even one small enough to fit (no skipping ahead of the queue).
+func TestPaceWritesNeverSkipsAhead(t *testing.T) {
+	order := []string{"a", "b", "c", "d", "e", "f"}
+	todo := map[string]*model.Post{
+		"a": {ReplyTo: "t", Body: "x", Resolve: true},
+		"b": {ReplyTo: "t", Body: "x", Resolve: true},
+		"c": {ReplyTo: "t", Body: "x", Resolve: true},
+		"d": {ReplyTo: "t", Body: "x", Resolve: true},
+		"e": {ReplyTo: "t", Body: "x", React: "+1", Resolve: true}, // 3 writes: 8 + 3 > 10, held
+		"f": {ReplyTo: "t", Body: "x"},                             // 1 write would fit, but e is ahead of it
+	}
+	held := paceWrites(&model.Critic{Name: "c", Mode: model.ModeReview}, order, todo)
+	if strings.Join(held, ",") != "e,f" || len(todo) != 4 {
+		t.Fatalf("held %v, %d go: want e,f held and a-d going", held, len(todo))
+	}
+}
