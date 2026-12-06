@@ -1,0 +1,5 @@
+{
+  "0a1b2c3d4e5f": {"at":"2026-11-25T14:02:11.120938402Z","id":"0a1b2c3d4e5f","issue":1001,"key":"repo-issue-1001","repo":"example/repo","req":"1f2e3d4c5b6a","state":"created","title":"[Example topic][1-3] The first outcome of an example piece","url":"https://example.invalid/example/repo/issues/1001"},
+  "1b2c3d4e5f60": {"at":"2026-11-30T14:45:02.581830144Z","id":"1b2c3d4e5f60","issue":1002,"key":"repo-issue-1002","repo":"example/repo","req":"2a3b4c5d6e7f","state":"created","title":"[Example topic][2-3] Second outcome: lengthier placeholder title, exercising compaction thoroughly","url":"https://example.invalid/example/repo/issues/1002"},
+  "2c3d4e5f6071": {"at":"2026-12-04T04:10:58.007411952Z","id":"2c3d4e5f6071","issue":1003,"key":"repo-issue-1003","repo":"example/repo","req":"3b4c5d6e7f80","state":"created","title":"[Example topic][3-3] The third outcome","url":"https://example.invalid/example/repo/issues/1003"}
+}
