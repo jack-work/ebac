@@ -257,7 +257,8 @@ func TestSplitCreatesTheChildrenThenMarksTheParentSplit(t *testing.T) {
 	if p["praxis.status"] != "split" {
 		t.Fatalf("parent status = %v", p["praxis.status"])
 	}
-	if got := jsonOf(p["praxis.children"]); got != `[{"k":1,"number":5001,"status":"claimed","summary":"first"},{"k":2,"number":5002,"status":"claimed","summary":"second"}]` {
+	if got := jsonOf(p["praxis.children"]); got != `[{"form":"@ebac-gh-cache-repo-issue-5001","id":"aaaaaaaaaaa1","k":1,"number":5001,"status":"claimed","summary":"first"},`+
+		`{"form":"@ebac-gh-cache-repo-issue-5002","id":"aaaaaaaaaaa2","k":2,"number":5002,"status":"claimed","summary":"second"}]` {
 		t.Fatalf("children = %s", got)
 	}
 }

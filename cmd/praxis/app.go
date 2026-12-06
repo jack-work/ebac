@@ -333,10 +333,13 @@ func (a *App) cmdNew(ctx context.Context, args []string) error {
 // newIssue validates is against its parent's state ps, writes the register request, waits for
 // the sync's answer and returns the issue number and its form.
 func (a *App) newIssue(ctx context.Context, is praxis.Issue, ps *praxis.ParentState, trigger string) (int, string, error) {
+	return a.askIssue(ctx, a.NewID(), is, ps, trigger)
+}
+
+func (a *App) askIssue(ctx context.Context, id string, is praxis.Issue, ps *praxis.ParentState, trigger string) (int, string, error) {
 	if err := praxis.ValidateNew(is, ps); err != nil {
 		return 0, "", err
 	}
-	id := a.NewID()
 	is.ID = id
 	req := praxisKeys(is)
 	req["id"] = id
@@ -363,6 +366,7 @@ func (a *App) newIssue(ctx context.Context, is praxis.Issue, ps *praxis.ParentSt
 // await polls the register for sync.praxis_new.<id> == created, or its alarm.
 func (a *App) await(ctx context.Context, id string) (int, string, error) {
 	deadline := a.Now().Add(a.Wait)
+	made := 0
 	for {
 		m, err := a.Forms.Get(ctx, a.Register)
 		if err != nil {
@@ -378,11 +382,16 @@ func (a *App) await(ctx context.Context, id string) (int, string, error) {
 				if err != nil {
 					return 0, "", fmt.Errorf("sync.praxis_new.%s.issue: %w", id, err)
 				}
-				form, _ := r["form"].(string)
-				return n, form, nil
+				if form, _ := r["form"].(string); form != "" {
+					return n, form, nil
+				}
+				made = n
 			}
 		}
 		if !a.Now().Before(deadline) {
+			if made != 0 {
+				return made, "", nil
+			}
 			return 0, "", fmt.Errorf("no answer from the sync within %s", a.Wait)
 		}
 		a.Sleep(a.Poll)
@@ -447,8 +456,6 @@ func (a *App) cmdSplit(ctx context.Context, args []string) error {
 		}
 		specs[i] = c
 	}
-	// #71hh: the parent's n is the children count, written with the children and the split
-	// status below (one write), and every child is validated against that n.
 	ps, err := a.parentState(ctx, parent)
 	if err != nil {
 		return err
@@ -471,17 +478,30 @@ func (a *App) cmdSplit(ctx context.Context, args []string) error {
 			return fmt.Errorf("child %d/%d (%s): %w", i+1, len(kids), kids[i], err)
 		}
 	}
+	ref := a.IssueForm(parent)
+	ids := make([]string, len(specs))
+	for i, child := range specs {
+		ids[i] = a.NewID()
+		p.Children = append(p.Children, praxis.Child{K: i + 1, Summary: child.Summary, Status: child.Status, ID: ids[i], State: praxis.ChildPending})
+	}
+	if err := a.writePraxis(ctx, ref, p); err != nil {
+		return err
+	}
 	for i := range specs {
-		child := specs[i]
-		n, form, err := a.newIssue(ctx, child, ps, "split")
+		n, form, err := a.askIssue(ctx, ids[i], specs[i], ps, "split")
 		if err != nil {
-			return fmt.Errorf("child %d/%d: %w", i+1, len(kids), err)
+			return fmt.Errorf("child %d/%d (left pending on #%d): %w", i+1, len(kids), parent, err)
 		}
-		p.Children = append(p.Children, praxis.Child{Number: n, K: i + 1, Summary: child.Summary, Status: child.Status})
+		p.Children[i].Number = n
+		if form != "" {
+			p.Children[i].Form, p.Children[i].State = form, ""
+		}
+		if err := a.Forms.Set(ctx, ref, "praxis.children", p.Children); err != nil {
+			return err
+		}
 		fmt.Fprintf(a.Out, "#%d %s\n", n, form)
 	}
-	p.Status = praxis.Split
-	return a.writePraxis(ctx, a.IssueForm(parent), p)
+	return a.Forms.Set(ctx, ref, "praxis.status", string(praxis.Split))
 }
 
 // ---- status / done ----

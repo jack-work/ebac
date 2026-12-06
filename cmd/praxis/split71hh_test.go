@@ -29,8 +29,9 @@ func TestSplitIntoThreeSetsTheParentsNToThreeWithTheChildren(t *testing.T) {
 	if p["praxis.n"] != float64(3) {
 		t.Fatalf("parent n = %v, want 3", p["praxis.n"])
 	}
-	// the same write: n is set with the children and the split status, after every child exists
-	var nAt, childrenAt, lastRegister = -1, -1, -1
+	// issue-trees: n is written once, with the pending children, before the first child is asked for; the
+	// split status after the last
+	var nAt, childrenAt, statusAt, firstRegister, lastRegister = -1, -1, -1, -1, -1
 	for i, s := range f.sets {
 		switch {
 		case s == ref+" praxis.n":
@@ -38,14 +39,20 @@ func TestSplitIntoThreeSetsTheParentsNToThreeWithTheChildren(t *testing.T) {
 				t.Fatalf("parent n written twice: sets %v", f.sets)
 			}
 			nAt = i
-		case s == ref+" praxis.children":
+		case s == ref+" praxis.children" && childrenAt == -1:
 			childrenAt = i
+		case s == ref+" praxis.status":
+			statusAt = i
 		case strings.HasPrefix(s, reg+" "):
+			if firstRegister == -1 {
+				firstRegister = i
+			}
 			lastRegister = i
 		}
 	}
-	if nAt < lastRegister || childrenAt < lastRegister {
-		t.Fatalf("parent n (set %d) or children (set %d) written before the last child was asked for (set %d): %v", nAt, childrenAt, lastRegister, f.sets)
+	if nAt > firstRegister || childrenAt > firstRegister || statusAt < lastRegister {
+		t.Fatalf("parent n (set %d) and children (set %d) must precede the first ask (set %d), status (set %d) follow the last (set %d): %v",
+			nAt, childrenAt, firstRegister, statusAt, lastRegister, f.sets)
 	}
 	is, err := praxis.FromForm(nested(p))
 	if err != nil {
