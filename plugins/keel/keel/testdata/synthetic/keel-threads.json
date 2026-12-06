@@ -1,0 +1,708 @@
+{
+ "author": "",
+ "mayWrite": false,
+ "paths": {
+  "2030/03/01/other-plan.md": [
+   {
+    "id": "c0de00000001",
+    "anchor": {
+     "file": "2030/03/01/other-plan.md",
+     "text": "synthetic text 1",
+     "startLine": 11,
+     "startCol": 45,
+     "endLine": 11,
+     "endCol": 57,
+     "precision": "char",
+     "startKey": {
+      "commit": "78890a5d69f2aa98a1e19992fe0f198bf87b2366",
+      "path": "2030/03/01/other-plan.md",
+      "line": 11
+     },
+     "endKey": {
+      "commit": "78890a5d69f2aa98a1e19992fe0f198bf87b2366",
+      "path": "2030/03/01/other-plan.md",
+      "line": 11
+     }
+    },
+    "origin": {
+     "view": "preview",
+     "format": "markdown",
+     "rev": "1575a3bd872c360f429e071195747536b01851cf"
+    },
+    "quote": "synthetic quote 2",
+    "resolved": false,
+    "created": "2030-03-01T09:00:00.000Z",
+    "comments": [
+     {
+      "id": "c0de00000002",
+      "author": "admin ⟩ admin",
+      "account": "admin",
+      "alias": "admin",
+      "body": "synthetic body 3",
+      "created": "2030-03-01T09:00:00.000Z"
+     }
+    ],
+    "loc": {
+     "status": "outdated",
+     "file": "2030/03/01/other-plan.md",
+     "startLine": 0,
+     "startCol": 0,
+     "endLine": 0,
+     "endCol": 0,
+     "start": 0,
+     "end": 0,
+     "note": "the anchored line was rewritten since c7e1bb55",
+     "rev": "e616ba506f6eb6706529fc75c2061f336bb6f257"
+    }
+   },
+   {
+    "id": "c0de00000003",
+    "anchor": {
+     "file": "2030/03/01/other-plan.md",
+     "text": "synthetic text 4",
+     "startLine": 11,
+     "startCol": 426,
+     "endLine": 11,
+     "endCol": 495,
+     "precision": "char",
+     "startKey": {
+      "commit": "78890a5d69f2aa98a1e19992fe0f198bf87b2366",
+      "path": "2030/03/01/other-plan.md",
+      "line": 11
+     },
+     "endKey": {
+      "commit": "78890a5d69f2aa98a1e19992fe0f198bf87b2366",
+      "path": "2030/03/01/other-plan.md",
+      "line": 11
+     }
+    },
+    "origin": {
+     "view": "preview",
+     "format": "markdown",
+     "rev": "1575a3bd872c360f429e071195747536b01851cf"
+    },
+    "quote": "synthetic quote 5",
+    "resolved": false,
+    "created": "2030-03-01T09:02:00.000Z",
+    "comments": [
+     {
+      "id": "c0de00000004",
+      "author": "admin ⟩ admin",
+      "account": "admin",
+      "alias": "admin",
+      "body": "synthetic body 6",
+      "created": "2030-03-01T09:02:00.000Z"
+     }
+    ],
+    "loc": {
+     "status": "outdated",
+     "file": "2030/03/01/other-plan.md",
+     "startLine": 0,
+     "startCol": 0,
+     "endLine": 0,
+     "endCol": 0,
+     "start": 0,
+     "end": 0,
+     "note": "the anchored line was rewritten since c7e1bb55",
+     "rev": "e616ba506f6eb6706529fc75c2061f336bb6f257"
+    }
+   },
+   {
+    "id": "c0de00000005",
+    "anchor": {
+     "file": "2030/03/01/other-plan.md",
+     "text": "synthetic text 7",
+     "startLine": 11,
+     "startCol": 618,
+     "endLine": 11,
+     "endCol": 660,
+     "precision": "char",
+     "startKey": {
+      "commit": "78890a5d69f2aa98a1e19992fe0f198bf87b2366",
+      "path": "2030/03/01/other-plan.md",
+      "line": 11
+     },
+     "endKey": {
+      "commit": "78890a5d69f2aa98a1e19992fe0f198bf87b2366",
+      "path": "2030/03/01/other-plan.md",
+      "line": 11
+     }
+    },
+    "origin": {
+     "view": "preview",
+     "format": "markdown",
+     "rev": "1575a3bd872c360f429e071195747536b01851cf"
+    },
+    "quote": "synthetic quote 8",
+    "resolved": false,
+    "created": "2030-03-01T09:04:00.000Z",
+    "comments": [
+     {
+      "id": "c0de00000006",
+      "author": "admin ⟩ admin",
+      "account": "admin",
+      "alias": "admin",
+      "body": "synthetic body 9",
+      "created": "2030-03-01T09:04:00.000Z"
+     }
+    ],
+    "loc": {
+     "status": "outdated",
+     "file": "2030/03/01/other-plan.md",
+     "startLine": 0,
+     "startCol": 0,
+     "endLine": 0,
+     "endCol": 0,
+     "start": 0,
+     "end": 0,
+     "note": "the anchored line was rewritten since c7e1bb55",
+     "rev": "e616ba506f6eb6706529fc75c2061f336bb6f257"
+    }
+   },
+   {
+    "id": "c0de00000007",
+    "anchor": {
+     "file": "2030/03/01/other-plan.md",
+     "text": "synthetic text 10",
+     "startLine": 11,
+     "startCol": 681,
+     "endLine": 11,
+     "endCol": 708,
+     "precision": "char",
+     "startKey": {
+      "commit": "78890a5d69f2aa98a1e19992fe0f198bf87b2366",
+      "path": "2030/03/01/other-plan.md",
+      "line": 11
+     },
+     "endKey": {
+      "commit": "78890a5d69f2aa98a1e19992fe0f198bf87b2366",
+      "path": "2030/03/01/other-plan.md",
+      "line": 11
+     }
+    },
+    "origin": {
+     "view": "preview",
+     "format": "markdown",
+     "rev": "1575a3bd872c360f429e071195747536b01851cf"
+    },
+    "quote": "synthetic quote 11",
+    "resolved": false,
+    "created": "2030-03-01T09:06:00.000Z",
+    "comments": [
+     {
+      "id": "c0de00000008",
+      "author": "admin ⟩ admin",
+      "account": "admin",
+      "alias": "admin",
+      "body": "synthetic body 12",
+      "created": "2030-03-01T09:06:00.000Z"
+     }
+    ],
+    "loc": {
+     "status": "outdated",
+     "file": "2030/03/01/other-plan.md",
+     "startLine": 0,
+     "startCol": 0,
+     "endLine": 0,
+     "endCol": 0,
+     "start": 0,
+     "end": 0,
+     "note": "the anchored line was rewritten since c7e1bb55",
+     "rev": "e616ba506f6eb6706529fc75c2061f336bb6f257"
+    }
+   },
+   {
+    "id": "c0de00000009",
+    "anchor": {
+     "file": "2030/03/01/other-plan.md",
+     "text": "synthetic text 13",
+     "startLine": 13,
+     "startCol": 3,
+     "endLine": 13,
+     "endCol": 14,
+     "precision": "char",
+     "startKey": {
+      "commit": "78890a5d69f2aa98a1e19992fe0f198bf87b2366",
+      "path": "2030/03/01/other-plan.md",
+      "line": 13
+     },
+     "endKey": {
+      "commit": "78890a5d69f2aa98a1e19992fe0f198bf87b2366",
+      "path": "2030/03/01/other-plan.md",
+      "line": 13
+     }
+    },
+    "origin": {
+     "view": "preview",
+     "format": "markdown",
+     "rev": "1575a3bd872c360f429e071195747536b01851cf"
+    },
+    "quote": "synthetic quote 14",
+    "resolved": false,
+    "created": "2030-03-01T09:08:00.000Z",
+    "comments": [
+     {
+      "id": "c0de0000000a",
+      "author": "admin ⟩ admin",
+      "account": "admin",
+      "alias": "admin",
+      "body": "synthetic body 15",
+      "created": "2030-03-01T09:08:00.000Z"
+     }
+    ],
+    "loc": {
+     "status": "outdated",
+     "file": "2030/03/01/other-plan.md",
+     "startLine": 0,
+     "startCol": 0,
+     "endLine": 0,
+     "endCol": 0,
+     "start": 0,
+     "end": 0,
+     "note": "the anchored line was rewritten since c7e1bb55",
+     "rev": "e616ba506f6eb6706529fc75c2061f336bb6f257"
+    }
+   },
+   {
+    "id": "c0de0000000b",
+    "anchor": {
+     "file": "2030/03/01/other-plan.md",
+     "text": "synthetic text 16",
+     "startLine": 29,
+     "startCol": 19,
+     "endLine": 29,
+     "endCol": 42,
+     "precision": "char",
+     "startKey": {
+      "commit": "78890a5d69f2aa98a1e19992fe0f198bf87b2366",
+      "path": "2030/03/01/other-plan.md",
+      "line": 29
+     },
+     "endKey": {
+      "commit": "78890a5d69f2aa98a1e19992fe0f198bf87b2366",
+      "path": "2030/03/01/other-plan.md",
+      "line": 29
+     }
+    },
+    "origin": {
+     "view": "preview",
+     "format": "markdown",
+     "rev": "1575a3bd872c360f429e071195747536b01851cf"
+    },
+    "quote": "synthetic quote 17",
+    "resolved": false,
+    "created": "2030-03-01T09:10:00.000Z",
+    "comments": [
+     {
+      "id": "c0de0000000c",
+      "author": "admin ⟩ admin",
+      "account": "admin",
+      "alias": "admin",
+      "body": "synthetic body 18",
+      "created": "2030-03-01T09:10:00.000Z"
+     }
+    ],
+    "loc": {
+     "status": "anchored",
+     "file": "2030/03/01/other-plan.md",
+     "startLine": 34,
+     "startCol": 19,
+     "endLine": 34,
+     "endCol": 42,
+     "start": 5973,
+     "end": 5996,
+     "current": "synthetic current 19",
+     "rev": "e616ba506f6eb6706529fc75c2061f336bb6f257"
+    }
+   }
+  ],
+  "2030/03/03/widget-design.md": [
+   {
+    "id": "c0de0000000d",
+    "anchor": {
+     "file": "2030/03/03/widget-design.md",
+     "text": "synthetic text 20",
+     "startLine": 12,
+     "startCol": 3,
+     "endLine": 12,
+     "endCol": 201,
+     "precision": "char",
+     "startKey": {
+      "commit": "badfa4a6801b5dae4f285493a86b5e1c6c71e273",
+      "path": "2030/03/03/widget-design.md",
+      "line": 12
+     },
+     "endKey": {
+      "commit": "badfa4a6801b5dae4f285493a86b5e1c6c71e273",
+      "path": "2030/03/03/widget-design.md",
+      "line": 12
+     }
+    },
+    "origin": {
+     "view": "preview",
+     "format": "markdown",
+     "rev": "badfa4a6801b5dae4f285493a86b5e1c6c71e273"
+    },
+    "quote": "synthetic quote 21",
+    "resolved": false,
+    "created": "2030-03-01T09:12:00.000Z",
+    "comments": [
+     {
+      "id": "c0de0000000e",
+      "author": "admin ⟩ admin",
+      "account": "admin",
+      "alias": "admin",
+      "body": "synthetic body 22",
+      "created": "2030-03-01T09:12:00.000Z"
+     },
+     {
+      "id": "c0de0000000f",
+      "author": "Reviewer ⟩ admin",
+      "account": "admin",
+      "alias": "Reviewer",
+      "body": "synthetic body 23",
+      "created": "2030-03-01T09:13:00.000Z"
+     }
+    ],
+    "loc": {
+     "status": "anchored",
+     "file": "2030/03/03/widget-design.md",
+     "startLine": 12,
+     "startCol": 3,
+     "endLine": 12,
+     "endCol": 201,
+     "start": 734,
+     "end": 932,
+     "current": "synthetic current 24",
+     "rev": "e616ba506f6eb6706529fc75c2061f336bb6f257"
+    }
+   },
+   {
+    "id": "c0de00000010",
+    "anchor": {
+     "file": "2030/03/03/widget-design.md",
+     "text": "synthetic text 25",
+     "startLine": 38,
+     "startCol": 0,
+     "endLine": 38,
+     "endCol": 375,
+     "precision": "line",
+     "startKey": {
+      "commit": "badfa4a6801b5dae4f285493a86b5e1c6c71e273",
+      "path": "2030/03/03/widget-design.md",
+      "line": 38
+     },
+     "endKey": {
+      "commit": "badfa4a6801b5dae4f285493a86b5e1c6c71e273",
+      "path": "2030/03/03/widget-design.md",
+      "line": 38
+     }
+    },
+    "origin": {
+     "view": "diff",
+     "rev": "badfa4a6801b5dae4f285493a86b5e1c6c71e273",
+     "span": "badfa4a6801b5dae4f285493a86b5e1c6c71e273"
+    },
+    "resolved": false,
+    "created": "2030-03-01T09:15:00.000Z",
+    "comments": [
+     {
+      "id": "c0de00000011",
+      "author": "Reviewer ⟩ admin",
+      "account": "admin",
+      "alias": "Reviewer",
+      "body": "synthetic body 26",
+      "created": "2030-03-01T09:15:00.000Z"
+     },
+     {
+      "id": "c0de00000012",
+      "author": "Reviewer ⟩ admin",
+      "account": "admin",
+      "alias": "Reviewer",
+      "body": "synthetic body 27",
+      "created": "2030-03-01T09:16:00.000Z"
+     },
+     {
+      "id": "c0de00000013",
+      "author": "admin ⟩ admin",
+      "account": "admin",
+      "alias": "admin",
+      "body": "synthetic body 28",
+      "created": "2030-03-01T09:17:00.000Z"
+     },
+     {
+      "id": "c0de00000014",
+      "author": "Reviewer ⟩ admin",
+      "account": "admin",
+      "alias": "Reviewer",
+      "body": "synthetic body 29",
+      "created": "2030-03-01T09:19:00.000Z"
+     },
+     {
+      "id": "c0de00000015",
+      "author": "Reviewer ⟩ admin",
+      "account": "admin",
+      "alias": "Reviewer",
+      "body": "synthetic body 30",
+      "created": "2030-03-01T09:21:00.000Z"
+     }
+    ],
+    "loc": {
+     "status": "anchored",
+     "file": "2030/03/03/widget-design.md",
+     "startLine": 38,
+     "startCol": 0,
+     "endLine": 38,
+     "endCol": 375,
+     "start": 3768,
+     "end": 4143,
+     "current": "synthetic current 31",
+     "rev": "e616ba506f6eb6706529fc75c2061f336bb6f257"
+    }
+   },
+   {
+    "id": "c0de00000016",
+    "anchor": {
+     "file": "2030/03/03/widget-design.md",
+     "text": "synthetic text 32",
+     "startLine": 62,
+     "startCol": 3,
+     "endLine": 62,
+     "endCol": 6,
+     "precision": "char",
+     "startKey": {
+      "commit": "badfa4a6801b5dae4f285493a86b5e1c6c71e273",
+      "path": "2030/03/03/widget-design.md",
+      "line": 62
+     },
+     "endKey": {
+      "commit": "badfa4a6801b5dae4f285493a86b5e1c6c71e273",
+      "path": "2030/03/03/widget-design.md",
+      "line": 62
+     }
+    },
+    "origin": {
+     "view": "preview",
+     "format": "markdown",
+     "rev": "badfa4a6801b5dae4f285493a86b5e1c6c71e273"
+    },
+    "quote": "synthetic quote 33",
+    "resolved": false,
+    "created": "2030-03-01T09:23:00.000Z",
+    "comments": [
+     {
+      "id": "c0de00000017",
+      "author": "admin ⟩ admin",
+      "account": "admin",
+      "alias": "admin",
+      "body": "synthetic body 34",
+      "created": "2030-03-01T09:23:00.000Z"
+     },
+     {
+      "id": "c0de00000018",
+      "author": "Reviewer ⟩ admin",
+      "account": "admin",
+      "alias": "Reviewer",
+      "body": "synthetic body 35",
+      "created": "2030-03-01T09:25:00.000Z"
+     }
+    ],
+    "loc": {
+     "status": "anchored",
+     "file": "2030/03/03/widget-design.md",
+     "startLine": 62,
+     "startCol": 3,
+     "endLine": 62,
+     "endCol": 6,
+     "start": 4726,
+     "end": 4729,
+     "current": "synthetic current 36",
+     "rev": "e616ba506f6eb6706529fc75c2061f336bb6f257"
+    }
+   }
+  ],
+  "2030/03/05/widget-design-r5.md": [
+   {
+    "id": "c0de00000019",
+    "anchor": {
+     "file": "2030/03/05/widget-design-r5.md",
+     "text": "synthetic text 37",
+     "startLine": 23,
+     "startCol": 94,
+     "endLine": 23,
+     "endCol": 96,
+     "precision": "char",
+     "startKey": {
+      "commit": "33139da7b517fdcabde444f9c390ee691ec235d3",
+      "path": "2030/03/05/widget-design-r5.md",
+      "line": 23
+     },
+     "endKey": {
+      "commit": "33139da7b517fdcabde444f9c390ee691ec235d3",
+      "path": "2030/03/05/widget-design-r5.md",
+      "line": 23
+     }
+    },
+    "origin": {
+     "view": "preview",
+     "format": "markdown",
+     "rev": "33139da7b517fdcabde444f9c390ee691ec235d3"
+    },
+    "quote": "synthetic quote 38",
+    "resolved": false,
+    "created": "2030-03-01T09:27:00.000Z",
+    "comments": [
+     {
+      "id": "c0de0000001a",
+      "author": "admin ⟩ admin",
+      "account": "admin",
+      "alias": "admin",
+      "body": "synthetic body 39",
+      "created": "2030-03-01T09:27:00.000Z"
+     },
+     {
+      "id": "c0de0000001b",
+      "author": "Reviewer ⟩ admin",
+      "account": "admin",
+      "alias": "Reviewer",
+      "body": "synthetic body 40",
+      "created": "2030-03-01T09:32:00.000Z"
+     }
+    ],
+    "loc": {
+     "status": "anchored",
+     "file": "2030/03/05/widget-design-r5.md",
+     "startLine": 23,
+     "startCol": 94,
+     "endLine": 23,
+     "endCol": 96,
+     "start": 1343,
+     "end": 1345,
+     "current": "synthetic current 41",
+     "rev": "e616ba506f6eb6706529fc75c2061f336bb6f257"
+    }
+   },
+   {
+    "id": "c0de0000001c",
+    "anchor": {
+     "file": "2030/03/05/widget-design-r5.md",
+     "text": "synthetic text 42",
+     "startLine": 23,
+     "startCol": 9,
+     "endLine": 23,
+     "endCol": 18,
+     "precision": "char",
+     "startKey": {
+      "commit": "33139da7b517fdcabde444f9c390ee691ec235d3",
+      "path": "2030/03/05/widget-design-r5.md",
+      "line": 23
+     },
+     "endKey": {
+      "commit": "33139da7b517fdcabde444f9c390ee691ec235d3",
+      "path": "2030/03/05/widget-design-r5.md",
+      "line": 23
+     }
+    },
+    "origin": {
+     "view": "preview",
+     "format": "markdown",
+     "rev": "33139da7b517fdcabde444f9c390ee691ec235d3"
+    },
+    "quote": "synthetic quote 43",
+    "resolved": false,
+    "created": "2030-03-01T09:29:00.000Z",
+    "comments": [
+     {
+      "id": "c0de0000001d",
+      "author": "admin ⟩ admin",
+      "account": "admin",
+      "alias": "admin",
+      "body": "synthetic body 44",
+      "created": "2030-03-01T09:29:00.000Z"
+     },
+     {
+      "id": "c0de0000001e",
+      "author": "Reviewer ⟩ admin",
+      "account": "admin",
+      "alias": "Reviewer",
+      "body": "synthetic body 45",
+      "created": "2030-03-01T09:34:00.000Z"
+     }
+    ],
+    "loc": {
+     "status": "anchored",
+     "file": "2030/03/05/widget-design-r5.md",
+     "startLine": 23,
+     "startCol": 9,
+     "endLine": 23,
+     "endCol": 18,
+     "start": 1258,
+     "end": 1267,
+     "current": "synthetic current 46",
+     "rev": "e616ba506f6eb6706529fc75c2061f336bb6f257"
+    }
+   },
+   {
+    "id": "c0de0000001f",
+    "anchor": {
+     "file": "2030/03/05/widget-design-r5.md",
+     "text": "synthetic text 47",
+     "startLine": 25,
+     "startCol": 84,
+     "endLine": 25,
+     "endCol": 101,
+     "precision": "char",
+     "startKey": {
+      "commit": "33139da7b517fdcabde444f9c390ee691ec235d3",
+      "path": "2030/03/05/widget-design-r5.md",
+      "line": 25
+     },
+     "endKey": {
+      "commit": "33139da7b517fdcabde444f9c390ee691ec235d3",
+      "path": "2030/03/05/widget-design-r5.md",
+      "line": 25
+     }
+    },
+    "origin": {
+     "view": "preview",
+     "format": "markdown",
+     "rev": "33139da7b517fdcabde444f9c390ee691ec235d3"
+    },
+    "quote": "synthetic quote 48",
+    "resolved": false,
+    "created": "2030-03-01T09:30:00.000Z",
+    "comments": [
+     {
+      "id": "c0de00000020",
+      "author": "admin ⟩ admin",
+      "account": "admin",
+      "alias": "admin",
+      "body": "synthetic body 49",
+      "created": "2030-03-01T09:30:00.000Z"
+     },
+     {
+      "id": "c0de00000021",
+      "author": "Reviewer ⟩ admin",
+      "account": "admin",
+      "alias": "Reviewer",
+      "body": "synthetic body 50",
+      "created": "2030-03-01T09:36:00.000Z"
+     }
+    ],
+    "loc": {
+     "status": "anchored",
+     "file": "2030/03/05/widget-design-r5.md",
+     "startLine": 25,
+     "startCol": 84,
+     "endLine": 25,
+     "endCol": 101,
+     "start": 1546,
+     "end": 1563,
+     "current": "synthetic current 51",
+     "rev": "e616ba506f6eb6706529fc75c2061f336bb6f257"
+    }
+   }
+  ]
+ },
+ "rev": "e616ba506f6eb6706529fc75c2061f336bb6f257"
+}
