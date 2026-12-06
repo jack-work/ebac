@@ -19,11 +19,11 @@ func cmdAddKeel(ctx context.Context, g globals, args []string) error {
 	fs := newFlagSet("add-keel")
 	name := fs.String("name", "", "critic name, e.g. keel-notes")
 	repo := fs.String("repo", "", "keel repo, owner/name")
-	paths := fs.String("paths", "", "comma-separated path globs (path.Match; dir/** for a subtree); empty = every path")
+	paths := fs.String("paths", "", "comma-separated path globs: * is one path segment ('*/*/*/design*.md'), dir/** a whole subtree, ** nowhere else; empty = every path")
 	aria := fs.String("aria", "", "seat cast into the critic's own role form")
 	alert := fs.String("alert", "", "role to wake (@form) instead; its target-aria is resolved at every send")
-	waiting := fs.String("waiting-on", "", "comma-separated authors whose answer wakes the seat; with --feed, exact nametags as /threads shows them (\"admin ⟩ admin\"), else name, account or alias")
-	self := fs.String("self", "", "comma-separated authors that are the seat itself: never announced; with --feed, exact nametags")
+	waiting := fs.String("waiting-on", "", "comma-separated nametags whose answer wakes the seat, exactly as /threads shows them (\"admin ⟩ admin\"); a bare name matches no comment and is refused")
+	self := fs.String("self", "", "comma-separated nametags that are the seat itself: never announced (\"Reviewer ⟩ admin\")")
 	every := fs.Duration("every", 0, "poll interval (default 45s with --feed, each round long-polls up to 30s; 5m without)")
 	feed := fs.Bool("feed", true, "read keel's event feed (GET /api/v1/r/<id>/events, long-poll); false diffs /threads every round")
 	keelURL := fs.String("keel-url", "", "read keel over HTTPS at this base (https://...) instead of the unix door")
@@ -54,6 +54,9 @@ func cmdAddKeel(ctx context.Context, g globals, args []string) error {
 	}
 	if len(ref.WaitingOn) == 0 {
 		return fmt.Errorf("--waiting-on is required")
+	}
+	if err := keelcfg.CheckRef(ref); err != nil {
+		return err
 	}
 	if *aria != "" && *alert != "" {
 		return fmt.Errorf("--aria and --alert are exclusive: one seat or role per critic")

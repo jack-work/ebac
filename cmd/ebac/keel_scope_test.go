@@ -38,7 +38,7 @@ func TestOverlayScope(t *testing.T) {
 // A bad scope flag is refused before anything is minted.
 func TestAddKeelRefusesABadScope(t *testing.T) {
 	for _, flag := range [][]string{{"--threads", "recent"}, {"--inbox", "last:0"}, {"--mirror", "inbox.kind"}} {
-		args := append([]string{"--name", "scopetest", "--repo", "jack/notes", "--waiting-on", "jack"}, flag...)
+		args := append([]string{"--name", "scopetest", "--repo", "jack/notes", "--waiting-on", "Jack ⟩ jack"}, flag...)
 		err := cmdAddKeel(context.Background(), globals{}, args)
 		if err == nil || !strings.Contains(err.Error(), strings.TrimPrefix(flag[1], "--")) {
 			t.Fatalf("%v: %v", flag, err)

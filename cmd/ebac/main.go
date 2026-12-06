@@ -32,8 +32,8 @@ const usage = `ebac — snapshot GitHub pull requests into figaro forms and wake
                                             watch one author's N most recent PRs: wake on a new PR or a merge;
                                             with a filter, only PRs whose title matches OR whose files match
                                             (form keys paths, title_match; bad value -> last good + filter_error)
-  ebac add-keel --name N --repo O/R [--paths GLOB[,GLOB]] [--aria SEAT | --alert @ROLE] --waiting-on "A[,B]"
-              [--self "A,B"] [--every 45s]  watch one keel repo's comment threads: wake when A answers (5m with --feed=false)
+  ebac add-keel --name N --repo O/R [--paths GLOB[,GLOB]] [--aria SEAT | --alert @ROLE] --waiting-on "alias ⟩ account[,..]"
+              [--self "alias ⟩ account,.."] [--every 45s]  watch one keel repo's comment threads: wake when A answers (5m with --feed=false)
               [--feed=false] [--keel-url https://H --token-cmd "vault oauth get ebac"]
               [--threads all|changed] [--inbox all|heads|last:N] [--mirror KEY[.FIELD],...]
                                             scope: what the form gets (keys threads_scope, inbox_scope, mirror;
