@@ -9,8 +9,8 @@ import (
 // Hooks for form_test, which also imports the github source (a cycle for an
 // in-package test).
 
-// LegacyPRsForTest is prs as ebac wrote it before heads: the whole tree.
-func LegacyPRsForTest(snap *model.Snapshot) json.RawMessage { return model.MustJSON(prsTree(snap)) }
+// PRTreeForTest is the whole digest tree of snap, as the detail file holds it.
+func PRTreeForTest(snap *model.Snapshot) json.RawMessage { return model.MustJSON(prsTree(snap)) }
 
 // SaveRoundPRsForTest is SaveRound's prs half without a daemon: the heads it
 // sets on keys, then the detail file it writes after the commit.

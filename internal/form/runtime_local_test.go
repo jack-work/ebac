@@ -94,12 +94,12 @@ func TestLocalRoundTripAndGuards(t *testing.T) {
 
 func TestEbacOverlaysLocal(t *testing.T) {
 	keys := map[string]json.RawMessage{"system": json.RawMessage(`{"ebac":{"runtime":{"round":4,"scout":{"cursor":"form"}}}}`)}
-	// Migration: no file, the form's copy is the state.
+	// No file: the state is empty, whatever copy the form still carries.
 	f := &CriticForm{Keys: keys}
-	if got := string(f.ebac().Runtime.Scout); got != `{"cursor":"form"}` {
+	if got := string(f.ebac().Runtime.Scout); got != "" {
 		t.Fatalf("no file: %s", got)
 	}
-	// The file wins over a stale form copy; other runtime fields are the form's.
+	// The file is the state; other runtime fields are the form's.
 	f.local = json.RawMessage(`{"cursor":"disk"}`)
 	e := f.ebac()
 	if string(e.Runtime.Scout) != `{"cursor":"disk"}` || e.Runtime.Round != 4 {
@@ -112,8 +112,8 @@ func TestEbacOverlaysLocal(t *testing.T) {
 }
 
 // Live, through the daemon: the scout state leaves the form for the disk on
-// save, comes back on load, migrates once from a form that still carries it,
-// and no Commit builder can put it back. The control: the same write with
+// save, comes back on load, a copy a form still carries is not read and the
+// next save removes it, and no Commit builder can put it back. The control: the same write with
 // the strip off (ebac before this change) DOES put it on the form, and the
 // probe sees it.
 func TestLiveScoutStateLivesOnDisk(t *testing.T) {
@@ -164,8 +164,8 @@ func TestLiveScoutStateLivesOnDisk(t *testing.T) {
 		t.Fatalf("load: %s", c.Runtime.Scout)
 	}
 
-	// Migration: the file is gone and the form carries the state (written raw,
-	// past Commit, as every form did before this change).
+	// The file is gone and the form carries a copy of the state (written raw,
+	// past Commit).
 	if err := os.Remove(st.localPath(id)); err != nil {
 		t.Fatal(err)
 	}
@@ -187,17 +187,20 @@ func TestLiveScoutStateLivesOnDisk(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(c.Runtime.Scout) != `{"cursor":"m"}` {
-		t.Fatalf("migration load: %s", c.Runtime.Scout)
+	if len(c.Runtime.Scout) != 0 {
+		t.Fatalf("load read the form's copy: %s", c.Runtime.Scout)
 	}
 	if err := st.SaveCriticRecordingForTest(ctx, c); err != nil {
 		t.Fatal(err)
 	}
 	if got := onForm(); got != "" {
-		t.Fatalf("migration save left the state on the form: %s", got)
+		t.Fatalf("save left the copy on the form: %s", got)
 	}
-	if got := string(st.readLocal(id)); got != `{"cursor":"m"}` {
-		t.Fatalf("migration disk: %q", got)
+	if got := string(st.readLocal(id)); got != "" {
+		t.Fatalf("disk after saving an empty state: %q", got)
+	}
+	if err := st.writeLocal(id, json.RawMessage(`{"cursor":"m"}`)); err != nil {
+		t.Fatal(err)
 	}
 
 	// A foreign Commit builder writing system back with the state: stripped.

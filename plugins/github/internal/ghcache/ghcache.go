@@ -499,7 +499,7 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 			continue // its base is unknown this round: its agreement waits with it
 		}
 		if !e.hydrated {
-			e.cachedBase, e.cachedRO, e.cachedPB = e.Base, e.RO, e.PB // its cache is the state's (migration, or a test's round in memory)
+			e.cachedBase, e.cachedRO, e.cachedPB = e.Base, e.RO, e.PB
 		}
 		switch {
 		case e.Pend != nil && (e.Pend.Landed || !unlanded[k] && !e.Pend.Kept):
@@ -1984,8 +1984,6 @@ type IdlePR struct {
 // form archived whole (praxis and cache on it; runtime.archived_children keeps it until
 // its lease ends), its index line here with the mark it was archived at.
 // Back: it moved; its form is unarchived and it is tracked again once live.
-// A record from before D1 (no Entity) is dropped (idleIssuesBack): the D1
-// migration ran once; live idle_issues was empty after it.
 type IdleIssue struct {
 	Ref       Ref       `json:"ref"`
 	UpdatedAt string    `json:"updated_at,omitempty"`
@@ -2203,8 +2201,7 @@ const AlarmIdleLease = "idle-lease"
 // (#71gg): one deleted, closed or transferred is forgotten; one whose
 // updatedAt or comment count moved is ours again (Back): its index line goes
 // back into ents to take a slot, and the round unarchives its form
-// (unarchiveBacks). A record with no index line (from before #71gg D1: its
-// migration ran once, live 12-03) is dropped.
+// (unarchiveBacks).
 func idleIssuesBack(st *State, ents map[string]*Entity, marks map[string]Mark, missing map[string]bool, now time.Time, logf func(string, ...any)) {
 	for k, ii := range st.IdleIssues {
 		if ii.Back {
@@ -2215,11 +2212,6 @@ func idleIssuesBack(st *State, ents map[string]*Entity, marks map[string]Mark, m
 		}
 		if missing[k] {
 			delete(st.IdleIssues, k)
-			continue
-		}
-		if ii.Entity == nil {
-			delete(st.IdleIssues, k)
-			logf("%s: idle issue record from before #71gg D1: dropped", k)
 			continue
 		}
 		m, ok := marks[k]

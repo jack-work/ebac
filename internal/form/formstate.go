@@ -301,12 +301,8 @@ func (f *CriticForm) ebac() EbacState {
 		Ebac EbacState `json:"ebac"`
 	}
 	_ = json.Unmarshal(f.Keys["system"], &sys)
-	if len(f.local) > 0 {
-		sys.Ebac.Runtime.Scout = f.local
-	}
-	if len(f.keelLocal) > 0 {
-		sys.Ebac.Runtime.KeelBranches = f.keelLocal
-	}
+	sys.Ebac.Runtime.Scout = f.local
+	sys.Ebac.Runtime.KeelBranches = f.keelLocal
 	return sys.Ebac
 }
 
@@ -337,14 +333,6 @@ func (f *CriticForm) Critic() (*model.Critic, error) {
 	}
 	if w.SourceName() == model.SourceGHCache {
 		w.FormIgnored = append(w.FormIgnored, ghConfigIgnored(f.Keys[model.GHCacheConfigKey], w.Maintainer)...)
-	}
-	var legacy struct {
-		Chat *struct {
-			Quiet []string `json:"quiet"`
-		} `json:"chat"`
-	}
-	if json.Unmarshal(raw, &legacy) == nil && legacy.Chat != nil {
-		w.LegacyQuiet = legacy.Chat.Quiet
 	}
 	return &w, nil
 }
@@ -919,14 +907,14 @@ func (s *Store) Archive(ctx context.Context, w *model.Critic, snap *model.Snapsh
 // value the merge took from the form is not mistaken for a round change by
 // the next save of the same w (base would equal the form, mine the stale
 // value). A fresh decode, so a field the merge dropped is really gone; what
-// the critic key does not carry (form id, runtime, trigger, legacy quiet)
+// the critic key does not carry (form id, runtime, trigger, reads)
 // stays w's.
 func adoptWritten(w *model.Critic, written json.RawMessage) {
 	var fresh model.Critic
 	if len(written) == 0 || json.Unmarshal(written, &fresh) != nil {
 		return
 	}
-	fresh.FormID, fresh.Runtime, fresh.Trigger, fresh.LegacyQuiet, fresh.Reads = w.FormID, w.Runtime, w.Trigger, w.LegacyQuiet, w.Reads
+	fresh.FormID, fresh.Runtime, fresh.Trigger, fresh.Reads = w.FormID, w.Runtime, w.Trigger, w.Reads
 	// The written key carries whatever a seat merged in mid-round: the
 	// trusted fields are applied again (review e025e175 M2).
 	fresh.FormIgnored = TrustedConfig().Apply(&fresh)

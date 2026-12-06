@@ -383,25 +383,6 @@ func Teams() Rules {
 	}
 }
 
-// MigrateQuiet is the Teams default set with a pre-trigger quiet list folded
-// in: every quiet sender but the operator (by the word, id, guid or the given
-// display name) recorded just before the final default.
-func MigrateQuiet(quiet []string, operatorName string) Rules {
-	op := model.Event{Author: operatorName, AuthorID: OperatorSender}
-	var keep list
-	for _, q := range quiet {
-		if q = strings.TrimSpace(q); q != "" && !strings.EqualFold(q, "operator") && !senderIs(q, op) {
-			keep = append(keep, q)
-		}
-	}
-	rs := Teams()
-	if len(keep) == 0 {
-		return rs
-	}
-	last := rs[len(rs)-1]
-	return append(rs[:len(rs)-1], Rule{From: keep, Action: Record}, last)
-}
-
 // SourceDefault leaves every event at the tier its source chose.
 func SourceDefault() Rules { return Rules{{Default: true, Action: Keep}} }
 

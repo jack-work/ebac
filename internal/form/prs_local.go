@@ -19,11 +19,9 @@ import (
 //     by SaveRound after its commit lands, so it is never ahead of the form;
 //     a failed write leaves it one round behind, and the next round repeats
 //     that round's events rather than missing them;
-//   - Snapshot reads the tree from the form while the form still carries one
-//     (written before this change, or by an older ebac: the one-time
-//     migration, as the first save writes heads and the file), else from the
-//     file, else from the heads alone with PRState.NoDetail, which the differ
-//     re-baselines instead of reporting every thread as new.
+//   - Snapshot reads the tree from the file, else from the form's heads alone
+//     with PRState.NoDetail, which the differ re-baselines instead of
+//     reporting every thread as new.
 
 // prsFile is the on-disk detail: the round it was taken in and the tree.
 type prsFile struct {
@@ -138,22 +136,13 @@ func Stored(snap *model.Snapshot) (map[model.PRKey]*model.PRState, error) {
 	return prsOf(heads, detail)
 }
 
-// prsOf is the previous round's PRs: the form's tree while it has one, else
-// the file's, else the form's heads marked NoDetail.
+// prsOf is the previous round's PRs: the file's tree, else the form's heads
+// marked NoDetail.
 func prsOf(form json.RawMessage, local *prsFile) (map[model.PRKey]*model.PRState, error) {
-	prs, err := prsFromTree(form)
-	if err != nil {
-		return nil, err
-	}
-	for _, p := range prs {
-		if !p.NoDetail {
-			return prs, nil // a tree: the form predates heads
-		}
-	}
 	if local != nil {
 		return prsFromTree(local.PRs)
 	}
-	return prs, nil
+	return prsFromTree(form)
 }
 
 func (s *Store) prsPath(formID string) string {

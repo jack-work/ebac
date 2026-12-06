@@ -107,8 +107,7 @@ func TestStateRefusedMarker(t *testing.T) {
 }
 
 // #150 (a): the keel-branches state is stripped from every write, read back
-// from disk, and overlaid on the runtime (the form's copy only when there is
-// no file: the one-time migration).
+// from disk, and overlaid on the runtime.
 func TestKeelBranchesStateLivesOnDisk(t *testing.T) {
 	set := map[string]json.RawMessage{"system": json.RawMessage(
 		`{"ebac":{"runtime":{"round":7,"children":{"a":"@x"},"keel_branches":{"branches":{"w":{"k":"a"}}}}}}`)}
@@ -127,8 +126,8 @@ func TestKeelBranchesStateLivesOnDisk(t *testing.T) {
 	}
 	keys := map[string]json.RawMessage{"system": json.RawMessage(`{"ebac":{"runtime":{"round":4,"keel_branches":{"feed":1}}}}`)}
 	f := &CriticForm{Keys: keys}
-	if got := string(f.ebac().Runtime.KeelBranches); got != `{"feed":1}` {
-		t.Fatalf("no file: the form's copy is the state: %s", got)
+	if got := string(f.ebac().Runtime.KeelBranches); got != "" {
+		t.Fatalf("no file: the state is empty, whatever copy the form carries: %s", got)
 	}
 	f.keelLocal = s.readKeelLocal(id)
 	e := f.ebac()

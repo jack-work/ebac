@@ -107,8 +107,8 @@ every studier receives whole.
   head (`prHead`): identity, state, heads and counts, what a studier or the board reads. The digest tree
   (`formPR`) is `<Root>/runtime/<form>.prs.json`, written by `SaveRound` after its commit lands, so it is
   never ahead of the form. A failed write leaves it one round behind, and the next round repeats that
-  round's events rather than missing them. `Snapshot` reads the tree from the form while the form still
-  carries one, else from the file, else from the heads alone with `PRState.NoDetail`, which the differ
+  round's events rather than missing them. `Snapshot` reads the tree from the file, else from the form's
+  heads alone with `PRState.NoDetail`, which the differ
   re-baselines instead of reporting every thread as new. `WaitingOn` counts, per person, the unresolved
   threads of an open PR that wait on them: the PR author when someone else spoke last, else the thread's
   opener; empty when the thread holds nothing published.
@@ -124,8 +124,9 @@ every studier receives whole.
 - **Order.** The file is written after the form, so it is never ahead of the entries the form holds. A
   crash in between leaves it behind, and a state that is behind only makes the scout rewrite an entry it
   already wrote. A failed write does not fail the round: the file stays behind or absent, and the worst case
-  is one full re-read. An absent or unreadable file with no form copy is an empty state, which the scout
-  reads as a from-nothing pass; an unreadable file is said on `Warn`.
+  is one full re-read. An absent or unreadable file is an empty state, which the scout reads as a
+  from-nothing pass; an unreadable file is said on `Warn`. A copy of the state still on the form is not
+  read, and the next save removes it.
 - **Refused state** (`<Root>/runtime/<form>.state-refused`). `SaveRound` leaves it when the critic's own
   state write is refused and removes it when one lands. `StateRefused` fails **closed**: a refusal held in
   this process's memory (its file could not be written), a marker that cannot be read, or one whose
@@ -140,8 +141,6 @@ every studier receives whole.
   never by the round's pre-mint save (`SaveRoundBeforeForms`, which never ends a refusal because the
   children it is about to mint are not in what it saved). A marker that cannot be removed keeps the refusal.
   A landed `SaveRound` ends a refusal.
-- **Transitional copies.** `ReadForm` and `Snapshot` fall back to a form's own copy of scout, keel branches
-  or the PR digest tree when no file exists, and the first save moves it off the form.
 
 ## The inbox
 

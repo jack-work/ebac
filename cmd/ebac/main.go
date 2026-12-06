@@ -109,7 +109,6 @@ const usage = `ebac — snapshot GitHub pull requests into figaro forms and wake
                                             queue a comment or review on the form; the next round sends it
   ebac compact --critic N [--dry-run]        rewrite the form without comment bodies (author watch: run one
                                             round now, keeping only tracked PRs; sizes before and after)
-  ebac migrate [--dry-run]                  move pre-form critics (critics/, snapshots/) into their forms
   ebac roster [--sync] [--cast ARIA]        the fleet view, as its own role
   ebac issue  --critic N --title T --body-file - < F   file a harness defect
   ebac comment-edit --repo O/R --comment ID (--dry-run | --expect H --body-file - < F) [--critic gh-cache]
@@ -235,8 +234,6 @@ func main() {
 		err = cmdRm(ctx, g, args)
 	case "post":
 		err = cmdPost(ctx, g, args)
-	case "migrate":
-		err = cmdMigrate(ctx, g, args)
 	case "compact":
 		err = cmdCompact(ctx, g, args)
 	case "ack":

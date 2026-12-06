@@ -615,16 +615,6 @@ func cmdAck(ctx context.Context, g globals, args []string) error {
 	if err := fig.SetJSON(ctx, w.FormID, model.ReadKey, model.ReadMark(w.Name, *round, time.Now().UTC(), *note)); err != nil {
 		return err
 	}
-	// The flat keys an older ack (or a seat following the old rule) left: once.
-	if f, err := st.ReadForm(ctx, w.FormID); err == nil {
-		for _, k := range model.LegacyAckKeys {
-			if _, ok := f.Keys[k]; ok {
-				if err := fig.Unset(ctx, w.FormID, k); err != nil {
-					return err
-				}
-			}
-		}
-	}
 	fmt.Printf("%s: acked round %d\n", w.Name, *round)
 	return nil
 }

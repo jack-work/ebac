@@ -394,30 +394,6 @@ func TestAnIdleIssueAlarmsBeforeItsArchivedFormLapses(t *testing.T) {
 	}
 }
 
-// #71gg D2: the D1 migration is gone (it ran once, live 12-03): an idle record with no index line is dropped with a
-// log line, and nothing is minted for it.
-func TestALegacyIdleRecordIsDropped(t *testing.T) {
-	now := time.Date(2026, 12, 2, 3, 0, 0, 0, time.UTC)
-	w := evWorld(t, now, evOurs)
-	w.run(t, now, false) // #501 archived (D1)
-	k := IssueKey(capRepo, 777)
-	w.gh.fakeGH.issues[capRepo][777] = synthIssue(777, evOurs, "b")
-	w.st.IdleIssues[k] = &IdleIssue{Ref: Ref{Repo: capRepo, N: 777, Issue: true}, UpdatedAt: "2026-11-20T04:00:00Z", At: now.Add(-24 * time.Hour)}
-	r := w.run(t, now.Add(30*time.Minute), false)
-	if w.st.IdleIssues[k] != nil {
-		t.Fatalf("legacy record kept: %+v", w.st.IdleIssues[k])
-	}
-	if _, ok := w.kids[k]; ok {
-		t.Fatalf("#777 minted from a legacy record")
-	}
-	if a := idleLeaseAlarm(w, k); a != nil {
-		t.Fatalf("idle-lease alarm %v: a legacy record is dropped, not alarmed as a lapsed archive", a)
-	}
-	if !strings.Contains(strings.Join(r.Log, "\n"), k+": idle issue record from before #71gg D1: dropped") {
-		t.Fatalf("no drop line: %v", r.Log)
-	}
-}
-
 // The core's side (#71gg D1): a keep needs a retire; an unarchive writes nothing else, of a kept child only, never a
 // live one; it counts against MaxChildren.
 func TestTheCoreValidatesKeepAndUnarchive(t *testing.T) {

@@ -162,23 +162,4 @@ func TestParseRejects(t *testing.T) {
 	mustParse(t, string(mustJSON(`[{"default":true,"action":"wake"}]`)))
 }
 
-func TestMigrateQuietDropsOperatorKeepsOthers(t *testing.T) {
-	rs := MigrateQuiet([]string{"Jack Kelliher", " Liang Shi ", "00000000-0000-0000-0000-000000000000", "operator", ""}, "Jack Kelliher")
-	b := string(rs.JSON())
-	if strings.Contains(b, "Jack") || strings.Contains(b, "bc3cb0f4") {
-		t.Fatalf("operator survived migration: %s", b)
-	}
-	liang := usera2
-	liang.Author, liang.AuthorID = "Liang Shi", ""
-	if got := tierOf(rs, liang); got != "record" {
-		t.Fatalf("migrated quiet sender -> %s: %s", got, b)
-	}
-	if tierOf(rs, owner) != "record" || tierOf(rs, usera2) != "wake" {
-		t.Fatalf("migrated set lost the defaults: %s", b)
-	}
-	if len(MigrateQuiet([]string{"Jack Kelliher"}, "Jack Kelliher")) != len(Teams()) {
-		t.Fatal("an operator-only quiet list must migrate to exactly the defaults")
-	}
-}
-
 func mustJSON(v any) []byte { b, _ := json.Marshal(v); return b }

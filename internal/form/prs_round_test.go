@@ -64,77 +64,42 @@ func kinds(d *model.Delta) []string {
 
 var wantRound2 = []string{"comment_edited", "comment_new", "pr_comment_new", "review_submitted", "thread_resolved"}
 
-// A form written by the old binary (the whole tree on prs) migrates on its
-// first round: the round diffs against the form's tree, writes heads and the
-// detail file, and the next round finds every new comment, edit, resolve and
-// review against the file exactly as it did against the old form.
-func TestPRDetailMovesToDiskAndRoundsStillSeeEverything(t *testing.T) {
+// A round writes heads on the form and the digest tree to a file, and the next
+// round finds every new comment, edit, resolve and review against the file.
+func TestPRDetailLivesOnDiskAndRoundsSeeEverything(t *testing.T) {
 	st := &form.Store{Root: t.TempDir()}
-	legacy := map[string]json.RawMessage{"prs": form.LegacyPRsForTest(round1()),
-		"system": json.RawMessage(`{"ebac":{"snapshot_round":1,"snapshot_taken_at":"1970-01-01T00:01:40Z"}}`)}
-
-	// The baseline: round 2 against the old form, as ebac diffed before.
-	oldPrev, err := form.ReadFormForTest(st, formID, legacy).Snapshot()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := kinds(prdelta.Diff(oldPrev, round2(), "jack")); strings.Join(got, ",") != strings.Join(wantRound2, ",") {
-		t.Fatalf("baseline against the old form: %v, want %v", got, wantRound2)
-	}
-
-	// Migration round: nothing changed upstream, so nothing is reported; the
-	// save writes heads and the file.
-	if d := prdelta.Diff(oldPrev, round1(), "jack"); len(d.Events) != 0 {
-		t.Fatalf("an unchanged migration round reported %v", kinds(d))
-	}
-	keys := map[string]json.RawMessage{"prs": legacy["prs"]}
+	keys := map[string]json.RawMessage{}
 	if err := form.SaveRoundPRsForTest(st, formID, keys, round1()); err != nil {
 		t.Fatal(err)
 	}
 	for _, leak := range []string{`"threads":{`, `"reviews":{`, `"comments":{`, `"C1"`, `"T1"`, `"d":`} {
 		if strings.Contains(string(keys["prs"]), leak) {
-			t.Fatalf("detail %s still on the form: %s", leak, keys["prs"])
+			t.Fatalf("detail %s on the form: %s", leak, keys["prs"])
 		}
 	}
-	if len(keys["prs"]) >= len(legacy["prs"]) {
-		t.Fatalf("heads %d B are not smaller than the tree %d B", len(keys["prs"]), len(legacy["prs"]))
+	if tree := form.PRTreeForTest(round1()); len(keys["prs"]) >= len(tree) {
+		t.Fatalf("heads %d B are not smaller than the tree %d B", len(keys["prs"]), len(tree))
 	}
 	if _, err := os.Stat(form.PRsPathForTest(st, formID)); err != nil {
 		t.Fatalf("no detail file: %v", err)
 	}
 
-	// The next round diffs against the file and sees everything.
 	prev, err := form.ReadFormForTest(st, formID, keys).Snapshot()
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got := kinds(prdelta.Diff(prev, round2(), "jack")); strings.Join(got, ",") != strings.Join(wantRound2, ",") {
-		t.Fatalf("after the move: %v, want %v", got, wantRound2)
+		t.Fatalf("against the file: %v, want %v", got, wantRound2)
 	}
-	// ...and an unchanged round is still quiet.
 	if d := prdelta.Diff(prev, round1(), "jack"); len(d.Events) != 0 {
-		t.Fatalf("an unchanged round after the move reported %v", kinds(d))
+		t.Fatalf("an unchanged round reported %v", kinds(d))
 	}
-	// The outbox check still finds the threads a reply names.
 	if prev.PRs["acme/widget#1"].Threads["T2"] == nil {
 		t.Fatal("thread T2 is not in the snapshot read back")
 	}
-
-	// A form rolled back to a tree (an older ebac wrote it after the move)
-	// is newer than the file: the form wins.
-	newer := round2()
-	rolled := map[string]json.RawMessage{"prs": form.LegacyPRsForTest(newer)}
-	got, err := form.ReadFormForTest(st, formID, rolled).Snapshot()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got.PRs["acme/widget#1"].Reviews["R2"] == nil {
-		t.Fatal("the file beat a newer tree on the form")
-	}
 }
 
-// The detail file lost (deleted, or its write failed on the migration
-// round): the heads alone must not read as a PR whose every thread is new.
+// The detail file lost (deleted, or its write failed): the heads alone must not read as a PR whose every thread is new.
 // The control is the same round against heads with no NoDetail mark (what a
 // reader that ignored the mark would do): a flood.
 func TestLostDetailRebaselinesWithoutFlood(t *testing.T) {

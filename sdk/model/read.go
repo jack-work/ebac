@@ -7,9 +7,6 @@ import "time"
 // ack_note), each its own form version and delta to every studier.
 const ReadKey = "read"
 
-// LegacyAckKeys are the flat ack keys; an ack removes any it finds, once.
-var LegacyAckKeys = []string{"ack_round", "ack_at", "ack_note"}
-
 // Read is one critic's last acknowledgement.
 type Read struct {
 	Round int    `json:"round"`

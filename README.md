@@ -204,8 +204,8 @@ a flat sibling that shadows nothing; overwrite a dotted-built subtree with a
 literal and the old leaves are orphaned into flat garbage the same way.
 
 ebac therefore writes **top-level keys only, always to a complete value**,
-and anything a seat writes back is a **flat scalar** (`ack_round`, `ack_note`)
-reached through `ebac ack`.
+and anything a seat writes back is one complete value (`read`, reached
+through `ebac ack`).
 
 ## Plugins
 
@@ -305,10 +305,11 @@ the author drawn above it reads as independent. Verdicts are unaffected (they ne
 
 | Path | What |
 |---|---|
-| `critics/<name>.json` | definition, stop conditions, runtime, delivery debt |
+| `authority/<form id>.json` | the creation record of a critic's authority (least authority; see docs/form-state.md) |
+| `cost/<critic>/<day>.jsonl` | the cost of each round |
+| `locks/<name>.lock` | one critic's round lock |
 | `runtime/<form>.prs.json` | a review critic's PR detail (threads, reviews, comments as digests): the diff input; the form keeps per-PR heads and counts |
 | `archive/<name>-<stamp>/` | retired critic plus its final snapshot |
-| `roster.json` | id of the fleet-view form |
 
 Root is `$EBAC_STATE`, else `$XDG_STATE_HOME/ebac`.
 

@@ -182,9 +182,6 @@ func (p *Poller) pollRound(ctx context.Context, name string) (err error) {
 		return nil
 	}
 	defer func() { p.endRound(ctx, w, err) }()
-	if err := p.migrateQuiet(ctx, w); err != nil {
-		return fmt.Errorf("%s: %w", w.Name, err)
-	}
 	prev, err := p.Store.LoadSnapshot(ctx, name)
 	if err != nil {
 		return fmt.Errorf("load previous snapshot: %w", err)

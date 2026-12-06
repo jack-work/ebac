@@ -28,12 +28,10 @@ import (
 //   - SaveRound writes the file after its commit lands, and only when the
 //     state is non-empty: a critic loaded without its file never wipes it.
 //
-// An absent file falls back to the form's copy (the one-time migration: the
-// first save moves it); an absent or unreadable file with no form copy is an
-// empty state, which the scout reads as a from-nothing pass. The file is
-// written after the form, so it is never AHEAD of the entries the form holds:
-// a crash in between leaves it behind, and a state that is behind only makes
-// the scout rewrite an entry it already wrote.
+// An absent or unreadable file is an empty state, which the scout reads as a
+// from-nothing pass. The file is written after the form, so it is never AHEAD
+// of the entries the form holds: a crash in between leaves it behind, and a
+// state that is behind only makes the scout rewrite an entry it already wrote.
 
 const localDir = "runtime"
 
@@ -43,9 +41,7 @@ const localDir = "runtime"
 // a 258 KB form, so its every state write was refused and each round minted
 // its children again): <Root>/runtime/<form>.keel_branches.json, read by
 // ReadForm, overlaid by ebac(), stripped from every Commit, written by
-// SaveRound after its commit lands. An absent file is the form's copy (the
-// first save moves it off the form, a write that shrinks the form, which the
-// budget always lets through).
+// SaveRound after its commit lands.
 const keelLocalSuffix = ".keel_branches.json"
 
 func (s *Store) keelPath(formID string) string {
@@ -54,7 +50,7 @@ func (s *Store) keelPath(formID string) string {
 
 // readKeelLocal returns the form's keel-branches state from disk, or nil.
 func (s *Store) readKeelLocal(formID string) json.RawMessage {
-	return s.readFile(s.keelPath(formID), "keel-branches state", "starting from the form's copy")
+	return s.readFile(s.keelPath(formID), "keel-branches state", "starting from nothing")
 }
 
 // writeKeelLocal replaces the form's keel-branches state on disk atomically;
@@ -68,10 +64,10 @@ func (s *Store) localPath(formID string) string {
 }
 
 // readLocal returns the form's scout state from disk, or nil when there is
-// none or it is unreadable (said on Warn: the round then starts from the
-// form's copy, or from nothing).
+// none or it is unreadable (said on Warn: the round then starts from
+// nothing).
 func (s *Store) readLocal(formID string) json.RawMessage {
-	return s.readFile(s.localPath(formID), "scout state", "starting from the form's copy")
+	return s.readFile(s.localPath(formID), "scout state", "starting from nothing")
 }
 
 // readFile reads one of ebac's on-disk JSON files, or nil when it is absent

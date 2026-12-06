@@ -106,9 +106,8 @@ func (e Entity) MarshalJSON() ([]byte, error) {
 		CommentNew: e.CommentNew, CacheHash: e.CacheHash, PrevHash: e.PrevCacheHash, PrevBase: e.PrevBase, PrevRO: e.PrevRO, PrevPB: e.PrevPB})
 }
 
-// UnmarshalJSON reads an index line, or a whole entity: as the state held it
-// before #71gg D1 (the migration round), or one whose first cache write was
-// not yet read back.
+// UnmarshalJSON reads an index line, or a whole entity: one whose first cache
+// write was not yet read back.
 func (e *Entity) UnmarshalJSON(b []byte) error {
 	var probe struct {
 		R *string `json:"r"`
@@ -185,8 +184,8 @@ type hydration struct {
 }
 
 // hydrate gives each entity its cache (#71gg D1): from the state itself when
-// the state still carries it (the migration round, or a first cache write not
-// yet read back: confirmed here once its form holds it), else from its form
+// the state still carries it (a first cache write not yet read back:
+// confirmed here once its form holds it), else from its form
 // as the core read it, checked against the index's hash. An entity whose form
 // the core holds but did not read this round, and whose cache the state does
 // not carry, is cold: neither read deep nor written until its form reads again
@@ -204,9 +203,9 @@ func hydrate(p Pass, ents map[string]*Entity, logf func(string, ...any)) hydrati
 		}
 		raw, _ := e.cacheRaw()
 		if string(raw) != emptyCache || e.CacheHash == "" {
-			// Carried by the state (the migration round, or a first write
-			// not yet read back), or nothing cached yet: the state's is the
-			// cache. Confirmed once its form holds the one written.
+			// Carried by the state (a first write not yet read back), or
+			// nothing cached yet: the state's is the cache. Confirmed once
+			// its form holds the one written.
 			if e.unconfirmed && (!held || !read || gotHash != e.CacheHash) {
 				e.CacheHash = "" // not seen on its form: written again
 			}
@@ -267,9 +266,9 @@ func hydrate(p Pass, ents map[string]*Entity, logf func(string, ...any)) hydrati
 // The cache goes in the entity's own write when it has one (its gh write, its
 // archive, the write that mints its form), else, for a form the core holds, in
 // a write of its own ahead of every other write of the reply (no Expect:
-// nothing keeps it back but a failure of the core). A first cache (the
-// migration, a new entity) is kept whole in the state too, until its form is
-// seen to hold it: a write that does not land loses none of it. A folded write kept back
+// nothing keeps it back but a failure of the core). A first cache (a
+// new entity's) is kept whole in the state too, until its form is seen to hold
+// it: a write that does not land loses none of it. A folded write kept back
 // leaves the cache before it: the index keeps the base this round agreed
 // before its writes and the body bookkeeping our body write left (PrevBase,
 // PrevRO, PrevPB). A cache moved only by an agreement that landed on it is not

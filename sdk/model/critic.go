@@ -336,9 +336,6 @@ type Critic struct {
 	// Reads are the role-form keys in SourceReads[source], as read with the
 	// critic: the plugin's holder-edited configuration (Request.Keys).
 	Reads map[string]json.RawMessage `json:"-"`
-	// LegacyQuiet is a pre-trigger chat.quiet list, read only so the first
-	// round of a trigger-aware binary can turn it into rules.
-	LegacyQuiet []string `json:"-"`
 }
 
 type Worktree struct {

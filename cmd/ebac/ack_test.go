@@ -14,8 +14,7 @@ import (
 	"github.com/gluck/ebac/sdk/model"
 )
 
-// Live: one ack is ONE form version carrying read.<critic> = {round, at, note}; the flat ack_* keys a seat left are
-// removed by the first ack and never written again. Positive control: the old way (three flat SetJSON) is measured on
+// Live: one ack is ONE form version carrying read.<critic> = {round, at, note}. Positive control: the old way (three flat SetJSON) is measured on
 // the same form and costs three versions, so the instrument can tell one write from three.
 func TestLiveAckIsOneWrite(t *testing.T) {
 	if os.Getenv("EBAC_LIVE") != "1" {
@@ -57,16 +56,11 @@ func TestLiveAckIsOneWrite(t *testing.T) {
 	if d := version() - v0; d != 3 {
 		t.Fatalf("control: three flat writes moved the version by %d; the instrument cannot count writes", d)
 	}
-	// First ack: the read key, plus the one-time removal of the three legacy keys.
+	// First ack: the read key.
 	if err := cmdAck(ctx, globals{}, []string{"--critic", name, "--round", "7", "--note", "did it\nsecond line"}); err != nil {
 		t.Fatal(err)
 	}
 	cf, _ := st.ReadForm(ctx, id)
-	for _, k := range model.LegacyAckKeys {
-		if _, ok := cf.Keys[k]; ok {
-			t.Fatalf("legacy key %s survived the first ack", k)
-		}
-	}
 	var read map[string]model.Read
 	if err := json.Unmarshal(cf.Keys[model.ReadKey], &read); err != nil || read[name].Round != 7 || read[name].Note != "did it" || read[name].At == "" {
 		t.Fatalf("read key: %s (%v)", cf.Keys[model.ReadKey], err)
