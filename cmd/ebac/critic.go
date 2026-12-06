@@ -242,13 +242,17 @@ func cmdSet(ctx context.Context, g globals, args []string) error {
 	purgeAt := fs.String("purge-at", "", "an archived critic: when its forms are killed (2026-11-26 or RFC3339)")
 	cache := fs.String("cache", "", "a github review critic: the GitHub-cache critic whose entity forms drive it (#107: woken per moved PR, its own cadence a slow backstop, no discovery); \"\" clears")
 	view := fs.Bool("view", false, "a cache-driven github review critic: build every PR from the cache's entity forms and read nothing from the forge (--view=false: read the forge again)")
+	paths := fs.String("paths", "", "a keel critic's path globs, replacing them: * is one path segment ('*/*/*/design*.md'), dir/** a subtree; \"\" = every path")
+	waitingOn := fs.String("waiting-on", "", "a keel critic's waited-on nametags, replacing them: \"alias ⟩ account\" exactly as /threads shows it (\"admin ⟩ admin\")")
+	selfNames := fs.String("self", "", "a keel critic's own nametags, replacing them: never announced (\"Reviewer ⟩ admin\"); \"\" clears")
 	_ = fs.Parse(args)
 	given := map[string]bool{}
 	fs.Visit(func(f *flag.Flag) { given[f.Name] = true })
 	scoped := given["threads"] || given["inbox"] || given["mirror"]
 	ends := given["end"] || given["renew"] || given["purge-at"]
-	if *pingEvery < 0 && !scoped && !ends && !given["ask-name"] && !given["every"] && !given["logins"] && !given["known-breaks"] && !given["cache"] && !given["view"] {
-		return fmt.Errorf("nothing to set: give --every D, --ping-every D (0 turns collect mode off), for a keel critic --threads, --inbox or --mirror, for an approve critic --ask-name, for an org-approve critic --logins or --known-breaks, or for a github review critic --cache or --view")
+	keelWho := given["paths"] || given["waiting-on"] || given["self"]
+	if *pingEvery < 0 && !scoped && !ends && !keelWho && !given["ask-name"] && !given["every"] && !given["logins"] && !given["known-breaks"] && !given["cache"] && !given["view"] {
+		return fmt.Errorf("nothing to set: give --every D, --ping-every D (0 turns collect mode off), for a keel critic --threads, --inbox, --mirror, --paths, --waiting-on or --self, for an approve critic --ask-name, for an org-approve critic --logins or --known-breaks, or for a github review critic --cache or --view")
 	}
 	st, err := form.NewStore(figaro.NewFigaro(g.figaro))
 	if err != nil {
@@ -261,6 +265,16 @@ func cmdSet(ctx context.Context, g globals, args []string) error {
 	var set map[string]json.RawMessage
 	var unset []string
 	var scope model.KeelScope
+	if keelWho {
+		if err := setKeelWho(w, given, *paths, *waitingOn, *selfNames); err != nil {
+			return err
+		}
+		if err := st.SaveCritic(ctx, w); err != nil {
+			return err
+		}
+		fmt.Printf("%s: keel paths %q, waiting on %q, self %q; takes effect on the next round\n", w.Name,
+			strings.Join(w.Keel.Paths, ","), strings.Join(w.Keel.WaitingOn, ","), strings.Join(w.Keel.Self, ","))
+	}
 	if scoped {
 		if w.SourceName() != "keel-threads" {
 			return fmt.Errorf("--threads, --inbox and --mirror are for keel critics; %s is %s", w.Name, w.SourceName())
@@ -386,6 +400,30 @@ func cmdSet(ctx context.Context, g globals, args []string) error {
 		}
 		fmt.Printf("%s: scope %s; takes effect on the next round\n", w.Name, describeScope(scope))
 	}
+	return nil
+}
+
+func setKeelWho(w *model.Critic, given map[string]bool, paths, waitingOn, self string) error {
+	if w.Keel == nil {
+		return fmt.Errorf("--paths, --waiting-on and --self are for keel critics; %s is %s", w.Name, w.SourceName())
+	}
+	ref := *w.Keel
+	if given["paths"] {
+		ref.Paths = splitList(paths)
+	}
+	if given["waiting-on"] {
+		ref.WaitingOn = splitList(waitingOn)
+		if len(ref.WaitingOn) == 0 {
+			return fmt.Errorf("--waiting-on is required: a keel critic waits on someone")
+		}
+	}
+	if given["self"] {
+		ref.Self = splitList(self)
+	}
+	if err := keelcfg.CheckRef(&ref); err != nil {
+		return err
+	}
+	w.Keel = &ref
 	return nil
 }
 
