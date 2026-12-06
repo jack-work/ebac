@@ -233,3 +233,18 @@ func TestARefusedStateWriteIsUnhealthy(t *testing.T) {
 		t.Fatalf("a refused CHILD write read as the critic's own state refusal: %q", got)
 	}
 }
+
+func TestABareNameKeelCriticIsNotHealthy(t *testing.T) {
+	beat := &sched.Beat{At: time.Now(), EveryS: 60}
+	row := RosterRow{Seat: "holder01"}
+	mk := func(wait, self string) *model.Critic {
+		return &model.Critic{Name: "design-review", Source: "keel-threads", FormID: "@own", Keel: &model.KeelRef{WaitingOn: []string{wait}, Self: []string{self}}}
+	}
+	got := health(mk("admin", "Reviewer"), row, time.Now(), beat, nil)
+	if !strings.HasPrefix(got, "keel names: --waiting-on \"admin\" is not a nametag") {
+		t.Fatalf("a critic that can never wake scored %q", got)
+	}
+	if got := health(mk("admin ⟩ admin", "Reviewer ⟩ admin"), row, time.Now(), beat, nil); got != "ok" {
+		t.Fatalf("exact nametags scored %q", got)
+	}
+}

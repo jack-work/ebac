@@ -12,6 +12,7 @@ import (
 	"github.com/gluck/ebac/internal/form"
 	"github.com/gluck/ebac/internal/sched"
 	"github.com/gluck/ebac/sdk/brief"
+	keelcfg "github.com/gluck/ebac/sdk/cfg/keel"
 	"github.com/gluck/ebac/sdk/model"
 )
 
@@ -221,6 +222,13 @@ func SeatOf(ctx context.Context, fig seatReader, w *model.Critic) (seat string, 
 	return "", false, nil
 }
 
+func keelNamesErr(w *model.Critic) error {
+	if w.Keel == nil {
+		return nil
+	}
+	return keelcfg.CheckNames(w.Keel)
+}
+
 func health(w *model.Critic, row RosterRow, now time.Time, beat *sched.Beat, beatErr error) string {
 	switch {
 	case w.Runtime.Stopped:
@@ -233,6 +241,8 @@ func health(w *model.Critic, row RosterRow, now time.Time, beat *sched.Beat, bea
 		return model.NoAuthorityNote(w.FormID)
 	case len(w.FormIgnored) > 0:
 		return model.IgnoredNote(w.FormIgnored)
+	case keelNamesErr(w) != nil:
+		return "keel names: " + model.FirstLine(keelNamesErr(w).Error())
 	case beatErr != nil:
 		return "heartbeat unreadable: " + model.FirstLine(beatErr.Error())
 	case beat == nil:

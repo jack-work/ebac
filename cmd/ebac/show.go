@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"flag"
 	"fmt"
 	"os"
@@ -14,6 +15,7 @@ import (
 	"github.com/gluck/ebac/internal/form"
 	"github.com/gluck/ebac/internal/poll"
 	"github.com/gluck/ebac/sdk/brief"
+	keelcfg "github.com/gluck/ebac/sdk/cfg/keel"
 	"github.com/gluck/ebac/sdk/forge"
 	"github.com/gluck/ebac/sdk/model"
 	"github.com/gluck/ebac/sdk/trigger"
@@ -166,8 +168,8 @@ func cmdShow(ctx context.Context, g globals, args []string) error {
 	if k := w.Keel; k != nil {
 		fmt.Printf("keel      %s paths %s, waiting on %s, self %s, alert %s\n", k.Repo, strings.Join(k.Paths, ","),
 			strings.Join(k.WaitingOn, ","), strings.Join(k.Self, ","), w.AlertTarget())
-		if s := w.Runtime.Keel; s != nil {
-			fmt.Printf("seen      %d comment(s) in %d thread(s), gone streak %d\n", len(s.Seen), len(s.Resolved), s.GoneStreak)
+		for _, l := range keelStateLines(w, keelFormThreads(f)) {
+			fmt.Println(l)
 		}
 		return nil
 	}
@@ -200,6 +202,31 @@ func cmdShow(ctx context.Context, g globals, args []string) error {
 	}
 	tw.Flush()
 	return nil
+}
+
+func keelStateLines(w *model.Critic, threadsOnForm int) []string {
+	var out []string
+	if err := keelcfg.CheckNames(w.Keel); err != nil {
+		out = append(out, fmt.Sprintf("names     %v", err))
+	}
+	s := w.Runtime.Keel
+	switch {
+	case s == nil:
+	case w.Keel.Feed && !s.FeedStarted:
+		out = append(out, "feed      not started: the first round reads the threads and records them")
+	case w.Keel.Feed:
+		out = append(out, fmt.Sprintf("feed      cursor %d, gone streak %d", s.Cursor, s.GoneStreak),
+			fmt.Sprintf("threads   %d on the form (key threads); feed events carry the comments, so no seen count is kept", threadsOnForm))
+	default:
+		out = append(out, fmt.Sprintf("seen      %d comment(s) in %d thread(s), gone streak %d", len(s.Seen), len(s.Resolved), s.GoneStreak))
+	}
+	return out
+}
+
+func keelFormThreads(f *form.CriticForm) int {
+	var threads map[string]json.RawMessage
+	_ = json.Unmarshal(f.Keys["threads"], &threads)
+	return len(threads)
 }
 
 // showForm is critic name's form, read now. ebacd's roster names the form
