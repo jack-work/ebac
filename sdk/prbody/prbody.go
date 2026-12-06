@@ -614,10 +614,3 @@ func globRE(g string) *regexp.Regexp {
 	b.WriteString("$")
 	return regexp.MustCompile(b.String())
 }
-
-// SortedRefusals orders refusals by key (a stable report).
-func SortedRefusals(r []Refusal) []Refusal {
-	out := append([]Refusal(nil), r...)
-	sort.SliceStable(out, func(i, j int) bool { return out[i].Key < out[j].Key })
-	return out
-}

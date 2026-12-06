@@ -11,7 +11,6 @@ import (
 	"github.com/gluck/ebac/internal/figaro"
 	"github.com/gluck/ebac/internal/form"
 	"github.com/gluck/ebac/internal/sched"
-	"github.com/gluck/ebac/sdk/brief"
 	keelcfg "github.com/gluck/ebac/sdk/cfg/keel"
 	"github.com/gluck/ebac/sdk/model"
 )
@@ -300,52 +299,6 @@ func SyncRoster(ctx context.Context, st *form.Store, fig *figaro.Figaro, me stri
 func DumpJSON(v any) {
 	b, _ := json.MarshalIndent(v, "", "  ")
 	fmt.Println(string(b))
-}
-
-// ReadRoster returns the published index without interrogating a single
-// critic: one form read instead of N figaro round-trips plus N snapshot
-// loads. The reconciler is its only writer.
-//
-// It returns the index's OWN age. A stale index and a fresh one are otherwise
-// identical on screen, and an operator reading two-day-old health as current
-// is worse served than one told the index is cold — which is exactly how the
-// roster misreported 0 PRs on a 4-PR fleet for two days.
-func ReadRoster(ctx context.Context, st *form.Store, fig *figaro.Figaro) (rows []RosterRow, sum RosterSummary, age time.Duration, err error) {
-	found, err := FindForms(ctx, fig, rosterFormName, "ebac.roster")
-	if err != nil {
-		return nil, sum, 0, err
-	}
-	if len(found) != 1 {
-		return nil, sum, 0, fmt.Errorf("%d roster forms: run `ebac reconcile`", len(found))
-	}
-	id := found[0]
-	form, err := fig.Form(ctx, id)
-	if err != nil {
-		return nil, sum, 0, fmt.Errorf("roster form %s unreadable: %w", id, err)
-	}
-	if _, ok := form["critics"]; !ok {
-		return nil, sum, 0, fmt.Errorf("roster form %s not yet published: run `ebac reconcile`", id)
-	}
-	raw, err := json.Marshal(form["critics"])
-	if err != nil {
-		return nil, sum, 0, err
-	}
-	if err := json.Unmarshal(raw, &rows); err != nil {
-		// A truncated roster is a cut object, so this is where elision
-		// surfaces. Say which failure it was rather than reporting an
-		// empty fleet.
-		return nil, sum, 0, fmt.Errorf("roster index unparseable (elided at %d chars?): %w", brief.FormValueElisionLimit, err)
-	}
-	rawSum, err := json.Marshal(form["summary"])
-	if err == nil {
-		_ = json.Unmarshal(rawSum, &sum)
-	}
-	if sum.GeneratedAt != "" {
-		if t, e := time.Parse(time.RFC3339, sum.GeneratedAt); e == nil {
-			age = time.Since(t)
-		}
-	}
-	return rows, sum, age, nil
 }
 
 // modeLabel renders the mode with a "+w" suffix when the critic may act on its

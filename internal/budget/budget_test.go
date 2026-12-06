@@ -35,8 +35,6 @@ func open(t *testing.T, c *clock) *Ledger {
 	return l
 }
 
-func tokens(l *Ledger, limit string) float64 { return l.Levels()[ghe][limit].Tokens }
-
 // The production numbers split: wake pool = a fifth (burst 2, 8/h: one token per 450 s), shared pool = the rest
 // (burst 8, 32/h: one token per 112.5 s). RED if the class shares, the wake pool, the clamp or a refill rate change:
 // each row's numbers are written out.

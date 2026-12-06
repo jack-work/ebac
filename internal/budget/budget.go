@@ -303,12 +303,6 @@ func (l *Ledger) Levels() map[string]map[string]Level {
 	return out
 }
 
-// Metered says whether cred has a bucket.
-func (l *Ledger) Metered(cred string) bool {
-	_, ok := l.cfg.Credentials[cred]
-	return ok
-}
-
 // LimitNames is cred's limit names, sorted.
 func (l *Ledger) LimitNames(cred string) []string {
 	var out []string

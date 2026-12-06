@@ -775,9 +775,6 @@ func (s *syncer) entity(k string, e *Entity, pr *PR, g GH, fv *formView) (GH, []
 	}
 
 	// 1. Decide each write field.
-	type push struct {
-		field, wfield string // alarm field, model write field
-	}
 	var draftWant *bool
 	// draft is a bool: when both sides moved they agree, so it never
 	// conflicts; the form moved alone is a push.

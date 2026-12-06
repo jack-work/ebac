@@ -37,16 +37,6 @@ func DescribeStop(s model.StopConditions) string {
 	return strings.Join(parts, " | ")
 }
 
-func tier2(events []model.Event) []model.Event {
-	var out []model.Event
-	for _, e := range events {
-		if e.Tier != model.TierWake {
-			out = append(out, e)
-		}
-	}
-	return out
-}
-
 // harnessContract rides on the form so the seat is never guessing at the
 // protocol, and so the dotted-key hazard is stated where it will be read.
 // formValueElisionLimit is where a studied form's value is cut. MEASURED,

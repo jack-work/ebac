@@ -145,17 +145,6 @@ func clone(j bandhub.Job, id int64, params map[string]string) bandhub.Job {
 	return c
 }
 
-func find(t *testing.T, h *bandhub.Hub, id int64) bandhub.Job {
-	t.Helper()
-	for _, j := range h.Live {
-		if j.ID == id {
-			return j
-		}
-	}
-	t.Fatalf("no job %d in the fixture", id)
-	return bandhub.Job{}
-}
-
 // hubSum is what the hub sends as params_sum: a digest of the FULL params, canonical (sorted keys).
 func hubSum(full map[string]string) string {
 	b, _ := json.Marshal(full) // Go marshals map keys sorted

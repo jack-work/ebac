@@ -2186,8 +2186,6 @@ func trackOf(ents map[string]*Entity) map[string]Track {
 	return out
 }
 
-func hasKey(m map[string]json.RawMessage, k string) bool { _, ok := m[k]; return ok }
-
 // MaxIdleIssues bounds State.IdleIssues (#71gg review I2): past it no issue
 // is archived idle.
 const MaxIdleIssues = 50
