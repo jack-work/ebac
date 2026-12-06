@@ -1,38 +1,38 @@
-# cache view mutants: id file line old new package test-regex
-V1-ended-alarms	plugins/github/internal/github/view.go	79	old != nil && old.Closed()	old != nil && false	./plugins/github/internal/github	^TestAPRTheCacheLacksIsAlarmedNeverReadFromTheForge$
-V2-no-alarm	plugins/github/internal/github/view.go	90	rep.Logf("%s: ALARM	_ = fmt.Sprintf("%s: ALARM	./plugins/github/internal/github	^TestAPRTheCacheLacksIsAlarmedNeverReadFromTheForge$
-V3-any-kind	plugins/github/internal/github/view.go	104	if g.Kind != ghcache.KindPR {	if false {	./plugins/github/internal/github	^TestStateFromCache(Cases|LiveRecords)$
-V4-any-number	plugins/github/internal/github/view.go	108	if g.Number != ref.Number ||	if false ||	./plugins/github/internal/github	^TestStateFromCacheCases$
-V5-any-url	plugins/github/internal/github/view.go	108	|| !strings.HasSuffix(strings.ToLower(g.URL), path) {	|| path == "" {	./plugins/github/internal/github	^TestStateFromCacheCases$
-V6-url-case-sensitive	plugins/github/internal/github/view.go	108	strings.HasSuffix(strings.ToLower(g.URL), path)	strings.HasSuffix(g.URL, path)	./plugins/github/internal/github	^TestStateFromCacheCases$
-V7-always-complete	plugins/github/internal/github/view.go	117	Complete:  len(g.Threads) >= g.ThreadsTotal,	Complete:  true,	./plugins/github/internal/github	^TestStateFromCacheCases$
-V8-not-from-cache	plugins/github/internal/github/view.go	118	FromCache: true,	FromCache: false,	./plugins/github/internal/github	^(TestStateFromCacheCases|TestAPRWhoseSourceChangedIsRebaselinedNotReportedNew)$
-V9-review-id-no-time	plugins/github/internal/github/view.go	142	id = "cache:" + who + "@" + r.At	id = "cache:" + who	./plugins/github/internal/github	^(TestStateFromCacheCases|TestAPRWhoseSourceChangedIsRebaselinedNotReportedNew)$
-V10-review-never-bot	plugins/github/internal/github/view.go	148	IsBot: forge.IsBotLogin(who)	IsBot: false	./plugins/github/internal/github	^TestStateFromCacheCases$
-V11-comment-never-bot	plugins/github/internal/github/view.go	172	IsBot: forge.IsBotLogin(c.Author)	IsBot: false	./plugins/github/internal/github	^TestStateFromCacheCases$
-V12-newest-first	plugins/github/internal/github/view.go	179	return out[i].CreatedAt < out[j].CreatedAt	return out[i].CreatedAt > out[j].CreatedAt	./plugins/github/internal/github	^TestStateFromCacheCases$
-V13-tie-reversed	plugins/github/internal/github/view.go	181	return out[i].ID < out[j].ID	return out[i].ID > out[j].ID	./plugins/github/internal/github	^TestStateFromCacheCases$
-V14-no-created-fallback	plugins/github/internal/github/view.go	170	at = c.UpdatedAt	at = c.CreatedAt	./plugins/github/internal/github	^TestStateFromCacheCases$
-V15-view-reads-forge	plugins/github/internal/github/source_github.go	373	if w.CacheView() {	if false {	./plugins/github/internal/github	^(TestAViewRoundAsksTheForgeNothing|TestAPRTheCacheLacksIsAlarmedNeverReadFromTheForge)$
-V16-no-rebaseline	plugins/github/internal/github/source_github.go	458	prdelta.Diff(rebaseline(prev, next), next, me)	prdelta.Diff(prev, next, me)	./plugins/github/internal/github	^TestAPRWhoseSourceChangedIsRebaselinedNotReportedNew$
-V17-rebaseline-always	plugins/github/internal/github/view.go	197	if pp == nil || pp.FromCache	if pp == nil || np == nil || false && pp.FromCache	./plugins/github/internal/github	^TestAPRWhoseSourceChangedIsRebaselinedNotReportedNew$
-V18-rebaseline-keeps-detail	plugins/github/internal/github/view.go	210	cp.NoDetail = true	cp.NoDetail = false	./plugins/github/internal/github	^TestAPRWhoseSourceChangedIsRebaselinedNotReportedNew$
-M1-view-without-view	sdk/model/critic.go	435	return w.View && w.CacheDriven()	return w.CacheDriven()	./sdk/model	^TestCacheViewNeedsViewAndACacheDrivenGitHubCritic$
-M2-view-without-cache	sdk/model/critic.go	435	return w.View && w.CacheDriven()	return w.View	./sdk/model	^TestCacheViewNeedsViewAndACacheDrivenGitHubCritic$
-C1-view-on-any-critic	cmd/ebac/critic.go	663	if on && !w.CacheDriven() {	if false {	./cmd/ebac	^TestAViewNeedsItsCache$
-C2-view-outlives-cache	cmd/ebac/critic.go	674	w.Cache, w.View = "", false	w.Cache = ""	./cmd/ebac	^TestAViewNeedsItsCache$
-P1-any-cache-source	internal/poll/forms.go	721	if src := c.SourceName(); src != model.SourceGHCache {	if src := c.SourceName(); false && src != model.SourceGHCache {	./internal/poll	^TestAViewReadsItsPRsAndWokenPRsCacheForms$
-P2-woken-ignored	internal/poll/forms.go	742	for _, s := range woken {	for _, s := range woken[:0] {	./internal/poll	^TestAViewReadsItsPRsAndWokenPRsCacheForms$
-P3-read-twice	internal/poll/forms.go	734	if !seen[k] {	if true {	./internal/poll	^TestAViewReadsItsPRsAndWokenPRsCacheForms$
-F1-store-drops-from-cache	internal/form/formstate.go	100	NoDetail: p.NoDetail, FromCache: p.FromCache,	NoDetail: p.NoDetail,	./plugins/github/internal/github	^TestAViewDiffsItsOwnStoredStateNextRound$
-F2-load-drops-from-cache	internal/form/formstate.go	207	FromCache: f.formPR.FromCache,	FromCache: false,	./plugins/github/internal/github	^TestAViewDiffsItsOwnStoredStateNextRound$
-V19-cutover-compares-pending	plugins/github/internal/github/view.go	213	cp.Pending = np.Pending	cp.Pending = pp.Pending	./plugins/github/internal/github	^TestAPRWhoseSourceChangedIsRebaselinedNotReportedNew$
-V23-verdicts-only-without-list	plugins/github/internal/github/view.go	139	for who, r := range g.Reviews {\n\t\tid := r.ID	for who, r := range g.Reviews {\n\t\tif g.ReviewList != nil {\n\t\t\tbreak\n\t\t}\n\t\tid := r.ID	./plugins/github/internal/github	^TestStateFromCacheCases$
-V24-verdict-overwrites-listed	plugins/github/internal/github/view.go	145	if _, ok := st.Reviews[id]; ok {	if false {	./plugins/github/internal/github	^TestStateFromCacheCases$
-V25-noid-untagged	plugins/github/internal/github/view.go	143	st.ReviewSource = ReviewsVerdictsNoID	_ = ReviewsVerdictsNoID	./plugins/github/internal/github	^(TestStateFromCacheCases|TestAViewDiffsItsOwnStoredStateNextRound)$
-V26-list-untagged	plugins/github/internal/github/view.go	126	st.ReviewSource = ReviewsList	_ = ReviewsList	./plugins/github/internal/github	^(TestStateFromCacheCases|TestAReviewSourceFlipIsRebaselinedNotReportedNew)$
-V27-review-source-ignored	plugins/github/internal/github/view.go	197	pp.FromCache == np.FromCache && pp.ReviewSource == np.ReviewSource	pp.FromCache == np.FromCache	./plugins/github/internal/github	^TestAReviewSourceFlipIsRebaselinedNotReportedNew$
-V28-flip-keeps-old-reviews	plugins/github/internal/github/view.go	218	cp.Reviews = np.Reviews	cp.Reviews = pp.Reviews	./plugins/github/internal/github	^TestAReviewSourceFlipIsRebaselinedNotReportedNew$
-V29-cut-unmarked	plugins/github/internal/github/view.go	130	body += CutMark	body += ""	./plugins/github/internal/github	^TestStateFromCacheCases$
-F3-store-drops-review-source	internal/form/formstate.go	101	ReviewSource: p.ReviewSource, Threads	Threads	./plugins/github/internal/github	^(TestAReviewSourceFlipIsRebaselinedNotReportedNew|TestAViewDiffsItsOwnStoredStateNextRound)$
-F4-load-drops-review-source	internal/form/formstate.go	208	ReviewSource: f.formPR.ReviewSource, Threads	Threads	./plugins/github/internal/github	^(TestAReviewSourceFlipIsRebaselinedNotReportedNew|TestAViewDiffsItsOwnStoredStateNextRound)$
+# cache view mutants: id file old new package test-regex
+V1-ended-alarms	plugins/github/internal/github/view.go	old != nil && old.Closed()	old != nil && false	./plugins/github/internal/github	^TestAPRTheCacheLacksIsAlarmedNeverReadFromTheForge$
+V2-no-alarm	plugins/github/internal/github/view.go	rep.Logf("%s: ALARM	_ = fmt.Sprintf("%s: ALARM	./plugins/github/internal/github	^TestAPRTheCacheLacksIsAlarmedNeverReadFromTheForge$
+V3-any-kind	plugins/github/internal/github/view.go	if g.Kind != ghcache.KindPR {	if false {	./plugins/github/internal/github	^TestStateFromCache(Cases|LiveRecords)$
+V4-any-number	plugins/github/internal/github/view.go	if g.Number != ref.Number ||	if false ||	./plugins/github/internal/github	^TestStateFromCacheCases$
+V5-any-url	plugins/github/internal/github/view.go	|| !strings.HasSuffix(strings.ToLower(g.URL), path) {	|| path == "" {	./plugins/github/internal/github	^TestStateFromCacheCases$
+V6-url-case-sensitive	plugins/github/internal/github/view.go	strings.HasSuffix(strings.ToLower(g.URL), path)	strings.HasSuffix(g.URL, path)	./plugins/github/internal/github	^TestStateFromCacheCases$
+V7-always-complete	plugins/github/internal/github/view.go	Complete:  len(g.Threads) >= g.ThreadsTotal,	Complete:  true,	./plugins/github/internal/github	^TestStateFromCacheCases$
+V8-not-from-cache	plugins/github/internal/github/view.go	FromCache: true,	FromCache: false,	./plugins/github/internal/github	^(TestStateFromCacheCases|TestAPRWhoseSourceChangedIsRebaselinedNotReportedNew)$
+V9-review-id-no-time	plugins/github/internal/github/view.go	id = "cache:" + who + "@" + r.At	id = "cache:" + who	./plugins/github/internal/github	^(TestStateFromCacheCases|TestAPRWhoseSourceChangedIsRebaselinedNotReportedNew)$
+V10-review-never-bot	plugins/github/internal/github/view.go	IsBot: forge.IsBotLogin(who)	IsBot: false	./plugins/github/internal/github	^TestStateFromCacheCases$
+V11-comment-never-bot	plugins/github/internal/github/view.go	IsBot: forge.IsBotLogin(c.Author)	IsBot: false	./plugins/github/internal/github	^TestStateFromCacheCases$
+V12-newest-first	plugins/github/internal/github/view.go	return out[i].CreatedAt < out[j].CreatedAt	return out[i].CreatedAt > out[j].CreatedAt	./plugins/github/internal/github	^TestStateFromCacheCases$
+V13-tie-reversed	plugins/github/internal/github/view.go	return out[i].ID < out[j].ID	return out[i].ID > out[j].ID	./plugins/github/internal/github	^TestStateFromCacheCases$
+V14-no-created-fallback	plugins/github/internal/github/view.go	at = c.UpdatedAt	at = c.CreatedAt	./plugins/github/internal/github	^TestStateFromCacheCases$
+V15-view-reads-forge	plugins/github/internal/github/source_github.go	if w.CacheView() {	if false {	./plugins/github/internal/github	^(TestAViewRoundAsksTheForgeNothing|TestAPRTheCacheLacksIsAlarmedNeverReadFromTheForge)$
+V16-no-rebaseline	plugins/github/internal/github/source_github.go	prdelta.Diff(rebaseline(prev, next), next, me)	prdelta.Diff(prev, next, me)	./plugins/github/internal/github	^TestAPRWhoseSourceChangedIsRebaselinedNotReportedNew$
+V17-rebaseline-always	plugins/github/internal/github/view.go	if pp == nil || pp.FromCache	if pp == nil || np == nil || false && pp.FromCache	./plugins/github/internal/github	^TestAPRWhoseSourceChangedIsRebaselinedNotReportedNew$
+V18-rebaseline-keeps-detail	plugins/github/internal/github/view.go	cp.NoDetail = true	cp.NoDetail = false	./plugins/github/internal/github	^TestAPRWhoseSourceChangedIsRebaselinedNotReportedNew$
+M1-view-without-view	sdk/model/critic.go	return w.View && w.CacheDriven()	return w.CacheDriven()	./sdk/model	^TestCacheViewNeedsViewAndACacheDrivenGitHubCritic$
+M2-view-without-cache	sdk/model/critic.go	return w.View && w.CacheDriven()	return w.View	./sdk/model	^TestCacheViewNeedsViewAndACacheDrivenGitHubCritic$
+C1-view-on-any-critic	cmd/ebac/critic.go	if on && !w.CacheDriven() {	if false {	./cmd/ebac	^TestAViewNeedsItsCache$
+C2-view-outlives-cache	cmd/ebac/critic.go	w.Cache, w.View = "", false	w.Cache = ""	./cmd/ebac	^TestAViewNeedsItsCache$
+P1-any-cache-source	internal/poll/forms.go	if src := c.SourceName(); src != model.SourceGHCache {	if src := c.SourceName(); false && src != model.SourceGHCache {	./internal/poll	^TestAViewReadsItsPRsAndWokenPRsCacheForms$
+P2-woken-ignored	internal/poll/forms.go	for _, s := range woken {	for _, s := range woken[:0] {	./internal/poll	^TestAViewReadsItsPRsAndWokenPRsCacheForms$
+P3-read-twice	internal/poll/forms.go	if !seen[k] {	if true {	./internal/poll	^TestAViewReadsItsPRsAndWokenPRsCacheForms$
+F1-store-drops-from-cache	internal/form/formstate.go	NoDetail: p.NoDetail, FromCache: p.FromCache,	NoDetail: p.NoDetail,	./plugins/github/internal/github	^TestAViewDiffsItsOwnStoredStateNextRound$
+F2-load-drops-from-cache	internal/form/formstate.go	FromCache: f.formPR.FromCache,	FromCache: false,	./plugins/github/internal/github	^TestAViewDiffsItsOwnStoredStateNextRound$
+V19-cutover-compares-pending	plugins/github/internal/github/view.go	cp.Pending = np.Pending	cp.Pending = pp.Pending	./plugins/github/internal/github	^TestAPRWhoseSourceChangedIsRebaselinedNotReportedNew$
+V23-verdicts-only-without-list	plugins/github/internal/github/view.go	for who, r := range g.Reviews {\n\t\tid := r.ID	for who, r := range g.Reviews {\n\t\tif g.ReviewList != nil {\n\t\t\tbreak\n\t\t}\n\t\tid := r.ID	./plugins/github/internal/github	^TestStateFromCacheCases$
+V24-verdict-overwrites-listed	plugins/github/internal/github/view.go	if _, ok := st.Reviews[id]; ok {	if false {	./plugins/github/internal/github	^TestStateFromCacheCases$
+V25-noid-untagged	plugins/github/internal/github/view.go	st.ReviewSource = ReviewsVerdictsNoID	_ = ReviewsVerdictsNoID	./plugins/github/internal/github	^(TestStateFromCacheCases|TestAViewDiffsItsOwnStoredStateNextRound)$
+V26-list-untagged	plugins/github/internal/github/view.go	st.ReviewSource = ReviewsList	_ = ReviewsList	./plugins/github/internal/github	^(TestStateFromCacheCases|TestAReviewSourceFlipIsRebaselinedNotReportedNew)$
+V27-review-source-ignored	plugins/github/internal/github/view.go	pp.FromCache == np.FromCache && pp.ReviewSource == np.ReviewSource	pp.FromCache == np.FromCache	./plugins/github/internal/github	^TestAReviewSourceFlipIsRebaselinedNotReportedNew$
+V28-flip-keeps-old-reviews	plugins/github/internal/github/view.go	cp.Reviews = np.Reviews	cp.Reviews = pp.Reviews	./plugins/github/internal/github	^TestAReviewSourceFlipIsRebaselinedNotReportedNew$
+V29-cut-unmarked	plugins/github/internal/github/view.go	body += CutMark	body += ""	./plugins/github/internal/github	^TestStateFromCacheCases$
+F3-store-drops-review-source	internal/form/formstate.go	ReviewSource: p.ReviewSource, Threads	Threads	./plugins/github/internal/github	^(TestAReviewSourceFlipIsRebaselinedNotReportedNew|TestAViewDiffsItsOwnStoredStateNextRound)$
+F4-load-drops-review-source	internal/form/formstate.go	ReviewSource: f.formPR.ReviewSource, Threads	Threads	./plugins/github/internal/github	^(TestAReviewSourceFlipIsRebaselinedNotReportedNew|TestAViewDiffsItsOwnStoredStateNextRound)$

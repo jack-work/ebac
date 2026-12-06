@@ -1,17 +1,16 @@
-# #157 part B leaf sections (fork c0602b8c): id file line old new package test-regex
-B1-leaf-check-skips-k1	internal/praxis/validate.go	223	if i.K >= 1 && len(i.Children) == 0 {	if i.K >= 2 && len(i.Children) == 0 {	./internal/praxis	^TestNewLeafNeedsItsSections$
-B2-mutation-not-required	internal/praxis/validate.go	242	"mutation":       strings.TrimSpace(i.Mutation) != "",	"mutation":       true,	./internal/praxis	^TestNewLeafNeedsItsSections$
-B3-needs-not-required	internal/praxis/validate.go	240	"needs":          nonEmpty(i.Needs) > 0,	"needs":          true,	./internal/praxis	^TestNewLeafNeedsItsSections$
-B4-why-not-required	internal/praxis/validate.go	237	"why":            strings.TrimSpace(i.Why) != "",	"why":            true,	./internal/praxis	^TestNewLeafNeedsItsSections$
-B5-risks-not-required	internal/praxis/validate.go	245	"risks":          nonEmpty(i.Risks) > 0,	"risks":          true,	./internal/praxis	^TestNewLeafNeedsItsSections$
-B6-verify-not-required	internal/praxis/validate.go	241	"verify":         nonEmpty(i.Verify) > 0,	"verify":         true,	./internal/praxis	^TestNewLeafNeedsItsSections$
-B7-new-skips-leaf-check	internal/praxis/validate.go	209	return ValidateUpdate(i, parent)	return Validate(i, parent)	./internal/praxis	^TestNewLeafNeedsItsSections$
-B8-mutation-not-rendered	internal/praxis/render.go	257	b.WriteString("Red mutation: " + m +	b.WriteString("" + m +	./internal/praxis	^TestLeafSectionsRender$
-B9-needs-not-rendered	internal/praxis/render.go	243	list("Needs", i.Needs, false)	list("Needs", nil, false)	./internal/praxis	^TestLeafSectionsRender$
-B10-adopt-skips-leaf-check	cmd/praxis/app.go	623	if err := praxis.ValidateUpdate(is, ps); err != nil {	if err := praxis.Validate(is, ps); err != nil {	./cmd/praxis	^TestAdoptOfABareLeafIsRefusedWritingNothing$
-B11-split-no-prevalidate	cmd/praxis/app.go	469	if err := praxis.ValidateNew(*child, ps); err != nil {	if err := error(nil); err != nil {	./cmd/praxis	^TestSplitWithABareChildIsRefusedBeforeAnyWrite$
-C1-split-piece-no-stack	internal/praxis/render.go	90	if i.K == 0 || len(i.Children) > 0 {	if i.K == 0 {	./internal/praxis	^TestASplitPieceRendersItsStack$
-C2-stack-n-from-own-n	internal/praxis/render.go	39	return len(i.Children)	return i.N	./internal/praxis	^TestASplitPieceRendersItsStack$
-C3-stack-lines-drop-path	internal/praxis/render.go	46	for _, st := range i.Path {	for _, st := range i.Path[:0] {	./internal/praxis	^TestStackLinesCarryTheWholePath$
-C4-stack-lines-drop-own-place	internal/praxis/render.go	49	if i.K > 0 {	if false {	./internal/praxis	^TestASplitPieceRendersItsStack$
-C5-no-epoch-3	plugins/github/internal/ghcache/config.go	60	const RenderEpoch = 3	const RenderEpoch = 2	./plugins/github/internal/ghcache	^TestRenderEpochIsBumpedForSplitPieceStacks$
+# #157 part B leaf sections (fork c0602b8c): id file old new package test-regex
+B1-leaf-check-skips-k1	internal/praxis/validate.go	if i.K >= 1 && len(i.Children) == 0 {	if i.K >= 2 && len(i.Children) == 0 {	./internal/praxis	^TestNewLeafNeedsItsSections$
+B2-mutation-not-required	internal/praxis/validate.go	"mutation":       strings.TrimSpace(i.Mutation) != "",	"mutation":       true,	./internal/praxis	^TestNewLeafNeedsItsSections$
+B3-needs-not-required	internal/praxis/validate.go	"needs":          nonEmpty(i.Needs) > 0,	"needs":          true,	./internal/praxis	^TestNewLeafNeedsItsSections$
+B4-why-not-required	internal/praxis/validate.go	"why":            strings.TrimSpace(i.Why) != "",	"why":            true,	./internal/praxis	^TestNewLeafNeedsItsSections$
+B5-risks-not-required	internal/praxis/validate.go	"risks":          nonEmpty(i.Risks) > 0,	"risks":          true,	./internal/praxis	^TestNewLeafNeedsItsSections$
+B6-verify-not-required	internal/praxis/validate.go	"verify":         nonEmpty(i.Verify) > 0,	"verify":         true,	./internal/praxis	^TestNewLeafNeedsItsSections$
+B7-new-skips-leaf-check	internal/praxis/validate.go	return ValidateUpdate(i, parent)	return Validate(i, parent)	./internal/praxis	^TestNewLeafNeedsItsSections$
+B8-mutation-not-rendered	internal/praxis/render.go	b.WriteString("Red mutation: " + m +	b.WriteString("" + m +	./internal/praxis	^TestLeafSectionsRender$
+B9-needs-not-rendered	internal/praxis/render.go	list("Needs", i.Needs, false)	list("Needs", nil, false)	./internal/praxis	^TestLeafSectionsRender$
+B10-adopt-skips-leaf-check	cmd/praxis/app.go	if err := praxis.ValidateUpdate(is, ps); err != nil {	if err := praxis.Validate(is, ps); err != nil {	./cmd/praxis	^TestAdoptOfABareLeafIsRefusedWritingNothing$
+B11-split-no-prevalidate	cmd/praxis/app.go	if err := praxis.ValidateNew(*child, ps); err != nil {	if err := error(nil); err != nil {	./cmd/praxis	^TestSplitWithABareChildIsRefusedBeforeAnyWrite$
+C1-split-piece-no-stack	internal/praxis/render.go	if i.K == 0 || len(i.Children) > 0 {	if i.K == 0 {	./internal/praxis	^TestASplitPieceRendersItsStack$
+C2-stack-n-from-own-n	internal/praxis/render.go	return len(i.Children)	return i.N	./internal/praxis	^TestASplitPieceRendersItsStack$
+C3-stack-lines-drop-path	internal/praxis/render.go	for _, st := range i.Path {	for _, st := range i.Path[:0] {	./internal/praxis	^TestStackLinesCarryTheWholePath$
+C4-stack-lines-drop-own-place	internal/praxis/render.go	if i.K > 0 {	if false {	./internal/praxis	^TestASplitPieceRendersItsStack$

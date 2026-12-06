@@ -1,13 +1,11 @@
-# #71gg D2 N6 mutants (an ended form with a write in flight is never retired at the cap): id file line old new package test-regex
-N1-no-guard	plugins/github/internal/ghcache/admit.go	93	c.fixed = endedWriteOpen(p, k, e, now)	c.fixed = false	./plugins/github/internal/ghcache	^TestN6
-N2-write-only-ended-fixed	plugins/github/internal/ghcache/admit.go	130	if wakeOnly && c.held && c.tier != TierEnded {	if wakeOnly && c.held {	./plugins/github/internal/ghcache	^TestN6
-N3-redo-not-counted	plugins/github/internal/ghcache/admit.go	303	if e.Redo {	if false {	./plugins/github/internal/ghcache	^TestN6
-N4-unread-form-leaves	plugins/github/internal/ghcache/admit.go	307	if !ok {\n\t\treturn true	if !ok {\n\t\treturn false	./plugins/github/internal/ghcache	^TestN6
-N5-first-ended-round-ignored	plugins/github/internal/ghcache/admit.go	311	if e.Base != nil || e.PB != nil {	if false {	./plugins/github/internal/ghcache	^TestN6
-N6-pending-write-not-counted	plugins/github/internal/ghcache/admit.go	312	if pendingWrite(fv, e) || formEdited(fv, e) ||	if formEdited(fv, e) ||	./plugins/github/internal/ghcache	^TestN6
-N7-form-edit-not-counted	plugins/github/internal/ghcache/admit.go	312	if pendingWrite(fv, e) || formEdited(fv, e) ||	if pendingWrite(fv, e) || false ||	./plugins/github/internal/ghcache	^TestN6
-N8-unrecorded-ask-leaves	plugins/github/internal/ghcache/admit.go	319	case cn == nil:\n\t\t\treturn true	case cn == nil:\n\t\t\treturn false	./plugins/github/internal/ghcache	^TestN6
-N9-changed-ask-leaves	plugins/github/internal/ghcache/admit.go	321	case cn.Ask != askHash(ask.Body):	case cn.Ask != askHash(ask.Body) && false:	./plugins/github/internal/ghcache	^TestN6
-N10-no-ttl-bound	plugins/github/internal/ghcache/admit.go	323	cn.State == "creating" && now.Sub(cn.At) <= CreatedTTL	cn.State == "creating"	./plugins/github/internal/ghcache	^TestN6
-N11-ttl-off-by-one	plugins/github/internal/ghcache/admit.go	323	now.Sub(cn.At) <= CreatedTTL	now.Sub(cn.At) < CreatedTTL	./plugins/github/internal/ghcache	^TestN6
-N12-any-record-holds	plugins/github/internal/ghcache/admit.go	323	cn.State == "creating" && now.Sub(cn.At) <= CreatedTTL	now.Sub(cn.At) <= CreatedTTL	./plugins/github/internal/ghcache	^TestN6
+# #71gg D2 N6 mutants (an ended form with a write in flight is never retired at the cap): id file old new package test-regex
+N1-no-guard	plugins/github/internal/ghcache/admit.go	c.fixed = endedWriteOpen(p, k, e, now)	c.fixed = false	./plugins/github/internal/ghcache	^TestN6
+N2-write-only-ended-fixed	plugins/github/internal/ghcache/admit.go	if wakeOnly && c.held && c.tier != TierEnded {	if wakeOnly && c.held {	./plugins/github/internal/ghcache	^TestN6
+N3-redo-not-counted	plugins/github/internal/ghcache/admit.go	if e.Redo {	if false {	./plugins/github/internal/ghcache	^TestN6
+N4-unread-form-leaves	plugins/github/internal/ghcache/admit.go	if !ok {\n\t\treturn true	if !ok {\n\t\treturn false	./plugins/github/internal/ghcache	^TestN6
+N5-first-ended-round-ignored	plugins/github/internal/ghcache/admit.go	if e.Base != nil || e.PB != nil {	if false {	./plugins/github/internal/ghcache	^TestN6
+N8-unrecorded-ask-leaves	plugins/github/internal/ghcache/admit.go	case cn == nil:\n\t\t\treturn true	case cn == nil:\n\t\t\treturn false	./plugins/github/internal/ghcache	^TestN6
+N9-changed-ask-leaves	plugins/github/internal/ghcache/admit.go	case cn.Ask != askHash(ask.Body):	case cn.Ask != askHash(ask.Body) && false:	./plugins/github/internal/ghcache	^TestN6
+N10-no-ttl-bound	plugins/github/internal/ghcache/admit.go	cn.State == "creating" && now.Sub(cn.At) <= CreatedTTL	cn.State == "creating"	./plugins/github/internal/ghcache	^TestN6
+N11-ttl-off-by-one	plugins/github/internal/ghcache/admit.go	now.Sub(cn.At) <= CreatedTTL	now.Sub(cn.At) < CreatedTTL	./plugins/github/internal/ghcache	^TestN6
+N12-any-record-holds	plugins/github/internal/ghcache/admit.go	cn.State == "creating" && now.Sub(cn.At) <= CreatedTTL	now.Sub(cn.At) <= CreatedTTL	./plugins/github/internal/ghcache	^TestN6

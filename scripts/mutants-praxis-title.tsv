@@ -1,20 +1,20 @@
-# praxis split parent n + title render mutants (#71hh/#71dd): id file line old new package test-regex
-H1-no-parent-n-check	internal/praxis/validate.go	72	parent.N > 0 && i.K > parent.N	false && i.K > parent.N	./internal/praxis	TestAChildWithKOverItsParentsNIsRefusedNamingBoth
-H2-k-at-n-refused	internal/praxis/validate.go	72	i.K > parent.N {	i.K >= parent.N {	./internal/praxis	TestAChildWithKAtItsParentsNIsAccepted
-H3-unknown-n-judged	internal/praxis/validate.go	72	parent.N > 0 &&	parent.N >= 0 &&	./internal/praxis	TestAChildUnderAParentOfUnknownNIsNotJudgedOnK
-H4-parentstate-drops-n	cmd/praxis/app.go	89	Status: p.Status, N: p.N}	Status: p.Status}	./cmd/praxis	TestNewChildWithKOverItsParentsNIsRefusedAndWritesNothing
-H5-children-checked-on-stale-n	cmd/praxis/app.go	366	ps.N = len(kids)	_ = len(kids)	./cmd/praxis	TestSplitIntoThreeSetsTheParentsNToThreeWithTheChildren
-H6-split-leaves-parent-n	cmd/praxis/app.go	367	p.N = len(kids)	_ = len(kids)	./cmd/praxis	TestSplitIntoThreeSetsTheParentsNToThreeWithTheChildren
-H7-check-drops-parent-n	cmd/praxis-check/main.go	54	, N: in.Parent.N}	}	./cmd/praxis-check	TestValidateChildKOverTheParentsNExitsThree
-D1-settle-ignores-title	plugins/github/internal/ghcache/body_edit.go	94	want == G.Body.Hash && wantT == gotT	want == G.Body.Hash	./plugins/github/internal/ghcache	TestPraxisTitleAloneStaleIsWritten
-D2-no-title-fallback	plugins/github/internal/ghcache/body_edit.go	109	expectT = hash12(F.Title)	expectT = ""	./plugins/github/internal/ghcache	TestPraxisAdoptWritesTheTitleWithTheBodyInOneUpdate
-D3-no-title-conflict	plugins/github/internal/ghcache/body_edit.go	114	titleMoved := expectT == "" || gotT != expectT	titleMoved := false	./plugins/github/internal/ghcache	TestPraxisTitleMovedOutsidePraxisAlarmsUntilAcked
-D4-title-not-disclosure-checked	plugins/github/internal/ghcache/body_edit.go	137	disclose.Disclosure(title + 	disclose.Disclosure(	./plugins/github/internal/ghcache	TestPraxisTitleNamingAnInternalTermIsNotWritten
-D5-title-not-sent	plugins/github/internal/ghcache/body_edit.go	149	"t": title,	"t": G.Title,	./plugins/github/internal/ghcache	TestPraxisAdoptWritesTheTitleWithTheBodyInOneUpdate|TestPraxisSplitParentTitleRendersTheNewN
-D6-title-read-back-unchecked	plugins/github/internal/ghcache/body_edit.go	170	ans.UpdateIssue.Issue.Title != title	false	./plugins/github/internal/ghcache	TestPraxisTitleReadBackOtherThanWrittenIsRefused
-D7-form-title-not-updated	plugins/github/internal/ghcache/body_edit.go	175	out.Title = title	_ = title	./plugins/github/internal/ghcache	TestPraxisAdoptWritesTheTitleWithTheBodyInOneUpdate
-D8-title-ack-not-reset	plugins/github/internal/ghcache/ghcache.go	876	e.PraxisTitle, e.PraxisSeen = "", PraxisAcked	_ = PraxisAcked	./plugins/github/internal/ghcache	TestPraxisTitleMovedOutsidePraxisAlarmsUntilAcked
-D9-no-conflict-hold	plugins/github/internal/ghcache/body_edit.go	122	case conflictPending(e):	case false:	./plugins/github/internal/ghcache	TestPraxisTitleConflictHoldsAcrossLaterPraxisChanges|TestPraxisBodyAckAloneDoesNotWriteOverAPendingTitleConflict
-D10-hold-on-body-only	plugins/github/internal/ghcache/body_edit.go	43	return body || title	return body || (title && false)	./plugins/github/internal/ghcache	TestPraxisTitleConflictHoldsAcrossLaterPraxisChanges|TestPraxisBodyAckAloneDoesNotWriteOverAPendingTitleConflict
-H8-resplit-allowed	cmd/praxis/app.go	351	if len(p.Children) > 0 {	if false {	./cmd/praxis	TestSplitOfAParentWithChildrenIsRefusedBeforeAnyWrite
-H9-piece-split-allowed	cmd/praxis/app.go	347	if p.K != 0 {	if false {	./cmd/praxis	TestSplitOfAPieceIsRefusedBeforeAnyCreate
+# praxis split parent n + title render mutants (#71hh/#71dd): id file old new package test-regex
+H1-no-parent-n-check	internal/praxis/validate.go	parent.N > 0 && i.K > parent.N	false && i.K > parent.N	./internal/praxis	TestAChildWithKOverItsParentsNIsRefusedNamingBoth
+H2-k-at-n-refused	internal/praxis/validate.go	i.K > parent.N {	i.K >= parent.N {	./internal/praxis	TestAChildWithKAtItsParentsNIsAccepted
+H3-unknown-n-judged	internal/praxis/validate.go	parent.N > 0 &&	parent.N >= 0 &&	./internal/praxis	TestAChildUnderAParentOfUnknownNIsNotJudgedOnK
+H4-parentstate-drops-n	cmd/praxis/app.go	Status: p.Status, N: p.N}	Status: p.Status}	./cmd/praxis	TestNewChildWithKOverItsParentsNIsRefusedAndWritesNothing
+H5-children-checked-on-stale-n	cmd/praxis/app.go	ps.N = len(kids)	_ = len(kids)	./cmd/praxis	TestSplitIntoThreeSetsTheParentsNToThreeWithTheChildren
+H6-split-leaves-parent-n	cmd/praxis/app.go	p.N = len(kids)	_ = len(kids)	./cmd/praxis	TestSplitIntoThreeSetsTheParentsNToThreeWithTheChildren
+H7-check-drops-parent-n	cmd/praxis-check/main.go	, N: in.Parent.N}	}	./cmd/praxis-check	TestValidateChildKOverTheParentsNExitsThree
+D1-settle-ignores-title	plugins/github/internal/ghcache/body_edit.go	want == G.Body.Hash && wantT == gotT	want == G.Body.Hash	./plugins/github/internal/ghcache	TestPraxisTitleAloneStaleIsWritten
+D2-no-title-fallback	plugins/github/internal/ghcache/body_edit.go	expectT = hash12(F.Title)	expectT = ""	./plugins/github/internal/ghcache	TestPraxisAdoptWritesTheTitleWithTheBodyInOneUpdate
+D3-no-title-conflict	plugins/github/internal/ghcache/body_edit.go	titleMoved := expectT == "" || gotT != expectT	titleMoved := false	./plugins/github/internal/ghcache	TestPraxisTitleMovedOutsidePraxisAlarmsUntilAcked
+D4-title-not-disclosure-checked	plugins/github/internal/ghcache/body_edit.go	disclose.Disclosure(title + 	disclose.Disclosure(	./plugins/github/internal/ghcache	TestPraxisTitleNamingAnInternalTermIsNotWritten
+D5-title-not-sent	plugins/github/internal/ghcache/body_edit.go	"t": title,	"t": G.Title,	./plugins/github/internal/ghcache	TestPraxisAdoptWritesTheTitleWithTheBodyInOneUpdate|TestPraxisSplitParentTitleRendersTheNewN
+D6-title-read-back-unchecked	plugins/github/internal/ghcache/body_edit.go	ans.UpdateIssue.Issue.Title != title	false	./plugins/github/internal/ghcache	TestPraxisTitleReadBackOtherThanWrittenIsRefused
+D7-form-title-not-updated	plugins/github/internal/ghcache/body_edit.go	out.Title = title	_ = title	./plugins/github/internal/ghcache	TestPraxisAdoptWritesTheTitleWithTheBodyInOneUpdate
+D8-title-ack-not-reset	plugins/github/internal/ghcache/ghcache.go	e.PraxisTitle, e.PraxisSeen = "", PraxisAcked	_ = PraxisAcked	./plugins/github/internal/ghcache	TestPraxisTitleMovedOutsidePraxisAlarmsUntilAcked
+D9-no-conflict-hold	plugins/github/internal/ghcache/body_edit.go	case conflictPending(e):	case false:	./plugins/github/internal/ghcache	TestPraxisTitleConflictHoldsAcrossLaterPraxisChanges|TestPraxisBodyAckAloneDoesNotWriteOverAPendingTitleConflict
+D10-hold-on-body-only	plugins/github/internal/ghcache/body_edit.go	return body || title	return body || (title && false)	./plugins/github/internal/ghcache	TestPraxisTitleConflictHoldsAcrossLaterPraxisChanges|TestPraxisBodyAckAloneDoesNotWriteOverAPendingTitleConflict
+H8-resplit-allowed	cmd/praxis/app.go	if len(p.Children) > 0 {	if false {	./cmd/praxis	TestSplitOfAParentWithChildrenIsRefusedBeforeAnyWrite
+H9-piece-split-allowed	cmd/praxis/app.go	if p.K != 0 {	if false {	./cmd/praxis	TestSplitOfAPieceIsRefusedBeforeAnyCreate

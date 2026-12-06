@@ -1,6 +1,6 @@
-# #137b goal-beat health (fork 7260abd6): id file line old new package test-regex
-G1-failures-kept	plugins/github/internal/goalbeat/goalbeat.go	73	w.Runtime.ConsecutiveFailures, w.Runtime.LastError = 0, ""	w.Runtime.LastError = ""	./plugins/github/internal/goalbeat	^TestASuccessfulRoundClearsTheRecordedFailure$
-G2-error-kept	plugins/github/internal/goalbeat/goalbeat.go	73	w.Runtime.ConsecutiveFailures, w.Runtime.LastError = 0, ""	w.Runtime.ConsecutiveFailures = 0	./plugins/github/internal/goalbeat	^TestASuccessfulRoundClearsTheRecordedFailure$
-G3-no-last-success	plugins/github/internal/goalbeat/goalbeat.go	74	w.Runtime.LastSuccess = now().UTC()	_ = now	./plugins/github/internal/goalbeat	^TestASuccessfulRoundClearsTheRecordedFailure$
-A1-absent-flagged-again	sdk/model/authority.go	104	if form != "" && form != trusted {	if form != trusted {	./sdk/model	^TestAnAbsentFormValueIsNotIgnored$
-A2-set-never-flagged	sdk/model/authority.go	104	if form != "" && form != trusted {	if false && form != trusted {	./sdk/model	^TestAnAbsentFormValueIsNotIgnored$
+# #137b goal-beat health (fork 7260abd6): id file old new package test-regex
+G1-failures-kept	plugins/github/internal/goalbeat/goalbeat.go	w.Runtime.ConsecutiveFailures, w.Runtime.LastError = 0, ""	w.Runtime.LastError = ""	./plugins/github/internal/goalbeat	^TestASuccessfulRoundClearsTheRecordedFailure$
+G2-error-kept	plugins/github/internal/goalbeat/goalbeat.go	w.Runtime.ConsecutiveFailures, w.Runtime.LastError = 0, ""	w.Runtime.ConsecutiveFailures = 0	./plugins/github/internal/goalbeat	^TestASuccessfulRoundClearsTheRecordedFailure$
+G3-no-last-success	plugins/github/internal/goalbeat/goalbeat.go	w.Runtime.LastSuccess = now().UTC()	_ = now	./plugins/github/internal/goalbeat	^TestASuccessfulRoundClearsTheRecordedFailure$
+A1-absent-flagged-again	sdk/model/authority.go	if form != "" && form != trusted {	if form != trusted {	./sdk/model	^TestAnAbsentFormValueIsNotIgnored$
+A2-set-never-flagged	sdk/model/authority.go	if form != "" && form != trusted {	if false && form != trusted {	./sdk/model	^TestAnAbsentFormValueIsNotIgnored$

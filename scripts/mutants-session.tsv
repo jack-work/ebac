@@ -1,17 +1,17 @@
-# #86 r4 sandbox mutants (home ro + bind-back, profile, runtime, WSL, drvfs, env): id file line old new package test-regex
-R1-home-rw	internal/pluginrun/sandbox.go	308	args = append(args, "--ro-bind", s.Home, s.Home)	_ = s.Home	./internal/pluginrun	TestSandboxHidesTheSessionManager
-R2-no-bindback	internal/pluginrun/sandbox.go	311	os.Stat(p); err == nil && fi.IsDir() {	os.Stat(p); false && err == nil && fi.IsDir() {	./internal/pluginrun	TestSandboxHidesTheSessionManager
-R3-profile-rw	internal/pluginrun/sandbox.go	319	args = append(args, "--ro-bind", s.Profile, s.Profile)	_ = s.Profile	./internal/pluginrun	TestSandboxHidesTheSessionManager
-R4-hide-off	internal/pluginrun/sandbox.go	322	for _, d := range hide {\n\t\targs = append(args, "--tmpfs", d)	for _, d := range hide {\n\t\t_ = d	./internal/pluginrun	TestSandbox
-R5-runtime-open	internal/pluginrun/sandbox.go	331	args = append(args, "--tmpfs", rt)	_ = rt	./internal/pluginrun	TestSandboxHidesTheSessionManager
-R6-keep-dropped	internal/pluginrun/sandbox.go	333	if strings.HasPrefix(p, rt+"/") {	if false && strings.HasPrefix(p, rt+"/") {	./internal/pluginrun	TestSandboxHidesTheSessionManager
-R7-wsl-open	internal/pluginrun/sandbox.go	165	var WSLDoors = []string{"/run/WSL", "/mnt/wslg"}	var WSLDoors = []string{"/mnt/wslg"}	./internal/pluginrun	TestSandboxHidesTheSessionManager
-R8-env-kept	internal/pluginrun/sandbox.go	351	args = append(args, "--unsetenv", v)	_ = v	./internal/pluginrun	TestSandboxHidesTheSessionManager
-R9-ignore-xdg	internal/pluginrun/sandbox.go	144	if rt := os.Getenv("XDG_RUNTIME_DIR"); rt != ""	if rt := os.Getenv("XDG_RUNTIME_DIR"); false	./internal/pluginrun	TestSandboxHidesTheSessionManager
-R10-no-profile	internal/pluginrun/sandbox.go	371	profile = filepath.Join(ProfilesRoot, u.Username)	profile = ""	./internal/pluginrun	TestSandboxHidesTheSessionManager
-R11-no-home	internal/pluginrun/sandbox.go	368	home, _ := os.UserHomeDir()	home := ""	./internal/pluginrun	TestSandboxHidesTheSessionManager
-R12-tomb-readonly	internal/pluginrun/sandbox.go	157	".config/tomb", 		./internal/pluginrun	TestSandboxHidesTheSessionManager
-R13-drvfs-open	internal/pluginrun/sandbox.go	340	for _, d := range s.Drvfs {	for _, d := range s.Drvfs[:0] {	./internal/pluginrun	TestSandboxHidesTheSessionManager
-R14-no-drvfs	internal/pluginrun/sandbox.go	373	mi, err := os.ReadFile("/proc/self/mountinfo")	mi, err := []byte(""), error(nil)	./internal/pluginrun	TestSandboxHidesTheSessionManager
-R15-parse-no-9p	internal/pluginrun/sandbox.go	182	strings.Contains(","+g[2], ",aname=drvfs")	false	./internal/pluginrun	TestDrvfsMounts
-R16-parse-escape	internal/pluginrun/sandbox.go	183	out = append(out, unescapeMount(f[4]))	out = append(out, f[4])	./internal/pluginrun	TestDrvfsMounts
+# #86 r4 sandbox mutants (home ro + bind-back, profile, runtime, WSL, drvfs, env): id file old new package test-regex
+R1-home-rw	internal/pluginrun/sandbox.go	args = append(args, "--ro-bind", s.Home, s.Home)	_ = s.Home	./internal/pluginrun	TestSandboxHidesTheSessionManager
+R2-no-bindback	internal/pluginrun/sandbox.go	os.Stat(p); err == nil && fi.IsDir() {	os.Stat(p); false && err == nil && fi.IsDir() {	./internal/pluginrun	TestSandboxHidesTheSessionManager
+R3-profile-rw	internal/pluginrun/sandbox.go	args = append(args, "--ro-bind", s.Profile, s.Profile)	_ = s.Profile	./internal/pluginrun	TestSandboxHidesTheSessionManager
+R4-hide-off	internal/pluginrun/sandbox.go	for _, d := range hide {\n\t\targs = append(args, "--tmpfs", d)	for _, d := range hide {\n\t\t_ = d	./internal/pluginrun	TestSandbox
+R5-runtime-open	internal/pluginrun/sandbox.go	args = append(args, "--tmpfs", rt)	_ = rt	./internal/pluginrun	TestSandboxHidesTheSessionManager
+R6-keep-dropped	internal/pluginrun/sandbox.go	if strings.HasPrefix(p, rt+"/") {	if false && strings.HasPrefix(p, rt+"/") {	./internal/pluginrun	TestSandboxHidesTheSessionManager
+R7-wsl-open	internal/pluginrun/sandbox.go	var WSLDoors = []string{"/run/WSL", "/mnt/wslg"}	var WSLDoors = []string{"/mnt/wslg"}	./internal/pluginrun	TestSandboxHidesTheSessionManager
+R8-env-kept	internal/pluginrun/sandbox.go	args = append(args, "--unsetenv", v)	_ = v	./internal/pluginrun	TestSandboxHidesTheSessionManager
+R9-ignore-xdg	internal/pluginrun/sandbox.go	if rt := os.Getenv("XDG_RUNTIME_DIR"); rt != ""	if rt := os.Getenv("XDG_RUNTIME_DIR"); false	./internal/pluginrun	TestSandboxHidesTheSessionManager
+R10-no-profile	internal/pluginrun/sandbox.go	profile = filepath.Join(ProfilesRoot, u.Username)	profile = ""	./internal/pluginrun	TestSandboxHidesTheSessionManager
+R11-no-home	internal/pluginrun/sandbox.go	home, _ := os.UserHomeDir()	home := ""	./internal/pluginrun	TestSandboxHidesTheSessionManager
+R12-tomb-readonly	internal/pluginrun/sandbox.go	".config/tomb", 		./internal/pluginrun	TestSandboxHidesTheSessionManager
+R13-drvfs-open	internal/pluginrun/sandbox.go	for _, d := range s.Drvfs {	for _, d := range s.Drvfs[:0] {	./internal/pluginrun	TestSandboxHidesTheSessionManager
+R14-no-drvfs	internal/pluginrun/sandbox.go	mi, err := os.ReadFile("/proc/self/mountinfo")	mi, err := []byte(""), error(nil)	./internal/pluginrun	TestSandboxHidesTheSessionManager
+R15-parse-no-9p	internal/pluginrun/sandbox.go	strings.Contains(","+g[2], ",aname=drvfs")	false	./internal/pluginrun	TestDrvfsMounts
+R16-parse-escape	internal/pluginrun/sandbox.go	out = append(out, unescapeMount(f[4]))	out = append(out, f[4])	./internal/pluginrun	TestDrvfsMounts

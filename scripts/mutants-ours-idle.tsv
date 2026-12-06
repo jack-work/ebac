@@ -1,2 +1,2 @@
-# #71gg follow-up mutants: id file line old new package test-regex
-O2-ours-not-back	plugins/github/internal/ghcache/ghcache.go	1921	if mine[k] {\n\t\t\t\t// #71gg: a PR of ours	if false {\n\t\t\t\t// #71gg: a PR of ours	./plugins/github/internal/ghcache	TestAQuietIdlePROfOurs|TestAWaitingCreateNeverIdlesAPROfOurs|TestAnUnmovedIdlePRNotOfOurs|TestIdle|TestARetiredIssueOfOurs|TestAMovedIdleIssueAtAFullCap
+# #71gg follow-up mutants: id file old new package test-regex
+O2-ours-not-back	plugins/github/internal/ghcache/ghcache.go	if mine[k] {\n\t\t\t\t// #71gg: a PR of ours	if false {\n\t\t\t\t// #71gg: a PR of ours	./plugins/github/internal/ghcache	TestAQuietIdlePROfOurs|TestAWaitingCreateNeverIdlesAPROfOurs|TestAnUnmovedIdlePRNotOfOurs|TestIdle|TestARetiredIssueOfOurs|TestAMovedIdleIssueAtAFullCap

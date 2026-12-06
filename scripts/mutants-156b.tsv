@@ -1,10 +1,10 @@
-# #156b critic lookup + orphan-twin census mutants: id file line old new package test-regex
-M1-orphans-not-claimed	internal/form/census.go	68	if isClaimed(r, claimed) || orphans[r.Name] {	if isClaimed(r, claimed) {	./internal/form	^TestACensusReadsOneOrphanPerName$
-M2-twins-do-not-wait	internal/form/census.go	77	if done[i] || (childShaped[i] && first[cands[i].Name] != i) || waitsOnParent(i, cands, done, claimed) {	if done[i] || (childShaped[i] && false) || waitsOnParent(i, cands, done, claimed) {	./internal/form	^TestACensusReadsOneOrphanPerName$
-M3-parent-not-required	internal/form/census.go	181	|| p == "" || !critics[p] {	|| p == "" {	./internal/form	^TestACensusReadsTwinsOfAnUnprovenName$
-M4-locator-skipped	internal/form/formstate.go	388	if f, err := s.locate(ctx, name); err != nil || f != nil {	if f, err := s.locate(ctx, name); false && (err != nil || f != nil) {	./internal/form	^TestFindCriticAsksTheLocatorFirst$
-M5-locator-trusts-a-wrong-critic	internal/form/formstate.go	437	err != nil || w.Name != name || w.Runtime.Archived	err != nil || w.Runtime.Archived	./internal/form	^TestFindCriticAsksTheLocatorFirst$
-M6-every-twin-waits	internal/form/census.go	77	(childShaped[i] && first[cands[i].Name] != i)	((childShaped[i] || true) && first[cands[i].Name] != i)	./internal/fleet	^TestACensusOverItsReadCapRefusesUnread$
-M7-locator-takes-archived	internal/form/formstate.go	437	w.Runtime.Archived || strings.HasPrefix(formName(f), model.ArchivedFormPrefix)	false	./internal/form	^TestFindCriticAsksTheLocatorFirst$
-M8-door-names-twin-claimed	cmd/ebac/daemon.go	276	if claims[w.Name] == 1 {	if claims[w.Name] >= 1 {	./cmd/ebac	^TestTheRosterDoorLeavesOutATwiceClaimedCritic$
-M9-live-asks-roster	cmd/ebac/show.go	211	st.Locate = nil // --live	_ = st // --live	./cmd/ebac	^TestShowLiveNeverAsksTheRoster$
+# #156b critic lookup + orphan-twin census mutants: id file old new package test-regex
+M1-orphans-not-claimed	internal/form/census.go	if isClaimed(r, claimed) || orphans[r.Name] {	if isClaimed(r, claimed) {	./internal/form	^TestACensusReadsOneOrphanPerName$
+M2-twins-do-not-wait	internal/form/census.go	if done[i] || (childShaped[i] && first[cands[i].Name] != i) || waitsOnParent(i, cands, done, claimed) {	if done[i] || (childShaped[i] && false) || waitsOnParent(i, cands, done, claimed) {	./internal/form	^TestACensusReadsOneOrphanPerName$
+M3-parent-not-required	internal/form/census.go	|| p == "" || !critics[p] {	|| p == "" {	./internal/form	^TestACensusReadsTwinsOfAnUnprovenName$
+M4-locator-skipped	internal/form/formstate.go	if f, err := s.locate(ctx, name); err != nil || f != nil {	if f, err := s.locate(ctx, name); false && (err != nil || f != nil) {	./internal/form	^TestFindCriticAsksTheLocatorFirst$
+M5-locator-trusts-a-wrong-critic	internal/form/formstate.go	err != nil || w.Name != name || w.Runtime.Archived	err != nil || w.Runtime.Archived	./internal/form	^TestFindCriticAsksTheLocatorFirst$
+M6-every-twin-waits	internal/form/census.go	(childShaped[i] && first[cands[i].Name] != i)	((childShaped[i] || true) && first[cands[i].Name] != i)	./internal/fleet	^TestACensusOverItsReadCapRefusesUnread$
+M7-locator-takes-archived	internal/form/formstate.go	w.Runtime.Archived || strings.HasPrefix(formName(f), model.ArchivedFormPrefix)	false	./internal/form	^TestFindCriticAsksTheLocatorFirst$
+M8-door-names-twin-claimed	cmd/ebac/daemon.go	if claims[w.Name] == 1 {	if claims[w.Name] >= 1 {	./cmd/ebac	^TestTheRosterDoorLeavesOutATwiceClaimedCritic$
+M9-live-asks-roster	cmd/ebac/show.go	st.Locate = nil // --live	_ = st // --live	./cmd/ebac	^TestShowLiveNeverAsksTheRoster$

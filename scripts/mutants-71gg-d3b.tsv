@@ -1,11 +1,11 @@
-# #71gg-d3b search paging mutants: id file line old new package test-regex
-P1-no-follow-up-page	plugins/github/internal/ghcache/ghcache.go	720	if _, ok := after[s.Alias]; ok && pages[s.Alias] < SearchPages {	if _, ok := after[s.Alias]; ok && false {	./plugins/github/internal/ghcache	^TestD3B
-P2-pages-unbounded	plugins/github/internal/ghcache/ghcache.go	720	if _, ok := after[s.Alias]; ok && pages[s.Alias] < SearchPages {	if _, ok := after[s.Alias]; ok {	./plugins/github/internal/ghcache	^TestD3B
-P3-bound-4	plugins/github/internal/ghcache/query.go	37	const SearchPages = 3	const SearchPages = 4	./plugins/github/internal/ghcache	^TestD3B
-P4-bound-2	plugins/github/internal/ghcache/query.go	37	const SearchPages = 3	const SearchPages = 2	./plugins/github/internal/ghcache	^TestD3B
-P5-next-page-ignored	plugins/github/internal/ghcache/ghcache.go	682	if sp.PageInfo.HasNext {	if false {	./plugins/github/internal/ghcache	^TestD3B
-P6-count-check-dropped	plugins/github/internal/ghcache/ghcache.go	761	} else if _, more := after[s.Alias]; more || len(seen[s.Alias]) < counted[s.Alias] {	} else if _, more := after[s.Alias]; more {	./plugins/github/internal/ghcache	^TestAnIncompleteSearchUntracksNothing$
-P7-cut-page-is-complete	plugins/github/internal/ghcache/ghcache.go	761	} else if _, more := after[s.Alias]; more || len(seen[s.Alias]) < counted[s.Alias] {	} else if len(seen[s.Alias]) < counted[s.Alias] {	./plugins/github/internal/ghcache	^TestD3B
-P8-moved-ignored	plugins/github/internal/ghcache/ghcache.go	758	if m := moved[s.Alias]; m >= 0 {	if m := moved[s.Alias]; false && m >= 0 {	./plugins/github/internal/ghcache	^TestD3B
-P9-moved-never-set	plugins/github/internal/ghcache/ghcache.go	678	} else if sp.IssueCount != counted[s.Alias] && moved[s.Alias] < 0 {	} else if false {	./plugins/github/internal/ghcache	^TestD3B
-P10-raw-node-count	plugins/github/internal/ghcache/ghcache.go	691	seen[s.Alias][n.Number] = true	seen[s.Alias][len(seen[s.Alias])+1000000] = true	./plugins/github/internal/ghcache	^TestD3B
+# #71gg-d3b search paging mutants: id file old new package test-regex
+P1-no-follow-up-page	plugins/github/internal/ghcache/ghcache.go	if _, ok := after[s.Alias]; ok && pages[s.Alias] < SearchPages {	if _, ok := after[s.Alias]; ok && false {	./plugins/github/internal/ghcache	^TestD3B
+P2-pages-unbounded	plugins/github/internal/ghcache/ghcache.go	if _, ok := after[s.Alias]; ok && pages[s.Alias] < SearchPages {	if _, ok := after[s.Alias]; ok {	./plugins/github/internal/ghcache	^TestD3B
+P3-bound-4	plugins/github/internal/ghcache/query.go	const SearchPages = 3	const SearchPages = 4	./plugins/github/internal/ghcache	^TestD3B
+P4-bound-2	plugins/github/internal/ghcache/query.go	const SearchPages = 3	const SearchPages = 2	./plugins/github/internal/ghcache	^TestD3B
+P5-next-page-ignored	plugins/github/internal/ghcache/ghcache.go	if sp.PageInfo.HasNext {	if false {	./plugins/github/internal/ghcache	^TestD3B
+P6-count-check-dropped	plugins/github/internal/ghcache/ghcache.go	} else if _, more := after[s.Alias]; more || len(seen[s.Alias]) < counted[s.Alias] {	} else if _, more := after[s.Alias]; more {	./plugins/github/internal/ghcache	^TestAnIncompleteSearchUntracksNothing$
+P7-cut-page-is-complete	plugins/github/internal/ghcache/ghcache.go	} else if _, more := after[s.Alias]; more || len(seen[s.Alias]) < counted[s.Alias] {	} else if len(seen[s.Alias]) < counted[s.Alias] {	./plugins/github/internal/ghcache	^TestD3B
+P8-moved-ignored	plugins/github/internal/ghcache/ghcache.go	if m := moved[s.Alias]; m >= 0 {	if m := moved[s.Alias]; false && m >= 0 {	./plugins/github/internal/ghcache	^TestD3B
+P9-moved-never-set	plugins/github/internal/ghcache/ghcache.go	} else if sp.IssueCount != counted[s.Alias] && moved[s.Alias] < 0 {	} else if false {	./plugins/github/internal/ghcache	^TestD3B
+P10-raw-node-count	plugins/github/internal/ghcache/ghcache.go	seen[s.Alias][n.Number] = true	seen[s.Alias][len(seen[s.Alias])+1000000] = true	./plugins/github/internal/ghcache	^TestD3B

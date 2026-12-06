@@ -1,131 +1,124 @@
-# ebacd mutants: id file line old new package test-regex
-B1-keep	internal/budget/budget.go	232	need + l.cfg.keep(cl)*sb - lv.Tokens	need - lv.Tokens	./internal/budget	TestReserveTable
-B2-clamp	internal/budget/budget.go	215	need := math.Min(e, sb)	need := e	./internal/budget	TestReserveTable
-B3-floor-lt	internal/budget/budget.go	206	lv.Remaining < lim.Floor	lv.Remaining <= lim.Floor	./internal/budget	TestFloor
-B4-floor-gone	internal/budget/budget.go	206	lim.Floor > 0 && lv.Remaining >= 0 && lv.Remaining < lim.Floor && lv.ResetAt.After(now)	false	./internal/budget	TestFloor
-B5-refill-cap	internal/budget/budget.go	168	lv.Tokens = math.Min(sb, lv.Tokens+dt*sr/3600)	lv.Tokens = math.Min(sb+100, lv.Tokens+dt*sr/3600)	./internal/budget	TestRefill
-B6-settle-diff	internal/budget/budget.go	283	\t\t\tlv.Tokens += g.Est[name] - got[name]	\t\t\tlv.Tokens -= got[name]	./internal/budget	TestSettleChargesThePoolTheGrantDrewOn
-B7-torn-empty	internal/budget/budget.go	147	lv.Tokens, lv.Wake = 0, 0	lv.Tokens, lv.Wake = lv.Tokens, lv.Wake	./internal/budget	TestLedgerPersists
-B8-save	internal/budget/budget.go	340	\t_ = os.Rename(tmp, l.path)		./internal/budget	TestLedgerPersists
-B10-reset-hour	internal/budget/budget.go	273	\t\t\t\tlv.ResetAt = now.Add(time.Hour)		./internal/budget	TestSettleRecords
-B11-remaining-guard	internal/budget/budget.go	269	\t\tif s.Remaining >= 0 {	\t\tif true {	./internal/budget	TestSettleRecords
-S1-running	internal/sched/sched.go	265	if !e.Running && !e.Next.After(now) {	if !e.Next.After(now) {	./internal/sched	TestACriticNeverRunsTwiceAtOnce
-S2-pool	internal/sched/sched.go	130	if s.slots >= s.Pool {	if false {	./internal/sched	TestThePoolBounds
-S3-reserve-est	internal/sched/sched.go	134	s.Ledger.Reserve(e.Cred, e.Class, e.Est)	s.Ledger.Reserve(e.Cred, e.Class, nil)	./internal/sched	TestAShortBucket
-S5-hung-slot	internal/sched/sched.go	315	\t\ts.slots--\n\t\ts.mu.Unlock()\n\t\tfmt.Fprintf	\t\ts.slots -= 0\n\t\ts.mu.Unlock()\n\t\tfmt.Fprintf	./internal/sched	TestAHungRound
-S6-settle	internal/sched/sched.go	329	\ts.Ledger.Settle(g, sp)		./internal/sched	TestARoundSettles
-S8-cred	internal/sched/sched.go	395	return "github:" + host	return ""	./internal/sched	TestCredentialAndClass
-S9-class-approve	internal/sched/sched.go	405	case model.SourceApprove, model.SourceOrgApprove, "teams-chat", "keel-threads":	case "teams-chat", "keel-threads":	./internal/sched	TestCredentialAndClass
-S10-est	internal/sched/sched.go	358	e.Est[lim] = max(defaultEst, (prev+got[lim])/2)	e.Est[lim] = max(defaultEst, prev+0*got[lim])	./internal/sched	TestARoundSettles
-P1-lock-held	internal/poll/poll.go	104	\t\tif held {	\t\tif held && false {	./internal/poll	TestPollSkipsWhenTheRoundIsHeld
-P2-onspend	internal/poll/poll.go	73	\t\tp.OnSpend(rep.Spend)		./internal/poll	TestCallForwards
-F1-rest	sdk/forge/gql.go	38	if rest := s.All - s.Calls; rest > 0 {	if rest := s.All; rest > 0 {	./sdk/forge	TestSpendBudgetWireBytes
-F2-resetAt-query	sdk/forge/gql.go	75	" rateLimit{cost remaining resetAt} "	" rateLimit{cost remaining} "	./sdk/forge	TestWithRateLimitAsksTheReset
-F3-resetAt-parse	sdk/forge/gql.go	103	\t\tg.spend.ResetAt = rl.ResetAt		./sdk/forge	TestBranchTipsOneCall
-Y1-template-skip	internal/systemd/systemd.go	297	if !ok || name == "" || model.ValidName(name) != nil {	if !ok {	./internal/systemd	TestRetireCriticTimers
-Y2-dropins	internal/systemd/systemd.go	306	if err := RemoveTimerDropIns(name); err != nil {	if err := error(nil); err != nil {	./internal/systemd	TestRetireCriticTimers
-D1-default-40	cmd/ebac/daemon.go	41	"graphql": {PerHour: 40, Burst: 10, Floor: 1000},	"graphql": {PerHour: 41, Burst: 10, Floor: 1000},	./cmd/ebac	TestDaemonDefaults
-D2-bad-config	cmd/ebac/daemon.go	59	return DaemonConfig{}, fmt.Errorf("%s: %w", path, err)	return DefaultDaemonConfig(), nil	./cmd/ebac	TestDaemonConfigFile
-L1-env-name	internal/figaro/lease.go	148	getenv("EBAC_LIFETIME_SOCK")	getenv("EBAC_LIFETIME")	./internal/figaro	TestLifetimeSock
-L2-default	internal/figaro/lease.go	144	const DefaultLifetimeSock = "/run/user/1000/figaro-lifetime/sock"	const DefaultLifetimeSock = "/run/user/1000/figaro-lifetime.sock"	./internal/figaro	TestLifetimeSock
-G1-redial	cmd/ebac/daemon.go	86	\t\t_ = g.reset()\n		./cmd/ebac	TestFigaroGuard
-G2-bound	cmd/ebac/daemon.go	88	\tif g.fails >= MaxListFailures {	\tif false {	./cmd/ebac	TestFigaroGuard
-G3-success-resets	cmd/ebac/daemon.go	81	\t\tg.fails = 0\n		./cmd/ebac	TestFigaroGuard
-Y3-continue	internal/systemd/systemd.go	304	\t\t\terrs = append(errs, err.Error())\n\t\t}\n\t\tif err := RemoveTimerDropIns	\t\t\treturn retired, err\n\t\t}\n\t\tif err := RemoveTimerDropIns	./internal/systemd	TestRetireCriticTimers
-W1-wake-draw	internal/budget/budget.go	218	if fits && lv.Wake >= e {	if false {	./internal/budget	TestReserveTable
-W2-wake-wait	internal/budget/budget.go	227	\t\t\t\tw = min(w, fill(e-lv.Wake, wr))\n	\t\t\t\tw = min(w, fill(e-lv.Wake, wr)+time.Hour)\n	./internal/budget	TestReserveTable
-W3-settle-wake	internal/budget/budget.go	280	\t\tif g.Wake[name] {	\t\tif false {	./internal/budget	TestSettleChargesThePoolTheGrantDrewOn
-W4-wake-refill-cap	internal/budget/budget.go	169	lv.Wake = math.Min(wb, lv.Wake+dt*wr/3600)	lv.Wake = math.Min(wb+100, lv.Wake+dt*wr/3600)	./internal/budget	TestRefillFillsBothPools
-O1-cadence	internal/sched/sched.go	256	\t\treturn next\n	\t\t_ = next\n	./internal/sched	TestFirstRoundKeepsCadence
-O2-overdue-spread	internal/sched/sched.go	258	\treturn now.Add(jitter(w.Interval()))	\treturn now.Add(jitter(2 * time.Minute))	./internal/sched	TestFirstRoundKeepsCadence
-H1-late-from-beat	internal/fleet/roster.go	324	return max(0, now.Sub(e.Last)-LateFactor*w.Interval())	return 0	./internal/fleet	TestHealthReadsTheHeartbeat
-H2-stale-bound	internal/fleet/roster.go	333	return max(0, now.Sub(b.At)-2*every)	return max(0, now.Sub(b.At)-3*every)	./internal/fleet	TestHealthReadsTheHeartbeat
-H3-no-beat	internal/fleet/roster.go	196	\tcase beat == nil:	\tcase false:	./internal/fleet	TestHealthReadsTheHeartbeat
-Y4-exit1-none	internal/systemd/systemd.go	284	ee.ExitCode() == 1	ee.ExitCode() == 99	./internal/systemd	TestRetireWithNoTimersLeft
-R2-latefactor	internal/fleet/roster.go	315	const LateFactor = 4	const LateFactor = 5	./internal/fleet	TestHealthReadsTheHeartbeat
-U1-unreadable-arm	internal/fleet/roster.go	194	\tcase beatErr != nil:	\tcase false:	./internal/fleet	TestHeartbeatUnreadableIsNotMissing
-U2-read-error	internal/fleet/roster.go	359	\t\treturn nil, fmt.Errorf("read %s: %w", found[0], err)	\t\treturn nil, nil	./internal/fleet	TestBeatFromArms
-U3-two-forms	internal/fleet/roster.go	355	\t\treturn nil, fmt.Errorf("%d heartbeat forms (%s)", len(found), strings.Join(found, ", "))	\t\treturn nil, nil	./internal/fleet	TestBeatFromArms
-U4-no-beat	internal/fleet/roster.go	370	\t\treturn nil, fmt.Errorf("%s has no beat", found[0])	\t\treturn nil, nil	./internal/fleet	TestBeatFromArms
-T1-clears-seat	internal/form/formstate.go	674	\t\tset["name"] = model.MustJSON(model.ArchivedFormPrefix + w.Name)\n\t}\n\treturn nil	\t\tset["name"] = model.MustJSON(model.ArchivedFormPrefix + w.Name)\n\t\tif _, ok := cur["target-aria"]; ok {\n\t\t\treturn []string{"target-aria"}\n\t\t}\n\t}\n\treturn nil	./internal/form	TestRetireKeysRenamesAndNeverTouchesTheSeat
-E1-until-boundary	sdk/model/critic.go	596	if d := w.Stop.Deadline; d != nil && !now.Before(*d) {	if d := w.Stop.Deadline; d != nil && now.After(*d) {	./sdk/model	TestEndReasonTable
-E2-renew	sdk/model/critic.go	586	\t\tbase = *w.Stop.RenewedAt\n		./sdk/model	TestEndReasonTable|TestEndWarning
-E3-allclosed-needs-prs	sdk/model/critic.go	606	w.Stop.UntilAllClosed && len(w.PRs) > 0 && w.Runtime.AllClosedSince != nil	w.Stop.UntilAllClosed && w.Runtime.AllClosedSince != nil	./sdk/model	TestEndReasonTable
-E4-warn-once	sdk/model/critic.go	620	\tif f := w.Runtime.EndWarnedFor; f != nil && f.Equal(at) {	\tif false {	./sdk/model	TestEndWarning
-E5-warn-window	sdk/model/critic.go	577	const EndWarnBefore = 3 * 24 * time.Hour	const EndWarnBefore = 4 * 24 * time.Hour	./sdk/model	TestEndWarning
-E6-purge-default	sdk/model/critic.go	628	const DefaultPurgeAfter = 7 * 24 * time.Hour	const DefaultPurgeAfter = 8 * 24 * time.Hour	./sdk/model	TestPurgeDue|TestEndLabel
-E7-ended-no-repurge	sdk/model/critic.go	633	\tif !w.Runtime.Archived || w.Runtime.EndedAt != nil {	\tif !w.Runtime.Archived {	./sdk/model	TestPurgeDue
-E8-sched-end	internal/sched/sched.go	202	\t\t\tif reason := w.EndReason(now); reason != "" {	\t\t\tif reason := ""; reason != "" {	./internal/sched	TestEndsAreEnforced
-E9-sched-purge	internal/sched/sched.go	171	\t\t\tif at, due := w.PurgeDue(); due && !now.Before(at) {	\t\t\tif at, due := w.PurgeDue(); due && false && !now.Before(at) {	./internal/sched	TestEndsAreEnforced
-E10-sched-retry	internal/sched/sched.go	166	\t\tcase w.Runtime.EndedAt != nil:\n\t\t\tif err := s.End(ctx, w, ""); err != nil {	\t\tcase w.Runtime.EndedAt != nil:\n\t\t\tif err := error(nil); err != nil {	./internal/sched	TestEndsAreEnforced
-E11-kill-order	internal/poll/poll.go	799	\tif len(failed) > 0 {\n\t\treturn fmt.Errorf("end %s: %d child	\tif false {\n\t\treturn fmt.Errorf("end %s: %d child	./internal/poll	TestEndKills
-E12-none-refused	cmd/ebac/critic.go	607	\t\t\treturn fmt.Errorf("--end none: refused: no critic lives forever; give it an end (expires=30d is renewable with --renew)")	\t\t\tcontinue	./cmd/ebac	TestApplyEnd
-R3-default-7d	sdk/model/critic.go	52	\t\tExpiresAfterSec:        7 * 86400,	\t\tExpiresAfterSec:        8 * 86400,	./sdk/model	TestDefaultStopIsTransient
-R8-withrole-alone	cmd/ebac/critic.go	596	\t\t\t\treturn fmt.Errorf("--end with-role stands alone: a standing critic has no calendar end")	\t\t\t\t_ = 0	./cmd/ebac	TestApplyEndWithRole
-R6-needs-target-aria	internal/fleet/role.go	69	\tif f["target-aria"] == nil {	\tif f["target-aria"] == "never" {	./internal/fleet	TestIsRosterRole
-R4-unreadable-not-retired	internal/fleet/role.go	42	\t\t\treturn "", false, "", fmt.Errorf("role %s unreadable: %w", cur, err)	\t\t\treturn cur, true, "unreadable", nil	./internal/fleet	TestFollowRole
-R5-follow-moved-to	internal/fleet/role.go	45	\t\tif to == "" {\n\t\t\treturn cur, false, "", nil\n\t\t}\n\t\tcur = to	\t\tif to == "" || true {\n\t\t\treturn cur, false, "", nil\n\t\t}\n\t\tcur = to	./internal/fleet	TestFollowRole|TestIsRosterRole
-R7-sched-unknown-skips	internal/sched/sched.go	181	\t\t\tcur, retired, why, err := s.Follow(ctx, w.Stop.WithRole)\n\t\t\tswitch {\n\t\t\tcase err != nil:	\t\t\tcur, retired, why, err := s.Follow(ctx, w.Stop.WithRole)\n\t\t\tswitch {\n\t\t\tcase err != nil && false:	./internal/sched	TestWithRoleFollows
-F1-absorbed-not-ended	internal/sched/sched.go	189	\t\t\tcase cur != w.Stop.WithRole:\n\t\t\t\t// Absorbed	\t\t\tcase cur != w.Stop.WithRole && false:\n\t\t\t\t// Absorbed	./internal/sched	TestWithRoleFollows
-F2-hop-bound	internal/fleet/role.go	30	\t\tif hop > MaxRoleHops {	\t\tif hop > 100*MaxRoleHops {	./internal/fleet	TestFollowRole
-F3-cycle	internal/fleet/role.go	27	\t\tif seen[cur] {	\t\tif seen[cur] && false {	./internal/fleet	TestFollowRole
-F4-absorbed-refused-at-set	internal/fleet/role.go	62	\tcase cur != id:\n\t\treturn fmt.Errorf("%s was absorbed into %s: name that role", id, cur)	\tcase cur != id && false:\n\t\treturn fmt.Errorf("%s was absorbed into %s: name that role", id, cur)	./internal/fleet	TestIsRosterRole
-D1-socket-listed	cmd/ebac/sudo.go	19	\t"socket":        "a socket ebac dials (figaro, band-hub, band-grants)",\n		./cmd/ebac	TestSudoDoor
-D2-token-cmd-listed	cmd/ebac/sudo.go	23	\t"token-cmd":     "a command ebac runs to obtain a bearer token",\n		./cmd/ebac	TestSudoDoor
-D3-eq-form	cmd/ebac/sudo.go	55	\t\tif k, v, ok := strings.Cut(name, "="); ok {	\t\tif k, v, ok := strings.Cut(name, "="); false && ok {	./cmd/ebac	TestSudoDoor
-D4-single-dash	cmd/ebac/sudo.go	53	\t\tname := strings.TrimLeft(a, "-")	\t\tname := strings.TrimPrefix(a, "--")	./cmd/ebac	TestSudoDoor
-D5-stdin-only	cmd/ebac/sudo.go	66	\t\t\tif val == "-" {	\t\t\tif val != "" {	./cmd/ebac	TestSudoDoor
-D6-sudo-keyed	cmd/ebac/sudo.go	45	\tif sudoUID == "" {\n\t\treturn nil\n\t}	\tif sudoUID == "never" {\n\t\treturn nil\n\t}	./cmd/ebac	TestSudoDoor
-D7-double-dash-stops	cmd/ebac/sudo.go	50	\t\tif !strings.HasPrefix(a, "-") || a == "-" || a == "--" {	\t\tif a == "--" {\n\t\t\treturn nil\n\t\t}\n\t\tif !strings.HasPrefix(a, "-") || a == "-" {	./cmd/ebac	TestSudo
-P3-gate-scans	cmd/ebac/sudo.go	94	\tif err := refuseSudoFlags(uid, args); err != nil {\n\t\treturn err\n\t}	\t_ = refuseSudoFlags	./cmd/ebac	TestSudo
-D8-credential-listed	cmd/ebac/sudo.go	29	\t"credential":    "the band-grants credential ebac asks for",\n		./cmd/ebac	TestSudo
-P2-path-replaced	cmd/ebac/sudo.go	97	\treturn setenv("PATH", sudoPATH)	\treturn nil	./cmd/ebac	TestSudoGateWiring
-P5-path-kept	cmd/ebac/sudo.go	97	\treturn setenv("PATH", sudoPATH)	\treturn setenv("PATH", getenv("PATH"))	./cmd/ebac	TestSudoGateWiring
-P6-default-path	cmd/ebac/sudo.go	84	var sudoPATH = "/run/current-system/sw/bin:/run/wrappers/bin"	var sudoPATH = "/run/current-system/sw/bin:/run/wrappers/bin:/nix/store"	./cmd/ebac	TestSudoGateWiring
-P7-maingate-path	cmd/ebac/sudo.go	101	func mainGate() error { return sudoGate(os.Args[1:], os.Getenv, os.Setenv) }	func mainGate() error { return refuseSudoFlags(os.Getenv("SUDO_UID"), os.Args[1:]) }	./cmd/ebac	TestMainGateReplacesPath
-P4-main-calls-gate	cmd/ebac/main.go	153	\tif err := mainGate(); err != nil {	\tif err := error(nil); err != nil {	./cmd/ebac	TestMainRefusesUnderSudo
-H1-harness-post	sdk/brief/project.go	72	[--event COMMENT|APPROVE] --body-file - < <file>`	[--event COMMENT|APPROVE] --body-file <file>`	./sdk/brief	TestTaughtCommandsPassTheDoor
-H3-issue	sdk/brief/project.go	87	--title '<title>' --body-file - < <path>	--title '<title>' --body-file <path>	./sdk/brief	TestTaughtCommandsPassTheDoor
-H2-review-brief	sdk/brief/brief.go	316	--pr <owner/repo#n> --event COMMENT|APPROVE --body-file - < <file>	--pr <owner/repo#n> --event COMMENT|APPROVE --body-file <file>	./sdk/brief	TestTaughtCommandsPassTheDoor
-T1-keel-from-form	sdk/model/trusted.go	104	\t\tk.URL, k.TokenCmd = tc.KeelURL, slices.Clone(tc.TokenCmd)\n		./sdk/model	TestTrustedApply
-T2-overlay-called	internal/form/formstate.go	316	\tw.FormIgnored = TrustedConfig().Apply(&w)\n		./internal/source/keel	TestFormTokenCmdIsNeverExecuted
-T3-host-allowlist	sdk/model/trusted.go	93	\tif w.Host != "" && !slices.Contains(t.ForgeHosts, w.Host) {	\tif false && w.Host != "" && !slices.Contains(t.ForgeHosts, w.Host) {	./sdk/model	TestTrustedApply
-T4-fail-closed	internal/form/formstate.go	905	\t\t\tt = model.DefaultTrusted()\n	\t\t\tt = model.Trusted{Critics: map[string]model.TrustedCritic{"x": {}}}\n	./internal/form	TestTrustedConfigFailsClosed
-T5-ls-flag	internal/fleet/roster.go	192	\tcase len(w.FormIgnored) > 0:\n\t\treturn model.IgnoredNote(w.FormIgnored)\n		./internal/fleet	TestIgnoredFormConfigIsFlagged
-T6-branches-from-form	sdk/model/trusted.go	109	\t\tb.URL, b.TokenCmd = tc.KeelURL, slices.Clone(tc.TokenCmd)\n		./sdk/model	TestTrustedApply
-T7-notes-from-form	sdk/model/trusted.go	120	\tw.Notes = tc.Notes\n		./sdk/model	TestTrustedApply
-K1-keyed-by-name	sdk/model/trusted.go	100	\ttc := t.Critics[w.FormID]	\ttc := t.Critics[w.Name]	./sdk/model	TestTrustedApply
-K2-releases-api	sdk/model/trusted.go	127	\t\trw.API = "" // the public api.github.com (review 5fd38 #3)	\t\t_ = rw	./sdk/model	TestTrustedApply
-K3-save-strips	internal/form/formstate.go	682	\tmodel.Strip(c) // the trusted fields never go back onto the seat-readable form\n		./internal/form	TestSaveNever
-K4-adopt-reapplies	internal/form/formstate.go	880	\tfresh.FormIgnored = TrustedConfig().Apply(&fresh)\n		./internal/form	TestSaveNever
-K5-band-socket	sdk/model/trusted.go	123	\t\tb.Socket = t.BandHubSocket\n		./sdk/model	TestTrustedApply
-A1-authority-overlay	internal/form/formstate.go	317	\tw.FormIgnored = append(w.FormIgnored, applyAuthority(&w)...)\n		./internal/form	TestAuthorityComesFrom
-A2-least-write	internal/form/formstate.go	937	\tleast.Write, least.Approve = false, false\n		./internal/form	TestAuthorityComesFrom
-A3-least-grants	internal/form/formstate.go	938	\tleast.Grant, least.Principal, least.Approver, least.AskFrom, least.Chat, least.ChatAlias = "", "", "", "", "", ""\n		./internal/form	TestAuthorityComesFrom
-A4-record-once	internal/form/formstate.go	985	os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600	os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600	./internal/form	TestAuthorityComesFrom
-A5-config-first	internal/form/formstate.go	929	\tif a := TrustedConfig().Critics[w.FormID].Authority; a != nil {\n\t\treturn a.Apply(w)\n\t}\n		./internal/form	TestAuthorityComesFrom
-A6-sched-skip	internal/sched/sched.go	226	if w.Runtime.Stopped || w.Runtime.Archived || w.NoAuthority {	if w.Runtime.Stopped || w.Runtime.Archived {	./internal/sched	TestNoAuthority
-A7-ls-flag	internal/fleet/roster.go	190	\tcase w.NoAuthority:\n\t\treturn model.NoAuthorityNote(w.FormID)\n		./internal/fleet	TestNoAuthority
-A8-apply-write	sdk/model/authority.go	75	\tsetb("write", w.Write, a.Write, &w.Write)\n		./sdk/model	TestAuthorityApply
-A9-apply-source	sdk/model/authority.go	70	\tset("source", w.Source, a.Source, &w.Source)\n		./sdk/model	TestAuthorityApply
-A10-apply-approver	sdk/model/authority.go	89	\t\tset("org_approve.approver", o.Approver, a.Approver, &o.Approver)\n		./sdk/model	TestAuthorityApply
-S1-missing-once	internal/poll/identity.go	112	\t\tif !errors.Is(err, os.ErrNotExist) || !stampKeyMissingLogged.Swap(true) {	\t\tif !errors.Is(err, os.ErrNotExist) || true {	./internal/poll	TestMissingStampKey
-S2-other-always	internal/poll/identity.go	112	\t\tif !errors.Is(err, os.ErrNotExist) || !stampKeyMissingLogged.Swap(true) {	\t\tif errors.Is(err, os.ErrNotExist) && !stampKeyMissingLogged.Swap(true) {	./internal/poll	TestMissingStampKey
-A12-least-source-mode	internal/form/formstate.go	940	\tleast.Source, least.Mode = "", "" // a critic with no authority runs nothing (review f0f3a1d9 B2)\n		./internal/form	TestAuthorityComesFrom
-A13-adopt-authority	internal/form/formstate.go	881	\tfresh.FormIgnored = append(fresh.FormIgnored, applyAuthority(&fresh)...)\n		./internal/form	TestAdoptWrittenReappliesAuthority
-A14-poll-refuses	internal/poll/poll.go	840	\tif w.NoAuthority {\n\t\treturn fmt.Errorf("%s: %s", w.Name, model.NoAuthorityNote(w.FormID))\n\t}	\t_ = model.NoAuthorityNote	./internal/poll	TestPollRefusesNoAuthority
-A15-record-uses-creation	internal/form/formstate.go	984	\tb, _ := json.Marshal(model.CreationAuthority(w))	\tb, _ := json.Marshal(model.AuthorityOf(w))	./internal/form	TestAuthorityComesFrom
-S7-stopped	internal/sched/sched.go	226	if w.Runtime.Stopped || w.Runtime.Archived || w.NoAuthority {	if w.NoAuthority {	./internal/sched	TestStoppedArchived
-R11-chat-id	sdk/model/authority.go	99	\t\tset("chat.id", c.ID, a.TeamsChat, &c.ID)\n		./sdk/model	TestAuthorityReadTargets
-R12-logins	sdk/model/authority.go	96	\t\to.Logins, o.KnownBreaks = slices.Clone(a.Logins), slices.Clone(a.KnownBreaks)\n		./sdk/model	TestAuthorityReadTargets
-LIVE-L1-ls-live	cmd/ebac/show.go	36	\trows, sum, err := fleet.BuildRoster(ctx, st, st.Fig, "")	\trows, sum, age0, err := fleet.ReadRoster(ctx, st, st.Fig)\n\t_ = age0	./cmd/ebac	TestLiveLsShowsASetEndAtOnce
-LIVE-M1-merge	internal/form/formstate.go	582	\t\tmerged, c, merr := mergeCritic(base, cfgRaw, cur["critic"])	\t\tmerged, c, merr := json.RawMessage(cfgRaw), []string(nil), error(nil)\n\t\t_ = base	./internal/form	TestLiveRacingCriticSetSurvivesSave
-A11-creation-least	sdk/model/authority.go	120	\ta := Authority{Source: w.Source, Mode: mode}	\ta := AuthorityOf(w)	./sdk/model	TestCreationAuthority|TestAuthorityReadTargets
-G1-check-differs	sdk/model/registry.go	60	\t\t\tout = append(out, fmt.Sprintf("%s: critic.%s differs", name, k))\n	\t\t\t_ = k\n	./sdk/model	TestCheckRegistrations
-G2-check-undeclared	sdk/model/registry.go	65	\t\t\tout = append(out, fmt.Sprintf("%s: live (form %s) but undeclared", name, l.Form))\n	\t\t\t_ = l\n	./sdk/model	TestCheckRegistrations
-G3-check-form	sdk/model/registry.go	56	\t\tif l.Form != r.Form {	\t\tif false {	./sdk/model	TestCheckRegistrations
-G5-undeclared-form	internal/form/formstate.go	1053	\treturn !ok || d.Form != formID	\t_ = d\n\treturn !ok	./internal/form	TestUndeclared
-G4-undeclared-flag	internal/form/formstate.go	318	\tw.Undeclared = undeclared(w.Name, w.FormID)\n		./internal/form	TestUndeclared|TestCriticLoadSetsUndeclared
-G7-canonical	sdk/model/registry.go	78	\tma, mb := canonical(a), canonical(b)	\tvar ma, mb map[string]json.RawMessage\n\t_ = json.Unmarshal(a, &ma)\n\t_ = json.Unmarshal(b, &mb)	./sdk/model	TestReview|TestCheckRegistrations
-G8-undeclared-last	internal/fleet/roster.go	209	\tif w.Undeclared {\n\t\t// Last:	\tif false {\n\t\t// Last:	./internal/fleet	TestUndeclared
-G9-skip-approve	sdk/model/registry.go	87	\tfor k := range keys {\n\t\tif !bytes.Equal(ma[k], mb[k]) {	\tfor k := range keys {\n\t\tif k != "approve" && !bytes.Equal(ma[k], mb[k]) {	./sdk/model	TestCheckRegistrationsOnlyApproveDiffers
+# ebacd mutants: id file old new package test-regex
+B1-keep	internal/budget/budget.go	need + l.cfg.keep(cl)*sb - lv.Tokens	need - lv.Tokens	./internal/budget	TestReserveTable
+B2-clamp	internal/budget/budget.go	need := math.Min(e, sb)	need := e	./internal/budget	TestReserveTable
+B3-floor-lt	internal/budget/budget.go	lv.Remaining < lim.Floor	lv.Remaining <= lim.Floor	./internal/budget	TestFloor
+B4-floor-gone	internal/budget/budget.go	lim.Floor > 0 && lv.Remaining >= 0 && lv.Remaining < lim.Floor && lv.ResetAt.After(now)	false	./internal/budget	TestFloor
+B5-refill-cap	internal/budget/budget.go	lv.Tokens = math.Min(sb, lv.Tokens+dt*sr/3600)	lv.Tokens = math.Min(sb+100, lv.Tokens+dt*sr/3600)	./internal/budget	TestRefill
+B6-settle-diff	internal/budget/budget.go	\t\t\tlv.Tokens += g.Est[name] - got[name]	\t\t\tlv.Tokens -= got[name]	./internal/budget	TestSettleChargesThePoolTheGrantDrewOn
+B7-torn-empty	internal/budget/budget.go	lv.Tokens, lv.Wake = 0, 0	lv.Tokens, lv.Wake = lv.Tokens, lv.Wake	./internal/budget	TestLedgerPersists
+B8-save	internal/budget/budget.go	\t_ = os.Rename(tmp, l.path)		./internal/budget	TestLedgerPersists
+B10-reset-hour	internal/budget/budget.go	\t\t\t\tlv.ResetAt = now.Add(time.Hour)		./internal/budget	TestSettleRecords
+B11-remaining-guard	internal/budget/budget.go	\t\tif s.Remaining >= 0 {	\t\tif true {	./internal/budget	TestSettleRecords
+S2-pool	internal/sched/sched.go	if s.slots >= s.Pool {	if false {	./internal/sched	TestThePoolBounds
+S5-hung-slot	internal/sched/sched.go	\t\ts.slots--\n\t\ts.mu.Unlock()\n\t\tfmt.Fprintf	\t\ts.slots -= 0\n\t\ts.mu.Unlock()\n\t\tfmt.Fprintf	./internal/sched	TestAHungRound
+S6-settle	internal/sched/sched.go	\ts.Ledger.Settle(g, sp)		./internal/sched	TestARoundSettles
+S8-cred	internal/sched/sched.go	return "github:" + host	return ""	./internal/sched	TestCredentialAndClass
+S9-class-approve	internal/sched/sched.go	case model.SourceApprove, model.SourceOrgApprove, "teams-chat", "keel-threads":	case "teams-chat", "keel-threads":	./internal/sched	TestCredentialAndClass
+S10-est	internal/sched/sched.go	e.Est[lim] = max(defaultEst, (prev+got[lim])/2)	e.Est[lim] = max(defaultEst, prev+0*got[lim])	./internal/sched	TestARoundSettles
+P1-lock-held	internal/poll/poll.go	\t\tif held {	\t\tif held && false {	./internal/poll	TestPollSkipsWhenTheRoundIsHeld
+P2-onspend	internal/poll/poll.go	\t\tp.OnSpend(rep.Spend)		./internal/poll	TestCallForwards
+F1-rest	sdk/forge/gql.go	if rest := s.All - s.Calls; rest > 0 {	if rest := s.All; rest > 0 {	./sdk/forge	TestSpendBudgetWireBytes
+F2-resetAt-query	sdk/forge/gql.go	" rateLimit{cost remaining resetAt} "	" rateLimit{cost remaining} "	./sdk/forge	TestWithRateLimitAsksTheReset
+F3-resetAt-parse	sdk/forge/gql.go	\t\tg.spend.ResetAt = rl.ResetAt		./sdk/forge	TestBranchTipsOneCall
+Y1-template-skip	internal/systemd/systemd.go	if !ok || name == "" || model.ValidName(name) != nil {	if !ok {	./internal/systemd	TestRetireCriticTimers
+Y2-dropins	internal/systemd/systemd.go	if err := RemoveTimerDropIns(name); err != nil {	if err := error(nil); err != nil {	./internal/systemd	TestRetireCriticTimers
+D1-default-40	cmd/ebac/daemon.go	"graphql": {PerHour: 40, Burst: 10, Floor: 1000},	"graphql": {PerHour: 41, Burst: 10, Floor: 1000},	./cmd/ebac	TestDaemonDefaults
+D2-bad-config	cmd/ebac/daemon.go	return DaemonConfig{}, fmt.Errorf("%s: %w", path, err)	return DefaultDaemonConfig(), nil	./cmd/ebac	TestDaemonConfigFile
+L1-env-name	internal/figaro/lease.go	getenv("EBAC_LIFETIME_SOCK")	getenv("EBAC_LIFETIME")	./internal/figaro	TestLifetimeSock
+L2-default	internal/figaro/lease.go	const DefaultLifetimeSock = "/run/user/1000/figaro-lifetime/sock"	const DefaultLifetimeSock = "/run/user/1000/figaro-lifetime.sock"	./internal/figaro	TestLifetimeSock
+G1-redial	cmd/ebac/daemon.go	\t\t_ = g.reset()\n		./cmd/ebac	TestFigaroGuard
+G2-bound	cmd/ebac/daemon.go	\tif g.fails >= MaxListFailures {	\tif false {	./cmd/ebac	TestFigaroGuard
+G3-success-resets	cmd/ebac/daemon.go	\t\tg.fails = 0\n		./cmd/ebac	TestFigaroGuard
+Y3-continue	internal/systemd/systemd.go	\t\t\terrs = append(errs, err.Error())\n\t\t}\n\t\tif err := RemoveTimerDropIns	\t\t\treturn retired, err\n\t\t}\n\t\tif err := RemoveTimerDropIns	./internal/systemd	TestRetireCriticTimers
+W1-wake-draw	internal/budget/budget.go	if fits && lv.Wake >= e {	if false {	./internal/budget	TestReserveTable
+W2-wake-wait	internal/budget/budget.go	\t\t\t\tw = min(w, fill(e-lv.Wake, wr))\n	\t\t\t\tw = min(w, fill(e-lv.Wake, wr)+time.Hour)\n	./internal/budget	TestReserveTable
+W3-settle-wake	internal/budget/budget.go	\t\tif g.Wake[name] {	\t\tif false {	./internal/budget	TestSettleChargesThePoolTheGrantDrewOn
+W4-wake-refill-cap	internal/budget/budget.go	lv.Wake = math.Min(wb, lv.Wake+dt*wr/3600)	lv.Wake = math.Min(wb+100, lv.Wake+dt*wr/3600)	./internal/budget	TestRefillFillsBothPools
+O1-cadence	internal/sched/sched.go	\t\treturn next\n	\t\t_ = next\n	./internal/sched	TestFirstRoundKeepsCadence
+O2-overdue-spread	internal/sched/sched.go	\treturn now.Add(jitter(w.Interval()))	\treturn now.Add(jitter(2 * time.Minute))	./internal/sched	TestFirstRoundKeepsCadence
+H1-late-from-beat	internal/fleet/roster.go	return max(0, now.Sub(e.Last)-LateFactor*w.Interval())	return 0	./internal/fleet	TestHealthReadsTheHeartbeat
+H2-stale-bound	internal/fleet/roster.go	return max(0, now.Sub(b.At)-2*every)	return max(0, now.Sub(b.At)-3*every)	./internal/fleet	TestHealthReadsTheHeartbeat
+H3-no-beat	internal/fleet/roster.go	\tcase beat == nil:	\tcase false:	./internal/fleet	TestHealthReadsTheHeartbeat
+Y4-exit1-none	internal/systemd/systemd.go	ee.ExitCode() == 1	ee.ExitCode() == 99	./internal/systemd	TestRetireWithNoTimersLeft
+R2-latefactor	internal/fleet/roster.go	const LateFactor = 4	const LateFactor = 5	./internal/fleet	TestHealthReadsTheHeartbeat
+U1-unreadable-arm	internal/fleet/roster.go	\tcase beatErr != nil:	\tcase false:	./internal/fleet	TestHeartbeatUnreadableIsNotMissing
+U2-read-error	internal/fleet/roster.go	\t\treturn nil, fmt.Errorf("read %s: %w", found[0], err)	\t\treturn nil, nil	./internal/fleet	TestBeatFromArms
+U3-two-forms	internal/fleet/roster.go	\t\treturn nil, fmt.Errorf("%d heartbeat forms (%s)", len(found), strings.Join(found, ", "))	\t\treturn nil, nil	./internal/fleet	TestBeatFromArms
+U4-no-beat	internal/fleet/roster.go	\t\treturn nil, fmt.Errorf("%s has no beat", found[0])	\t\treturn nil, nil	./internal/fleet	TestBeatFromArms
+T1-clears-seat	internal/form/formstate.go	\t\tset["name"] = model.MustJSON(model.ArchivedFormPrefix + w.Name)\n\t}\n\treturn nil	\t\tset["name"] = model.MustJSON(model.ArchivedFormPrefix + w.Name)\n\t\tif _, ok := cur["target-aria"]; ok {\n\t\t\treturn []string{"target-aria"}\n\t\t}\n\t}\n\treturn nil	./internal/form	TestRetireKeysRenamesAndNeverTouchesTheSeat
+E1-until-boundary	sdk/model/critic.go	if d := w.Stop.Deadline; d != nil && !now.Before(*d) {	if d := w.Stop.Deadline; d != nil && now.After(*d) {	./sdk/model	TestEndReasonTable
+E2-renew	sdk/model/critic.go	\t\tbase = *w.Stop.RenewedAt\n		./sdk/model	TestEndReasonTable|TestEndWarning
+E3-allclosed-needs-prs	sdk/model/critic.go	w.Stop.UntilAllClosed && len(w.PRs) > 0 && w.Runtime.AllClosedSince != nil	w.Stop.UntilAllClosed && w.Runtime.AllClosedSince != nil	./sdk/model	TestEndReasonTable
+E4-warn-once	sdk/model/critic.go	\tif f := w.Runtime.EndWarnedFor; f != nil && f.Equal(at) {	\tif false {	./sdk/model	TestEndWarning
+E5-warn-window	sdk/model/critic.go	const EndWarnBefore = 3 * 24 * time.Hour	const EndWarnBefore = 4 * 24 * time.Hour	./sdk/model	TestEndWarning
+E6-purge-default	sdk/model/critic.go	const DefaultPurgeAfter = 7 * 24 * time.Hour	const DefaultPurgeAfter = 8 * 24 * time.Hour	./sdk/model	TestPurgeDue|TestEndLabel
+E7-ended-no-repurge	sdk/model/critic.go	\tif !w.Runtime.Archived || w.Runtime.EndedAt != nil {	\tif !w.Runtime.Archived {	./sdk/model	TestPurgeDue
+E8-sched-end	internal/sched/sched.go	\t\t\tif reason := w.EndReason(now); reason != "" {	\t\t\tif reason := ""; reason != "" {	./internal/sched	TestEndsAreEnforced
+E9-sched-purge	internal/sched/sched.go	\t\t\tif at, due := w.PurgeDue(); due && !now.Before(at) {	\t\t\tif at, due := w.PurgeDue(); due && false && !now.Before(at) {	./internal/sched	TestEndsAreEnforced
+E10-sched-retry	internal/sched/sched.go	\t\tcase w.Runtime.EndedAt != nil:\n\t\t\tif err := s.End(ctx, w, ""); err != nil {	\t\tcase w.Runtime.EndedAt != nil:\n\t\t\tif err := error(nil); err != nil {	./internal/sched	TestEndsAreEnforced
+E11-kill-order	internal/poll/poll.go	\tif len(failed) > 0 {\n\t\treturn fmt.Errorf("end %s: %d child	\tif false {\n\t\treturn fmt.Errorf("end %s: %d child	./internal/poll	TestEndKills
+E12-none-refused	cmd/ebac/critic.go	\t\t\treturn fmt.Errorf("--end none: refused: no critic lives forever; give it an end (expires=30d is renewable with --renew)")	\t\t\tcontinue	./cmd/ebac	TestApplyEnd
+R3-default-7d	sdk/model/critic.go	\t\tExpiresAfterSec:        7 * 86400,	\t\tExpiresAfterSec:        8 * 86400,	./sdk/model	TestDefaultStopIsTransient
+R8-withrole-alone	cmd/ebac/critic.go	\t\t\t\treturn fmt.Errorf("--end with-role stands alone: a standing critic has no calendar end")	\t\t\t\t_ = 0	./cmd/ebac	TestApplyEndWithRole
+R6-needs-target-aria	internal/fleet/role.go	\tif f["target-aria"] == nil {	\tif f["target-aria"] == "never" {	./internal/fleet	TestIsRosterRole
+R4-unreadable-not-retired	internal/fleet/role.go	\t\t\treturn "", false, "", fmt.Errorf("role %s unreadable: %w", cur, err)	\t\t\treturn cur, true, "unreadable", nil	./internal/fleet	TestFollowRole
+R5-follow-moved-to	internal/fleet/role.go	\t\tif to == "" {\n\t\t\treturn cur, false, "", nil\n\t\t}\n\t\tcur = to	\t\tif to == "" || true {\n\t\t\treturn cur, false, "", nil\n\t\t}\n\t\tcur = to	./internal/fleet	TestFollowRole|TestIsRosterRole
+R7-sched-unknown-skips	internal/sched/sched.go	\t\t\tcur, retired, why, err := s.Follow(ctx, w.Stop.WithRole)\n\t\t\tswitch {\n\t\t\tcase err != nil:	\t\t\tcur, retired, why, err := s.Follow(ctx, w.Stop.WithRole)\n\t\t\tswitch {\n\t\t\tcase err != nil && false:	./internal/sched	TestWithRoleFollows
+F1-absorbed-not-ended	internal/sched/sched.go	\t\t\tcase cur != w.Stop.WithRole:\n\t\t\t\t// Absorbed	\t\t\tcase cur != w.Stop.WithRole && false:\n\t\t\t\t// Absorbed	./internal/sched	TestWithRoleFollows
+F2-hop-bound	internal/fleet/role.go	\t\tif hop > MaxRoleHops {	\t\tif hop > 100*MaxRoleHops {	./internal/fleet	TestFollowRole
+F3-cycle	internal/fleet/role.go	\t\tif seen[cur] {	\t\tif seen[cur] && false {	./internal/fleet	TestFollowRole
+F4-absorbed-refused-at-set	internal/fleet/role.go	\tcase cur != id:\n\t\treturn fmt.Errorf("%s was absorbed into %s: name that role", id, cur)	\tcase cur != id && false:\n\t\treturn fmt.Errorf("%s was absorbed into %s: name that role", id, cur)	./internal/fleet	TestIsRosterRole
+D1-socket-listed	cmd/ebac/sudo.go	\t"socket":        "a socket ebac dials (figaro, band-hub, band-grants)",\n		./cmd/ebac	TestSudoDoor
+D2-token-cmd-listed	cmd/ebac/sudo.go	\t"token-cmd":     "a command ebac runs to obtain a bearer token",\n		./cmd/ebac	TestSudoDoor
+D3-eq-form	cmd/ebac/sudo.go	\t\tif k, v, ok := strings.Cut(name, "="); ok {	\t\tif k, v, ok := strings.Cut(name, "="); false && ok {	./cmd/ebac	TestSudoDoor
+D4-single-dash	cmd/ebac/sudo.go	\t\tname := strings.TrimLeft(a, "-")	\t\tname := strings.TrimPrefix(a, "--")	./cmd/ebac	TestSudoDoor
+D5-stdin-only	cmd/ebac/sudo.go	\t\t\tif val == "-" {	\t\t\tif val != "" {	./cmd/ebac	TestSudoDoor
+D6-sudo-keyed	cmd/ebac/sudo.go	\tif sudoUID == "" {\n\t\treturn nil\n\t}	\tif sudoUID == "never" {\n\t\treturn nil\n\t}	./cmd/ebac	TestSudoDoor
+D7-double-dash-stops	cmd/ebac/sudo.go	\t\tif !strings.HasPrefix(a, "-") || a == "-" || a == "--" {	\t\tif a == "--" {\n\t\t\treturn nil\n\t\t}\n\t\tif !strings.HasPrefix(a, "-") || a == "-" {	./cmd/ebac	TestSudo
+P3-gate-scans	cmd/ebac/sudo.go	\tif err := refuseSudoFlags(uid, args); err != nil {\n\t\treturn err\n\t}	\t_ = refuseSudoFlags	./cmd/ebac	TestSudo
+D8-credential-listed	cmd/ebac/sudo.go	\t"credential":    "the band-grants credential ebac asks for",\n		./cmd/ebac	TestSudo
+P2-path-replaced	cmd/ebac/sudo.go	\treturn setenv("PATH", sudoPATH)	\treturn nil	./cmd/ebac	TestSudoGateWiring
+P5-path-kept	cmd/ebac/sudo.go	\treturn setenv("PATH", sudoPATH)	\treturn setenv("PATH", getenv("PATH"))	./cmd/ebac	TestSudoGateWiring
+P6-default-path	cmd/ebac/sudo.go	var sudoPATH = "/run/current-system/sw/bin:/run/wrappers/bin"	var sudoPATH = "/run/current-system/sw/bin:/run/wrappers/bin:/nix/store"	./cmd/ebac	TestSudoGateWiring
+P7-maingate-path	cmd/ebac/sudo.go	func mainGate() error { return sudoGate(os.Args[1:], os.Getenv, os.Setenv) }	func mainGate() error { return refuseSudoFlags(os.Getenv("SUDO_UID"), os.Args[1:]) }	./cmd/ebac	TestMainGateReplacesPath
+P4-main-calls-gate	cmd/ebac/main.go	\tif err := mainGate(); err != nil {	\tif err := error(nil); err != nil {	./cmd/ebac	TestMainRefusesUnderSudo
+T1-keel-from-form	sdk/model/trusted.go	\t\tk.URL, k.TokenCmd = tc.KeelURL, slices.Clone(tc.TokenCmd)\n		./sdk/model	TestTrustedApply
+T3-host-allowlist	sdk/model/trusted.go	\tif w.Host != "" && !slices.Contains(t.ForgeHosts, w.Host) {	\tif false && w.Host != "" && !slices.Contains(t.ForgeHosts, w.Host) {	./sdk/model	TestTrustedApply
+T4-fail-closed	internal/form/formstate.go	\t\t\tt = model.DefaultTrusted()\n	\t\t\tt = model.Trusted{Critics: map[string]model.TrustedCritic{"x": {}}}\n	./internal/form	TestTrustedConfigFailsClosed
+T5-ls-flag	internal/fleet/roster.go	\tcase len(w.FormIgnored) > 0:\n\t\treturn model.IgnoredNote(w.FormIgnored)\n		./internal/fleet	TestIgnoredFormConfigIsFlagged
+T6-branches-from-form	sdk/model/trusted.go	\t\tb.URL, b.TokenCmd = tc.KeelURL, slices.Clone(tc.TokenCmd)\n		./sdk/model	TestTrustedApply
+T7-notes-from-form	sdk/model/trusted.go	\tw.Notes = tc.Notes\n		./sdk/model	TestTrustedApply
+K1-keyed-by-name	sdk/model/trusted.go	\ttc := t.Critics[w.FormID]	\ttc := t.Critics[w.Name]	./sdk/model	TestTrustedApply
+K2-releases-api	sdk/model/trusted.go	\t\trw.API = "" // the public api.github.com (review 5fd38 #3)	\t\t_ = rw	./sdk/model	TestTrustedApply
+K3-save-strips	internal/form/formstate.go	\tmodel.Strip(c) // the trusted fields never go back onto the seat-readable form\n		./internal/form	TestSaveNever
+K4-adopt-reapplies	internal/form/formstate.go	\tfresh.FormIgnored = TrustedConfig().Apply(&fresh)\n		./internal/form	TestSaveNever
+K5-band-socket	sdk/model/trusted.go	\t\tb.Socket = t.BandHubSocket\n		./sdk/model	TestTrustedApply
+A1-authority-overlay	internal/form/formstate.go	\tw.FormIgnored = append(w.FormIgnored, applyAuthority(&w)...)\n		./internal/form	TestAuthorityComesFrom
+A2-least-write	internal/form/formstate.go	\tleast.Write, least.Approve = false, false\n		./internal/form	TestAuthorityComesFrom
+A3-least-grants	internal/form/formstate.go	\tleast.Grant, least.Principal, least.Approver, least.AskFrom, least.Chat, least.ChatAlias = "", "", "", "", "", ""\n		./internal/form	TestAuthorityComesFrom
+A4-record-once	internal/form/formstate.go	os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600	os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600	./internal/form	TestAuthorityComesFrom
+A5-config-first	internal/form/formstate.go	\tif a := TrustedConfig().Critics[w.FormID].Authority; a != nil {\n\t\treturn a.Apply(w)\n\t}\n		./internal/form	TestAuthorityComesFrom
+A6-sched-skip	internal/sched/sched.go	if w.Runtime.Stopped || w.Runtime.Archived || w.NoAuthority {	if w.Runtime.Stopped || w.Runtime.Archived {	./internal/sched	TestNoAuthority
+A7-ls-flag	internal/fleet/roster.go	\tcase w.NoAuthority:\n\t\treturn model.NoAuthorityNote(w.FormID)\n		./internal/fleet	TestNoAuthority
+A8-apply-write	sdk/model/authority.go	\tsetb("write", w.Write, a.Write, &w.Write)\n		./sdk/model	TestAuthorityApply
+A9-apply-source	sdk/model/authority.go	\tset("source", w.Source, a.Source, &w.Source)\n		./sdk/model	TestAuthorityApply
+A10-apply-approver	sdk/model/authority.go	\t\tset("org_approve.approver", o.Approver, a.Approver, &o.Approver)\n		./sdk/model	TestAuthorityApply
+S1-missing-once	internal/poll/identity.go	\t\tif !errors.Is(err, os.ErrNotExist) || !stampKeyMissingLogged.Swap(true) {	\t\tif !errors.Is(err, os.ErrNotExist) || true {	./internal/poll	TestMissingStampKey
+S2-other-always	internal/poll/identity.go	\t\tif !errors.Is(err, os.ErrNotExist) || !stampKeyMissingLogged.Swap(true) {	\t\tif errors.Is(err, os.ErrNotExist) && !stampKeyMissingLogged.Swap(true) {	./internal/poll	TestMissingStampKey
+A12-least-source-mode	internal/form/formstate.go	\tleast.Source, least.Mode = "", "" // a critic with no authority runs nothing (review r1 B2)\n		./internal/form	TestAuthorityComesFrom
+A13-adopt-authority	internal/form/formstate.go	\tfresh.FormIgnored = append(fresh.FormIgnored, applyAuthority(&fresh)...)\n		./internal/form	TestAdoptWrittenReappliesAuthority
+A14-poll-refuses	internal/poll/poll.go	\tif w.NoAuthority {\n\t\treturn fmt.Errorf("%s: %s", w.Name, model.NoAuthorityNote(w.FormID))\n\t}	\t_ = model.NoAuthorityNote	./internal/poll	TestPollRefusesNoAuthority
+A15-record-uses-creation	internal/form/formstate.go	\tb, _ := json.Marshal(model.CreationAuthority(w))	\tb, _ := json.Marshal(model.AuthorityOf(w))	./internal/form	TestAuthorityComesFrom
+S7-stopped	internal/sched/sched.go	if w.Runtime.Stopped || w.Runtime.Archived || w.NoAuthority {	if w.NoAuthority {	./internal/sched	TestStoppedArchived
+R11-chat-id	sdk/model/authority.go	\t\tset("chat.id", c.ID, a.TeamsChat, &c.ID)\n		./sdk/model	TestAuthorityReadTargets
+R12-logins	sdk/model/authority.go	\t\to.Logins, o.KnownBreaks = slices.Clone(a.Logins), slices.Clone(a.KnownBreaks)\n		./sdk/model	TestAuthorityReadTargets
+LIVE-M1-merge	internal/form/formstate.go	\t\tmerged, c, merr := mergeCritic(base, cfgRaw, cur["critic"])	\t\tmerged, c, merr := json.RawMessage(cfgRaw), []string(nil), error(nil)\n\t\t_ = base	./internal/form	TestLiveRacingCriticSetSurvivesSave
+A11-creation-least	sdk/model/authority.go	\ta := Authority{Source: w.Source, Mode: mode}	\ta := AuthorityOf(w)	./sdk/model	TestCreationAuthority|TestAuthorityReadTargets
+G1-check-differs	sdk/model/registry.go	\t\t\tout = append(out, fmt.Sprintf("%s: critic.%s differs", name, k))\n	\t\t\t_ = k\n	./sdk/model	TestCheckRegistrations
+G2-check-undeclared	sdk/model/registry.go	\t\t\tout = append(out, fmt.Sprintf("%s: live (form %s) but undeclared", name, l.Form))\n	\t\t\t_ = l\n	./sdk/model	TestCheckRegistrations
+G3-check-form	sdk/model/registry.go	\t\tif l.Form != r.Form {	\t\tif false {	./sdk/model	TestCheckRegistrations
+G5-undeclared-form	internal/form/formstate.go	\treturn !ok || d.Form != formID	\t_ = d\n\treturn !ok	./internal/form	TestUndeclared
+G4-undeclared-flag	internal/form/formstate.go	\tw.Undeclared = undeclared(w.Name, w.FormID)\n		./internal/form	TestUndeclared|TestCriticLoadSetsUndeclared
+G7-canonical	sdk/model/registry.go	\tma, mb := canonical(a), canonical(b)	\tvar ma, mb map[string]json.RawMessage\n\t_ = json.Unmarshal(a, &ma)\n\t_ = json.Unmarshal(b, &mb)	./sdk/model	TestReview|TestCheckRegistrations
+G8-undeclared-last	internal/fleet/roster.go	\tif w.Undeclared {\n\t\t// Last:	\tif false {\n\t\t// Last:	./internal/fleet	TestUndeclared
+G9-skip-approve	sdk/model/registry.go	\tfor k := range keys {\n\t\tif !bytes.Equal(ma[k], mb[k]) {	\tfor k := range keys {\n\t\tif k != "approve" && !bytes.Equal(ma[k], mb[k]) {	./sdk/model	TestCheckRegistrationsOnlyApproveDiffers

@@ -146,5 +146,12 @@
         inherit (pkgs) ebac ebac-plugins ebac-unwrapped;
         default = pkgs.ebac;
       });
+
+      checks = forAllSystems (pkgs: {
+        mutant-rows = pkgs.runCommand "ebac-mutant-rows" { nativeBuildInputs = [ pkgs.python3 ]; } ''
+          python3 ${self}/scripts/mutate.py --check ${self}/scripts/mutants-*.tsv
+          touch $out
+        '';
+      });
     };
 }

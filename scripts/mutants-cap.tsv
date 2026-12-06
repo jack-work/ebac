@@ -1,3 +1,3 @@
-# #71w cap mutants: id file line old new package test-regex
-W6-list-before-slot	plugins/github/internal/ghcache/create.go	376	if c.room() <= 0 {	if false {	./plugins/github/internal/ghcache	TestCapAFullCapOfLiveFormsAlarmsOnceAndSpendsNothing
-W7-alarm-first-round	plugins/github/internal/ghcache/create.go	381	if cr.Waits >= 2 {	if cr.Waits >= 1 {	./plugins/github/internal/ghcache	TestCapAFullCapOfLiveFormsAlarmsOnceAndSpendsNothing
+# #71w cap mutants: id file old new package test-regex
+W6-list-before-slot	plugins/github/internal/ghcache/create.go	if c.room() <= 0 {	if false {	./plugins/github/internal/ghcache	TestCapAFullCapOfLiveFormsAlarmsOnceAndSpendsNothing
+W7-alarm-first-round	plugins/github/internal/ghcache/create.go	if cr.Waits >= 2 {	if cr.Waits >= 1 {	./plugins/github/internal/ghcache	TestCapAFullCapOfLiveFormsAlarmsOnceAndSpendsNothing

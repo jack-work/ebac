@@ -1,3 +1,3 @@
-# #173 nil form reviewers (fork 8888675a): id file line old new package test-regex
-M1-nil-flagged-again	sdk/model/authority.go	158	if w.Reviewers != nil && string(MustJSON(w.Reviewers)) != string(MustJSON(a.Reviewers)) {	if string(MustJSON(w.Reviewers)) != string(MustJSON(a.Reviewers)) {	./sdk/model	^TestApplyNilFormReviewersIsNotIgnored$
-M2-never-flagged	sdk/model/authority.go	158	if w.Reviewers != nil && string(MustJSON(w.Reviewers)) != string(MustJSON(a.Reviewers)) {	if false && w.Reviewers != nil {	./sdk/model	^TestApplyNilFormReviewersIsNotIgnored$
+# #173 nil form reviewers (fork 8888675a): id file old new package test-regex
+M1-nil-flagged-again	sdk/model/authority.go	if w.Reviewers != nil && string(MustJSON(w.Reviewers)) != string(MustJSON(a.Reviewers)) {	if string(MustJSON(w.Reviewers)) != string(MustJSON(a.Reviewers)) {	./sdk/model	^TestApplyNilFormReviewersIsNotIgnored$
+M2-never-flagged	sdk/model/authority.go	if w.Reviewers != nil && string(MustJSON(w.Reviewers)) != string(MustJSON(a.Reviewers)) {	if false && w.Reviewers != nil {	./sdk/model	^TestApplyNilFormReviewersIsNotIgnored$

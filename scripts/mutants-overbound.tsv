@@ -1,21 +1,21 @@
-# #71v over-bound episodes mutants: id file line old new package test-regex
-V1-reraise-in-episode	plugins/github/internal/ghcache/sync.go	320	if o := e.Over[field]; o != nil {	if o := e.Over[field]; o != nil && false {	./plugins/github/internal/ghcache	TestOverBoundCommentsRaisesOnceWhileItFlaps|TestAnAckedOverBoundIsNotRaisedAgainWhileStillOver
-V2-over-read-keeps-clean	plugins/github/internal/ghcache/sync.go	321	o.Clean, o.Last = 0, s.now	o.Last = s.now	./plugins/github/internal/ghcache	TestOverBoundCommentsRaisesOnceWhileItFlaps
-V3-leave-on-first-clean	plugins/github/internal/ghcache/sync.go	343	if o.Clean < need {	if o.Clean < 1 {	./plugins/github/internal/ghcache	TestOverBoundCommentsRaisesOnceWhileItFlaps
-V4-never-leave	plugins/github/internal/ghcache/sync.go	343	if o.Clean < need {	if true {	./plugins/github/internal/ghcache	TestOverBoundCommentsRaisesOnceWhileItFlaps|TestOursPastTheBoundRaiseOneOverBoundAlarm
-V5-leave-no-ping	plugins/github/internal/ghcache/sync.go	351	s.cleared = append(s.cleared,	_ = append(s.cleared,	./plugins/github/internal/ghcache	TestOverBoundCommentsRaisesOnceWhileItFlaps
-V6-leave-keeps-alarm	plugins/github/internal/ghcache/sync.go	350	delete(e.Alarms, key)\n\ts.cleared	_ = key\n\ts.cleared	./plugins/github/internal/ghcache	TestOverBoundCommentsRaisesOnceWhileItFlaps|TestOursPastTheBoundRaiseOneOverBoundAlarm
-V9-shed-keeps-alarm	plugins/github/internal/ghcache/ghcache.go	243	delete(e.Alarms, AlarmOverBound+"."+field)	_ = field	./plugins/github/internal/ghcache	TestASheddedEntityEndsItsEpisodesQuietly
-V10-reentry-keeps-last	plugins/github/internal/ghcache/sync.go	321	o.Clean, o.Last = 0, s.now	o.Clean = 0	./plugins/github/internal/ghcache	TestAStateEpisodeEndsOnlyAfterADeepReadPastItsLastCut
-U1-pend-stores-twice	plugins/github/internal/ghcache/sync.go	929	if e.Base != nil && len(next.Comments) > 0 {	if false {	./plugins/github/internal/ghcache	TestADeepRoundWithNoCommentMovedCutsNothing|TestADeepRoundWithOneCommentMovedStoresTheOthersOnce
-U2-landing-drops-delta	plugins/github/internal/ghcache/sync.go	103	if a.CommentsDelta && old != nil {	if false {	./plugins/github/internal/ghcache	TestADeepRoundWithNoCommentMovedCutsNothing|TestADeepRoundWithOneCommentMovedStoresTheOthersOnce
-U4-minted-keeps-body	plugins/github/internal/ghcache/create.go	211	cr.Body, cr.Praxis = "", nil // minted	_ = 0 // minted	./plugins/github/internal/ghcache	TestACreatedAndMintedIssueDropsItsBody
-H3-foreign-hash-kept	plugins/github/internal/ghcache/sync.go	293	delete(b.Comments, id) // another author	_ = id // another author	./plugins/github/internal/ghcache	TestABusyPRKeepsOnlyOurCommentHashes|TestABaseKeepsOursAndNoneOfTheOthers
-U3-ours-bound-50	plugins/github/internal/ghcache/sync.go	277	const MaxBaseOurs = 100	const MaxBaseOurs = 50	./plugins/github/internal/ghcache	TestSixtyTwoOfOursAllKept
+# #71v over-bound episodes mutants: id file old new package test-regex
+V1-reraise-in-episode	plugins/github/internal/ghcache/sync.go	if o := e.Over[field]; o != nil {	if o := e.Over[field]; o != nil && false {	./plugins/github/internal/ghcache	TestOverBoundCommentsRaisesOnceWhileItFlaps|TestAnAckedOverBoundIsNotRaisedAgainWhileStillOver
+V2-over-read-keeps-clean	plugins/github/internal/ghcache/sync.go	o.Clean, o.Last = 0, s.now	o.Last = s.now	./plugins/github/internal/ghcache	TestOverBoundCommentsRaisesOnceWhileItFlaps
+V3-leave-on-first-clean	plugins/github/internal/ghcache/sync.go	if o.Clean < need {	if o.Clean < 1 {	./plugins/github/internal/ghcache	TestOverBoundCommentsRaisesOnceWhileItFlaps
+V4-never-leave	plugins/github/internal/ghcache/sync.go	if o.Clean < need {	if true {	./plugins/github/internal/ghcache	TestOverBoundCommentsRaisesOnceWhileItFlaps|TestOursPastTheBoundRaiseOneOverBoundAlarm
+V5-leave-no-ping	plugins/github/internal/ghcache/sync.go	s.cleared = append(s.cleared,	_ = append(s.cleared,	./plugins/github/internal/ghcache	TestOverBoundCommentsRaisesOnceWhileItFlaps
+V6-leave-keeps-alarm	plugins/github/internal/ghcache/sync.go	delete(e.Alarms, key)\n\ts.cleared	_ = key\n\ts.cleared	./plugins/github/internal/ghcache	TestOverBoundCommentsRaisesOnceWhileItFlaps|TestOursPastTheBoundRaiseOneOverBoundAlarm
+V9-shed-keeps-alarm	plugins/github/internal/ghcache/ghcache.go	delete(e.Alarms, AlarmOverBound+"."+field)	_ = field	./plugins/github/internal/ghcache	TestASheddedEntityEndsItsEpisodesQuietly
+V10-reentry-keeps-last	plugins/github/internal/ghcache/sync.go	o.Clean, o.Last = 0, s.now	o.Clean = 0	./plugins/github/internal/ghcache	TestAStateEpisodeEndsOnlyAfterADeepReadPastItsLastCut
+U1-pend-stores-twice	plugins/github/internal/ghcache/sync.go	if e.Base != nil && len(next.Comments) > 0 {	if false {	./plugins/github/internal/ghcache	TestADeepRoundWithNoCommentMovedCutsNothing|TestADeepRoundWithOneCommentMovedStoresTheOthersOnce
+U2-landing-drops-delta	plugins/github/internal/ghcache/sync.go	if a.CommentsDelta && old != nil {	if false {	./plugins/github/internal/ghcache	TestADeepRoundWithNoCommentMovedCutsNothing|TestADeepRoundWithOneCommentMovedStoresTheOthersOnce
+U4-minted-keeps-body	plugins/github/internal/ghcache/create.go	cr.Body, cr.Praxis = "", nil // minted	_ = 0 // minted	./plugins/github/internal/ghcache	TestACreatedAndMintedIssueDropsItsBody
+H3-foreign-hash-kept	plugins/github/internal/ghcache/sync.go	delete(b.Comments, id) // another author	_ = id // another author	./plugins/github/internal/ghcache	TestABusyPRKeepsOnlyOurCommentHashes|TestABaseKeepsOursAndNoneOfTheOthers
+U3-ours-bound-50	plugins/github/internal/ghcache/sync.go	const MaxBaseOurs = 100	const MaxBaseOurs = 50	./plugins/github/internal/ghcache	TestSixtyTwoOfOursAllKept
 # #71bb live check 12-01: cut order, cut log, pend deltas
-R1-pend-copies-resolved	plugins/github/internal/ghcache/sync.go	934	e.Pend.Base.Resolved, e.Pend.SameResolved = nil, true	_ = e	./plugins/github/internal/ghcache	TestADeepRoundStoresEachResolvedThreadOnce
-R2-landing-drops-resolved	plugins/github/internal/ghcache/sync.go	117	if a.SameResolved && old != nil {	if false {	./plugins/github/internal/ghcache	TestADeepRoundStoresEachResolvedThreadOnce
-D3-gone-kept	plugins/github/internal/ghcache/sync.go	106	delete(c, id)	_ = id	./plugins/github/internal/ghcache	TestADeepRoundWithACommentDeletedDropsItsHash
-D4-delta-copies-all	plugins/github/internal/ghcache/sync.go	128	if oh, ok := old[id]; !ok || oh != h {	if true {	./plugins/github/internal/ghcache	TestADeepRoundWithOneCommentMovedStoresTheOthersOnce
-D5-moved-not-in-delta	plugins/github/internal/ghcache/sync.go	128	if oh, ok := old[id]; !ok || oh != h {	if _, ok := old[id]; !ok {	./plugins/github/internal/ghcache	TestADeepRoundWithOneCommentMovedStoresTheOthersOnce
+R1-pend-copies-resolved	plugins/github/internal/ghcache/sync.go	e.Pend.Base.Resolved, e.Pend.SameResolved = nil, true	_ = e	./plugins/github/internal/ghcache	TestADeepRoundStoresEachResolvedThreadOnce
+R2-landing-drops-resolved	plugins/github/internal/ghcache/sync.go	if a.SameResolved && old != nil {	if false {	./plugins/github/internal/ghcache	TestADeepRoundStoresEachResolvedThreadOnce
+D3-gone-kept	plugins/github/internal/ghcache/sync.go	delete(c, id)	_ = id	./plugins/github/internal/ghcache	TestADeepRoundWithACommentDeletedDropsItsHash
+D4-delta-copies-all	plugins/github/internal/ghcache/sync.go	if oh, ok := old[id]; !ok || oh != h {	if true {	./plugins/github/internal/ghcache	TestADeepRoundWithOneCommentMovedStoresTheOthersOnce
+D5-moved-not-in-delta	plugins/github/internal/ghcache/sync.go	if oh, ok := old[id]; !ok || oh != h {	if _, ok := old[id]; !ok {	./plugins/github/internal/ghcache	TestADeepRoundWithOneCommentMovedStoresTheOthersOnce
 # V1s dropped: overEnter's in-episode return and alarm()'s standing-alarm return each stop a per-round re-raise alone (inert singly; 33657 not-caught); V1 covers the first via the ack rows

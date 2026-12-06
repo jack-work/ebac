@@ -1,30 +1,30 @@
-# #165b grant conditions mutants: id file line old new package test-regex (scripts/mutate.py)
-B1-source-named	internal/poll/queue.go	164	!strings.HasPrefix(src, w.Name+" ") || 	src == "never" || 	./internal/poll	^TestEveryQueueRefusalIsRecordedNotLanded$
-B2-requester-named	internal/poll/queue.go	164	 || !strings.HasPrefix(by, w.Name+" ")	 || by == "never"	./internal/poll	^TestEveryQueueRefusalIsRecordedNotLanded$
-B3-source-whole-name	internal/poll/queue.go	164	strings.HasPrefix(src, w.Name+" ")	strings.HasPrefix(src, w.Name)	./internal/poll	^TestEveryQueueRefusalIsRecordedNotLanded$
-B4-requester-whole-name	internal/poll/queue.go	164	strings.HasPrefix(by, w.Name+" ")	strings.HasPrefix(by, w.Name)	./internal/poll	^TestEveryQueueRefusalIsRecordedNotLanded$
-D1-day-cap	internal/poll/queue.go	69	full := d.Posted >= model.QueueMaxPerDay	full := false	./internal/poll	^TestAQueueFormTakesAtMostTenEntriesADay$
-D2-count	internal/poll/queue.go	86	\t\td.Posted++\n		./internal/poll	^TestAQueueFormTakesAtMostTenEntriesADay$
-D3-new-day	internal/poll/queue.go	60	if d.Day != day {	if false {	./internal/poll	^TestAQueueFormTakesAtMostTenEntriesADay$
-D4-count-kept	internal/poll/queue.go	67	w.Runtime.QueueDays[fw.Queue] = d	_ = d	./internal/poll	^TestAQueueFormTakesAtMostTenEntriesADay$
-D5-skip-once	internal/poll/queue.go	88	if !slices.Contains(d.Skipped, id) {	if !slices.Contains([]string(nil), id) {	./internal/poll	^TestAQueueFormTakesAtMostTenEntriesADay$
-D6-skip-named	internal/poll/queue.go	89	d.Skipped = append(d.Skipped, id)		./internal/poll	^TestAQueueFormTakesAtMostTenEntriesADay$
-A1-alert-only-skips	internal/poll/queue.go	102	if len(d.Skipped) == 0 || d.Alerted {	if d.Alerted {	./internal/poll	^TestAQueueFormTakesAtMostTenEntriesADay$
-A2-alert-once	internal/poll/queue.go	102	if len(d.Skipped) == 0 || d.Alerted {	if len(d.Skipped) == 0 {	./internal/poll	^TestAQueueFormTakesAtMostTenEntriesADay$
-A3-alerted-set	internal/poll/queue.go	107	d.Alerted = true // once a day, sent or not: never a ping per round		./internal/poll	^TestAQueueFormTakesAtMostTenEntriesADay$
-A4-alerted-kept	internal/poll/queue.go	108	\t\tw.Runtime.QueueDays[form] = d\n		./internal/poll	^TestAQueueFormTakesAtMostTenEntriesADay$
-A5-no-alert-role	internal/poll/queue.go	98	if w.QueueWrite == nil || w.QueueWrite.Alert == "" {	if w.QueueWrite == nil {	./internal/poll	^TestTheDayCapHoldsWithoutAnAlertRole$
-A6-alerts-called	internal/poll/forms.go	222	p.queueAlerts(ctx, w) // #165b: the day's skipped entries, once a day		./internal/poll	^TestAQueueFormTakesAtMostTenEntriesADay$
-A7-clock	internal/poll/queue.go	115	return p.Now()	return time.Now()	./internal/poll	^TestAQueueFormTakesAtMostTenEntriesADay$
-A8-alert-trusted	sdk/model/authority.go	222	, Alert: q.Alert}	}	./sdk/model	^TestQueueWriteAlertIsTrusted$
-S1-trigger-default	plugins/github/internal/ghcache/queue.go	53	if trigger != "split" && trigger != "new" {	if false {	./plugins/github/internal/ghcache	^TestTheWorkEntryNamesTheCacheAndItsTrigger$
-S2-trigger-split	plugins/github/internal/ghcache/queue.go	53	trigger != "split" && 		./plugins/github/internal/ghcache	^TestTheWorkEntryNamesTheCacheAndItsTrigger$
-S3-trigger-new	plugins/github/internal/ghcache/queue.go	53	 && trigger != "new"		./plugins/github/internal/ghcache	^TestTheWorkEntryNamesTheCacheAndItsTrigger$
-S4-source-parent	plugins/github/internal/ghcache/queue.go	57	if p, _ := px["parent"].(float64); p != 0 {\n\t\tsrc = 	if p, _ := px["parent"].(float64); p == -1 {\n\t\tsrc = 	./plugins/github/internal/ghcache	^TestTheWorkEntryNamesTheCacheAndItsTrigger$
-S5-requester	plugins/github/internal/ghcache/queue.go	62	"requested_by": fmt.Sprintf("%s for %s (praxis %s)", c.p.Critic, by, trigger)	"requested_by": by	./plugins/github/internal/ghcache	^TestTheWorkEntryNamesTheCacheAndItsTrigger$
-S6-mint-drops-trigger	plugins/github/internal/ghcache/create.go	541	delete(px, "trigger") // #165b: which verb asked; the queue entry names it, the form never		./plugins/github/internal/ghcache	^TestTheWorkEntryNamesTheCacheAndItsTrigger$
-S7-over-day-detail	plugins/github/internal/ghcache/queue.go	110	case model.QueueOverDay:	case "never":	./plugins/github/internal/ghcache	^TestAnOverDayEntryAlarmsOnceRefusedNeverAgain$
-C1-ask-trigger	cmd/praxis/app.go	350	req["trigger"] = trigger // #165b: the verb that asked (new or split): the work entry names it		./cmd/praxis	^Test(NewRequestCarriesThePraxisFieldsTheSyncReads|SplitChildrenInheritTheParentsQueue)$
-C2-new-verb	cmd/praxis/app.go	325	a.newIssue(ctx, is, ps, "new")	a.newIssue(ctx, is, ps, "split")	./cmd/praxis	^TestNewRequestCarriesThePraxisFieldsTheSyncReads$
-C3-split-verb	cmd/praxis/app.go	491	a.askIssue(ctx, ids[i], specs[i], ps, "split")	a.askIssue(ctx, ids[i], specs[i], ps, "new")	./cmd/praxis	^TestSplitChildrenInheritTheParentsQueue$
-D7-exists-not-capped	internal/poll/queue.go	74	res == model.QueueLanded && full	full	./internal/poll	^TestAQueueFormTakesAtMostTenEntriesADay$
+# #165b grant conditions mutants: id file old new package test-regex (scripts/mutate.py)
+B1-source-named	internal/poll/queue.go	!strings.HasPrefix(src, w.Name+" ") || 	src == "never" || 	./internal/poll	^TestEveryQueueRefusalIsRecordedNotLanded$
+B2-requester-named	internal/poll/queue.go	 || !strings.HasPrefix(by, w.Name+" ")	 || by == "never"	./internal/poll	^TestEveryQueueRefusalIsRecordedNotLanded$
+B3-source-whole-name	internal/poll/queue.go	strings.HasPrefix(src, w.Name+" ")	strings.HasPrefix(src, w.Name)	./internal/poll	^TestEveryQueueRefusalIsRecordedNotLanded$
+B4-requester-whole-name	internal/poll/queue.go	strings.HasPrefix(by, w.Name+" ")	strings.HasPrefix(by, w.Name)	./internal/poll	^TestEveryQueueRefusalIsRecordedNotLanded$
+D1-day-cap	internal/poll/queue.go	full := d.Posted >= model.QueueMaxPerDay	full := false	./internal/poll	^TestAQueueFormTakesAtMostTenEntriesADay$
+D2-count	internal/poll/queue.go	\t\td.Posted++\n		./internal/poll	^TestAQueueFormTakesAtMostTenEntriesADay$
+D3-new-day	internal/poll/queue.go	if d.Day != day {	if false {	./internal/poll	^TestAQueueFormTakesAtMostTenEntriesADay$
+D4-count-kept	internal/poll/queue.go	w.Runtime.QueueDays[fw.Queue] = d	_ = d	./internal/poll	^TestAQueueFormTakesAtMostTenEntriesADay$
+D5-skip-once	internal/poll/queue.go	if !slices.Contains(d.Skipped, id) {	if !slices.Contains([]string(nil), id) {	./internal/poll	^TestAQueueFormTakesAtMostTenEntriesADay$
+D6-skip-named	internal/poll/queue.go	d.Skipped = append(d.Skipped, id)		./internal/poll	^TestAQueueFormTakesAtMostTenEntriesADay$
+A1-alert-only-skips	internal/poll/queue.go	if len(d.Skipped) == 0 || d.Alerted {	if d.Alerted {	./internal/poll	^TestAQueueFormTakesAtMostTenEntriesADay$
+A2-alert-once	internal/poll/queue.go	if len(d.Skipped) == 0 || d.Alerted {	if len(d.Skipped) == 0 {	./internal/poll	^TestAQueueFormTakesAtMostTenEntriesADay$
+A3-alerted-set	internal/poll/queue.go	d.Alerted = true // once a day, sent or not: never a ping per round		./internal/poll	^TestAQueueFormTakesAtMostTenEntriesADay$
+A4-alerted-kept	internal/poll/queue.go	\t\tw.Runtime.QueueDays[form] = d\n		./internal/poll	^TestAQueueFormTakesAtMostTenEntriesADay$
+A5-no-alert-role	internal/poll/queue.go	if w.QueueWrite == nil || w.QueueWrite.Alert == "" {	if w.QueueWrite == nil {	./internal/poll	^TestTheDayCapHoldsWithoutAnAlertRole$
+A6-alerts-called	internal/poll/forms.go	p.queueAlerts(ctx, w) // #165b: the day's skipped entries, once a day		./internal/poll	^TestAQueueFormTakesAtMostTenEntriesADay$
+A7-clock	internal/poll/queue.go	return p.Now()	return time.Now()	./internal/poll	^TestAQueueFormTakesAtMostTenEntriesADay$
+A8-alert-trusted	sdk/model/authority.go	, Alert: q.Alert}	}	./sdk/model	^TestQueueWriteAlertIsTrusted$
+S1-trigger-default	plugins/github/internal/ghcache/queue.go	if trigger != "split" && trigger != "new" {	if false {	./plugins/github/internal/ghcache	^TestTheWorkEntryNamesTheCacheAndItsTrigger$
+S2-trigger-split	plugins/github/internal/ghcache/queue.go	trigger != "split" && 		./plugins/github/internal/ghcache	^TestTheWorkEntryNamesTheCacheAndItsTrigger$
+S3-trigger-new	plugins/github/internal/ghcache/queue.go	 && trigger != "new"		./plugins/github/internal/ghcache	^TestTheWorkEntryNamesTheCacheAndItsTrigger$
+S4-source-parent	plugins/github/internal/ghcache/queue.go	if p, _ := px["parent"].(float64); p != 0 {\n\t\tsrc = 	if p, _ := px["parent"].(float64); p == -1 {\n\t\tsrc = 	./plugins/github/internal/ghcache	^TestTheWorkEntryNamesTheCacheAndItsTrigger$
+S5-requester	plugins/github/internal/ghcache/queue.go	"requested_by": fmt.Sprintf("%s for %s (praxis %s)", c.p.Critic, by, trigger)	"requested_by": by	./plugins/github/internal/ghcache	^TestTheWorkEntryNamesTheCacheAndItsTrigger$
+S6-mint-drops-trigger	plugins/github/internal/ghcache/create.go	delete(px, "trigger") // #165b: which verb asked; the queue entry names it, the form never		./plugins/github/internal/ghcache	^TestTheWorkEntryNamesTheCacheAndItsTrigger$
+S7-over-day-detail	plugins/github/internal/ghcache/queue.go	case model.QueueOverDay:	case "never":	./plugins/github/internal/ghcache	^TestAnOverDayEntryAlarmsOnceRefusedNeverAgain$
+C1-ask-trigger	cmd/praxis/app.go	req["trigger"] = trigger // #165b: the verb that asked (new or split): the work entry names it		./cmd/praxis	^Test(NewRequestCarriesThePraxisFieldsTheSyncReads|SplitChildrenInheritTheParentsQueue)$
+C2-new-verb	cmd/praxis/app.go	a.newIssue(ctx, is, ps, "new")	a.newIssue(ctx, is, ps, "split")	./cmd/praxis	^TestNewRequestCarriesThePraxisFieldsTheSyncReads$
+C3-split-verb	cmd/praxis/app.go	a.askIssue(ctx, ids[i], specs[i], ps, "split")	a.askIssue(ctx, ids[i], specs[i], ps, "new")	./cmd/praxis	^TestSplitChildrenInheritTheParentsQueue$
+D7-exists-not-capped	internal/poll/queue.go	res == model.QueueLanded && full	full	./internal/poll	^TestAQueueFormTakesAtMostTenEntriesADay$

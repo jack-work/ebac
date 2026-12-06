@@ -1,10 +1,10 @@
-# retire in place mutants: id file line old new package test-regex (scripts/mutate.py; \n and \t escape)
-R1-no-reuse	internal/poll/retire.go	24	\treturn ok\n	\treturn ok && false\n	./internal/poll	^TestEvictedChildIsReusedOnReadmission$
-R2-retire-reuses	internal/poll/retire.go	20	if fw.Unarchive || fw.Retire || w.Runtime.Children[fw.Key] != "" {	if fw.Unarchive || w.Runtime.Children[fw.Key] != "" {	./internal/poll	^TestEvictedChildIsReusedOnReadmission$
-R3-live-reuses	internal/poll/retire.go	20	if fw.Unarchive || fw.Retire || w.Runtime.Children[fw.Key] != "" {	if fw.Unarchive || fw.Retire {	./internal/poll	^TestEvictedChildIsReusedOnReadmission$
-R4-unarchive-flag	internal/poll/retire.go	20	if fw.Unarchive || fw.Retire || w.Runtime.Children[fw.Key] != "" {	if fw.Retire || w.Runtime.Children[fw.Key] != "" {	./internal/poll	^TestEvictedChildIsReusedOnReadmission$
-R5-forget-evicted	internal/poll/retire.go	32	\tif w.Runtime.ArchivedChildren == nil {\n\t\tw.Runtime.ArchivedChildren = map[string]model.ArchivedChild{}\n\t}\n\tw.Runtime.ArchivedChildren[key] = model.ArchivedChild{ID: id, Until: now.Add(model.ChildLease), Kept: keep}	\tif !keep {\n\t\treturn\n\t}\n\tif w.Runtime.ArchivedChildren == nil {\n\t\tw.Runtime.ArchivedChildren = map[string]model.ArchivedChild{}\n\t}\n\tw.Runtime.ArchivedChildren[key] = model.ArchivedChild{ID: id, Until: now.Add(model.ChildLease), Kept: keep}	./internal/poll	^TestEvictedChildIsReusedOnReadmission$
-R6-unbounded	internal/poll/retire.go	36	\tboundArchived(w)\n	\t_ = boundArchived\n	./internal/poll	^TestArchivedChildrenAreBounded$
-R7-kept-not-first	internal/poll/retire.go	53	\t\tif a.Kept != b.Kept {	\t\tif false && a.Kept != b.Kept {	./internal/poll	^TestArchivedChildrenAreBounded$
-R8-kept-flag	internal/poll/retire.go	35	Kept: keep}	Kept: false}	./internal/poll	^TestArchivedChildrenAreBounded$
-R9-oldest-last	internal/poll/retire.go	57	\t\t\treturn a.Until.Before(b.Until)	\t\t\treturn b.Until.Before(a.Until)	./internal/poll	^TestArchivedChildrenAreBounded$
+# retire in place mutants: id file old new package test-regex (scripts/mutate.py; \n and \t escape)
+R1-no-reuse	internal/poll/retire.go	\treturn ok\n	\treturn ok && false\n	./internal/poll	^TestEvictedChildIsReusedOnReadmission$
+R2-retire-reuses	internal/poll/retire.go	if fw.Unarchive || fw.Retire || w.Runtime.Children[fw.Key] != "" {	if fw.Unarchive || w.Runtime.Children[fw.Key] != "" {	./internal/poll	^TestEvictedChildIsReusedOnReadmission$
+R3-live-reuses	internal/poll/retire.go	if fw.Unarchive || fw.Retire || w.Runtime.Children[fw.Key] != "" {	if fw.Unarchive || fw.Retire {	./internal/poll	^TestEvictedChildIsReusedOnReadmission$
+R4-unarchive-flag	internal/poll/retire.go	if fw.Unarchive || fw.Retire || w.Runtime.Children[fw.Key] != "" {	if fw.Retire || w.Runtime.Children[fw.Key] != "" {	./internal/poll	^TestEvictedChildIsReusedOnReadmission$
+R5-forget-evicted	internal/poll/retire.go	\tif w.Runtime.ArchivedChildren == nil {\n\t\tw.Runtime.ArchivedChildren = map[string]model.ArchivedChild{}\n\t}\n\tw.Runtime.ArchivedChildren[key] = model.ArchivedChild{ID: id, Until: now.Add(model.ChildLease), Kept: keep}	\tif !keep {\n\t\treturn\n\t}\n\tif w.Runtime.ArchivedChildren == nil {\n\t\tw.Runtime.ArchivedChildren = map[string]model.ArchivedChild{}\n\t}\n\tw.Runtime.ArchivedChildren[key] = model.ArchivedChild{ID: id, Until: now.Add(model.ChildLease), Kept: keep}	./internal/poll	^TestEvictedChildIsReusedOnReadmission$
+R6-unbounded	internal/poll/retire.go	\tboundArchived(w)\n	\t_ = boundArchived\n	./internal/poll	^TestArchivedChildrenAreBounded$
+R7-kept-not-first	internal/poll/retire.go	\t\tif a.Kept != b.Kept {	\t\tif false && a.Kept != b.Kept {	./internal/poll	^TestArchivedChildrenAreBounded$
+R8-kept-flag	internal/poll/retire.go	Kept: keep}	Kept: false}	./internal/poll	^TestArchivedChildrenAreBounded$
+R9-oldest-last	internal/poll/retire.go	\t\t\treturn a.Until.Before(b.Until)	\t\t\treturn b.Until.Before(a.Until)	./internal/poll	^TestArchivedChildrenAreBounded$

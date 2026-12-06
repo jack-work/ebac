@@ -1,24 +1,23 @@
-# #102 ebac ls/show from one census + ebacd's roster door: id file line old new package test-regex
-L1-children-unclaimed	internal/form/census.go	81	claimed[bareID(id)] = "ebac-" + w.Name + "-" + key	_, _, _ = w, key, id	./internal/form	TestACensusListsOnceAndNeverReadsAClaimedChild
-L2-at-prefix-kept	internal/form/census.go	160	return strings.TrimPrefix(id, "@")	return id	./internal/form	TestACensusListsOnceAndNeverReadsAClaimedChild
-L3-no-parent-wait	internal/form/census.go	111	if strings.HasPrefix(cands[i].Name, p.Name+"-") {	if false && strings.HasPrefix(cands[i].Name, p.Name+"-") {	./internal/form	TestACensusListsOnceAndNeverReadsAClaimedChild
-L4-claimed-read	internal/form/census.go	60	if isClaimed(r, claimed) {	if false && isClaimed(r, claimed) {	./internal/form	TestACensusListsOnceAndNeverReadsAClaimedChild
-L5-role-row-ignored	internal/fleet/roster.go	177	ok && r.Kind == "form" {	ok && false {	./internal/fleet	TestARosterListsOnceAndReadsEachFormOnce
-L6-listed-aria-attached	internal/fleet/roster.go	187	ok && r.Kind != "form" &&	ok && false &&	./internal/fleet	TestARosterListsOnceAndReadsEachFormOnce
-L7-unlisted-aria-dead	internal/fleet/roster.go	190	return s.Fig.AriaExists(ctx, id)	return false	./internal/fleet	TestARosterAttachesASeatFigaroDidNotList
-L8-census-form-reread	internal/fleet/roster.go	172	if f := s.C.Form(id); f != nil {	if f := s.C.Form(id); false && f != nil {	./internal/fleet	TestARosterListsOnceAndReadsEachFormOnce
-L9-beat-kind	internal/fleet/roster.go	380	c.OfKind(sched.BeatKind)	c.OfKind("ebac.beat")	./internal/fleet	TestBeatOfIsTheCensusHeartbeatForm
-L10-any-uid	internal/fleet/rosterd.go	153	if int(cred.Uid) != r.UID {	if false && int(cred.Uid) != r.UID {	./internal/fleet	TestTheDoorRefusesAnotherUID
-L11-no-0600	internal/fleet/rosterd.go	118	os.Chmod(path, 0o600)	error(nil)	./internal/fleet	TestTheDoorIsEbacdSockIn0600AndReplacesAStaleFile
-L12-stale-kept	internal/fleet/rosterd.go	111	os.Remove(path); err != nil &&	error(nil); err != nil &&	./internal/fleet	TestTheDoorIsEbacdSockIn0600AndReplacesAStaleFile
-L13-empty-before-build	internal/fleet/rosterd.go	81	if r.built.IsZero() {	if false {	./internal/fleet	TestTheDoorAnswersNoRosterBeforeItsFirstBuild
-L14-ls-silent-when-down	cmd/ebac/show.go	54	return fmt.Errorf("ebac ls: %w", err)	return nil	./cmd/ebac	TestLsWithEbacdDownIsAnErrorNamingLive
-L15-show-seat-rereads	cmd/ebac/show.go	124	fleet.CensusSeats{C: &form.Census{Forms: []*form.CriticForm{f}}, Fig: fig}	fig	./cmd/ebac	TestShowReadsOnlyTheFormEbacdNames
-L16-ls-age-dropped	cmd/ebac/show.go	57	age = max(0, time.Since(rep.BuiltAt))	age = 0	./cmd/ebac	TestLsAnswersFromEbacdsDoorWithoutCallingFigaro
-L17-show-other-critic	cmd/ebac/show.go	221	err == nil && w.Name != name	err == nil && false && w.Name != name	./cmd/ebac	TestShowRefusesAFormThatNoLongerCarriesTheCritic
-L18-built-at-now	cmd/ebac/daemon.go	262	roster.Set(rows, sum, forms, at)	roster.Set(rows, sum, forms, time.Now())	./cmd/ebac	TestEbacdsListingRebuildsTheRosterItsDoorAnswers
-L19-no-form-ids	cmd/ebac/daemon.go	260	forms[w.Name] = w.FormID	_ = w	./cmd/ebac	TestEbacdsListingRebuildsTheRosterItsDoorAnswers
-L20-door-grant-unregistered	cmd/ebac/plugins.go	33	gr[pluginrun.GrantRosterDoor] = []string{fleet.RosterDir(root)}	_ = fleet.RosterDir(root)	./cmd/ebac	TestGrantsRegisterTheRosterDoor
-L21-claim-any-form	internal/form/census.go	101	return ok && r.Name == name	return ok && (name != "x" || r.Name == name)	./internal/form	TestAClaimOnAnotherCriticsFormHidesNothing
-L22-live-door-unlinked	internal/fleet/rosterd.go	107	time.Second); err == nil {	time.Second); false && err == nil {	./internal/fleet	TestASecondListenRefusesALiveDoor
-L23-door-dir-wide	internal/fleet/rosterd.go	104	os.Chmod(filepath.Dir(path), 0o700)	error(nil)	./internal/fleet	TestTheDoorDirectoryIs0700
+# #102 ebac ls/show from one census + ebacd's roster door: id file old new package test-regex
+L1-children-unclaimed	internal/form/census.go	claimed[bareID(id)] = "ebac-" + w.Name + "-" + key	_, _, _ = w, key, id	./internal/form	TestACensusListsOnceAndNeverReadsAClaimedChild
+L2-at-prefix-kept	internal/form/census.go	return strings.TrimPrefix(id, "@")	return id	./internal/form	TestACensusListsOnceAndNeverReadsAClaimedChild
+L3-no-parent-wait	internal/form/census.go	if strings.HasPrefix(cands[i].Name, p.Name+"-") {	if false && strings.HasPrefix(cands[i].Name, p.Name+"-") {	./internal/form	TestACensusListsOnceAndNeverReadsAClaimedChild
+L5-role-row-ignored	internal/fleet/roster.go	ok && r.Kind == "form" {	ok && false {	./internal/fleet	TestARosterListsOnceAndReadsEachFormOnce
+L6-listed-aria-attached	internal/fleet/roster.go	ok && r.Kind != "form" &&	ok && false &&	./internal/fleet	TestARosterListsOnceAndReadsEachFormOnce
+L7-unlisted-aria-dead	internal/fleet/roster.go	return s.Fig.AriaExists(ctx, id)	return false	./internal/fleet	TestARosterAttachesASeatFigaroDidNotList
+L8-census-form-reread	internal/fleet/roster.go	if f := s.C.Form(id); f != nil {	if f := s.C.Form(id); false && f != nil {	./internal/fleet	TestARosterListsOnceAndReadsEachFormOnce
+L9-beat-kind	internal/fleet/roster.go	c.OfKind(sched.BeatKind)	c.OfKind("ebac.beat")	./internal/fleet	TestBeatOfIsTheCensusHeartbeatForm
+L10-any-uid	internal/fleet/rosterd.go	if int(cred.Uid) != r.UID {	if false && int(cred.Uid) != r.UID {	./internal/fleet	TestTheDoorRefusesAnotherUID
+L11-no-0600	internal/fleet/rosterd.go	os.Chmod(path, 0o600)	error(nil)	./internal/fleet	TestTheDoorIsEbacdSockIn0600AndReplacesAStaleFile
+L12-stale-kept	internal/fleet/rosterd.go	os.Remove(path); err != nil &&	error(nil); err != nil &&	./internal/fleet	TestTheDoorIsEbacdSockIn0600AndReplacesAStaleFile
+L13-empty-before-build	internal/fleet/rosterd.go	if r.built.IsZero() {	if false {	./internal/fleet	TestTheDoorAnswersNoRosterBeforeItsFirstBuild
+L14-ls-silent-when-down	cmd/ebac/show.go	return fmt.Errorf("ebac ls: %w", err)	return nil	./cmd/ebac	TestLsWithEbacdDownIsAnErrorNamingLive
+L15-show-seat-rereads	cmd/ebac/show.go	fleet.CensusSeats{C: &form.Census{Forms: []*form.CriticForm{f}}, Fig: fig}	fig	./cmd/ebac	TestShowReadsOnlyTheFormEbacdNames
+L16-ls-age-dropped	cmd/ebac/show.go	age = max(0, time.Since(rep.BuiltAt))	age = 0	./cmd/ebac	TestLsAnswersFromEbacdsDoorWithoutCallingFigaro
+L17-show-other-critic	cmd/ebac/show.go	err == nil && w.Name != name	err == nil && false && w.Name != name	./cmd/ebac	TestShowRefusesAFormThatNoLongerCarriesTheCritic
+L18-built-at-now	cmd/ebac/daemon.go	roster.Set(rows, sum, forms, at)	roster.Set(rows, sum, forms, time.Now())	./cmd/ebac	TestEbacdsListingRebuildsTheRosterItsDoorAnswers
+L19-no-form-ids	cmd/ebac/daemon.go	forms[w.Name] = w.FormID	_ = w	./cmd/ebac	TestEbacdsListingRebuildsTheRosterItsDoorAnswers
+L20-door-grant-unregistered	cmd/ebac/plugins.go	gr[pluginrun.GrantRosterDoor] = []string{fleet.RosterDir(root)}	_ = fleet.RosterDir(root)	./cmd/ebac	TestGrantsRegisterTheRosterDoor
+L21-claim-any-form	internal/form/census.go	return ok && r.Name == name	return ok && (name != "x" || r.Name == name)	./internal/form	TestAClaimOnAnotherCriticsFormHidesNothing
+L22-live-door-unlinked	internal/fleet/rosterd.go	time.Second); err == nil {	time.Second); false && err == nil {	./internal/fleet	TestASecondListenRefusesALiveDoor
+L23-door-dir-wide	internal/fleet/rosterd.go	os.Chmod(filepath.Dir(path), 0o700)	error(nil)	./internal/fleet	TestTheDoorDirectoryIs0700
