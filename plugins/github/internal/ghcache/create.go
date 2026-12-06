@@ -219,6 +219,9 @@ func (c *creator) issues(asks map[string]json.RawMessage) []plugin.FormWrite {
 			_, ours := c.st.OurIssues[cr.Key]
 			if held {
 				cr.Body, cr.Praxis = "", nil // minted: what was asked lives on its form (#71v)
+				if now.Sub(cr.At) > CreatedTTL {
+					compactCreated(cr) // #71gg-cr: the ask stands for good; keep only what this path reads
+				}
 			}
 			if !held && ours && c.p.Children != nil && c.room() > 0 && len(cr.Praxis) > 0 {
 				// The minting write did not land: write it again (it lands
@@ -262,6 +265,16 @@ func (c *creator) issues(asks map[string]json.RawMessage) []plugin.FormWrite {
 		c.regSet("praxis_new", id, map[string]any{"state": "creating", "at": cr.At.Format(time.RFC3339)})
 	}
 	return out
+}
+
+// compactCreated (#71gg-cr) drops what a created record carries only for its
+// creation and mint (title, url, request hash, repo): its form is held (the
+// mint landed, Praxis is gone), so the created path reads only state, issue,
+// key, at, the praxis id and the queue fields (the work entry's key is built from the id,
+// queue.go). The issue CLI never withdraws an ask, so without this every
+// created issue kept ~350 B in the cache's state for good.
+func compactCreated(cr *Create) {
+	cr.Title, cr.URL, cr.Req, cr.Repo = "", "", "", ""
 }
 
 // AlarmCreateWaiting is sync.alarm.create-waiting.<praxis id>: a create
