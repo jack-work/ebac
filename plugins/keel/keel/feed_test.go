@@ -406,11 +406,11 @@ func TestAddKeelTransportForRef(t *testing.T) {
 	}
 }
 
-const urbanVinegar = "edfcc588a39b011cc2471ec492c66095"
+const sneezingHabitat = "d4dc8c32f48970be5df8016805f9cb83"
 
 func TestTheSeatsOwnSignaturesAreSelf(t *testing.T) {
-	got := seatNametags("@"+urbanVinegar, []string{"admin"})
-	want := []string{"Figaro ⟩ admin", "Figaro " + urbanVinegar + " ⟩ admin", "Figaro edfcc588 ⟩ admin", "Figaro urban-vinegar ⟩ admin"}
+	got := seatNametags("@"+sneezingHabitat, []string{"admin"})
+	want := []string{"Figaro ⟩ admin", "Figaro " + sneezingHabitat + " ⟩ admin", "Figaro d4dc8c32 ⟩ admin", "Figaro sneezing-habitat ⟩ admin"}
 	if strings.Join(got, "|") != strings.Join(want, "|") {
 		t.Fatalf("seat nametags %q, want %q", got, want)
 	}
@@ -418,18 +418,18 @@ func TestTheSeatsOwnSignaturesAreSelf(t *testing.T) {
 		t.Fatal("no seat, yet self names")
 	}
 	ref := &model.KeelRef{Repo: notesR, Feed: true, WaitingOn: []string{gluck}}
-	if a := nametagAccounts(withSeat(ref, urbanVinegar)); len(a) != 1 || a[0] != "admin" {
+	if a := nametagAccounts(withSeat(ref, sneezingHabitat)); len(a) != 1 || a[0] != "admin" {
 		t.Fatalf("accounts %v", a)
 	}
 }
 
 func TestASeatIsNeverHandedItsOwnReplies(t *testing.T) {
-	ref := withSeat(&model.KeelRef{Repo: notesR, Feed: true, WaitingOn: []string{gluck}}, urbanVinegar)
+	ref := withSeat(&model.KeelRef{Repo: notesR, Feed: true, WaitingOn: []string{gluck}}, sneezingHabitat)
 	nametags := map[string]string{
-		"own-short":  "Figaro edfcc588 ⟩ admin",
-		"own-handle": "Figaro urban-vinegar ⟩ admin",
+		"own-short":  "Figaro d4dc8c32 ⟩ admin",
+		"own-handle": "Figaro sneezing-habitat ⟩ admin",
 		"own-bare":   "Figaro ⟩ admin",
-		"own-full":   "Figaro " + urbanVinegar + " ⟩ admin",
+		"own-full":   "Figaro " + sneezingHabitat + " ⟩ admin",
 		"other-seat": "Figaro c9ff4e17 ⟩ admin",
 		"waited-on":  "admin ⟩ admin",
 		"bare":       "admin",
@@ -470,8 +470,8 @@ func TestASeatIsNeverHandedItsOwnReplies(t *testing.T) {
 
 func TestAnotherSeatsReplyWakes(t *testing.T) {
 	ref := withSeat(&model.KeelRef{Repo: notesR, Feed: true, WaitingOn: []string{gluck}}, "c9ff4e17"+strings.Repeat("0", 24))
-	q := th("t1", false, cm("u", "Figaro edfcc588 ⟩ admin", "from urban-vinegar"))
-	r := feedDiff(0, ref, []FeedEvent{ev(1, "comment.created", "t1", "u", "admin", "Figaro edfcc588 ⟩ admin")}, byPathOf(q))
+	q := th("t1", false, cm("u", "Figaro d4dc8c32 ⟩ admin", "from sneezing-habitat"))
+	r := feedDiff(0, ref, []FeedEvent{ev(1, "comment.created", "t1", "u", "admin", "Figaro d4dc8c32 ⟩ admin")}, byPathOf(q))
 	if len(r.events) != 1 || r.events[0].Tier != model.TierWake {
 		t.Fatalf("another seat's reply: %+v", r.events)
 	}
