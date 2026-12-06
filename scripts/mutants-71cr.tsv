@@ -1,6 +1,6 @@
 # #71gg-cr compaction of asked created records: id file line old new package test-regex
-C1-no-compact	plugins/github/internal/ghcache/create.go	223	compactCreated(cr)	_ = cr	./plugins/github/internal/ghcache	^(TestAnAskedCreatedRecordIsCompactedOnceHeldPastADay|TestTheLiveAskedCreateRecordsCompact)$
-C2-not-held-too	plugins/github/internal/ghcache/create.go	220	if held {	if true {	./plugins/github/internal/ghcache	^TestACreatedRecordNotYetHeldKeepsWhatItsMintNeeds$
-C3-no-ttl	plugins/github/internal/ghcache/create.go	222	if now.Sub(cr.At) > CreatedTTL {	if true {	./plugins/github/internal/ghcache	^TestAHeldCreatedRecordUnderADayIsKept$
-C4-drop-id	plugins/github/internal/ghcache/create.go	277	cr.Title, cr.URL, cr.Req, cr.Repo = "", "", "", ""	cr.Title, cr.URL, cr.Req, cr.Repo, cr.ID = "", "", "", "", ""	./plugins/github/internal/ghcache	^(TestAnAskedCreatedRecordIsCompactedOnceHeldPastADay|TestTheLiveAskedCreateRecordsCompact)$
-C5-keep-title	plugins/github/internal/ghcache/create.go	277	cr.Title, cr.URL, cr.Req, cr.Repo = "", "", "", ""	cr.URL, cr.Req, cr.Repo = "", "", ""	./plugins/github/internal/ghcache	^(TestAnAskedCreatedRecordIsCompactedOnceHeldPastADay|TestTheLiveAskedCreateRecordsCompact)$
+C1-no-compact	plugins/github/internal/ghcache/create.go	224	compactCreated(cr)	_ = cr	./plugins/github/internal/ghcache	^(TestAnAskedCreatedRecordIsCompactedOnceHeldPastADay|TestTheLiveAskedCreateRecordsCompact)$
+C2-not-held-too	plugins/github/internal/ghcache/create.go	221	if held {	if true {	./plugins/github/internal/ghcache	^TestACreatedRecordNotYetHeldKeepsWhatItsMintNeeds$
+C3-no-ttl	plugins/github/internal/ghcache/create.go	223	if now.Sub(cr.At) > CreatedTTL {	if true {	./plugins/github/internal/ghcache	^TestAHeldCreatedRecordUnderADayIsKept$
+C4-drop-id	plugins/github/internal/ghcache/create.go	278	cr.Title, cr.URL, cr.Req, cr.Repo = "", "", "", ""	cr.Title, cr.URL, cr.Req, cr.Repo, cr.ID = "", "", "", "", ""	./plugins/github/internal/ghcache	^(TestAnAskedCreatedRecordIsCompactedOnceHeldPastADay|TestTheLiveAskedCreateRecordsCompact)$
+C5-keep-title	plugins/github/internal/ghcache/create.go	278	cr.Title, cr.URL, cr.Req, cr.Repo = "", "", "", ""	cr.URL, cr.Req, cr.Repo = "", "", ""	./plugins/github/internal/ghcache	^(TestAnAskedCreatedRecordIsCompactedOnceHeldPastADay|TestTheLiveAskedCreateRecordsCompact)$

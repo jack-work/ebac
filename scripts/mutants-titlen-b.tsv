@@ -1,6 +1,6 @@
 # titlen-b (12-05: a pre-rule split piece's position n vs its stack n) mutants: id file line old new package test-regex
 T1-stack-n-children-count	internal/praxis/render.go	36	if i.PosN >= 1 && i.PosN != i.N {	if false {	./plugins/github/internal/ghcache	^TestASplitPieceUnderAnIssueZeroJudgesItsChildrenAgainstItsOwnStack$
-T2-own-n-ignores-position	internal/praxis/praxis.go	139	if i.PosN >= 1 {	if false {	./plugins/github/internal/ghcache	^TestASplitPieceUnderAnIssueZeroJudgesItsChildrenAgainstItsOwnStack$
+T2-own-n-ignores-position	internal/praxis/praxis.go	145	if i.PosN >= 1 {	if false {	./plugins/github/internal/ghcache	^TestASplitPieceUnderAnIssueZeroJudgesItsChildrenAgainstItsOwnStack$
 T3-sync-overwrites-n	plugins/github/internal/ghcache/body_edit.go	108	is.PosN = praxisstd.PositionN(is, &chain[0])	is.N = praxisstd.PositionN(is, &chain[0])	./plugins/github/internal/ghcache	^TestASplitPieceUnderAnIssueZeroJudgesItsChildrenAgainstItsOwnStack$
 T4-stack-line-stored-n	internal/praxis/render.go	83	of := ownN(i)	of := i.N	./plugins/github/internal/ghcache	^TestASplitPieceUnderAnIssueZeroJudgesItsChildrenAgainstItsOwnStack$
 T5-prefix-stored-n	internal/praxis/render.go	50	fmt.Fprintf(&b, "[%d-%d]", i.K, ownN(i))	fmt.Fprintf(&b, "[%d-%d]", i.K, i.N)	./plugins/github/internal/ghcache	^TestASplitPieceUnderAnIssueZeroJudgesItsChildrenAgainstItsOwnStack$

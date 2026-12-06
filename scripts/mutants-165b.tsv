@@ -24,7 +24,7 @@ S4-source-parent	plugins/github/internal/ghcache/queue.go	57	if p, _ := px["pare
 S5-requester	plugins/github/internal/ghcache/queue.go	62	"requested_by": fmt.Sprintf("%s for %s (praxis %s)", c.p.Critic, by, trigger)	"requested_by": by	./plugins/github/internal/ghcache	^TestTheWorkEntryNamesTheCacheAndItsTrigger$
 S6-mint-drops-trigger	plugins/github/internal/ghcache/create.go	541	delete(px, "trigger") // #165b: which verb asked; the queue entry names it, the form never		./plugins/github/internal/ghcache	^TestTheWorkEntryNamesTheCacheAndItsTrigger$
 S7-over-day-detail	plugins/github/internal/ghcache/queue.go	110	case model.QueueOverDay:	case "never":	./plugins/github/internal/ghcache	^TestAnOverDayEntryAlarmsOnceRefusedNeverAgain$
-C1-ask-trigger	cmd/praxis/app.go	347	req["trigger"] = trigger // #165b: the verb that asked (new or split): the work entry names it		./cmd/praxis	^Test(NewRequestCarriesThePraxisFieldsTheSyncReads|SplitChildrenInheritTheParentsQueue)$
+C1-ask-trigger	cmd/praxis/app.go	350	req["trigger"] = trigger // #165b: the verb that asked (new or split): the work entry names it		./cmd/praxis	^Test(NewRequestCarriesThePraxisFieldsTheSyncReads|SplitChildrenInheritTheParentsQueue)$
 C2-new-verb	cmd/praxis/app.go	325	a.newIssue(ctx, is, ps, "new")	a.newIssue(ctx, is, ps, "split")	./cmd/praxis	^TestNewRequestCarriesThePraxisFieldsTheSyncReads$
-C3-split-verb	cmd/praxis/app.go	476	a.newIssue(ctx, child, ps, "split")	a.newIssue(ctx, child, ps, "new")	./cmd/praxis	^TestSplitChildrenInheritTheParentsQueue$
+C3-split-verb	cmd/praxis/app.go	491	a.askIssue(ctx, ids[i], specs[i], ps, "split")	a.askIssue(ctx, ids[i], specs[i], ps, "new")	./cmd/praxis	^TestSplitChildrenInheritTheParentsQueue$
 D7-exists-not-capped	internal/poll/queue.go	74	res == model.QueueLanded && full	full	./internal/poll	^TestAQueueFormTakesAtMostTenEntriesADay$
