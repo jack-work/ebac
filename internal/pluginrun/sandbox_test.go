@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -65,6 +66,11 @@ func probe() []string {
 	}
 	if a, ok := os.LookupEnv("DBUS_SESSION_BUS_ADDRESS"); ok {
 		out = append(out, "env DBUS_SESSION_BUS_ADDRESS: "+a)
+	}
+	for _, k := range GHTokenEnv {
+		if _, ok := os.LookupEnv(k); ok {
+			out = append(out, "env "+k+": set")
+		}
 	}
 	if d := os.Getenv("EBAC_FAKE_UMOUNT"); d != "" {
 		out = append(out, "umount: "+res(syscall.Unmount(d, syscall.MNT_DETACH)))
@@ -147,6 +153,15 @@ func newBox(t *testing.T) *box {
 		t.Fatal(err)
 	}
 	b.grants[GrantCredCache], b.probe[GrantCredCache] = []string{cache}, tok
+	gh := filepath.Join(root, "gh")
+	if err := os.Mkdir(gh, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	hosts := filepath.Join(gh, "hosts.yml")
+	if err := os.WriteFile(hosts, []byte("synthetic.example:\n  user: someone\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	b.grants[GrantGHConfig], b.probe[GrantGHConfig] = []string{gh}, hosts
 	var paths []string
 	for _, p := range b.probe {
 		paths = append(paths, p)
@@ -208,8 +223,13 @@ func TestSandboxShowsEachPluginOnlyItsGrants(t *testing.T) {
 		}
 	}
 
-	for _, plug := range []string{"gh", "tomb", "keel", "bandhub", "roster"} {
-		t.Run(plug, func(t *testing.T) {
+	anonymous := &model.Critic{Name: "c", Source: model.SourceGHCache, Host: "github.com", ForgeCred: model.CredAnonymous}
+	for _, plug := range []string{"gh", "tomb", "keel", "bandhub", "roster", "gh anonymous"} {
+		critic := critic
+		if plug == "gh anonymous" {
+			plug, critic = "gh", anonymous
+		}
+		t.Run(plug+" "+critic.ForgeCred, func(t *testing.T) {
 			sb := &Sandbox{Bwrap: bw, Grants: b.grants}
 			rr := *r
 			rr.Sandbox = sb
@@ -443,6 +463,87 @@ func TestSandboxHidesTheRosterDoorFromEveryPlugin(t *testing.T) {
 		}
 		if !found {
 			t.Errorf("plugin %s sees the roster door dir: hide %v", p, sb.Hide(p, &model.Critic{}))
+		}
+	}
+}
+
+// gh's config dir holds its login: only a plugin that holds GHE (band-cred) sees it, and a critic the trusted config
+// made anonymous holds no grant at all, so its plugin sees neither gh's login nor any socket. RED if an anonymous
+// critic or a non-GHE plugin keeps the gh config dir, or a GHE plugin loses it.
+func TestSandboxGHConfigOnlyWithBandCred(t *testing.T) {
+	dir := t.TempDir()
+	gh := filepath.Join(dir, "gh")
+	if err := os.Mkdir(gh, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	sb := &Sandbox{Bwrap: "bwrap", Grants: Grants{GrantFigaro: {"/nonexistent/fig.sock"}, GrantGHConfig: {gh}}}
+	anonymous := &model.Critic{Source: model.SourceGHCache, Host: "github.com", ForgeCred: model.CredAnonymous}
+	for _, c := range []struct {
+		plugin string
+		critic *model.Critic
+		hidden bool
+	}{
+		{"gh", &model.Critic{Source: model.SourceGHCache, Host: "microsoft.ghe.com"}, false},
+		{"bandhub", &model.Critic{}, false},
+		{"tomb", &model.Critic{}, false},
+		{"gh", anonymous, true},
+		{"gh", &model.Critic{Source: model.SourceReleases}, true},
+		{"keel", &model.Critic{}, true},
+		{"roster", &model.Critic{}, true},
+	} {
+		hidden := slices.Contains(sb.Hide(c.plugin, c.critic), gh)
+		if hidden != c.hidden {
+			t.Errorf("%s %s: gh config hidden %v, want %v", c.plugin, c.critic.SourceName(), hidden, c.hidden)
+		}
+	}
+	if g := Needs("gh", anonymous); len(g) != 0 {
+		t.Errorf("an anonymous critic needs %v, want nothing", g)
+	}
+	t.Setenv("GH_CONFIG_DIR", "/synthetic/gh-config")
+	if d := GHConfigDir(); d != "/synthetic/gh-config" {
+		t.Errorf("GH_CONFIG_DIR: %q", d)
+	}
+	t.Setenv("GH_CONFIG_DIR", "")
+	t.Setenv("XDG_CONFIG_HOME", "/synthetic/xdg")
+	if d := GHConfigDir(); d != "/synthetic/xdg/gh" {
+		t.Errorf("XDG_CONFIG_HOME: %q", d)
+	}
+}
+
+// gh's token variables reach only a plugin that holds GHE: a keel plugin and an anonymous critic's github plugin get
+// none of them, a band-cred github plugin keeps them. RED if the environment hands an anonymous critic a token.
+func TestRunnerDropsGHTokensWithoutBandCred(t *testing.T) {
+	for _, k := range GHTokenEnv {
+		t.Setenv(k, "synthetic-not-a-token")
+	}
+	r := runner(t, "probe")
+	for _, plug := range []string{"gh", "keel"} {
+		if err := os.Symlink(filepath.Join(r.Dir, "ebac-fake"), filepath.Join(r.Dir, "ebac-"+plug)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	anonymous := model.Critic{Name: "c", Source: model.SourceGHCache, Host: "github.com", ForgeCred: model.CredAnonymous}
+	for _, c := range []struct {
+		plugin string
+		critic model.Critic
+		tokens int
+	}{
+		{"gh", model.Critic{Name: "c", Source: model.SourceGHCache, Host: "microsoft.ghe.com"}, len(GHTokenEnv)},
+		{"gh", anonymous, 0},
+		{"keel", model.Critic{Name: "k", Source: "keel-threads"}, 0},
+	} {
+		rep, err := r.Call(context.Background(), c.plugin, plugin.Request{Op: plugin.OpRound, Critic: c.critic})
+		if err != nil {
+			t.Fatal(err)
+		}
+		n := 0
+		for _, l := range rep.Log {
+			if strings.HasPrefix(l, "env ") && strings.HasSuffix(l, ": set") && !strings.HasPrefix(l, "env DBUS") {
+				n++
+			}
+		}
+		if n != c.tokens {
+			t.Errorf("%s %s: %d gh token variable(s) reached the plugin, want %d: %v", c.plugin, c.critic.ForgeCred, n, c.tokens, rep.Log)
 		}
 	}
 }

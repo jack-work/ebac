@@ -369,6 +369,9 @@ func TestCredentialAndClassBySource(t *testing.T) {
 	if got := Credential(&model.Critic{Source: "github-pr"}); got != "github:github.com" {
 		t.Errorf("no host: %q, want github:github.com", got)
 	}
+	if got := Credential(&model.Critic{Source: model.SourceGHCache, Host: "github.com", ForgeCred: model.CredAnonymous}); got != "anonymous:github.com" {
+		t.Errorf("anonymous: %q, want anonymous:github.com (its quota is the address's, not an account's)", got)
+	}
 }
 
 func keys(m map[string]Entry) []string {

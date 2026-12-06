@@ -575,6 +575,9 @@ func Credential(w *model.Critic) string {
 	if host == "" {
 		host = "github.com"
 	}
+	if w.Anonymous() {
+		return "anonymous:" + host
+	}
 	return "github:" + host
 }
 

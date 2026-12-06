@@ -49,6 +49,9 @@ func pluginGrants(g globals) pluginrun.Grants {
 	if s := os.Getenv("EBAC_RELAY_KEY"); s != "" {
 		gr[pluginrun.GrantRelayKey] = []string{s}
 	}
+	if d := pluginrun.GHConfigDir(); d != "" {
+		gr[pluginrun.GrantGHConfig] = []string{d}
+	}
 	return gr
 }
 

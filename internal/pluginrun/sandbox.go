@@ -58,7 +58,28 @@ const (
 	// roster. No plugin ever sees it (a plugin runs as ebac's uid, and a
 	// read-only bind does not stop connect(2) on a socket).
 	GrantRosterDoor Grant = "roster-door"
+	GrantGHConfig   Grant = "gh-config"
 )
+
+var GHTokenEnv = []string{"GH_TOKEN", "GITHUB_TOKEN", "GH_ENTERPRISE_TOKEN", "GITHUB_ENTERPRISE_TOKEN"}
+
+func GHConfigDir() string {
+	if d := os.Getenv("GH_CONFIG_DIR"); d != "" {
+		return d
+	}
+	if d := os.Getenv("XDG_CONFIG_HOME"); d != "" {
+		return filepath.Join(d, "gh")
+	}
+	home, err := os.UserHomeDir()
+	if err != nil || home == "" {
+		return ""
+	}
+	return filepath.Join(home, ".config", "gh")
+}
+
+func holdsGHLogin(plugin string, c *model.Critic) bool {
+	return slices.Contains(Needs(plugin, c), GrantGHConfig)
+}
 
 // Needs is what one plugin may use for one critic. The network is shared by
 // every plugin (each reaches its upstream through the host's egress rules).
@@ -67,12 +88,15 @@ func Needs(plugin string, c *model.Critic) []Grant {
 	// #80: a plugin that holds GHE (band-cred) reaches GHE only through ebac's
 	// gh-relay adapter socket; one without it does not see the socket.
 	if slices.Contains(g, GrantBandCred) {
-		g = append(g, GrantGHESocket)
+		g = append(g, GrantGHESocket, GrantGHConfig)
 	}
 	return g
 }
 
 func needs(plugin string, c *model.Critic) []Grant {
+	if c != nil && c.Anonymous() {
+		return nil
+	}
 	if c != nil && c.SourceName() == model.SourceReleases {
 		return nil // public github.com releases, read without a credential
 	}

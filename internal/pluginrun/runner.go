@@ -140,10 +140,14 @@ func (r *Runner) command(ctx context.Context, plugin, exe string, c *model.Criti
 		cmd = exec.CommandContext(ctx, exe)
 	}
 	var env []string
+	login := holdsGHLogin(plugin, c)
 	for _, kv := range os.Environ() {
 		// Convention, not enforcement (see package doc): a plugin is not told
 		// where figaro is.
 		if strings.HasPrefix(kv, "FIGARO_") {
+			continue
+		}
+		if k, _, _ := strings.Cut(kv, "="); !login && slices.Contains(GHTokenEnv, k) {
 			continue
 		}
 		env = append(env, kv)
