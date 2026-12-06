@@ -521,8 +521,9 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 			redoBecause(k, e, "unminted")
 		}
 	}
+	roots := rootsKeys(p)
 	for k := range p.Children {
-		if ents[k] == nil {
+		if ents[k] == nil && roots[k] == "" {
 			retire[k] = true
 		}
 	}
@@ -1502,6 +1503,7 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 			r.Forms = append(r.Forms, plugin.FormWrite{Key: k, Retire: true, Keep: keep})
 		}
 	}
+	r.Forms = append(r.Forms, rootsWrites(p, roots, retire)...)
 
 	// An ended entity (closed, merged or no longer matching) keeps its form
 	// for ClosedTTL as a read-only mirror: its write path is shed, so the

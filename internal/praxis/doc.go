@@ -76,6 +76,10 @@ func GenDoc() string {
 	} {
 		w("| `%s` | %s |\n", r[0], r[1])
 	}
+	w("\n## Forms\n\n")
+	w("Every form below is written by the gh-cache sync (an issue's praxis keys by the praxis CLI); a reader only reads them. `<critic>` is the cache critic's name (`gh-cache`), `<repo>` the repository's name lower-cased, each character outside `a-z0-9-` a `-`.\n\n")
+	w("- Issue form: `ebac-<critic>-<repo>-issue-<n>`, e.g. `@ebac-gh-cache-figaro-issue-223`; the keys above.\n")
+	w("- Roots form: `ebac-<critic>-<repo>-roots`, e.g. `@ebac-gh-cache-figaro-roots`, one per repo. Its one key, `rows`, lists the issue 0 forms (k = 0, at any depth) the cache holds, newest `updated_at` first: `[{form, topic, status, updated_at}]`, `form` the issue form's id, `updated_at` GitHub's (empty until the issue was first read). Minted once the repo holds an issue 0 form, retired once it holds no issue form; a form being retired is not listed.\n")
 	w("\n## Shapes\n\n")
 	w("- Issue 0: title `[<topic>][0-<n>] <summary>`; body opens with `Delivers:` and lists its pieces under `## Stack` in k order.\n")
 	w("- Piece: title `[<topic>][<k>-<n>] <summary>`; body opens with `Part of #<parent>`, `Stack: <k> of <n>`, `Delivers: ...`.\n")

@@ -77,7 +77,7 @@ type capResult struct {
 // so a quiet form is not churned.
 func admitAtCap(p Pass, st *State, ents map[string]*Entity, marks map[string]Mark, explicit map[string]int, mine, returning map[string]bool,
 	retire map[string]bool, idled map[string]*Entity, wakeOnly bool, now time.Time, logf func(string, ...any)) capResult {
-	res := capResult{limit: maxForms(p.Config), waiting: waitingCreates(st.Creates)}
+	res := capResult{limit: entityMax(p), waiting: waitingCreates(st.Creates)}
 	var claims []claim
 	for k, e := range ents {
 		c := claim{k: k, n: e.N, held: hasForm(p, k, e)}

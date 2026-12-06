@@ -1087,7 +1087,9 @@ var ChildOwnerKeys = []string{"code_ready", "ready"}
 // cache is the plugin's own per-entity bookkeeping (#71gg D1: the shared
 // state keeps an index only); the plugin checks it against the hash its index
 // holds, so a seat's edit of it is a loss, never an input.
-var GHCacheChildReadKeys = []string{"gh", "sync", "want", "praxis", "body", "prbody", "merge", GHCacheChildCacheKey}
+var GHCacheChildReadKeys = []string{"gh", "sync", "want", "praxis", "body", "prbody", "merge", GHCacheChildCacheKey, GHCacheRootsRowsKey}
+
+const GHCacheRootsRowsKey = "rows"
 
 // GHCacheChildCacheKey is an entity form's cache key (#71gg D1).
 const GHCacheChildCacheKey = "cache"

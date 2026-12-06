@@ -544,7 +544,7 @@ func (p Pass) discloses(t string) string {
 
 // room is how many more forms this round may mint.
 func (c *creator) room() int {
-	return maxForms(c.p.Config) - len(c.p.Children) - c.planned - c.mints
+	return entityMax(c.p) - heldEntities(c.p) - c.planned - c.mints
 }
 
 // mint is the write that mints cr's issue form (its praxis keys, once).
@@ -565,7 +565,6 @@ func (c *creator) mint(cr *Create) plugin.FormWrite {
 	return plugin.FormWrite{Key: cr.Key, Set: map[string]json.RawMessage{"gh": mustJSON(gh), "praxis": mustJSON(px)}, ExpectAbsent: []string{"gh", "praxis"}}
 }
 
-// maxForms is the forms the cache may hold (Config.Max, else DefaultMax).
 func maxForms(cfg *Config) int {
 	if cfg != nil && cfg.Max > 0 {
 		return cfg.Max

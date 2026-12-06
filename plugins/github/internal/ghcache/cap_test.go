@@ -216,8 +216,14 @@ func (w *capWorld) run(t *testing.T, now time.Time, wake bool) Result {
 	if h := hydrate(Pass{Reviewers: testRV, Children: w.kids, Owned: read}, r.State.Entities, func(string, ...any) {}); len(h.lost) > 0 {
 		t.Fatalf("a cache written does not read back: %v", h.lost)
 	}
-	if len(w.kids) > maxForms(w.cfg) {
-		t.Fatalf("the child set is %d forms, past max %d", len(w.kids), maxForms(w.cfg))
+	tracked := 0
+	for k := range w.kids {
+		if k != RootsKey(capRepo) { // issue-trees: a repo's roots form rides outside config.max, within MaxMax
+			tracked++
+		}
+	}
+	if tracked > maxForms(w.cfg) || len(w.kids) > MaxMax {
+		t.Fatalf("the child set is %d forms (%d tracked), past max %d", len(w.kids), tracked, maxForms(w.cfg))
 	}
 	w.st = r.State
 	if r.Register != nil {
