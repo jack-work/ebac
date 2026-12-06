@@ -26,6 +26,25 @@ type GitHub interface {
 	Mutate(ctx context.Context, mutation string, vars map[string]string) (json.RawMessage, error)
 }
 
+type refReader interface {
+	MarksOf(ctx context.Context, searches []Search, refs []Ref) (json.RawMessage, []forge.GQLError, error)
+	DeepOf(ctx context.Context, refs []Ref) (json.RawMessage, []forge.GQLError, error)
+}
+
+func marksRead(ctx context.Context, gh GitHub, searches []Search, refs []Ref) (json.RawMessage, []forge.GQLError, error) {
+	if r, ok := gh.(refReader); ok {
+		return r.MarksOf(ctx, searches, refs)
+	}
+	return gh.GraphQLPartial(ctx, MarksQuery(searches, refs))
+}
+
+func deepRead(ctx context.Context, gh GitHub, refs []Ref) (json.RawMessage, []forge.GQLError, error) {
+	if r, ok := gh.(refReader); ok {
+		return r.DeepOf(ctx, refs)
+	}
+	return gh.GraphQLPartial(ctx, DeepQuery(refs))
+}
+
 // MaxForm caps an entity form's gh + parsed + sync (DESIGN 10: 16 KB).
 const MaxForm = 16 * 1024
 
@@ -655,13 +674,10 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 		}
 		call := func(bss []Search, refs []Ref) (marksPart, map[string]bool, error) {
 			aliases := repoAliases(refs)
-			q := MarksQuery(bss, refs)
-			data, errs, err := gh.GraphQLPartial(ctx, q)
+			data, errs, err := marksRead(ctx, gh, bss, refs)
 			if err != nil && timedOut(err) {
-				// #search-split: GitHub's timeouts on these reads come and go; one
-				// more ask before the read counts as unread.
-				logf("marks read: %d B call timed out, asked once more: %v", len(q), err)
-				data, errs, err = gh.GraphQLPartial(ctx, q)
+				logf("marks read: %d ref(s), call timed out, asked once more: %v", len(refs), err)
+				data, errs, err = marksRead(ctx, gh, bss, refs)
 			}
 			if err != nil {
 				return marksPart{}, nil, err
@@ -1247,7 +1263,7 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 			}
 		}
 		start := replyClock()
-		data, errs, err := gh.GraphQLPartial(ctx, DeepQuery(part))
+		data, errs, err := deepRead(ctx, gh, part)
 		if replyClock().Sub(start) > forge.SlowReply {
 			slow = true
 		}

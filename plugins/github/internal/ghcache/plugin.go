@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/http"
 	"strings"
 	"time"
 
@@ -15,8 +16,10 @@ import (
 // Plugin serves github-cache. GH and Now replace the forge and the clock in
 // tests; nil means the real ones.
 type Plugin struct {
-	GH  GitHub
-	Now func() time.Time
+	GH      GitHub
+	Now     func() time.Time
+	AnonAPI string
+	HTTP    *http.Client
 }
 
 // oursAsks reads ours.praxis_new and ours.pr_new from the register's ours key.
@@ -42,7 +45,11 @@ func (pl Plugin) Handle(ctx context.Context, req plugin.Request) (*plugin.Reply,
 		now = pl.Now
 	}
 	gh := pl.GH
-	if gh == nil {
+	switch {
+	case gh != nil:
+	case w.Anonymous():
+		gh = NewAnon(pl.AnonAPI, pl.HTTP)
+	default:
 		g := forge.NewGH(req.GH, req.Host)
 		if w.Host != "" {
 			g.Host = w.Host
@@ -60,6 +67,11 @@ func (pl Plugin) Handle(ctx context.Context, req plugin.Request) (*plugin.Reply,
 	if err != nil {
 		return fail(err)
 	}
+	if w.Anonymous() {
+		if err := AnonymousConfigRefusal(cfg); err != nil {
+			return fail(err)
+		}
+	}
 	var prev State
 	if len(w.Runtime.GHCache) > 0 {
 		if err := json.Unmarshal(w.Runtime.GHCache, &prev); err != nil {
@@ -76,6 +88,9 @@ func (pl Plugin) Handle(ctx context.Context, req plugin.Request) (*plugin.Reply,
 		rep.Spend = s.Budget()
 		r.Telemetry.GraphQL = &Cost{Calls: s.Calls, Points: s.Points, Left: s.Remaining}
 		r.Telemetry.RESTCalls = s.All - s.Calls
+	}
+	if a, ok := gh.(*Anon); ok {
+		rep.Logf("%s: anonymous: %s", w.Name, a.Rate())
 	}
 	if err != nil {
 		r.Telemetry.Error = cut(err.Error(), 300)
