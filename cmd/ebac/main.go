@@ -161,6 +161,7 @@ func main() {
 	cmd := rest[0]
 	args := rest[1:]
 	installLocator(cmd)
+	form.PreferRootElseUserTrusted()
 	if err := mainGate(); err != nil {
 		fmt.Fprintf(os.Stderr, "ebac: %v\n", err)
 		os.Exit(2)

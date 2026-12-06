@@ -9,8 +9,8 @@ import (
 	"github.com/gluck/ebac/sdk/model"
 )
 
-// cmdConfig is `ebac config check`: the declared critics (services.ebac ->
-// /etc/ebac/config.json registrations) against the live ones, one line per
+// cmdConfig is `ebac config check`: the declared critics (the trusted config's
+// registrations) against the live ones, one line per
 // difference; none = the configuration generates exactly the live set
 // (rework step 3's proof). Exit status 1 when they differ.
 func cmdConfig(ctx context.Context, g globals, args []string) error {

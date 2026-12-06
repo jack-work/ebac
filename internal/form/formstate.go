@@ -939,7 +939,11 @@ func ResetTrusted(path string) {
 // values, so no form value and no half-read config chooses a command or path.
 func TrustedConfig() model.Trusted {
 	trustedOnce.Do(func() {
-		t, err := model.LoadTrusted(TrustedPath)
+		err := trustedFileGuarded(TrustedPath)
+		t := model.DefaultTrusted()
+		if err == nil {
+			t, err = model.LoadTrusted(TrustedPath)
+		}
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "ebac: %v: using the defaults (no per-critic keel URL, token command, clone or notes)\n", err)
 			t = model.DefaultTrusted()
@@ -1100,7 +1104,12 @@ var (
 // process from TrustedPath); declared is false when it declares none yet.
 func Registrations() (map[string]model.Registration, bool) {
 	regsOnce.Do(func() {
-		r, d, err := model.LoadRegistrations(TrustedPath)
+		var r map[string]model.Registration
+		var d bool
+		err := trustedFileGuarded(TrustedPath)
+		if err == nil {
+			r, d, err = model.LoadRegistrations(TrustedPath)
+		}
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "ebac: %v: no registrations read\n", err)
 		}

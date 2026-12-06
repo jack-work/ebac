@@ -98,7 +98,7 @@ const DaemonCallConns = 2
 
 func cmdDaemon(ctx context.Context, g globals, args []string) error {
 	fs := flag.NewFlagSet("daemon", flag.ExitOnError)
-	cfgPath := fs.String("config", "/etc/ebac/config.json", "ebacd configuration (budgets); absent = the built-in defaults")
+	cfgPath := fs.String("config", form.TrustedPath, "ebacd configuration (budgets); absent = the built-in defaults")
 	pool := fs.Int("pool", sched.DefaultPool, "rounds run at once")
 	timeout := fs.Duration("round-timeout", sched.DefaultRoundTimeout, "a round past this is killed and its pool slot released")
 	_ = fs.Parse(args)
@@ -198,7 +198,7 @@ func cmdDaemon(ctx context.Context, g globals, args []string) error {
 		cw.Sync(ws)
 		watch.Sync(ctx, ws)
 	}
-	fmt.Printf("ebacd: scheduling (pool %d, round deadline %s, budget %s)\n", *pool, *timeout, *cfgPath)
+	fmt.Printf("ebacd: scheduling (pool %d, round deadline %s, budget %s, trusted %s)\n", *pool, *timeout, *cfgPath, form.TrustedPath)
 	door := fleet.RosterSock(st.Root)
 	ln, err := roster.Listen(door)
 	if err != nil {
