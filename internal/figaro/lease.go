@@ -49,8 +49,6 @@ func isNotFound(err error) bool {
 	return strings.Contains(s, "not found") || strings.Contains(s, "not in tree") || strings.Contains(s, "unknown trunk")
 }
 
-// gone marks a daemon not-found as ErrFormGone and passes anything else
-// through unchanged.
 func Gone(err error) error {
 	if isNotFound(err) {
 		return fmt.Errorf("%w: %v", ErrFormGone, err)
@@ -243,7 +241,7 @@ func (f *Figaro) BrokerKill(ctx context.Context, id string) error {
 	return nil
 }
 
-// renew keeps a form ebac is using alive. A failure is logged, never fatal:
+// Renew keeps a form ebac is using alive. A failure is logged, never fatal:
 // the lease is a week long precisely so that a bad hour costs nothing.
 func Renew(ctx context.Context, fig *Figaro, id string) {
 	if _, err := fig.RenewLease(ctx, id); err != nil {

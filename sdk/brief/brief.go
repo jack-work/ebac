@@ -46,7 +46,7 @@ func BuildBrief(w *model.Critic, snap *model.Snapshot, events []model.Event, me 
 	return b.String()
 }
 
-// protocolText is everything a seat must know that does not change between
+// ProtocolText is everything a seat must know that does not change between
 // rounds. It is projected onto the role form, never repeated in a brief.
 func ProtocolText(w *model.Critic, snap *model.Snapshot, me string) string {
 	var b strings.Builder
@@ -85,7 +85,7 @@ func ProtocolText(w *model.Critic, snap *model.Snapshot, me string) string {
 // protocolChunkLimit keeps each chunk's JSON under the study elision cut.
 const protocolChunkLimit = FormValueElisionLimit - 46
 
-// protocolChunks splits text on line boundaries so no chunk, JSON-encoded,
+// ProtocolChunks splits text on line boundaries so no chunk, JSON-encoded,
 // is cut when a seat studies the form. Concatenated, the chunks are the text.
 func ProtocolChunks(text string) []string {
 	var out []string

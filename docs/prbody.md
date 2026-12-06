@@ -206,6 +206,6 @@ queue. `Diff` computes prev to next. Its rules:
 - A status ping from a review bot that posts through a human account cannot be told
   by identity, so its marker is matched by content (`automatonAckMarker`); the marker
   of an actual verdict is distinct and keeps waking.
-- `asReviewer` re-tiers a delta for a seat reviewing someone else's PR: every push and
+- `AsReviewer` re-tiers a delta for a seat reviewing someone else's PR: every push and
   every dismissal of our own review earns a turn, because on repos that dismiss stale
   approvals both mean the approval is gone.

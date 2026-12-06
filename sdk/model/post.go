@@ -100,7 +100,6 @@ func PostMarker(critic, id string) string {
 	return fmt.Sprintf("<!-- post:%x -->", h[:8])
 }
 
-// findMarker returns the URL of a comment of ours already carrying marker.
 func FindMarker(pr *PRState, me, marker string) (string, bool) {
 	mine := func(author, body string) bool {
 		return strings.EqualFold(author, me) && strings.Contains(body, marker)

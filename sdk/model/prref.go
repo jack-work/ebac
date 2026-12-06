@@ -29,7 +29,6 @@ func (r PRRef) HostOf(fallback string) string {
 
 func (r PRRef) Slug() string { return fmt.Sprintf("%s/%s", r.Owner, r.Repo) }
 
-// forgeHost is the single forge a set of refs lives on. A critic polls one host.
 func ForgeHost(refs []PRRef, fallback string) (string, error) {
 	host := ""
 	for _, r := range refs {

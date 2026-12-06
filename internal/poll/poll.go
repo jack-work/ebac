@@ -767,7 +767,7 @@ func backoffFor(attempt int) time.Duration {
 	return d
 }
 
-// mergeEvents appends new events to an undelivered batch, dropping exact
+// MergeEvents appends new events to an undelivered batch, dropping exact
 // repeats so a stuck delivery does not grow without bound.
 func MergeEvents(pending, fresh []model.Event) []model.Event {
 	seen := map[string]bool{}

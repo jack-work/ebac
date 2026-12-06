@@ -98,8 +98,6 @@ func (a *auditConn) Write(p []byte) (int, error) {
 	return a.Conn.Write(p)
 }
 
-// auditAng logs one daemon-level call and hands back the client, so a call
-// site reads auditAng(method, target, ang).Method(...).
 func AuditAng(method, target string, ang *sdk.Angelus) *sdk.Angelus {
 	auditRPC(method, target)
 	return ang

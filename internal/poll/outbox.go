@@ -18,7 +18,6 @@ import (
 	"github.com/gluck/ebac/sdk/plugin"
 )
 
-// validPostID keeps an id usable as one form path segment.
 func ValidPostID(id string) error {
 	if id == "" || len(id) > 64 {
 		return fmt.Errorf("post id %q: 1-64 characters", id)
@@ -35,7 +34,6 @@ func NewPostID(now time.Time) string {
 	return "p" + strconv.FormatInt(now.UnixNano(), 36)
 }
 
-// authorize says why a post may not go out, or "" if it may.
 func Authorize(w *model.Critic, snap *model.Snapshot, me string, p *model.Post) string {
 	if !w.Write && w.Mode != model.ModeReviewer {
 		return "this critic is read-only: write comes from ebac's trusted config (authority.write), not from its form"

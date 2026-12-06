@@ -47,7 +47,7 @@ func ReadGrants(path string) ([]Grant, error) {
 	return f.Grants, nil
 }
 
-// liveGrant is the reason the grant check fails, or "" when a grant for
+// LiveGrant is the reason the grant check fails, or "" when a grant for
 // exactly principal and credential is live at now (unix s) and was decided
 // by a person, not a standing flake approval (flake:<owner>): the owner
 // approves this scope on /grants/, never the flake.

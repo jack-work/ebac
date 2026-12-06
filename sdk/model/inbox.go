@@ -32,7 +32,7 @@ type InboxItem struct {
 	Self bool `json:"self,omitempty"`
 }
 
-// inboxItems turns a round's events into inbox entries, keyed by comment or
+// InboxItems turns a round's events into inbox entries, keyed by comment or
 // review id. The operator's own posts are skipped: the seat wrote them.
 func InboxItems(next *Snapshot, events []Event, me string, now time.Time) map[string]InboxItem {
 	out := map[string]InboxItem{}

@@ -101,9 +101,6 @@ func (f *Figaro) Angelus() (*sdk.Angelus, error) {
 	return a, nil
 }
 
-// addr is how figaro >= 0.48 reaches an aria or form: every call goes
-// through the daemon's one door with the id carried in the params. The daemon
-// no longer hands out a per-aria endpoint, so there is nothing to dial but this.
 func (f *Figaro) Addr(id string) sdk.Addr {
 	return sdk.Addr{Door: f.ep, ID: id}
 }
@@ -331,7 +328,7 @@ func validFormKey(key string) error {
 	return nil
 }
 
-// isVersionConflict recognises the daemon's refusal of a stale base:
+// IsVersionConflict recognises the daemon's refusal of a stale base:
 // "form moved: at version 3, not 2: re-read and retry".
 func IsVersionConflict(err error) bool {
 	if err == nil {

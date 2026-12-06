@@ -40,13 +40,11 @@ func (m TeamsMsg) Deleted() bool {
 	return strings.TrimSpace(m.Content) == ""
 }
 
-// senderID is the last segment of the from URL: 8:orgid:<guid> for a person.
+// SenderID is the last segment of the from URL: 8:orgid:<guid> for a person.
 func (m TeamsMsg) SenderID() string {
 	return m.FromURL[strings.LastIndex(m.FromURL, "/")+1:]
 }
 
-// sender names who wrote m: the row's name, the token's, a name learned from
-// another row of the same sender, and at worst the sender id itself.
 func (m TeamsMsg) Sender(names map[string]string) string {
 	for _, n := range []string{m.From, m.TokenName, names[m.SenderID()], m.SenderID()} {
 		if n = strings.TrimSpace(n); n != "" {

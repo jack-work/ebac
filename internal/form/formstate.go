@@ -34,7 +34,6 @@ import (
 
 const criticKind = "ebac.critic"
 
-// ebacState is what ebac keeps under system.ebac.
 type EbacState struct {
 	Runtime  model.Runtime `json:"runtime"`
 	Round    int           `json:"snapshot_round,omitempty"`
@@ -261,7 +260,6 @@ func prsFromTree(raw json.RawMessage) (map[model.PRKey]*model.PRState, error) {
 	return out, nil
 }
 
-// criticForm is one read of a role form.
 type CriticForm struct {
 	ID      string
 	Version uint64
@@ -846,14 +844,6 @@ func guardCritic(cur json.RawMessage, nextBoard []byte) error {
 	return nil
 }
 
-// commit diffs the top-level keys build returns against the live form and
-// writes the difference as one versioned patch, re-reading on a lost race.
-// Keys build does not name are left as the seat or another writer left them.
-//
-// Top-level only, always: form.SetPath through a member that is a leaf rather
-// than an object adds a flat "a.b" sibling instead of nesting
-// (jack-work/figaro#43); on 2026-10-20 that replaced one form's system subtree
-// with null. Subtrees (system, post) are merged here and written whole.
 func (s *Store) Commit(ctx context.Context, id string, build func(cur map[string]json.RawMessage, sys EbacState) (map[string]json.RawMessage, []string)) error {
 	if s.CommitFn != nil {
 		return s.CommitFn(ctx, id, build)
@@ -1024,7 +1014,7 @@ func applyAuthority(w *model.Critic) []string {
 	least.Write, least.Approve = false, false
 	least.Grant, least.Principal, least.Approver, least.AskFrom, least.Chat, least.ChatAlias = "", "", "", "", "", ""
 	least.InputsForm, least.BoardForm = "", ""
-	least.Source, least.Mode = "", "" // a critic with no authority runs nothing (review f0f3a1d9 B2)
+	least.Source, least.Mode = "", "" // a critic with no authority runs nothing (review r1 B2)
 	least.TeamsChat, least.Logins, least.KnownBreaks = "", nil, nil
 	least.Scope, least.WriteFields, least.Maintainer, least.ApprovePRs, least.AutomatedMarkers = nil, nil, "", nil, nil
 	least.QueueWrite = nil // no queue form either (#165 r1 W2)
@@ -1060,7 +1050,7 @@ func readAuthority(formID string) (model.Authority, bool) {
 // creation paths (ebac add-*, queue promote: CreateCritic), never inferred
 // from a form. It records the LEAST authority (model.CreationAuthority: no
 // write, no approve, no approval settings, never reviewer mode): every seat
-// can run ebac add through the sudo door (review f0f3a1d9 B1), so anything
+// can run ebac add through the sudo door (review r1 B1), so anything
 // more comes only from the trusted config. It never overwrites a record.
 func (s *Store) RegisterAuthority(w *model.Critic) error {
 	p, ok := authorityPath(w.FormID)

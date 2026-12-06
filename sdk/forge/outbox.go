@@ -88,13 +88,11 @@ func (g *GH) ResolveThread(ctx context.Context, thread string) error {
 	return nil
 }
 
-// reactions maps the names a seat writes to GitHub's ReactionContent.
 var Reactions = map[string]string{
 	"+1": "THUMBS_UP", "-1": "THUMBS_DOWN", "laugh": "LAUGH", "hooray": "HOORAY",
 	"confused": "CONFUSED", "heart": "HEART", "rocket": "ROCKET", "eyes": "EYES",
 }
 
-// errPendingReply: the forge took the reply but did not publish it.
 type ErrPendingReply struct {
 	ReviewID int64
 	State    string
@@ -107,7 +105,7 @@ func (e *ErrPendingReply) Error() string {
 
 var httpStatus = regexp.MustCompile(`\(HTTP (\d{3})\)|HTTP (\d{3})`)
 
-// clientError names a 4xx refusal, which no retry will change. 429 (rate
+// ClientError names a 4xx refusal, which no retry will change. 429 (rate
 // limited) is the exception: it is transient.
 func ClientError(err error) string {
 	if err == nil {

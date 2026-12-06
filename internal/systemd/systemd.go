@@ -162,7 +162,7 @@ func systemctlOut(args ...string) (string, error) {
 	return strings.TrimSpace(string(out)), err
 }
 
-// removeTimerDropIns deletes the critic's ebac@<name>.timer.d (its interval
+// RemoveTimerDropIns deletes the critic's ebac@<name>.timer.d (its interval
 // drop-ins): a removed critic left them behind, and they piled up in
 // ~/.config/systemd/user for every critic that ever ran.
 func RemoveTimerDropIns(name string) error {

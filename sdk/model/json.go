@@ -13,7 +13,6 @@ func MustJSON(v any) json.RawMessage {
 	return b
 }
 
-// objectOf reads a JSON object's members; anything else reads as empty.
 func ObjectOf(raw json.RawMessage) map[string]json.RawMessage {
 	m := map[string]json.RawMessage{}
 	if err := json.Unmarshal(raw, &m); err != nil || m == nil {
@@ -22,7 +21,7 @@ func ObjectOf(raw json.RawMessage) map[string]json.RawMessage {
 	return m
 }
 
-// literalJSON encodes without HTML escaping, so a body's <!-- marker --> is
+// LiteralJSON encodes without HTML escaping, so a body's <!-- marker --> is
 // sent as written.
 func LiteralJSON(v any) []byte {
 	var b strings.Builder

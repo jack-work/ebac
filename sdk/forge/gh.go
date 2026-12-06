@@ -88,10 +88,6 @@ func NewGH(bin, host string) *GH {
 // A host without one is refused by band-cred: never another host's token.
 var ghCreds = map[string]string{"microsoft.ghe.com": CredGitHub}
 
-// defaultForgeHost is the host a PR reference without one (owner/repo#N)
-// resolves to: the one forge ebac holds a band-cred credential for. It was
-// github.com, which ebac cannot reach since every call takes a band-cred token:
-// three critics added from shorthand on 2026-10-24 failed every round.
 func DefaultForgeHost() string {
 	if len(ghCreds) == 1 {
 		for h := range ghCreds {
@@ -101,7 +97,7 @@ func DefaultForgeHost() string {
 	return "microsoft.ghe.com"
 }
 
-// checkForgeHost refuses, at creation, a host ebac holds no credential for:
+// CheckForgeHost refuses, at creation, a host ebac holds no credential for:
 // such a critic could never poll.
 func CheckForgeHost(host string) error {
 	if _, ok := ghCreds[host]; !ok {
@@ -122,11 +118,6 @@ func credForHost(host string) *Cred {
 	return NewCred(os.Getenv("EBAC_BAND_CRED"), name)
 }
 
-// execCommandContext is exec.CommandContext, indirected so tests can fake an
-// external `gh` without a shell shebang (which does not resolve inside the
-// Nix build sandbox's checkPhase -- there is no /usr/bin/env or /bin/bash to
-// find, so a script-based fake fails there with a confusing ENOENT on the
-// fake's own path). Production never overrides this.
 var ExecCommandContext = exec.CommandContext
 
 func (g *GH) run(ctx context.Context, args []string, stdin []byte) ([]byte, error) {
@@ -202,7 +193,7 @@ const (
 	stampWindow = 60 * time.Second
 )
 
-// markStamped flags person-login reviews that a bot produced: either the body
+// MarkStamped flags person-login reviews that a bot produced: either the body
 // says so, or a bot submitted the same state on the same PR just before.
 func MarkStamped(reviews map[string]*model.Review) {
 	for _, r := range reviews {

@@ -35,7 +35,6 @@ func (s Scope) Mirrors(key string) bool {
 	return s.Mirror == nil || ok
 }
 
-// fields are the kept fields of a mirrored key, nil for every field.
 func (s Scope) Fields(key string) map[string]bool { return s.Mirror[key] }
 
 // CheckScope validates a scope before it is stored (ebac add-keel, ebac set).

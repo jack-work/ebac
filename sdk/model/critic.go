@@ -457,8 +457,6 @@ func (w *Critic) CacheTakes(owner, repo string, number int, author string) bool 
 		strings.EqualFold(w.DiscoverRepo, owner+"/"+repo) && strings.EqualFold(w.DiscoverAuthor, author)
 }
 
-// alertTarget is who an author or keel watch wakes: the configured role, else
-// the critic's own role form.
 func (w *Critic) AlertTarget() string {
 	if w.Author != nil && w.Author.AlertRole != "" {
 		return w.Author.AlertRole

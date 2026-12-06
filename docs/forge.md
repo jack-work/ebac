@@ -16,7 +16,7 @@ GitHub access goes through the `gh` CLI rather than a token this process holds:
 
 Every call runs with a token minted for the **current** `Host` (a poller retargets `Host` per critic, so the
 credential is chosen per call, not at construction). `NoCred` is the test seam for a fake `gh`. `GH.run` sets
-`GH_HOST` and the token in the child's environment wholesale. `defaultForgeHost` is the host a PR reference
+`GH_HOST` and the token in the child's environment wholesale. `DefaultForgeHost` is the host a PR reference
 without one (`owner/repo#N`) resolves to: the one forge ebac holds a credential for.
 
 ## Credentials
@@ -143,5 +143,5 @@ published reply. Authorization and pacing are in [poll.md](poll.md).
   developer machine but not in the Nix build sandbox's check phase, where there is no `/usr/bin/env` or `/bin/bash`, and
   the failure is a confusing ENOENT on the script's own path. Re-execing the already-built test binary needs no interpreter.
   The child is gated on `--` in `os.Args`, not on an environment variable, because `GH.run` overwrites the child's
-  environment wholesale; an ordinary `go test` run never has `--` in `os.Args`. `execCommandContext` is
+  environment wholesale; an ordinary `go test` run never has `--` in `os.Args`. `ExecCommandContext` is
   `exec.CommandContext` indirected for the same reason; production never overrides it.
