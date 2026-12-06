@@ -312,6 +312,9 @@ the author drawn above it reads as independent. Verdicts are unaffected (they ne
 
 Root is `$EBAC_STATE`, else `$XDG_STATE_HOME/ebac`.
 
+Design notes per subsystem (the GitHub cache, the poll round, form state, the plugin protocol, and more) are in
+[docs/](docs/README.md).
+
 ## Prior art
 
 `prangl` (the Windows fleet, documented under `skills/angl/prangl/`) solved

@@ -1,0 +1,98 @@
+# Keel
+
+Package tree `plugins/keel`, plugin `ebac-keel`, which speaks `sdk/plugin` on stdin and stdout
+([plugin-protocol.md](plugin-protocol.md)). It serves two sources for one keel repo: comment
+threads (`keel-threads`, `keel/`) and work branches (`keel-branches`, `keelbranch/`). Scope
+parsing is `sdk/cfg/keel`.
+
+## Threads: `keel-threads`
+
+`Source` translates one keel repo's comment threads into a critic's inbox and wakes the seat when
+the waited-on author answers, like GitHub threads. It reads through the read door; the outbox
+(`post.<id>`: replies, new threads on a file line, resolves) goes through the write door.
+
+- **Diff.** `keelDiff` compares a fetch with what was seen. The first round only records. A new or
+  edited comment by a waited-on author in an open thread wakes. Any other comment, and a resolve or
+  reopen, is recorded. The seat's own comments are never announced. `Seen` is rebuilt from the fetch,
+  so it never outgrows it.
+- **Fetch.** `Threads` returns every thread of the repo, path by path as keel places them (at main's
+  head). A body without the `paths` member is an error, never "no threads". `ThreadsAt` is the same at a
+  revision (a branch head sha), **unplaced** (`place=0`: the threads as stored, anchors and resolved state
+  as written, no blame, no loc): keel branches only count and resolve, and placing blames every threaded
+  file at that sha, which is cold and slower than the client timeout. A keel that does not know `place=0`
+  ignores it and places at the revision.
+- **Writes.** `DefaultWriteSocket` is keel's write door for ebac: POST a thread or a comment, PATCH a
+  thread's resolved state, nothing else. Every write carries the writing seat's aria and role, which the
+  door stamps onto the comment. `sendPosts` takes the authorized posts as far as they go this round. The
+  threads are read once, and a post whose marker is already on keel (a write that landed but was never
+  acknowledged) is recovered, never sent twice.
+
+### Scope
+
+A scope trades completeness for size: rows (which threads, which inbox items) and columns (which keys
+and fields) of a round reach the form. It is applied **after** the diff, so wake tiers, events and the seen
+state are those of the full fetch whatever the scope drops. `resolveScope` is the scope in force and the error
+to show on the form ("" when the keys are absent or valid). A valid scope becomes the last good one; a broken
+one leaves the last good one in force (else everything is written).
+
+### Reviews
+
+A reviewer pool posts findings (new threads on the doc), the author answers (replies, resolves), and each
+reviewer records a verdict on the critic's role form. The critic derives `review_state`.
+
+    review              {"doc": "<path>", "reviewers": ["reviewer", ...]}   holder-edited
+    verdict.<role>      {"verdict", "rev", "at", "by_aria", "stamp"}        written by `ebac verdict` only (stamped)
+    review_state        written by the critic
+
+`review_state` is:
+
+- `pass` only when the doc's current revision is known, every required reviewer's verdict is pass at it, and no
+  thread on the doc is open;
+- `changes` when any required reviewer says changes at the current revision;
+- else `waiting`, naming what is missing.
+
+Required reviewers are `review.reviewers`, which must be named: no reviewers never passes.
+
+`reviewRound` computes `review_state` from this round's facts only: the threads read now, the doc's revision read
+now (a failed read gives `waiting` and `rev_checked` false), and the core's verification of the review key and the
+verdicts (`review_check`). Nothing is carried from earlier rounds, and the value is rewritten whenever the form's
+differs: a hand-written `review_state` does not survive a round. `CheckKey` carries, from the core to the plugin,
+the core's verification of the review key and of each named reviewer's verdict (a request key, never on the form):
+the plugin never sees the stamp key, and the core's check fails closed (no key, or a figaro read error, gives a
+check where nothing is valid). `DocRev` is the reviewed doc's current revision: the last commit on main touching it
+(keel's log filtered by path). A doc with no commit yet is "", and `review_state` then never passes.
+
+## Branches: `keel-branches`
+
+`keelbranch` is one keel repo's `work/<owner>/<topic>` branches, **one child form per branch**, holding the
+branch's facts: head, base, merge base, diff stat, changed files, commits, review threads (open and resolved,
+`path+line@sha`) and each reviewer's last verdict with the head it read.
+
+- The branch's builder holds its form (`target-aria`) and owns `code_ready` and `ready` on it. Keel CI owns
+  `pr_url` and `pr_number`. The plugin never writes those (the core refuses them) and reads `code_ready` through
+  the core.
+- A pass reads the refs and the repo's threads (two calls when nothing moved), plus span and log for each branch
+  whose head moved. It wakes a branch form's holder on a new comment in the branch's threads, and pings the
+  reviewer when `code_ready` turns true and on each new head once it is set.
+- On its own role form it keeps the registry (key `branches`: branch to child form) and the branches it could not
+  follow (key `overflow`).
+- The branch reads (refs, span, log) go through ebac's door with keel-lanes' allowlist, or over HTTPS with a read
+  token.
+
+### Which branches' threads to read
+
+Reads must not stack past the plugin's timeout.
+
+- **Due:** a branch a feed event touches (a thread of its own, or a path it changes), a branch whose head moved, and
+  new branches. Due branches are read first, longest due first. `MaxThreadReads` bounds a pass's `threads?rev` reads of
+  due branches (the default of the critic's `keel_branches.max_thread_reads`); branches due beyond it wait, oldest first,
+  for later passes.
+- **Sweep:** a backstop for a missed event. It never makes a branch due: it only fills the reads left over, oldest read
+  first, with a branch last read at least `SweepEvery` passes ago, so it cannot grow a backlog the cap never drains.
+  `SweepReads` bounds the sweep's reads in the slots the due ones leave (`keel_branches.sweep_reads`).
+
+## Where the state lives
+
+A keel-branches critic's state (`Runtime.KeelBranches`) is kept on disk, not on the form
+([form-state.md](form-state.md)). The core reads each child's holder-owned keys and holder for the plugin
+(`poll`'s `readOwned`), and the round writes child forms through `Reply.Forms` ([poll.md](poll.md)).
