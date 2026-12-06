@@ -17,7 +17,8 @@ import (
 // form token_cmd is never executed, a form host never chooses the credential.
 type Trusted struct {
 	// ForgeHosts are the hosts a critic may name; the first is the default.
-	ForgeHosts []string `json:"forge_hosts"`
+	ForgeHosts []string          `json:"forge_hosts"`
+	ForgeCreds map[string]string `json:"forge_creds,omitempty"`
 	// Critics are the per-critic trusted values, keyed by the critic's ROLE
 	// FORM id (@...): never by its name, which lives in the seat-writable
 	// critic key (review 5fd38 #1: a seat could rename itself onto another
@@ -96,7 +97,41 @@ func LoadTrusted(path string) (Trusted, error) {
 	if f.Trusted.BandHubSocket == "" {
 		f.Trusted.BandHubSocket = DefaultBandHubSocket
 	}
+	if err := f.Trusted.checkForgeCreds(); err != nil {
+		return Trusted{}, fmt.Errorf("%s: %w", path, err)
+	}
 	return *f.Trusted, nil
+}
+
+const (
+	CredBandCred  = "band-cred"
+	CredAnonymous = "anonymous"
+	AnonymousHost = "github.com"
+)
+
+func (t Trusted) checkForgeCreds() error {
+	for host, kind := range t.ForgeCreds {
+		if !slices.Contains(t.ForgeHosts, host) {
+			return fmt.Errorf("forge_creds names %q, which is not in forge_hosts", host)
+		}
+		switch kind {
+		case CredBandCred:
+		case CredAnonymous:
+			if host != AnonymousHost {
+				return fmt.Errorf("forge_creds: %q may not be read anonymously (only %s)", host, AnonymousHost)
+			}
+		default:
+			return fmt.Errorf("forge_creds: %q has an unknown credential kind %q (%s or %s)", host, kind, CredBandCred, CredAnonymous)
+		}
+	}
+	return nil
+}
+
+func (t Trusted) CredOf(host string) string {
+	if k := t.ForgeCreds[host]; k != "" {
+		return k
+	}
+	return CredBandCred
 }
 
 // Apply replaces w's trusted fields with t's and returns the names of the
@@ -116,6 +151,12 @@ func (t Trusted) Apply(w *Critic) []string {
 	if w.Host == "" && len(t.ForgeHosts) > 0 && !nonForge(w) {
 		w.Host = t.ForgeHosts[0]
 	}
+	cred := ""
+	if w.Host != "" && t.CredOf(w.Host) == CredAnonymous {
+		cred = CredAnonymous
+	}
+	note("forge_cred", w.ForgeCred != "" && w.ForgeCred != cred)
+	w.ForgeCred = cred
 	tc := t.Critics[w.FormID]
 	if k := w.Keel; k != nil {
 		note("keel.url", k.URL != "" && k.URL != tc.KeelURL)
@@ -180,7 +221,7 @@ func Strip(w *Critic) {
 	if r := w.Releases; r != nil {
 		r.API = ""
 	}
-	w.Worktree, w.Notes, w.FigaroSock = nil, "", ""
+	w.Worktree, w.Notes, w.FigaroSock, w.ForgeCred = nil, "", "", ""
 	if g := w.GHWrite; g != nil {
 		g.PRBodySchemas = nil // trusted, and large: never on the seat-readable form
 	}

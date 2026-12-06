@@ -90,3 +90,65 @@ func TestStripBlanksTrustedFields(t *testing.T) {
 		t.Fatalf("%+v", w)
 	}
 }
+
+// forge_creds: anonymous only for github.com, only for a listed host, only a known kind; anything else fails the load
+// (callers fail closed). RED if a GHE host can be made anonymous or an unknown kind loads.
+func TestLoadTrustedForgeCreds(t *testing.T) {
+	dir := t.TempDir()
+	p := filepath.Join(dir, "c.json")
+	load := func(body string) (Trusted, error) {
+		_ = os.WriteFile(p, []byte(body), 0o600)
+		return LoadTrusted(p)
+	}
+	tr, err := load(`{"trusted":{"forge_hosts":["microsoft.ghe.com","github.com"],"forge_creds":{"github.com":"anonymous","microsoft.ghe.com":"band-cred"}}}`)
+	if err != nil || tr.CredOf("github.com") != CredAnonymous || tr.CredOf("microsoft.ghe.com") != CredBandCred {
+		t.Fatalf("valid: %+v %v", tr, err)
+	}
+	if tr, err := load(`{"trusted":{"forge_hosts":["github.com"]}}`); err != nil || tr.CredOf("github.com") != CredBandCred {
+		t.Fatalf("no forge_creds: band-cred by default: %+v %v", tr, err)
+	}
+	for _, bad := range []string{
+		`{"trusted":{"forge_hosts":["microsoft.ghe.com"],"forge_creds":{"microsoft.ghe.com":"anonymous"}}}`,
+		`{"trusted":{"forge_hosts":["microsoft.ghe.com"],"forge_creds":{"github.com":"anonymous"}}}`,
+		`{"trusted":{"forge_hosts":["github.com"],"forge_creds":{"github.com":"gh-login"}}}`,
+		`{"trusted":{"forge_hosts":["git.example.org"],"forge_creds":{"git.example.org":"anonymous"}}}`,
+	} {
+		if tr, err := load(bad); err == nil {
+			t.Errorf("loaded %s: %+v", bad, tr)
+		}
+	}
+}
+
+// The credential kind follows the critic's applied host, never the form: a GHE critic whose form says anonymous is
+// band-cred again (and flagged); a github.com critic is anonymous only when the trusted config says so. RED if a
+// form value chooses the kind.
+func TestTrustedApplyForgeCred(t *testing.T) {
+	anon := Trusted{ForgeHosts: []string{"microsoft.ghe.com", "github.com"}, ForgeCreds: map[string]string{"github.com": CredAnonymous}}
+	plain := Trusted{ForgeHosts: []string{"microsoft.ghe.com", "github.com"}}
+	cases := []struct {
+		name    string
+		tr      Trusted
+		w       Critic
+		cred    string
+		ignored string
+	}{
+		{"github.com anonymous by config", anon, Critic{Name: "c", Source: SourceGHCache, Host: "github.com"}, CredAnonymous, ""},
+		{"GHE stays band-cred though the form says anonymous", anon, Critic{Name: "c", Source: SourceGHCache, Host: "microsoft.ghe.com", ForgeCred: CredAnonymous}, "", "forge_cred"},
+		{"default host is GHE: band-cred", anon, Critic{Name: "c", Source: SourceGHCache}, "", ""},
+		{"github.com without forge_creds is not anonymous", plain, Critic{Name: "c", Source: SourceGHCache, Host: "github.com", ForgeCred: CredAnonymous}, "", "forge_cred"},
+		{"a host off the allowlist falls to the default, not anonymous", Trusted{ForgeHosts: []string{"microsoft.ghe.com"}}, Critic{Name: "c", Source: SourceGHCache, Host: "github.com"}, "", "host"},
+		{"a non-forge critic has no kind", anon, Critic{Name: "k", Source: "keel-threads", ForgeCred: CredAnonymous}, "", "forge_cred"},
+	}
+	for _, c := range cases {
+		w := c.w
+		got := strings.Join(c.tr.Apply(&w), ",")
+		if w.ForgeCred != c.cred || got != c.ignored || w.Anonymous() != (c.cred == CredAnonymous) {
+			t.Errorf("%s: forge_cred %q (want %q), ignored %q (want %q)", c.name, w.ForgeCred, c.cred, got, c.ignored)
+		}
+	}
+	w := &Critic{Host: "github.com", ForgeCred: CredAnonymous}
+	Strip(w)
+	if w.ForgeCred != "" {
+		t.Fatalf("Strip kept forge_cred: %+v", w)
+	}
+}

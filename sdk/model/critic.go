@@ -200,6 +200,7 @@ type Critic struct {
 	FormID    string    `json:"form_id"`
 	Mode      Mode      `json:"mode"`
 	Host      string    `json:"host"`
+	ForgeCred string    `json:"forge_cred,omitempty"`
 	CreatedAt time.Time `json:"created_at"`
 	// EverySec is the critic's poll interval: ebacd runs a round this long
 	// after the last one ends; 0 means the default (5 minutes).
@@ -413,6 +414,8 @@ func (w *Critic) Interval() time.Duration {
 
 // SourceName is the critic's source; critics made before sources existed are
 // GitHub PR critics.
+func (w *Critic) Anonymous() bool { return w.ForgeCred == CredAnonymous }
+
 func (w *Critic) SourceName() string {
 	if w.Source != "" {
 		return w.Source
