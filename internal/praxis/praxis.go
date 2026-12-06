@@ -44,22 +44,28 @@ func (s Status) valid() bool {
 
 // Child is one entry of a parent's child list.
 type Child struct {
-	Number  int    `json:"number"`
+	Number  int    `json:"number,omitempty"`
 	K       int    `json:"k"`
 	Summary string `json:"summary"`
 	Status  Status `json:"status"`
+	ID      string `json:"id,omitempty"`
+	State   string `json:"state,omitempty"`
+	Form    string `json:"form,omitempty"`
 }
+
+const ChildPending = "pending"
 
 // Issue is a praxis issue's entity form (the praxis.* keys).
 type Issue struct {
-	Number   int    `json:"number,omitempty"` // 0 until GitHub created it
-	Topic    string `json:"topic"`
-	K        int    `json:"k"`
-	N        int    `json:"n"`
-	Parent   int    `json:"parent,omitempty"`
-	Summary  string `json:"summary"`
-	Delivers string `json:"delivers"`
-	Status   Status `json:"status"`
+	Number     int    `json:"number,omitempty"` // 0 until GitHub created it
+	Topic      string `json:"topic"`
+	K          int    `json:"k"`
+	N          int    `json:"n"`
+	Parent     int    `json:"parent,omitempty"`
+	ParentForm string `json:"parent_form,omitempty"`
+	Summary    string `json:"summary"`
+	Delivers   string `json:"delivers"`
+	Status     Status `json:"status"`
 	// Reason is why a resolved issue was closed: obsolete, superseded:#N, wont-do or problem. Set
 	// with status resolved and never otherwise (rule bad_reason).
 	Reason   string  `json:"reason,omitempty"`
