@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"sort"
 	"strings"
 	"time"
@@ -553,6 +554,12 @@ func (c *creator) mint(cr *Create) plugin.FormWrite {
 	delete(px, "repo")
 	delete(px, "trigger") // #165b: which verb asked; the queue entry names it, the form never
 	px["number"], px["id"] = cr.Issue, cr.ID
+	delete(px, "parent_form")
+	if is, err := praxisstd.FromForm(map[string]any{"praxis": maps.Clone(px)}); err == nil && is.Parent != 0 {
+		if form := c.p.Children[IssueKey(cr.Repo, is.Parent)]; form != "" {
+			px["parent_form"] = form
+		}
+	}
 	gh := map[string]any{"kind": "issue", "number": cr.Issue, "url": cr.URL, "state": "OPEN", "title": cr.Title, "author": c.p.Ours}
 	c.mints++
 	return plugin.FormWrite{Key: cr.Key, Set: map[string]json.RawMessage{"gh": mustJSON(gh), "praxis": mustJSON(px)}, ExpectAbsent: []string{"gh", "praxis"}}
