@@ -416,3 +416,36 @@ func sorted(s []string) []string {
 	}
 	return out
 }
+
+// #137b: a successful round clears the failure the core recorded before the
+// beat had its inputs form (live shape: goal-beat-the-lead, 12-05, ebac ls
+// '9 consecutive failures', last success never, the error below verbatim but the seat name).
+// RED if a healthy beat keeps reporting the old failure.
+func TestASuccessfulRoundClearsTheRecordedFailure(t *testing.T) {
+	for _, list := range []string{"101", "-"} { // a round with work and one with none both succeed
+		st := &model.GoalBeatState{Seen: map[string]model.GoalFields{"101": seen(open(101, h1))}, Listed: []int{101}}
+		w := critic(st)
+		w.Runtime.ConsecutiveFailures = 9
+		w.Runtime.LastError = "goal-beat-the-lead: no inputs form (the seat's role form with beat.goal_prs): set it in the trusted config"
+		rep, err := Plugin{Now: func() time.Time { return t0 }}.Handle(context.Background(), request(w, list, open(101, h2)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		rt := rep.Critic.Runtime
+		if rt.ConsecutiveFailures != 0 || rt.LastError != "" || !rt.LastSuccess.Equal(t0) {
+			t.Fatalf("list %q: after a successful round failures=%d error=%q last_success=%v, want 0, \"\", %v",
+				list, rt.ConsecutiveFailures, rt.LastError, rt.LastSuccess, t0)
+		}
+	}
+}
+
+// #137b witness: a refused round (no maintainer) records nothing as a success.
+func TestARefusedRoundIsNoSuccess(t *testing.T) {
+	w := critic(nil)
+	w.Maintainer = ""
+	w.Runtime.ConsecutiveFailures = 2
+	rep, err := Plugin{Now: func() time.Time { return t0 }}.Handle(context.Background(), plugin.Request{Op: plugin.OpRound, Critic: w})
+	if err == nil || rep != nil {
+		t.Fatalf("a round with no maintainer must fail: rep=%v err=%v", rep, err)
+	}
+}

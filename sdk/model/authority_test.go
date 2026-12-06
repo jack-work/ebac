@@ -81,3 +81,23 @@ func TestOursLoginIsTrustedOnly(t *testing.T) {
 		t.Fatalf("no trusted ours: %+v", none.GHWrite)
 	}
 }
+
+// #137b: a form saved without inputs_form or maintainer (the goal beats added
+// before their trusted entries; live 12-05: ebac ls 'form config ignored:
+// inputs_form,maintainer') carries no value to ignore: only a set, differing
+// value is named (as #173 for reviewers). The trusted value applies either way.
+// RED if an absent value is flagged; the witness row keeps a set, differing one flagged.
+func TestAnAbsentFormValueIsNotIgnored(t *testing.T) {
+	trusted := Authority{Source: SourceGoalBeat, InputsForm: "@0000000b", Maintainer: "@0000000b"}
+	absent := &Critic{Source: SourceGoalBeat}
+	if got := trusted.Apply(absent); len(got) != 0 {
+		t.Fatalf("absent values flagged: %v", got)
+	}
+	if absent.InputsForm != "@0000000b" || absent.Maintainer != "@0000000b" {
+		t.Fatalf("trusted values not applied: %q %q", absent.InputsForm, absent.Maintainer)
+	}
+	set := &Critic{Source: SourceGoalBeat, InputsForm: "@evil", Maintainer: "@evil"}
+	if got := strings.Join(trusted.Apply(set), ","); got != "inputs_form,maintainer" {
+		t.Fatalf("set, differing values: got %q, want inputs_form,maintainer", got)
+	}
+}
