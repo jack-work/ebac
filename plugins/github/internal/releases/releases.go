@@ -37,7 +37,6 @@ type Release struct {
 	URL       string `json:"html_url"`
 	Body      string `json:"body"`
 	Draft     bool   `json:"draft"`
-	Pre       bool   `json:"prerelease"`
 	Published string `json:"published_at"`
 	Author    struct {
 		Login string `json:"login"`

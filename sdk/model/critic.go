@@ -649,12 +649,9 @@ type TeamsState struct {
 	GoneSince  string            `json:"gone_since,omitempty"`
 	// FailSince is the start of the current run of failed rounds of any kind;
 	// Blind is set once that run passes teamsBlindAfter and the seat was told.
-	// Names maps a sender id (8:orgid:...) to the display name seen on another
-	// row: Teams leaves imdisplayname blank on some rows (all of a self-chat).
-	Names     map[string]string `json:"names,omitempty"`
-	FailSince string            `json:"fail_since,omitempty"`
-	Blind     bool              `json:"blind,omitempty"`
-	BlindErr  string            `json:"blind_err,omitempty"`
+	FailSince string `json:"fail_since,omitempty"`
+	Blind     bool   `json:"blind,omitempty"`
+	BlindErr  string `json:"blind_err,omitempty"`
 }
 
 const ModeKeel Mode = "keel"

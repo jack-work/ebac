@@ -44,7 +44,6 @@ type Thread struct {
 type Anchor struct {
 	File      string `json:"file"`
 	StartLine int    `json:"startLine"`
-	EndLine   int    `json:"endLine,omitempty"`
 }
 
 type Comment struct {
@@ -251,15 +250,14 @@ func (c *Client) threads(ctx context.Context, path string) (map[string][]Thread,
 }
 
 type FeedEvent struct {
-	Seq        int64     `json:"seq"`
-	Thread     string    `json:"thread"`
-	Comment    string    `json:"comment"`
-	Kind       string    `json:"kind"`
-	Author     string    `json:"author"`
-	Signed     string    `json:"signed"`
-	Path       string    `json:"path"`
-	At         time.Time `json:"at"`
-	BodySHA256 string    `json:"bodySha256"`
+	Seq     int64     `json:"seq"`
+	Thread  string    `json:"thread"`
+	Comment string    `json:"comment"`
+	Kind    string    `json:"kind"`
+	Author  string    `json:"author"`
+	Signed  string    `json:"signed"`
+	Path    string    `json:"path"`
+	At      time.Time `json:"at"`
 }
 
 type FeedPage struct {

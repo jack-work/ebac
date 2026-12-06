@@ -260,7 +260,6 @@ func (w *Watcher) delta(critic, key string, patch json.RawMessage) {
 // patch is figaro's form patch tree (api/form.Patch), read structurally so
 // the core does not pin figaro's form package version.
 type patch struct {
-	Scalar json.RawMessage `json:"scalar,omitempty"`
 	Object *struct {
 		Set    map[string]json.RawMessage `json:"Set,omitempty"`
 		Delete map[string]json.RawMessage `json:"Delete,omitempty"`

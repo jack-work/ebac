@@ -22,11 +22,10 @@ type Ref struct {
 
 // Commit is one log entry (GET /api/r/<id>/log, and a span's base and head).
 type Commit struct {
-	SHA     string   `json:"sha"`
-	Parents []string `json:"parents"`
-	Author  string   `json:"author"`
-	Time    int64    `json:"time"`
-	Subject string   `json:"subject"`
+	SHA     string `json:"sha"`
+	Author  string `json:"author"`
+	Time    int64  `json:"time"`
+	Subject string `json:"subject"`
 }
 
 // Change is one file a span changes; Additions and Deletions are nil for a
@@ -36,7 +35,6 @@ type Change struct {
 	Status      string `json:"status"` // A M D R C T
 	Additions   *int   `json:"additions"`
 	Deletions   *int   `json:"deletions"`
-	Binary      bool   `json:"binary"`
 	RenamedFrom string `json:"renamedFrom,omitempty"`
 }
 

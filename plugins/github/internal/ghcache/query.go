@@ -55,7 +55,7 @@ const markSel = `number updatedAt headRefOid state isDraft mergeable mergeStateS
 const deepSel = `id number url title body state isDraft mergeable mergeStateStatus headRefOid headRefName baseRefName additions deletions updatedAt createdAt
  author{login} labels(first:20){totalCount nodes{name}}
  ready: timelineItems(itemTypes:[READY_FOR_REVIEW_EVENT], last:1){nodes{... on ReadyForReviewEvent{createdAt}}}
- commits(last:1){nodes{commit{tree{oid} statusCheckRollup{state contexts(first:60){totalCount ` + countsSel + ` nodes{__typename ... on CheckRun{name conclusion status detailsUrl completedAt} ... on StatusContext{context state targetUrl}}}}}}}
+ commits(last:1){nodes{commit{tree{oid} statusCheckRollup{state contexts(first:60){totalCount ` + countsSel + ` nodes{__typename ... on CheckRun{name conclusion status detailsUrl} ... on StatusContext{context state targetUrl}}}}}}}
  closingIssuesReferences(first:10){nodes{number}}
  reviews(last:30){totalCount nodes{id author{login} state submittedAt body commit{oid tree{oid}}}}
  pending: reviews(states:PENDING, first:5){nodes{id databaseId createdAt author{login} comments{totalCount}}}
@@ -516,15 +516,14 @@ type PendingNode struct {
 
 // Context is one check: a CheckRun or a StatusContext.
 type Context struct {
-	Typename    string `json:"__typename"`
-	Name        string `json:"name"`
-	Conclusion  string `json:"conclusion"`
-	Status      string `json:"status"`
-	DetailsURL  string `json:"detailsUrl"`
-	CompletedAt string `json:"completedAt"`
-	Context     string `json:"context"`
-	State       string `json:"state"`
-	TargetURL   string `json:"targetUrl"`
+	Typename   string `json:"__typename"`
+	Name       string `json:"name"`
+	Conclusion string `json:"conclusion"`
+	Status     string `json:"status"`
+	DetailsURL string `json:"detailsUrl"`
+	Context    string `json:"context"`
+	State      string `json:"state"`
+	TargetURL  string `json:"targetUrl"`
 }
 
 // PR is the deep read of one pull request.

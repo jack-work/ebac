@@ -17,7 +17,6 @@ import (
 type TeamsMsg struct {
 	ID          string         `json:"id"`
 	Version     string         `json:"version"`
-	ComposeTime string         `json:"composetime"`
 	Arrival     string         `json:"originalarrivaltime"`
 	MessageType string         `json:"messagetype"`
 	From        string         `json:"imdisplayname"`
