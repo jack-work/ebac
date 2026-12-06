@@ -261,6 +261,16 @@ the seen state come from the full fetch. `changed` and `last:N` trade completene
 slept through a round sees only the latest round's rows, so its wake brief names the full view (the
 threads fetch). A bad value keeps the last good scope and says why in `scope_error`.
 
+The keel watch's **who and where** are `--waiting-on`, `--self` and `--paths` (`ebac add-keel`, and
+`ebac set --critic N` on a live critic, replacing what it held). `--waiting-on` and `--self` are keel's
+nametags exactly as `/threads` shows them (`admin ⟩ admin`, `Reviewer ⟩ admin`): a bare name matches no
+comment, so it never wakes the seat and never silences the seat's own, and both verbs refuse it; a critic
+that already holds one shows it in `ebac show` and in `ebac ls` health. `--paths` are `path.Match` globs
+on the file path (`*` is one segment, so `*/*/*/widget-design*.md` takes every revision of a dated
+note) and `dir/**` for a subtree; `**` anywhere else matches nothing and is refused. A feed critic
+(`--feed`, the default) records the threads once and then reads only feed events, so `ebac show` gives
+its cursor and the threads on its form instead of seen counts; a threads critic (`--feed=false`) keeps them.
+
 **Keel posting and reviews.** A keel critic with write on (`ebac set-write --critic N --on`) carries an outbox
 like a PR critic: `post.<id>` with `reply_to` (a reply), `path` + `line` (a new thread at main's revision of that
 line; `rev` anchors it on a diff instead) and `resolve`. The operator wrapper passes the seat's aria as the first
