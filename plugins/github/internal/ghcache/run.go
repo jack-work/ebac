@@ -22,6 +22,20 @@ type roundRun struct {
 	// the first reason set wins.
 	why   map[string]string
 	roots map[string]string
+
+	headMoved  map[string]bool
+	searches   []Search
+	doSearch   bool
+	inSearch   map[string]bool
+	matched    map[string]int             // the first rule that matched each PR this round
+	by         map[string]map[string]bool // the selectors (ByAuthor, ...) that found each PR this round
+	mine       map[string]bool            // PRs an author search for p.Ours found this round (#71gg)
+	explicit   map[string]int
+	due        []Ref
+	marks      map[string]Mark
+	missing    map[string]bool
+	unresolved map[string]int // listed numbers GitHub resolves to nothing, by key: their rule (#124)
+	complete   bool           // every search answered whole (no PR past SearchFirst)
 }
 
 func newRoundRun(ctx context.Context, gh GitHub, prev State, p Pass) *roundRun {
