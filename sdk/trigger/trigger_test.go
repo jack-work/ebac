@@ -163,3 +163,20 @@ func TestParseRejects(t *testing.T) {
 }
 
 func mustJSON(v any) []byte { b, _ := json.Marshal(v); return b }
+
+func TestParseRefusesBlankNotFrom(t *testing.T) {
+	for _, raw := range []string{
+		`[{"not_from":"","action":"drop"},{"default":true,"action":"wake"}]`,
+		`[{"not_from":null,"action":"drop"},{"default":true,"action":"wake"}]`,
+		`[{"not_from":[""],"action":"drop"},{"default":true,"action":"wake"}]`,
+		`[{"not_from":["usera2"," "],"action":"drop"},{"default":true,"action":"wake"}]`,
+	} {
+		if _, err := Parse(json.RawMessage(raw)); err == nil || !strings.Contains(err.Error(), "blank not_from") {
+			t.Errorf("Parse(%s) = %v; want a blank not_from error", raw, err)
+		}
+	}
+	rs := mustParse(t, `[{"not_from":"operator","action":"drop"},{"default":true,"action":"wake"}]`)
+	if tierOf(rs, owner) != "wake" || tierOf(rs, usera2) != "drop" {
+		t.Fatalf("not_from operator: owner %s usera2 %s", tierOf(rs, owner), tierOf(rs, usera2))
+	}
+}

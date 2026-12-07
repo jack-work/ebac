@@ -166,6 +166,11 @@ func Parse(raw json.RawMessage) (Rules, error) {
 		if (r.To != "" || r.RoleInPath) && r.Action == Drop {
 			return nil, fmt.Errorf("%s: to with action drop: a dropped event goes nowhere", at)
 		}
+		for _, n := range r.NotFrom {
+			if strings.TrimSpace(n) == "" {
+				return nil, fmt.Errorf("%s: a blank not_from matches every sender: name one or drop the field", at)
+			}
+		}
 		for _, g := range r.Path {
 			if err := CheckGlob(g); err != nil {
 				return nil, fmt.Errorf("%s: path %q: %w", at, g, err)
