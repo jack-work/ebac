@@ -43,6 +43,7 @@ type figBackoff struct {
 // fifth at random, so critics that failed together do not retry together and
 // no wait exceeds the cap.
 func figBackoffDelay(attempt int, rnd func(int64) int64) time.Duration {
+	attempt = max(attempt, 1)
 	d := figBackoffCap
 	if attempt < 6 {
 		d = min(figBackoffStart<<(attempt-1), figBackoffCap)
@@ -59,6 +60,7 @@ func readFigBackoff(dir, critic string) figBackoff {
 	if raw, err := os.ReadFile(figBackoffPath(dir, critic)); err == nil {
 		_ = json.Unmarshal(raw, &b)
 	}
+	b.Attempt = max(b.Attempt, 0)
 	return b
 }
 
