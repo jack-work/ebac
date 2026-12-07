@@ -90,16 +90,16 @@ func TestD4ChecksChurnCostsNoDeepRead(t *testing.T) {
 	pr.Commits.Nodes[0].Commit.Rollup.Contexts.Counts = runs("IN_PROGRESS", 2, "SUCCESS", 3)
 	before := len(gh.calls)
 	r, calls := round(t, gh, r.State, c, ttl, t0.Add(HotEvery))
-	if calls != 1 || deepOf(gh.calls[before:], d4PR) != 0 || len(r.Forms) != 0 {
-		t.Fatalf("churn: %d calls, %d deep, writes %q; want 1, 0, none", calls, deepOf(gh.calls[before:], d4PR), keys(r))
+	if calls != 2 || deepOf(gh.calls[before:], d4PR) != 0 || len(r.Forms) != 0 {
+		t.Fatalf("churn: %d calls, %d deep, writes %q; want 2 (the search, the marks), 0, none", calls, deepOf(gh.calls[before:], d4PR), keys(r))
 	}
 	// the rollup turning FAILURE while checks still run is churn too (it settles later)
 	pr.Commits.Nodes[0].Commit.Rollup.State = "FAILURE"
 	pr.Commits.Nodes[0].Commit.Rollup.Contexts.Counts = runs("IN_PROGRESS", 1, "FAILURE", 1, "SUCCESS", 3)
 	before = len(gh.calls)
 	_, calls = round(t, gh, r.State, c, ttl, t0.Add(2*HotEvery))
-	if calls != 1 || deepOf(gh.calls[before:], d4PR) != 0 {
-		t.Fatalf("rollup FAILURE mid-run: %d calls, %d deep; want 1, 0", calls, deepOf(gh.calls[before:], d4PR))
+	if calls != 2 || deepOf(gh.calls[before:], d4PR) != 0 {
+		t.Fatalf("rollup FAILURE mid-run: %d calls, %d deep; want 2 (the search, the marks), 0", calls, deepOf(gh.calls[before:], d4PR))
 	}
 }
 
@@ -145,7 +145,7 @@ func TestD4ARequiredCheckSettlingGreenIsReadOnce(t *testing.T) {
 	}
 	// settled and unchanged: nothing more
 	before := len(gh.calls)
-	if _, calls := round(t, gh, r.State, c, ttl, t0.Add(3*HotEvery)); calls != 1 || deepOf(gh.calls[before:], d4PR) != 0 {
+	if _, calls := round(t, gh, r.State, c, ttl, t0.Add(3*HotEvery)); calls != 2 || deepOf(gh.calls[before:], d4PR) != 0 { // the search + the marks
 		t.Fatalf("settled, unchanged: %d calls", calls)
 	}
 }
@@ -260,8 +260,8 @@ func TestD4BudgetThirtyChurningPRsCostOnlyTheMarks(t *testing.T) {
 			deep += deepOf(gh.calls[before:], n)
 		}
 	}
-	if deep != 0 || total > 11 {
-		t.Fatalf("55 min of churn: %d calls, %d deep reads; want <= 11 (the marks, one call a round), 0 deep", total, deep)
+	if deep != 0 || total > 22 {
+		t.Fatalf("55 min of churn: %d calls, %d deep reads; want <= 22 (the search and the marks, two calls a round), 0 deep", total, deep)
 	}
 }
 
@@ -317,8 +317,8 @@ func TestD4ASettleBackToTheSameMarkIsReadOnce(t *testing.T) {
 		t.Fatalf("after the settle: A %q B %q, want fail pass", a, b)
 	}
 	before := len(gh.calls)
-	if _, calls := round(t, gh, r.State, c, ttl, t0.Add(3*HotEvery)); calls != 1 || deepOf(gh.calls[before:], d4PR) != 0 {
-		t.Fatalf("settled, read: %d calls, want 1 and no deep read", calls)
+	if _, calls := round(t, gh, r.State, c, ttl, t0.Add(3*HotEvery)); calls != 2 || deepOf(gh.calls[before:], d4PR) != 0 {
+		t.Fatalf("settled, read: %d calls, want 2 (the search, the marks) and no deep read", calls)
 	}
 }
 

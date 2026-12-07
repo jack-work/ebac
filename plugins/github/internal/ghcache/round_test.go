@@ -391,14 +391,14 @@ func TestRoundReadsDeepOnlyOnMove(t *testing.T) {
 		t.Fatalf("inside the tier: %d calls, writes %q; want 0, none", calls, keys(r))
 	}
 	r, calls = round(t, gh, r.State, c, ttl, t0.Add(HotEvery))
-	if calls != 1 || len(r.Forms) != 0 || !strings.Contains(gh.calls[len(gh.calls)-1], "s0: search(") {
-		t.Fatalf("due, nothing moved: %d calls, writes %q; want 1 marks call, none", calls, keys(r))
+	if calls != 2 || len(r.Forms) != 0 || !strings.Contains(gh.calls[len(gh.calls)-2], "s0: search(") {
+		t.Fatalf("due, nothing moved: %d calls, writes %q; want 2 (the search, then the marks), none", calls, keys(r))
 	}
 	// One PR's updatedAt moves: one marks call, one deep read of that PR only, one write.
 	gh.prs["example-org/example-repo"][905200].UpdatedAt = "2026-11-20T04:09:00Z"
 	r, calls = round(t, gh, r.State, c, ttl, t0.Add(2*HotEvery))
 	last := gh.calls[len(gh.calls)-1]
-	if calls != 2 || keys(r) != "example-repo-pr-905200" || !strings.Contains(last, "p905200: pullRequest(number:905200){...D}") || strings.Contains(last, "p903800") {
+	if calls != 3 || keys(r) != "example-repo-pr-905200" || !strings.Contains(last, "p905200: pullRequest(number:905200){...D}") || strings.Contains(last, "p903800") { // search, marks, deep
 		t.Fatalf("one moved: %d calls, writes %q, deep %q", calls, keys(r), last[:120])
 	}
 }
@@ -415,7 +415,7 @@ func TestHotTierIsFiveMinutes(t *testing.T) {
 	if calls != 0 {
 		t.Fatalf("1 ms early: %d calls", calls)
 	}
-	if _, calls := round(t, gh, r.State, c, ttl, t0.Add(5*time.Minute)); calls != 1 {
+	if _, calls := round(t, gh, r.State, c, ttl, t0.Add(5*time.Minute)); calls != 2 { // the search + the marks
 		t.Fatalf("at 5 min: %d calls", calls)
 	}
 }
@@ -432,7 +432,7 @@ func TestWarmRuleSearchesEveryThirtyMinutes(t *testing.T) {
 	if calls != 0 {
 		t.Fatalf("29 min: %d calls", calls)
 	}
-	if _, calls := round(t, gh, r.State, c, ttl, t0.Add(30*time.Minute)); calls != 1 {
+	if _, calls := round(t, gh, r.State, c, ttl, t0.Add(30*time.Minute)); calls != 2 { // the search + the marks
 		t.Fatalf("30 min: %d calls", calls)
 	}
 }
@@ -470,7 +470,7 @@ func TestAMergedPRRetiresAfterTheTTL(t *testing.T) {
 	gh.search["repo:example-org/example-repo is:pr is:open author:user-o"] = []int{903800}
 	at := t0.Add(HotEvery)
 	r, calls := round(t, gh, r.State, c, ttl, at)
-	if calls != 2 || keys(r) != "example-repo-pr-905200" || r.Track["example-org/example-repo#905200"].State != "MERGED" {
+	if calls != 3 || keys(r) != "example-repo-pr-905200" || r.Track["example-org/example-repo#905200"].State != "MERGED" {
 		t.Fatalf("merge seen: %d calls, writes %q, track %+v", calls, keys(r), r.Track["example-org/example-repo#905200"])
 	}
 	r, _ = round(t, gh, r.State, c, ttl, at.Add(time.Hour-time.Second))
@@ -530,13 +530,13 @@ func TestASettlingMergeabilityMovesTheMark(t *testing.T) {
 	pr.Mergeable, pr.MergeSt = "UNKNOWN", "UNKNOWN"
 	r, _ := round(t, gh, State{}, c, ttl, t0)
 	r, calls := round(t, gh, r.State, c, ttl, t0.Add(HotEvery))
-	if calls != 1 || len(r.Forms) != 0 {
-		t.Fatalf("still UNKNOWN: %d calls, writes %q; want 1 (marks only), none", calls, keys(r))
+	if calls != 2 || len(r.Forms) != 0 {
+		t.Fatalf("still UNKNOWN: %d calls, writes %q; want 2 (the search, the marks), none", calls, keys(r))
 	}
 	pr.Mergeable, pr.MergeSt = "MERGEABLE", "BLOCKED"
 	r, calls = round(t, gh, r.State, c, ttl, t0.Add(2*HotEvery))
-	if calls != 1 || keys(r) != ChildKey(c.Repos[0], 903800) {
-		t.Fatalf("settled: %d calls, writes %q; want 1 (marks only), the PR", calls, keys(r))
+	if calls != 2 || keys(r) != ChildKey(c.Repos[0], 903800) {
+		t.Fatalf("settled: %d calls, writes %q; want 2 (the search, the marks), the PR", calls, keys(r))
 	}
 	var g GH
 	_ = json.Unmarshal(r.Forms[0].Set["gh"], &g)
@@ -556,8 +556,8 @@ func TestAMergeabilityMoveWithNoHeadMoveIsWrittenFromTheMark(t *testing.T) {
 	pr := gh.prs[c.Repos[0]][905200]
 	pr.Mergeable, pr.MergeSt = "CONFLICTING", "DIRTY"
 	r, calls := round(t, gh, r.State, c, ttl, t0.Add(HotEvery))
-	if calls != 1 || keys(r) != ChildKey(c.Repos[0], 905200) {
-		t.Fatalf("%d calls, writes %q; want 1, the PR", calls, keys(r))
+	if calls != 2 || keys(r) != ChildKey(c.Repos[0], 905200) {
+		t.Fatalf("%d calls, writes %q; want 2 (the search, the marks), the PR", calls, keys(r))
 	}
 }
 
@@ -574,13 +574,13 @@ func TestACheckFlipUnderTheSameRollupIsRead(t *testing.T) {
 	roll.Contexts.Counts = Counts{Runs: []StateCount{{"QUEUED", 1}, {"SUCCESS", 4}}, Statuses: []StateCount{{"SUCCESS", 2}}}
 	r, _ := round(t, gh, State{}, c, ttl, t0)
 	r, calls := round(t, gh, r.State, c, ttl, t0.Add(HotEvery))
-	if calls != 1 {
+	if calls != 2 { // the search + the marks
 		t.Fatalf("unchanged: %d calls", calls)
 	}
 	roll.Contexts.Counts = Counts{Runs: []StateCount{{"QUEUED", 0}, {"SUCCESS", 5}}, Statuses: []StateCount{{"SUCCESS", 2}}}
 	_, calls = round(t, gh, r.State, c, ttl, t0.Add(2*HotEvery))
-	if last := gh.calls[len(gh.calls)-1]; calls != 2 || !strings.Contains(last, "p905200: pullRequest(number:905200){...D}") || strings.Contains(last, "p903800") {
-		t.Fatalf("flipped: %d calls, want 2: the marks and a deep read of the PR alone", calls)
+	if last := gh.calls[len(gh.calls)-1]; calls != 3 || !strings.Contains(last, "p905200: pullRequest(number:905200){...D}") || strings.Contains(last, "p903800") {
+		t.Fatalf("flipped: %d calls, want 3: the search, the marks and a deep read of the PR alone", calls)
 	}
 }
 
@@ -623,8 +623,8 @@ func TestAStuckUnknownIsReadHourly(t *testing.T) {
 	}
 }
 
-// A failed marks read fails the round with its error and writes nothing; a failed deep read is logged and the PR is
-// read again next round (its mark did not advance).
+// A failed search (search-split: its own call) leaves the round unread and writes nothing; a failed deep read is
+// logged and the PR is read again next round (its mark did not advance).
 func TestFailedReads(t *testing.T) {
 	gh := world(t)
 	c, ttl := cfg(t, hotAuthor)
@@ -634,9 +634,9 @@ func TestFailedReads(t *testing.T) {
 		}
 		return nil
 	}
-	_, err := Run(context.Background(), gh, State{}, Pass{Reviewers: testRV, Config: c, ClosedTTL: ttl, Now: t0})
-	if err == nil || err.Error() != "marks read: graphql: API rate limit exceeded" {
-		t.Fatalf("marks failure: %v", err)
+	r0, err := Run(context.Background(), gh, State{}, Pass{Reviewers: testRV, Config: c, ClosedTTL: ttl, Now: t0})
+	if err != nil || len(r0.Unread) != 1 || !strings.Contains(r0.Unread[0], "API rate limit exceeded") || len(r0.Forms) != 0 {
+		t.Fatalf("search failure: err %v, unread %q, writes %d; want the search unread, nothing written", err, r0.Unread, len(r0.Forms))
 	}
 	gh.failGQL = func(q string) error {
 		if strings.Contains(q, "...D") {
@@ -650,7 +650,7 @@ func TestFailedReads(t *testing.T) {
 	}
 	gh.failGQL = nil
 	r, calls := round(t, gh, r.State, c, ttl, t0.Add(HotEvery))
-	if calls != 2 || keys(r) != "example-repo-pr-903800,example-repo-pr-905200" {
+	if calls != 2 || keys(r) != "example-repo-pr-903800,example-repo-pr-905200" { // the search and the deep read (a PR to read again is not asked its mark)
 		t.Fatalf("retry: %d calls, writes %q", calls, keys(r))
 	}
 }
