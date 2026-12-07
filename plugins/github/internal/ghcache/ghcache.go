@@ -325,6 +325,9 @@ type Result struct {
 	// Rewake are timed write-only rounds by child key (Reply.Rewake): the
 	// PR body renderer's settle.
 	Rewake map[string]time.Time
+	// Unread names each read this round could not make (a search, a cut of
+	// the marks): the round is incomplete and is not a success for health.
+	Unread []string
 }
 
 // Track is one line of the register's index (role form key track).
