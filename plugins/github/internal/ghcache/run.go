@@ -36,6 +36,18 @@ type roundRun struct {
 	missing    map[string]bool
 	unresolved map[string]int // listed numbers GitHub resolves to nothing, by key: their rule (#124)
 	complete   bool           // every search answered whole (no PR past SearchFirst)
+
+	returning  map[string]bool
+	idled      map[string]*Entity // the issues of ours archived idle this round: their cache goes to their form (#71gg D1)
+	capr       capResult
+	crowded    bool
+	idleAlarms [][2]string
+	sy         *syncer
+	forms      map[string]*formView
+	forced     map[string]bool
+	asked      map[string]futileProbe // seat-asked deep reads this round, judged at its end (#162)
+	renderDue  map[string]bool        // issues with praxis judged by an older renderer (#71dd2)
+	deep       []Ref
 }
 
 func newRoundRun(ctx context.Context, gh GitHub, prev State, p Pass) *roundRun {
