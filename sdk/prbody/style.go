@@ -1,9 +1,11 @@
 package prbody
 
 import (
+	"errors"
 	"regexp"
 	"slices"
 	"strings"
+	"unicode"
 )
 
 // The readable render (#92g, the owner's approved sample 12-02): the same
@@ -28,6 +30,7 @@ type Style struct {
 	PRs           []int  `json:"prs,omitempty"`
 	All           bool   `json:"all,omitempty"`
 	FigaroVersion string `json:"figaro_version,omitempty"`
+	OnBehalfOf    string `json:"on_behalf_of,omitempty"`
 }
 
 // Split and link kinds.
@@ -50,14 +53,25 @@ var (
 	unpartRE  = regexp.MustCompile(`^\*\*([A-Z][A-Za-z0-9-]*(?: [A-Za-z0-9-]+){0,3}):\*\*( |$)`)
 	pathOnly  = regexp.MustCompile(`^([A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)+\.[A-Za-z0-9]+)(\s.*)?$`)
 	linkRE    = regexp.MustCompile("^\\[`([^`]+)`\\]\\(\\.\\./([^)]+)\\)(.*)$")
-	footerRE  = regexp.MustCompile(`(?m)\n*^---\n<sub>Agent-authored on behalf of John Kelliher by \[figaro\]\(https://github\.com/jack-work/figaro\) [^\n]*</sub>[ \t]*$\n?`)
+	footerRE  = regexp.MustCompile(`(?m)\n*^---\n<sub>Agent-authored (?:on behalf of [^\n<>]+ )?by \[figaro\]\(https://github\.com/jack-work/figaro\) [^\n]*</sub>[ \t]*$\n?`)
 )
 
 const footerURL = "https://github.com/jack-work/figaro"
 
 // Footer is the body's last line pair (#92f): one, never appended twice.
-func Footer(version string) string {
-	return "---\n<sub>Agent-authored on behalf of John Kelliher by [figaro](" + footerURL + ") " + version + ".</sub>"
+func Footer(version, onBehalfOf string) string {
+	by := "Agent-authored by"
+	if onBehalfOf != "" {
+		by = "Agent-authored on behalf of " + onBehalfOf + " by"
+	}
+	return "---\n<sub>" + by + " [figaro](" + footerURL + ") " + version + ".</sub>"
+}
+
+func checkOnBehalfOf(v string) error {
+	if v != strings.TrimSpace(v) || strings.ContainsAny(v, "<>") || strings.ContainsFunc(v, unicode.IsControl) {
+		return errors.New("prbody schema: style on_behalf_of must be one trimmed line with no control characters, < or >")
+	}
+	return nil
 }
 
 // boldTail bolds the label ending t ("... Risk: " -> "... **Risk:** "); keep

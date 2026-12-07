@@ -208,6 +208,11 @@ func Load(data []byte) (*Schema, error) {
 	if s.Style != nil && (s.Style.All || len(s.Style.PRs) > 0) && s.Style.FigaroVersion == "" {
 		return nil, fmt.Errorf("prbody schema: style names PRs but no figaro_version for the footer")
 	}
+	if s.Style != nil {
+		if err := checkOnBehalfOf(s.Style.OnBehalfOf); err != nil {
+			return nil, err
+		}
+	}
 	re, err := s.compile(s.Text, false)
 	if err != nil {
 		return nil, err
@@ -290,7 +295,7 @@ func Render(s *Schema, in Input) (string, []Refusal) {
 		return s.renderSlot(key, vals[key])
 	})
 	if styled {
-		body = strings.TrimRight(body, "\n") + "\n\n" + Footer(s.Style.FigaroVersion) + "\n"
+		body = strings.TrimRight(body, "\n") + "\n\n" + Footer(s.Style.FigaroVersion, s.Style.OnBehalfOf) + "\n"
 	}
 	if in.FormID != "" {
 		body = strings.TrimRight(body, "\n") + "\n\n" + Stamp(s.sha, in.FormID) + "\n"

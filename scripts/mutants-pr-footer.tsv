@@ -1,0 +1,10 @@
+# PR body footer names the schema's trusted style.on_behalf_of, else no one; read back by shape: id file old new package test-regex
+F1-footer-ignores-principal	sdk/prbody/style.go	by = "Agent-authored on behalf of " + onBehalfOf + " by"	by = "Agent-authored by"	./sdk/prbody	^TestTheFooterNamesTheTrustedPrincipalElseNoOne$
+F2-unset-renders-the-clause	sdk/prbody/style.go	if onBehalfOf != "" {	if true {	./sdk/prbody	^TestTheFooterNamesTheTrustedPrincipalElseNoOne$
+F3-render-drops-principal	sdk/prbody/prbody.go	Footer(s.Style.FigaroVersion, s.Style.OnBehalfOf)	Footer(s.Style.FigaroVersion, "")	./sdk/prbody	^TestTheFooterNamesTheTrustedPrincipalElseNoOne$
+F4-footer-re-needs-a-principal	sdk/prbody/style.go	<>]+ )?by	<>]+ )by	./sdk/prbody	^TestAFooterIsRecognisedByItsShapeWhateverItNames$
+F5-footer-re-names-ours-only	sdk/prbody/style.go	<sub>Agent-authored (?:on behalf of [^	<sub>Agent-authored (?:on behalf of Ada Example )?(?:XX[^	./sdk/prbody	^TestAFooterIsRecognisedByItsShapeWhateverItNames$
+F6-load-skips-the-check	sdk/prbody/prbody.go	if err := checkOnBehalfOf(s.Style.OnBehalfOf); err != nil {	if err := checkOnBehalfOf(s.Style.OnBehalfOf); false && err != nil {	./sdk/prbody	^TestAnOnBehalfOfThatCannotReadBackDoesNotLoad$
+F7-markup-allowed	sdk/prbody/style.go	 || strings.ContainsAny(v, "<>")		./sdk/prbody	^TestAnOnBehalfOfThatCannotReadBackDoesNotLoad$
+F8-untrimmed-allowed	sdk/prbody/style.go	v != strings.TrimSpace(v) || 		./sdk/prbody	^TestAnOnBehalfOfThatCannotReadBackDoesNotLoad$
+F9-control-allowed	sdk/prbody/style.go	 || strings.ContainsFunc(v, unicode.IsControl)	 || false && strings.ContainsFunc(v, unicode.IsControl)	./sdk/prbody	^TestAnOnBehalfOfThatCannotReadBackDoesNotLoad$

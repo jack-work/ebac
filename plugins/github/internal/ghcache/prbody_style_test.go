@@ -19,7 +19,7 @@ func styledSchema(t *testing.T, prs ...int) json.RawMessage {
 	if err := json.Unmarshal(pbSchema(t), &s); err != nil {
 		t.Fatal(err)
 	}
-	s["style"] = map[string]any{"prs": prs, "figaro_version": "0.100.0"}
+	s["style"] = map[string]any{"prs": prs, "figaro_version": "0.100.0", "on_behalf_of": "Ada Example"}
 	raw := mustJSON(s)
 	if _, err := prbody.Load(raw); err != nil {
 		t.Fatalf("the styled test schema does not load: %v", err)
@@ -38,7 +38,7 @@ func TestPBAStyledPRIsRenderedOnceInTheReadableLayout(t *testing.T) {
 	if len(r.gh.mutations) != 1 {
 		t.Fatalf("the styled PR must be rendered once with no edit: %v", r.gh.mutations)
 	}
-	for _, want := range []string{"**Risk:** none - old\n", "- old change\n", "\n---\n<sub>Agent-authored on behalf of John Kelliher by [figaro](https://github.com/jack-work/figaro) 0.100.0.</sub>\n"} {
+	for _, want := range []string{"**Risk:** none - old\n", "- old change\n", "\n---\n<sub>Agent-authored on behalf of Ada Example by [figaro](https://github.com/jack-work/figaro) 0.100.0.</sub>\n"} {
 		if !strings.Contains(r.gh.body, want) {
 			t.Fatalf("the written body lacks %q:\n%s", want, r.gh.body)
 		}

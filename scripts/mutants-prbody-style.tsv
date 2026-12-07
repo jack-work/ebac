@@ -3,7 +3,7 @@ S1-never-styled	sdk/prbody/style.go	return s.Style.All || n > 0 && slices.Contai
 S2-gate-ignored	sdk/prbody/style.go	return s.Style.All || n > 0 && slices.Contains(s.Style.PRs, n)	return true || slices.Contains(s.Style.PRs, n)	./sdk/prbody	TestAPROutsideTheStyleRendersExactlyAsBefore
 S3-no-split	sdk/prbody/style.go	if h, b, a, ok := splitBA(t); ok {	if h, b, a, ok := splitBA(t); false && ok {	./sdk/prbody	TestARiskWithBeforeAndAfterRendersTwoBullets
 S4-no-part-label	sdk/prbody/style.go	return "**" + it[m[2]:m[3]] + ":**" + it[m[3]+1:]	return it	./sdk/prbody	TestABlockListRendersBulletsUnderItsLabel
-S5-no-footer	sdk/prbody/prbody.go	+ Footer(s.Style.FigaroVersion) +	+ "" +	./sdk/prbody	TestAStyledPRRendersBoldLabelsALinkAndTheFooter
+S5-no-footer	sdk/prbody/prbody.go	+ Footer(s.Style.FigaroVersion, s.Style.OnBehalfOf) +	+ "" +	./sdk/prbody	TestAStyledPRRendersBoldLabelsALinkAndTheFooter
 S6-no-version-check	sdk/prbody/prbody.go	if styled && s.Style.FigaroVersion == "" {	if false {	./sdk/prbody	TestAStyledRenderWithoutAFigaroVersionIsRefused
 S7-no-split-check	sdk/prbody/prbody.go	if sl.Split != "" && (sl.Split != SplitBeforeAfter || !sl.Block) {	if false {	./sdk/prbody	TestStyleFieldsAreForLineSlotsAndSplitNeedsBlock
 S8-list-outside-style	sdk/prbody/prbody.go	if !s.Styled(in.PR) {	if false {	./sdk/prbody	TestAListOfPartsIsRefusedOutsideTheStyle

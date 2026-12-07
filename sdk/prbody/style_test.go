@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// test-data: testdata/schema-style.json (testdata/schema.json + block/split/link + style {prs [7], figaro 0.100.0})
+// test-data: testdata/schema-style.json (testdata/schema.json + block/split/link + style {prs [7], figaro 0.100.0, on behalf of Ada Example})
 
 func loadStyle(t *testing.T) *Schema {
 	t.Helper()
@@ -72,7 +72,7 @@ func TestAStyledPRRendersBoldLabelsALinkAndTheFooter(t *testing.T) {
 		"**Proof of build:** run 1234567 at abc1234: succeeded\n",
 		"One record holds the prose. **Record:** [`docs/design/cache.md`](../docs/design/cache.md)\n",
 		"\n  **Mutant:** M1 drop the bound: TestTheBoundAlarms died\n",
-		"\n\n---\n<sub>Agent-authored on behalf of John Kelliher by [figaro](https://github.com/jack-work/figaro) 0.100.0.</sub>\n",
+		"\n\n---\n<sub>Agent-authored on behalf of Ada Example by [figaro](https://github.com/jack-work/figaro) 0.100.0.</sub>\n",
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("styled body lacks %q:\n%s", want, body)
@@ -247,5 +247,72 @@ func TestALooseReadTakesEveryClosingKeywordOutsideCode(t *testing.T) {
 	p := Parse(s, body)
 	if got := norm(p.Values)["links.fixes"]; !reflect.DeepEqual(got, []string{"#5", "#6", "#7", "#8"}) {
 		t.Fatalf("refs %#v", got)
+	}
+}
+
+// The footer names the trusted style.on_behalf_of, else no one, and reads back either way. RED if the footer ignores
+// on_behalf_of or an unset one still renders an "on behalf of" clause.
+func TestTheFooterNamesTheTrustedPrincipalElseNoOne(t *testing.T) {
+	b, err := os.ReadFile("testdata/schema-style.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	unset := strings.Replace(string(b), `"on_behalf_of": "Ada Example",`, ``, 1)
+	if unset == string(b) {
+		t.Fatal("fixture lacks on_behalf_of")
+	}
+	s, err := Load([]byte(unset))
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	body := renderPR(t, s, full(), 7)
+	if want := "\n\n---\n<sub>Agent-authored by [figaro](https://github.com/jack-work/figaro) 0.100.0.</sub>\n"; !strings.HasSuffix(body, want) {
+		t.Fatalf("unset: want the footer naming no one %q:\n%s", want, body)
+	}
+	roundTrip(t, s, body, full())
+	if named := renderPR(t, loadStyle(t), full(), 7); !strings.Contains(named, "<sub>Agent-authored on behalf of Ada Example by [figaro](") {
+		t.Fatalf("set: want the footer naming Ada Example:\n%s", named)
+	}
+}
+
+// Bodies already on GitHub carry footers naming whoever was named when they were written: a footer is recognised by
+// its shape, whatever principal it names or none, so the body still reads back strictly and the footer is never a lost
+// line. RED if footerRE matches only the configured principal or only one of the two shapes.
+func TestAFooterIsRecognisedByItsShapeWhateverItNames(t *testing.T) {
+	s := loadStyle(t)
+	body := renderPR(t, s, full(), 7)
+	ours := "<sub>Agent-authored on behalf of Ada Example by [figaro](https://github.com/jack-work/figaro) 0.100.0.</sub>"
+	for _, footer := range []string{
+		"<sub>Agent-authored on behalf of Grace Sample by [figaro](https://github.com/jack-work/figaro) 0.123.0.</sub>",
+		"<sub>Agent-authored by [figaro](https://github.com/jack-work/figaro) 0.123.0.</sub>",
+	} {
+		posted := strings.Replace(body, ours, footer, 1)
+		if posted == body {
+			t.Fatal("the rendered body lacks the expected footer")
+		}
+		if p := Parse(s, posted); !p.Strict || !p.Styled || !reflect.DeepEqual(norm(p.Values), norm(Parse(s, body).Values)) {
+			t.Errorf("%s: want a strict styled read equal to the rendered one, got strict=%v styled=%v", footer, p.Strict, p.Styled)
+		}
+		if lost := Unmapped(posted, body); len(lost) != 0 {
+			t.Errorf("%s: the footer read as lost prose: %q", footer, lost)
+		}
+	}
+}
+
+// style.on_behalf_of is one trimmed line with no markup; anything else does not load (once, fail closed), so every
+// footer written reads back. RED if one loads.
+func TestAnOnBehalfOfThatCannotReadBackDoesNotLoad(t *testing.T) {
+	b, err := os.ReadFile("testdata/schema-style.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, bad := range []string{`Ada\nExample`, `Ada\tExample`, `Ada <b>Example</b>`, ` Ada Example`, `Ada Example `, ` `} {
+		raw := strings.Replace(string(b), `"on_behalf_of": "Ada Example"`, `"on_behalf_of": "`+bad+`"`, 1)
+		if raw == string(b) {
+			t.Fatal("fixture lacks on_behalf_of")
+		}
+		if _, err := Load([]byte(raw)); err == nil || !strings.Contains(err.Error(), "on_behalf_of") {
+			t.Errorf("%q: want a Load refusal naming on_behalf_of, got %v", bad, err)
+		}
 	}
 }

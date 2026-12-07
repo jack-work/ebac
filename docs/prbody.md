@@ -87,7 +87,12 @@ The same values laid out for a reader inside the same template; deterministic, a
   bullets;
 - a bullet that opens with a short label ("Arm tests: ...") renders the label bold;
 - a `Link "repo_path"` slot naming a repo path renders it as a link;
-- the body ends with a footer, the schema's figaro version.
+- the body ends with a footer: the schema's `style.figaro_version`, and `style.on_behalf_of`, the
+  principal the agent wrote for, when set ("Agent-authored on behalf of <on_behalf_of> by figaro");
+  unset, the footer names no one ("Agent-authored by figaro"). `on_behalf_of` is one trimmed line
+  with no control characters, `<` or `>`, else the schema does not load. `Parse` recognises a footer
+  by its shape, whatever principal it names or none, so bodies posted before a principal changed
+  still read back.
 
 Only the PRs the schema's `Style` names render it (`Style.All`: every PR); any other
 renders as before.

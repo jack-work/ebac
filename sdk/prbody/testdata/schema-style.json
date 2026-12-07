@@ -158,6 +158,7 @@
   },
   "style": {
     "figaro_version": "0.100.0",
+    "on_behalf_of": "Ada Example",
     "prs": [
       7
     ]
