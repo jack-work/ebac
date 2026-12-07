@@ -2,7 +2,6 @@ package form
 
 import (
 	"encoding/json"
-	"path/filepath"
 	"strings"
 
 	"github.com/gluck/ebac/sdk/model"
@@ -145,20 +144,18 @@ func prsOf(form json.RawMessage, local *prsFile) (map[model.PRKey]*model.PRState
 	return prsFromTree(form)
 }
 
-func (s *Store) prsPath(formID string) string {
-	return filepath.Join(s.Root, localDir, strings.TrimPrefix(formID, "@")+".prs.json")
-}
+const prsSuffix = ".prs.json"
 
 // readPRsLocal returns the form's PR detail from disk, or nil when there is
 // none or it is unreadable (said on Warn).
 func (s *Store) readPRsLocal(formID string) *prsFile {
-	raw := s.readFile(s.prsPath(formID), "PR detail", "reading the form's heads alone")
+	raw := s.readRuntime(formID, prsSuffix, "PR detail", "reading the form's heads alone")
 	if raw == nil {
 		return nil
 	}
 	var f prsFile
 	if err := json.Unmarshal(raw, &f); err != nil {
-		s.warnf("ebac: PR detail %s: %v, reading the form's heads alone\n", s.prsPath(formID), err)
+		s.warnf("ebac: PR detail for %s: %v, reading the form's heads alone\n", formID, err)
 		return nil
 	}
 	return &f
@@ -169,5 +166,5 @@ func (s *Store) writePRsLocal(formID string, f *prsFile) error {
 	if f == nil {
 		return nil
 	}
-	return writeAtomic(s.prsPath(formID), model.MustJSON(f))
+	return s.writeRuntime(formID, prsSuffix, model.MustJSON(f))
 }

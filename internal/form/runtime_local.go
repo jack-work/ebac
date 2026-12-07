@@ -35,6 +35,41 @@ import (
 
 const localDir = "runtime"
 
+const scoutSuffix = ".scout.json"
+
+func fileID(formID string) (string, error) {
+	id := strings.TrimPrefix(formID, "@")
+	if id == "" || strings.ContainsAny(id, "/\\.\x00") {
+		return "", fmt.Errorf("form id %q cannot name a file", formID)
+	}
+	return id, nil
+}
+
+func (s *Store) runtimePath(formID, suffix string) (string, error) {
+	id, err := fileID(formID)
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(s.Root, localDir, id+suffix), nil
+}
+
+func (s *Store) readRuntime(formID, suffix, what, then string) json.RawMessage {
+	p, err := s.runtimePath(formID, suffix)
+	if err != nil {
+		s.warnf("ebac: %s: %v, %s\n", what, err, then)
+		return nil
+	}
+	return s.readFile(p, what, then)
+}
+
+func (s *Store) writeRuntime(formID, suffix string, raw json.RawMessage) error {
+	p, err := s.runtimePath(formID, suffix)
+	if err != nil {
+		return err
+	}
+	return writeAtomic(p, raw)
+}
+
 // A keel-branches critic's state (Runtime.KeelBranches: every followed
 // branch's head, commits, threads, paths and fact digests) is the same kind of
 // thing and lives the same way (#150, 2026-12-04: keel-work's was 178 KB of
@@ -44,30 +79,22 @@ const localDir = "runtime"
 // SaveRound after its commit lands.
 const keelLocalSuffix = ".keel_branches.json"
 
-func (s *Store) keelPath(formID string) string {
-	return filepath.Join(s.Root, localDir, strings.TrimPrefix(formID, "@")+keelLocalSuffix)
-}
-
 // readKeelLocal returns the form's keel-branches state from disk, or nil.
 func (s *Store) readKeelLocal(formID string) json.RawMessage {
-	return s.readFile(s.keelPath(formID), "keel-branches state", "starting from nothing")
+	return s.readRuntime(formID, keelLocalSuffix, "keel-branches state", "starting from nothing")
 }
 
 // writeKeelLocal replaces the form's keel-branches state on disk atomically;
 // empty state is never written.
 func (s *Store) writeKeelLocal(formID string, raw json.RawMessage) error {
-	return writeAtomic(s.keelPath(formID), raw)
-}
-
-func (s *Store) localPath(formID string) string {
-	return filepath.Join(s.Root, localDir, strings.TrimPrefix(formID, "@")+".scout.json")
+	return s.writeRuntime(formID, keelLocalSuffix, raw)
 }
 
 // readLocal returns the form's scout state from disk, or nil when there is
 // none or it is unreadable (said on Warn: the round then starts from
 // nothing).
 func (s *Store) readLocal(formID string) json.RawMessage {
-	return s.readFile(s.localPath(formID), "scout state", "starting from nothing")
+	return s.readRuntime(formID, scoutSuffix, "scout state", "starting from nothing")
 }
 
 // readFile reads one of ebac's on-disk JSON files, or nil when it is absent
@@ -91,7 +118,7 @@ func (s *Store) readFile(path, what, then string) json.RawMessage {
 // unique temp name, so two writers never share a temp file. Empty state is
 // never written.
 func (s *Store) writeLocal(formID string, raw json.RawMessage) error {
-	return writeAtomic(s.localPath(formID), raw)
+	return s.writeRuntime(formID, scoutSuffix, raw)
 }
 
 // writeAtomic replaces path with raw through a uniquely named temp file and a
@@ -204,8 +231,8 @@ func (s *Store) DropRecordedChild(formID, key string) {
 	}
 	delete(r.Children, key)
 	s.hold(formID, r)
-	if err := writeAtomic(s.refusedPath(formID), model.MustJSON(r)); err != nil {
-		s.warnf("ebac: state-refused marker %s not rewritten: %v\n", s.refusedPath(formID), err)
+	if err := s.writeRuntime(formID, refusedSuffix, model.MustJSON(r)); err != nil {
+		s.warnf("ebac: state-refused marker for %s not rewritten: %v\n", formID, err)
 	}
 }
 
@@ -213,10 +240,6 @@ func (s *Store) DropRecordedChild(formID, key string) {
 // critic guard), as opposed to figaro failing.
 func Refused(err error) bool {
 	return errors.Is(err, ErrOverBudget) || errors.Is(err, ErrCriticGuard)
-}
-
-func (s *Store) refusedPath(formID string) string {
-	return filepath.Join(s.Root, localDir, strings.TrimPrefix(formID, "@")+refusedSuffix)
 }
 
 // StateRefused returns the critic form's refused-state record, ok false when
@@ -228,7 +251,14 @@ func (s *Store) StateRefused(formID string) (RefusedState, bool) {
 	s.mu.Lock()
 	mem, inMem := s.refusedMem[formID]
 	s.mu.Unlock()
-	raw := s.readFile(s.refusedPath(formID), "state-refused marker", "treating it as refused")
+	p, err := s.runtimePath(formID, refusedSuffix)
+	if err != nil && inMem {
+		return mem, true
+	}
+	if err != nil {
+		return RefusedState{Error: err.Error()}, true
+	}
+	raw := s.readFile(p, "state-refused marker", "treating it as refused")
 	if raw != nil {
 		var r RefusedState
 		_ = json.Unmarshal(raw, &r)
@@ -240,7 +270,7 @@ func (s *Store) StateRefused(formID string) (RefusedState, bool) {
 	if inMem {
 		return mem, true
 	}
-	if _, err := os.Stat(s.refusedPath(formID)); err != nil && errors.Is(err, fs.ErrNotExist) {
+	if _, err := os.Stat(p); err != nil && errors.Is(err, fs.ErrNotExist) {
 		return RefusedState{}, false
 	} else if err != nil {
 		return RefusedState{Error: "marker state unknown: " + err.Error()}, true
@@ -258,7 +288,7 @@ func (s *Store) NoteAlarmed(formID string, at time.Time) error {
 	}
 	r.AlarmedAt = at.UTC()
 	s.hold(formID, r)
-	return writeAtomic(s.refusedPath(formID), model.MustJSON(r))
+	return s.writeRuntime(formID, refusedSuffix, model.MustJSON(r))
 }
 
 // MarkStateRefused records that formID's own state write was refused
@@ -278,7 +308,7 @@ func (s *Store) MarkStateRefused(formID string, err error, children map[string]s
 		r.Children[k] = id
 	}
 	s.hold(formID, r)
-	return writeAtomic(s.refusedPath(formID), model.MustJSON(r))
+	return s.writeRuntime(formID, refusedSuffix, model.MustJSON(r))
 }
 
 func (s *Store) hold(formID string, r RefusedState) {
@@ -295,8 +325,12 @@ func (s *Store) hold(formID string, r RefusedState) {
 // post-landForms save), never by the round's pre-mint save (#150 review B1).
 // A marker that cannot be removed keeps the refusal (fail closed).
 func (s *Store) ClearStateRefused(formID string) {
-	if err := os.Remove(s.refusedPath(formID)); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		s.warnf("ebac: state-refused marker %s not removed (minting stays blocked): %v\n", s.refusedPath(formID), err)
+	p, err := s.runtimePath(formID, refusedSuffix)
+	if err == nil {
+		err = os.Remove(p)
+	}
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		s.warnf("ebac: state-refused marker for %s not removed (minting stays blocked): %v\n", formID, err)
 		return
 	}
 	s.mu.Lock()

@@ -61,8 +61,8 @@
 
       vendorHashes = {
         core = "sha256-JxjMlIqLll6XGZNPkMDY+kvQxZMR6QXyBCYlhAZ2uIk=";
-        "plugins/github" = "sha256-2Nk7GFslxWKr30hwI/qqwJER0HxzjdBsDWj2eHcTxhw=";
-        "plugins/keel" = "sha256-2BdbP+YDSLKRLPT/dFM7b7xGuLOL9WxWGzzBBxIuy3Y=";
+        "plugins/github" = "sha256-ZgV/KjpqKGw9L8gELvis7jqu/5ZBka6IiuipqT5pSlU=";
+        "plugins/keel" = "sha256-RoufXCX08hm3mYR8FrzSHyhH9u2fFKogNDbfAkqo+ZM=";
         "plugins/bandhub" = "sha256-6bf/mAOVqg5vAvAfz8g0G6mja4Z5fvXdI3BGxR1EQlQ=";
         "plugins/roster" = "sha256-bpi0WO4Ki+a5kOwion3Zj0vnUZDoH0w+l0Uj/DQ1nW8=";
       };

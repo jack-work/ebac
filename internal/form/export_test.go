@@ -27,4 +27,7 @@ func ReadFormForTest(s *Store, id string, keys map[string]json.RawMessage) *Crit
 	return &CriticForm{ID: id, Keys: keys, prsLocal: s.readPRsLocal(id)}
 }
 
-func PRsPathForTest(s *Store, id string) string { return s.prsPath(id) }
+func PRsPathForTest(s *Store, id string) string {
+	p, _ := s.runtimePath(id, prsSuffix)
+	return p
+}

@@ -648,7 +648,7 @@ func (s *Store) saveRound(ctx context.Context, w *model.Critic, snap *model.Snap
 			// lost, so until a state write lands again the poller mints no
 			// child for this critic (StateRefused).
 			if merr := s.MarkStateRefused(w.FormID, err, w.Runtime.Children); merr != nil {
-				s.warnf("ebac: critic %s: state-refused marker not written to %s: %v\n", w.Name, s.refusedPath(w.FormID), merr)
+				s.warnf("ebac: critic %s: state-refused marker not written: %v\n", w.Name, merr)
 			}
 		}
 		return err
@@ -662,13 +662,13 @@ func (s *Store) saveRound(ctx context.Context, w *model.Critic, snap *model.Snap
 	// the form holds. A failed write does not fail the round: the file stays
 	// behind (or absent), and the worst case is one full re-read.
 	if err := s.writeLocal(w.FormID, w.Runtime.Scout); err != nil {
-		s.warnf("ebac: critic %s: scout state not saved to %s (next round re-reads more): %v\n", w.Name, s.localPath(w.FormID), err)
+		s.warnf("ebac: critic %s: scout state not saved (next round re-reads more): %v\n", w.Name, err)
 	}
 	if err := s.writeKeelLocal(w.FormID, w.Runtime.KeelBranches); err != nil {
-		s.warnf("ebac: critic %s: keel-branches state not saved to %s (next round re-reads more): %v\n", w.Name, s.keelPath(w.FormID), err)
+		s.warnf("ebac: critic %s: keel-branches state not saved (next round re-reads more): %v\n", w.Name, err)
 	}
 	if err := s.writePRsLocal(w.FormID, detail); err != nil {
-		s.warnf("ebac: critic %s: PR detail not saved to %s (next round diffs against an older one and may repeat events): %v\n", w.Name, s.prsPath(w.FormID), err)
+		s.warnf("ebac: critic %s: PR detail not saved (next round diffs against an older one and may repeat events): %v\n", w.Name, err)
 	}
 	s.remember(w.FormID, written)
 	adoptWritten(w, written)
@@ -1015,8 +1015,8 @@ func applyAuthority(w *model.Critic) []string {
 }
 
 func authorityPath(formID string) (string, bool) {
-	id := strings.TrimPrefix(formID, "@")
-	if authorityDir == "" || id == "" || strings.ContainsAny(id, "/.") {
+	id, err := fileID(formID)
+	if authorityDir == "" || err != nil {
 		return "", false
 	}
 	return filepath.Join(authorityDir, id+".json"), true

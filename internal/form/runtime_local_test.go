@@ -57,7 +57,7 @@ func TestLocalRoundTripAndGuards(t *testing.T) {
 	if got := s.readLocal(id); string(got) != string(state) {
 		t.Fatalf("round trip: %s", got)
 	}
-	if p := s.localPath(id); !strings.HasPrefix(p, filepath.Join(s.Root, "runtime")) || strings.Contains(filepath.Base(p), "@") {
+	if p := runtimeFile(t, s, id, scoutSuffix); !strings.HasPrefix(p, filepath.Join(s.Root, "runtime")) || strings.Contains(filepath.Base(p), "@") {
 		t.Fatalf("path %s", p)
 	}
 	// Empty state never overwrites a saved one.
@@ -73,7 +73,7 @@ func TestLocalRoundTripAndGuards(t *testing.T) {
 		t.Fatalf("runtime dir holds %d files, want 1", len(ents))
 	}
 	// A corrupt file reads as none, and says so.
-	if err := os.WriteFile(s.localPath(id), []byte(`{"cursor":`), 0o644); err != nil {
+	if err := os.WriteFile(runtimeFile(t, s, id, scoutSuffix), []byte(`{"cursor":`), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if got := s.readLocal(id); got != nil {
@@ -166,7 +166,7 @@ func TestLiveScoutStateLivesOnDisk(t *testing.T) {
 
 	// The file is gone and the form carries a copy of the state (written raw,
 	// past Commit).
-	if err := os.Remove(st.localPath(id)); err != nil {
+	if err := os.Remove(runtimeFile(t, st, id, scoutSuffix)); err != nil {
 		t.Fatal(err)
 	}
 	stripScout = func(map[string]json.RawMessage) {} // ebac before this change
@@ -230,4 +230,13 @@ func TestLiveScoutStateLivesOnDisk(t *testing.T) {
 	if got := string(st.readLocal(id)); got != `{"cursor":"m"}` {
 		t.Fatalf("a refused save moved the disk state ahead of the form: %q", got)
 	}
+}
+
+func runtimeFile(t *testing.T, s *Store, id, suffix string) string {
+	t.Helper()
+	p, err := s.runtimePath(id, suffix)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return p
 }

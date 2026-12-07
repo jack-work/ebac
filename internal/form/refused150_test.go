@@ -98,7 +98,7 @@ func TestStateRefusedMarker(t *testing.T) {
 	if err := os.MkdirAll(s.Root+"/runtime", 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(s.refusedPath(id), []byte(`{"at":`), 0o644); err != nil {
+	if err := os.WriteFile(runtimeFile(t, s, id, refusedSuffix), []byte(`{"at":`), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if _, ok := s.StateRefused(id); !ok {
@@ -212,7 +212,7 @@ func TestStateRefusedFailsClosed(t *testing.T) {
 	if err := rw.MarkStateRefused(id, checkBudget(id, 1, 300, 200), nil); err == nil {
 		t.Fatal("control: the marker in a read-only directory was written, the row proves nothing")
 	}
-	if _, err := os.Stat(rw.refusedPath(id)); !errors.Is(err, os.ErrNotExist) {
+	if _, err := os.Stat(runtimeFile(t, rw, id, refusedSuffix)); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("control: the marker's Stat is %v, want does-not-exist", err)
 	}
 	if _, ok := rw.StateRefused(id); !ok {
