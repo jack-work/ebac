@@ -188,9 +188,9 @@ func TestSearchSplitANonTimeoutIsNotRetried(t *testing.T) {
 	}
 }
 
-// liveTimeout is gh-cache's live error, verbatim, minus ebac's own "marks read: " prefix: the "error" line of
-// `ebac show --critic gh-cache` at 2026-12-07T03:01Z, round 2634 polled 2026-12-07T02:52:28Z.
-const liveTimeout = "gh api graphql -f query=<11930 B>: gh: Something went wrong while executing your query on 2026-12-07T02:52:39+00:00. This may be the result of a timeout, or it could be a GitHub bug. Please include `14D9:2167A0:2235CC1:754CC0E:6B161F6C` when reporting this issue."
+// liveTimeout has the shape of gh's GraphQL timeout error (minus ebac's own "marks read: " prefix):
+// an invented timestamp and request id, so no real request is named.
+const liveTimeout = "gh api graphql -f query=<11930 B>: gh: Something went wrong while executing your query on 2001-01-01T00:00:00+00:00. This may be the result of a timeout, or it could be a GitHub bug. Please include `0000:000000:0000000:0000000:00000000` when reporting this issue."
 
 // Row "live timeout": the verbatim live error is a timeout: the call is asked exactly once more (two asks), and
 // answers: the round is whole. RED before the retry: one ask, the search unread (before the split: the round failed).
