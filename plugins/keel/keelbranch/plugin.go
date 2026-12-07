@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gluck/ebac/plugins/keel/keel"
-	"github.com/gluck/ebac/sdk/model"
-	"github.com/gluck/ebac/sdk/plugin"
+	"github.com/jack-work/ebac/plugins/keel/keel"
+	"github.com/jack-work/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/plugin"
 )
 
 // Plugin serves keel-branches. Keel and Now replace keel and the clock in

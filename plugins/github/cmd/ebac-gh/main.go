@@ -5,14 +5,14 @@ package main
 import (
 	"context"
 
-	"github.com/gluck/ebac/plugins/github/internal/author"
-	"github.com/gluck/ebac/plugins/github/internal/ghcache"
-	"github.com/gluck/ebac/plugins/github/internal/goalbeat"
-	"github.com/gluck/ebac/plugins/github/internal/github"
-	"github.com/gluck/ebac/plugins/github/internal/releases"
-	"github.com/gluck/ebac/plugins/github/internal/scout"
-	"github.com/gluck/ebac/sdk/model"
-	"github.com/gluck/ebac/sdk/plugin"
+	"github.com/jack-work/ebac/plugins/github/internal/author"
+	"github.com/jack-work/ebac/plugins/github/internal/ghcache"
+	"github.com/jack-work/ebac/plugins/github/internal/goalbeat"
+	"github.com/jack-work/ebac/plugins/github/internal/github"
+	"github.com/jack-work/ebac/plugins/github/internal/releases"
+	"github.com/jack-work/ebac/plugins/github/internal/scout"
+	"github.com/jack-work/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/plugin"
 )
 
 func main() {

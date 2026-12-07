@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gluck/ebac/sdk/forge"
-	"github.com/gluck/ebac/sdk/model"
-	"github.com/gluck/ebac/sdk/prbody"
+	"github.com/jack-work/ebac/sdk/forge"
+	"github.com/jack-work/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/prbody"
 )
 
 // The PR body renderer and pull request creation (#92 P2). Synthesized fixtures only: repo example/repo,

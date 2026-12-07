@@ -4,9 +4,9 @@ import (
 	"context"
 	"slices"
 
-	"github.com/gluck/ebac/sdk/forge"
-	"github.com/gluck/ebac/sdk/model"
-	"github.com/gluck/ebac/sdk/plugin"
+	"github.com/jack-work/ebac/sdk/forge"
+	"github.com/jack-work/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/plugin"
 )
 
 // wokenPRs are a cache-driven critic's woken PRs (#107): ebacd woke it for

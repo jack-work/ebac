@@ -6,7 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/gluck/ebac/sdk/plugin"
+	"github.com/jack-work/ebac/sdk/plugin"
 	"io"
 	"os"
 	"os/exec"
@@ -17,7 +17,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/gluck/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/model"
 )
 
 // For names the plugin that serves a source. One plugin may serve several

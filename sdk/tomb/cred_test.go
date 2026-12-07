@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gluck/ebac/sdk/forge"
+	"github.com/jack-work/ebac/sdk/forge"
 )
 
 func TestTombGetsItsTokenOnFd3(t *testing.T) {

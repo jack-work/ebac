@@ -6,8 +6,8 @@ import (
 	"sort"
 	"strings"
 
-	keelcfg "github.com/gluck/ebac/sdk/cfg/keel"
-	"github.com/gluck/ebac/sdk/model"
+	keelcfg "github.com/jack-work/ebac/sdk/cfg/keel"
+	"github.com/jack-work/ebac/sdk/model"
 )
 
 // A scope trades completeness for size: rows (which threads, which inbox

@@ -4,18 +4,18 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/gluck/ebac/internal/livetest"
+	"github.com/jack-work/ebac/internal/livetest"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/gluck/ebac/internal/form"
-	"github.com/gluck/ebac/internal/poll"
-	"github.com/gluck/ebac/sdk/forge/forgetest"
-	"github.com/gluck/ebac/sdk/model"
-	"github.com/gluck/ebac/sdk/plugin"
+	"github.com/jack-work/ebac/internal/form"
+	"github.com/jack-work/ebac/internal/poll"
+	"github.com/jack-work/ebac/sdk/forge/forgetest"
+	"github.com/jack-work/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/plugin"
 )
 
 // ghRow is one `gh pr list --json` row as the fake serves it.

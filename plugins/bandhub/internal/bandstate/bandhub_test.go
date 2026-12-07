@@ -6,7 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"github.com/gluck/ebac/sdk/bandhub"
+	"github.com/jack-work/ebac/sdk/bandhub"
 	"net"
 	"net/http"
 	"os"

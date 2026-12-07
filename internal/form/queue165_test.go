@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/gluck/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/model"
 )
 
 // #165 review r1 W2: a critic with no trusted authority and no creation record runs nothing and keeps no queue

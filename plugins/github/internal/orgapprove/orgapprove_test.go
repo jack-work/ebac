@@ -5,15 +5,15 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/gluck/ebac/sdk/cfg/github"
-	"github.com/gluck/ebac/sdk/grants"
+	"github.com/jack-work/ebac/sdk/cfg/github"
+	"github.com/jack-work/ebac/sdk/grants"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/gluck/ebac/plugins/github/internal/approve"
-	"github.com/gluck/ebac/sdk/model"
-	"github.com/gluck/ebac/sdk/plugin"
+	"github.com/jack-work/ebac/plugins/github/internal/approve"
+	"github.com/jack-work/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/plugin"
 )
 
 var t0 = time.Date(2026, 11, 18, 12, 0, 0, 0, time.UTC)

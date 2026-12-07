@@ -5,7 +5,7 @@ package ghcache
 import (
 	"testing"
 
-	praxisstd "github.com/gluck/ebac/internal/praxis"
+	praxisstd "github.com/jack-work/ebac/internal/praxis"
 )
 
 func TestFindingNewlineInSummaryBreaksTitleParsing(t *testing.T) {

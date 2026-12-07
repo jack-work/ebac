@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gluck/ebac/internal/form"
+	"github.com/jack-work/ebac/internal/form"
 )
 
 // BeatOf is the census's one form of kind ebac.daemon; no such form is

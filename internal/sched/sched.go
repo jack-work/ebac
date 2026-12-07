@@ -15,9 +15,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/gluck/ebac/internal/budget"
-	"github.com/gluck/ebac/internal/wake"
-	"github.com/gluck/ebac/sdk/model"
+	"github.com/jack-work/ebac/internal/budget"
+	"github.com/jack-work/ebac/internal/wake"
+	"github.com/jack-work/ebac/sdk/model"
 )
 
 // Defaults. Each is pinned by a test that states the number.

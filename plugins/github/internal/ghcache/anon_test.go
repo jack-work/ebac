@@ -14,8 +14,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gluck/ebac/sdk/model"
-	"github.com/gluck/ebac/sdk/plugin"
+	"github.com/jack-work/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/plugin"
 )
 
 // The anonymous reader (anon.go) serves the marks and deep reads over unauthenticated REST. Fixtures are synthetic:

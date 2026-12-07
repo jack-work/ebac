@@ -3,8 +3,8 @@ package orgapprove
 import (
 	"testing"
 
-	"github.com/gluck/ebac/plugins/github/internal/mergecheck"
-	"github.com/gluck/ebac/sdk/model"
+	"github.com/jack-work/ebac/plugins/github/internal/mergecheck"
+	"github.com/jack-work/ebac/sdk/model"
 )
 
 // Synthetic identities (#147b: the real ones are the fleet's trusted config).

@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"strings"
 
-	"github.com/gluck/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/model"
 )
 
 // A review critic's PR detail (every thread, review and comment, as identity

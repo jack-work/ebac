@@ -3,7 +3,7 @@ package sched
 import (
 	"time"
 
-	"github.com/gluck/ebac/internal/budget"
+	"github.com/jack-work/ebac/internal/budget"
 )
 
 // BeatKind marks ebacd's heartbeat form.

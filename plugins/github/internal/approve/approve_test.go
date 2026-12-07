@@ -6,8 +6,8 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"github.com/gluck/ebac/sdk/cfg/github"
-	"github.com/gluck/ebac/sdk/grants"
+	"github.com/jack-work/ebac/sdk/cfg/github"
+	"github.com/jack-work/ebac/sdk/grants"
 	"os"
 	"regexp"
 	"sort"
@@ -17,9 +17,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gluck/ebac/sdk/model"
-	"github.com/gluck/ebac/sdk/plugin"
-	"github.com/gluck/ebac/sdk/tomb"
+	"github.com/jack-work/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/plugin"
+	"github.com/jack-work/ebac/sdk/tomb"
 )
 
 // Every argv any test in this package hands gh, checked in TestMain: the

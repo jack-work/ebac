@@ -2,7 +2,7 @@ package figaro
 
 import (
 	"context"
-	"github.com/gluck/ebac/internal/livetest"
+	"github.com/jack-work/ebac/internal/livetest"
 	"os"
 	"strings"
 	"sync"

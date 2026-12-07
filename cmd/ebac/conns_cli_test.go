@@ -6,7 +6,7 @@ import (
 
 	"github.com/jack-work/figaro/api/rpc"
 
-	"github.com/gluck/ebac/internal/figaro/figarotest"
+	"github.com/jack-work/ebac/internal/figaro/figarotest"
 )
 
 // #100 acceptance (wick-cymbal 12-01): ONE run of `ebac ls` or `ebac show`

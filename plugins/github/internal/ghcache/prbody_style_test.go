@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gluck/ebac/sdk/prbody"
+	"github.com/jack-work/ebac/sdk/prbody"
 )
 
 // #92g: the readable render reaches an enrolled PR the schema's style names once, with no seat edit (StyleEpoch);

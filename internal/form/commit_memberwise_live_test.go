@@ -6,7 +6,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/gluck/ebac/internal/figaro"
+	"github.com/jack-work/ebac/internal/figaro"
 )
 
 // Live, on a scratch form: does a Commit that rewrites a top-level object

@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gluck/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/model"
 )
 
 // #71gg D4b (the 5-min front tier, 12-03 22:02-22:20Z, reverted at ebac 168 pts/h): two causes, each a row here.

@@ -8,10 +8,10 @@ import (
 
 	"github.com/jack-work/figaro/api/rpc"
 
-	"github.com/gluck/ebac/internal/figaro"
-	"github.com/gluck/ebac/internal/fleet"
-	"github.com/gluck/ebac/internal/form"
-	"github.com/gluck/ebac/internal/sched"
+	"github.com/jack-work/ebac/internal/figaro"
+	"github.com/jack-work/ebac/internal/fleet"
+	"github.com/jack-work/ebac/internal/form"
+	"github.com/jack-work/ebac/internal/sched"
 )
 
 // ebacd's listing (#102): ONE census gives the scheduler its critics and the

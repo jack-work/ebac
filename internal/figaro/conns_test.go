@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gluck/ebac/internal/figaro/figarotest"
+	"github.com/jack-work/ebac/internal/figaro/figarotest"
 )
 
 // The saturating shape (#100, 12-01): a CLI reading every candidate form (ebac ls

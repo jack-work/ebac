@@ -3,7 +3,7 @@ package form
 import (
 	"testing"
 
-	"github.com/gluck/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/model"
 )
 
 // #108: pruneClosed ages an ended PR by its updated_at. The tree and the head

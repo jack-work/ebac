@@ -7,8 +7,8 @@ import (
 
 	"github.com/jack-work/figaro/api/rpc"
 
-	"github.com/gluck/ebac/internal/figaro"
-	"github.com/gluck/ebac/internal/figaro/figarotest"
+	"github.com/jack-work/ebac/internal/figaro"
+	"github.com/jack-work/ebac/internal/figaro/figarotest"
 )
 
 // censusEndpoint is a fake figaro holding: critic c1 (claiming children k1, k2

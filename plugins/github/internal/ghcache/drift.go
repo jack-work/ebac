@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gluck/ebac/sdk/plugin"
-	"github.com/gluck/ebac/sdk/prbody"
+	"github.com/jack-work/ebac/sdk/plugin"
+	"github.com/jack-work/ebac/sdk/prbody"
 )
 
 // Template drift. Once a day per schema repo the cache reads the blob sha of

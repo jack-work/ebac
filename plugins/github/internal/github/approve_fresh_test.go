@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/gluck/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/model"
 )
 
 // An APPROVE is judged on a fresh full read at send time, never on the round's snapshot. The stale

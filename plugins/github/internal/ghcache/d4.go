@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/gluck/ebac/sdk/plugin"
+	"github.com/jack-work/ebac/sdk/plugin"
 )
 
 // #71gg D4 (#107): a mark splits into FORM fields (what a deep read must follow at once) and CHECK fields (the

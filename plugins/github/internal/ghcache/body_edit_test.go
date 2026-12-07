@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gluck/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/model"
 )
 
 // #71aa (11-30 23:50Z): praxis adopt wrote praxis.* on two issue forms; no

@@ -7,8 +7,8 @@ import (
 	"slices"
 	"time"
 
-	"github.com/gluck/ebac/sdk/model"
-	"github.com/gluck/ebac/sdk/plugin"
+	"github.com/jack-work/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/plugin"
 )
 
 // The shared state is an INDEX (#71gg D1, design item71gg-DESIGN.md D1): per

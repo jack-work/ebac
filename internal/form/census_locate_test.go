@@ -7,8 +7,8 @@ import (
 
 	"github.com/jack-work/figaro/api/rpc"
 
-	"github.com/gluck/ebac/internal/figaro"
-	"github.com/gluck/ebac/internal/figaro/figarotest"
+	"github.com/jack-work/ebac/internal/figaro"
+	"github.com/jack-work/ebac/internal/figaro/figarotest"
 )
 
 // #156b: with a locator (ebacd's roster endpoint), FindCritic reads ONE form and

@@ -5,7 +5,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"github.com/gluck/ebac/internal/livetest"
+	"github.com/jack-work/ebac/internal/livetest"
 	"net"
 	"os"
 	"os/user"

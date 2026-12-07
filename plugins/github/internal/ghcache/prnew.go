@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gluck/ebac/sdk/model"
-	"github.com/gluck/ebac/sdk/plugin"
-	"github.com/gluck/ebac/sdk/prbody"
+	"github.com/jack-work/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/plugin"
+	"github.com/jack-work/ebac/sdk/prbody"
 )
 
 // PR creation from the register (ours.pr_new.<id>): a seat asks for a pull

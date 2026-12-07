@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gluck/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/model"
 )
 
 // The form.delta pushes a live figaro daemon sent for `figaro set` on an

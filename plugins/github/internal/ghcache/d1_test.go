@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gluck/ebac/internal/poll"
-	"github.com/gluck/ebac/sdk/model"
-	"github.com/gluck/ebac/sdk/plugin"
+	"github.com/jack-work/ebac/internal/poll"
+	"github.com/jack-work/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/plugin"
 )
 
 // #71gg D1 (design item71gg-DESIGN.md, 12-03): the shared state (runtime.gh_cache) was 130.8 KB of its 128 KB

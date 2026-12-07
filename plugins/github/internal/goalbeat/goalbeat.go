@@ -14,8 +14,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gluck/ebac/sdk/model"
-	"github.com/gluck/ebac/sdk/plugin"
+	"github.com/jack-work/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/plugin"
 )
 
 // Plugin serves goal-beat (in the ebac-gh binary). Now nil is time.Now.

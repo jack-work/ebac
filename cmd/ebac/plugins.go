@@ -1,18 +1,18 @@
 package main
 
 import (
-	"github.com/gluck/ebac/internal/pluginrun"
-	"github.com/gluck/ebac/sdk/bandhub"
-	"github.com/gluck/ebac/sdk/grants"
+	"github.com/jack-work/ebac/internal/pluginrun"
+	"github.com/jack-work/ebac/sdk/bandhub"
+	"github.com/jack-work/ebac/sdk/grants"
 	"os"
 	"path/filepath"
 
-	"github.com/gluck/ebac/internal/figaro"
-	"github.com/gluck/ebac/internal/fleet"
-	"github.com/gluck/ebac/internal/form"
-	"github.com/gluck/ebac/internal/identity"
-	keelcfg "github.com/gluck/ebac/sdk/cfg/keel"
-	"github.com/gluck/ebac/sdk/forge"
+	"github.com/jack-work/ebac/internal/figaro"
+	"github.com/jack-work/ebac/internal/fleet"
+	"github.com/jack-work/ebac/internal/form"
+	"github.com/jack-work/ebac/internal/identity"
+	keelcfg "github.com/jack-work/ebac/sdk/cfg/keel"
+	"github.com/jack-work/ebac/sdk/forge"
 )
 
 // grants are this process's access grants, by the paths that carry them: the

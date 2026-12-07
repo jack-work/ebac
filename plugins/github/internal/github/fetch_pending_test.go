@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gluck/ebac/sdk/forge/forgetest"
-	"github.com/gluck/ebac/sdk/model"
-	"github.com/gluck/ebac/sdk/prdelta"
+	"github.com/jack-work/ebac/sdk/forge/forgetest"
+	"github.com/jack-work/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/prdelta"
 )
 
 // 2026-10-20: a pending review swallowed 344 thread replies on example-org/example-repo#56134

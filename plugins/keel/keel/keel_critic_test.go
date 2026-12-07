@@ -14,8 +14,8 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/gluck/ebac/sdk/model"
-	"github.com/gluck/ebac/sdk/plugin"
+	"github.com/jack-work/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/plugin"
 )
 
 // The fixtures are synthetic keel answers with the shape the ebac endpoint

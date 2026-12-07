@@ -13,16 +13,16 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/gluck/ebac/internal/budget"
-	"github.com/gluck/ebac/internal/figaro"
-	"github.com/gluck/ebac/internal/fleet"
-	"github.com/gluck/ebac/internal/form"
-	"github.com/gluck/ebac/internal/otel"
-	"github.com/gluck/ebac/internal/poll"
-	"github.com/gluck/ebac/internal/sched"
-	"github.com/gluck/ebac/internal/systemd"
-	"github.com/gluck/ebac/internal/wake"
-	"github.com/gluck/ebac/sdk/model"
+	"github.com/jack-work/ebac/internal/budget"
+	"github.com/jack-work/ebac/internal/figaro"
+	"github.com/jack-work/ebac/internal/fleet"
+	"github.com/jack-work/ebac/internal/form"
+	"github.com/jack-work/ebac/internal/otel"
+	"github.com/jack-work/ebac/internal/poll"
+	"github.com/jack-work/ebac/internal/sched"
+	"github.com/jack-work/ebac/internal/systemd"
+	"github.com/jack-work/ebac/internal/wake"
+	"github.com/jack-work/ebac/sdk/model"
 )
 
 // ---------- daemon (ebacd) ----------

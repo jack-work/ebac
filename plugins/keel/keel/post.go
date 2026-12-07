@@ -15,7 +15,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/gluck/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/model"
 )
 
 // DefaultWriteSocket is keel's write endpoint for ebac: POST a thread or a

@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gluck/ebac/sdk/brief"
-	"github.com/gluck/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/brief"
+	"github.com/jack-work/ebac/sdk/model"
 )
 
 // One row per refused flag, in both spellings and both value forms: refused through the sudo endpoint, accepted without

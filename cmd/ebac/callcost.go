@@ -11,9 +11,9 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/gluck/ebac/internal/callpace"
-	"github.com/gluck/ebac/internal/form"
-	"github.com/gluck/ebac/sdk/forge"
+	"github.com/jack-work/ebac/internal/callpace"
+	"github.com/jack-work/ebac/internal/form"
+	"github.com/jack-work/ebac/sdk/forge"
 )
 
 // A one-shot verb's GraphQL spend is booked the way a critic round's is: one

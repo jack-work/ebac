@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gluck/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/model"
 )
 
 // #71gg D1: the core keeps an archived child for the GitHub cache until its lease ends, then drops it (its form

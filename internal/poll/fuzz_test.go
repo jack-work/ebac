@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gluck/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/model"
 )
 
 func FuzzDeliverNeverDuplicatesOrLosesAWake(f *testing.F) {

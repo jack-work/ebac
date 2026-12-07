@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gluck/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/model"
 )
 
 // #71s (live 11-25): the critic form's state grew past figaro's 196,608 B budget (212,621 B asked at 13:16Z) and

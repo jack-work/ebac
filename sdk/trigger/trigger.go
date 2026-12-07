@@ -46,7 +46,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/gluck/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/model"
 )
 
 // OperatorSender is the owner's Teams sender id; `from: operator` matches it,

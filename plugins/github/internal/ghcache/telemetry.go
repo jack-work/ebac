@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gluck/ebac/sdk/plugin"
+	"github.com/jack-work/ebac/sdk/plugin"
 )
 
 // Telemetry is one round's record: what was read and why, what was written,

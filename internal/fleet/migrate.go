@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 
-	ebacform "github.com/gluck/ebac/internal/form"
+	ebacform "github.com/jack-work/ebac/internal/form"
 	"github.com/jack-work/figaro/api/form"
 	"github.com/jack-work/figaro/api/message"
 )

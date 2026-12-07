@@ -16,7 +16,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gluck/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/model"
 )
 
 // Tier cadences: how often a tracked PR's marks are read (DESIGN 4).

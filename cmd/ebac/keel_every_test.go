@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	keelcfg "github.com/gluck/ebac/sdk/cfg/keel"
+	keelcfg "github.com/jack-work/ebac/sdk/cfg/keel"
 )
 
 func TestAFeedCriticPollsWithinAMinuteByDefault(t *testing.T) {

@@ -4,7 +4,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/gluck/ebac/internal/figaro"
+	"github.com/jack-work/ebac/internal/figaro"
 )
 
 // Live tests run against the real angelus. They are gated because they mint

@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gluck/ebac/internal/figaro"
-	"github.com/gluck/ebac/internal/form"
+	"github.com/jack-work/ebac/internal/figaro"
+	"github.com/jack-work/ebac/internal/form"
 )
 
 func TestFigBackoffDelay(t *testing.T) {

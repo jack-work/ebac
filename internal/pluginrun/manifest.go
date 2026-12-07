@@ -13,7 +13,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/gluck/ebac/sdk/plugin"
+	"github.com/jack-work/ebac/sdk/plugin"
 )
 
 // StoreRoot is where a plugin directory and every plugin exe must resolve to.

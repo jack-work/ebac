@@ -1,11 +1,11 @@
 package main
 
 import (
-	"github.com/gluck/ebac/internal/pluginrun"
+	"github.com/jack-work/ebac/internal/pluginrun"
 	"reflect"
 	"testing"
 
-	"github.com/gluck/ebac/internal/identity"
+	"github.com/jack-work/ebac/internal/identity"
 )
 
 // The stamp key is registered as a grant, so the sandbox hides it from every

@@ -60,11 +60,11 @@
       };
 
       vendorHashes = {
-        core = "sha256-uTub2J+zE9uHU5un1jTsemloVbziGghKRpwhj4EncwM=";
-        "plugins/github" = "sha256-R+dgel0ISEEIVUuFbwdzPMh0FL+R8JGB06RFPThOukA=";
-        "plugins/keel" = "sha256-qAVKTxjS+KYm3L3BZ0c5etatT/UMYe/dLaLoV1HI4XY=";
-        "plugins/bandhub" = "sha256-Mf3Gg1cikKlyxIrrEBZZMgpuiNUxmwXYzcbkgzGD7zs=";
-        "plugins/roster" = "sha256-d9MCjHYxuLTqR1wCpXsWUbrEYEkMelXaiuyOCgGq7TI=";
+        core = "sha256-iQvkjZz+b0MQvOSaBNX0UcoSpsONBjzhd2IVyl2rB8w=";
+        "plugins/github" = "sha256-MF0sX0eIc6hAatvaXLUVEUl67q/pAoQ/stkPKDunnqU=";
+        "plugins/keel" = "sha256-GjjW6ggR6cDR7ELpX4K/RiIbmWka5WeWIg+e1yQgrDA=";
+        "plugins/bandhub" = "sha256-Tl/Tih3sRnY/jZRPdvtymZA7pFlqKCIfH8rFI0o0qR4=";
+        "plugins/roster" = "sha256-XibBGhOgjzpnsKTmpK5EhWa6LBCfiQh5eFb4vSUWEMc=";
       };
     in
     {
@@ -127,7 +127,7 @@
             ldflags = [
               "-s"
               "-w"
-              "-X github.com/gluck/ebac/internal/pluginrun.BwrapPath=${final.bubblewrap}/bin/bwrap"
+              "-X github.com/jack-work/ebac/internal/pluginrun.BwrapPath=${final.bubblewrap}/bin/bwrap"
             ];
           };
 

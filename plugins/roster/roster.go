@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gluck/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/model"
 )
 
 // ForksEvery bounds how often the forks key is rewritten: fork births and

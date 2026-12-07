@@ -8,8 +8,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/gluck/ebac/sdk/plugin"
-	"github.com/gluck/ebac/sdk/prbody"
+	"github.com/jack-work/ebac/sdk/plugin"
+	"github.com/jack-work/ebac/sdk/prbody"
 )
 
 // merge_ready: one computed key on every PR entity form of a repo with a body

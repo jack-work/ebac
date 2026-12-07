@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gluck/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/model"
 )
 
 // A github-cache critic's write scope, fields and maintainer come from the trusted config only. A register

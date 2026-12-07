@@ -2,11 +2,11 @@ package main
 
 import (
 	"fmt"
-	"github.com/gluck/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/model"
 	"strings"
 	"testing"
 
-	"github.com/gluck/ebac/internal/identity"
+	"github.com/jack-work/ebac/internal/identity"
 )
 
 func TestVerdictGuardArms(t *testing.T) {

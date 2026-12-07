@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gluck/ebac/internal/praxis"
+	"github.com/jack-work/ebac/internal/praxis"
 )
 
 // #71hh (12-01): praxis issue split left the parent's n at 1 while its

@@ -5,12 +5,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gluck/ebac/sdk/model"
-	"github.com/gluck/ebac/sdk/plugin"
+	"github.com/jack-work/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/plugin"
 )
 
 func quietCritic() *model.Critic {
-	return &model.Critic{Name: "quiet-review", Mode: model.ModeKeel, Source: "keel-threads", FormID: "@0000000a", Keel: feedRef()}
+	return &model.Critic{Name: "quiet-review", Mode: model.ModeKeel, Source: "keel-threads", FormID: "@0e0e0e0e", Keel: feedRef()}
 }
 
 func quietRound(t *testing.T, cl *Client, w *model.Critic) *plugin.Reply {

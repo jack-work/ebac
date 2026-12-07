@@ -3,7 +3,7 @@ package main
 import (
 	"testing"
 
-	"github.com/gluck/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/model"
 )
 
 // TestPRTableRowsAwaitingUsesRealIdentity reproduces the bug where `ebac

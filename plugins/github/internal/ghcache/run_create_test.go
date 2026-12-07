@@ -8,11 +8,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gluck/ebac/internal/poll"
-	praxisstd "github.com/gluck/ebac/internal/praxis"
-	"github.com/gluck/ebac/sdk/forge"
-	"github.com/gluck/ebac/sdk/model"
-	"github.com/gluck/ebac/sdk/plugin"
+	"github.com/jack-work/ebac/internal/poll"
+	praxisstd "github.com/jack-work/ebac/internal/praxis"
+	"github.com/jack-work/ebac/sdk/forge"
+	"github.com/jack-work/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/plugin"
 )
 
 // Run-level proofs of the review r2 blockers (planner ruling): each runs

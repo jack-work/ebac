@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gluck/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/model"
 )
 
 // #108: a 77-PR critic holding 50 ended PRs whose updated_at a form never

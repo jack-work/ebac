@@ -4,8 +4,8 @@
 package main
 
 import (
-	roster "github.com/gluck/ebac/plugins/roster"
-	"github.com/gluck/ebac/sdk/plugin"
+	roster "github.com/jack-work/ebac/plugins/roster"
+	"github.com/jack-work/ebac/sdk/plugin"
 )
 
 func main() {

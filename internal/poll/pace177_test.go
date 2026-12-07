@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gluck/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/model"
 )
 
 // burst is the queue ledger-front flushed at 12-05 02:46Z (#177): 39 thread

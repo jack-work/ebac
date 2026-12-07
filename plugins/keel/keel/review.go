@@ -2,8 +2,8 @@ package keel
 
 import (
 	"encoding/json"
-	keelcfg "github.com/gluck/ebac/sdk/cfg/keel"
-	"github.com/gluck/ebac/sdk/model"
+	keelcfg "github.com/jack-work/ebac/sdk/cfg/keel"
+	"github.com/jack-work/ebac/sdk/model"
 	"sort"
 )
 

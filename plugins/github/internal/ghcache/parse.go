@@ -8,7 +8,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/gluck/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/model"
 )
 
 // The parsers: Go ports of the Lead's board-snapshot.py (architect,

@@ -8,10 +8,10 @@ package main
 import (
 	"context"
 
-	"github.com/gluck/ebac/plugins/github/internal/approve"
-	"github.com/gluck/ebac/plugins/github/internal/orgapprove"
-	"github.com/gluck/ebac/sdk/model"
-	"github.com/gluck/ebac/sdk/plugin"
+	"github.com/jack-work/ebac/plugins/github/internal/approve"
+	"github.com/jack-work/ebac/plugins/github/internal/orgapprove"
+	"github.com/jack-work/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/plugin"
 )
 
 func main() {

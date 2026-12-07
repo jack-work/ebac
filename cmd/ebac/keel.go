@@ -8,10 +8,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gluck/ebac/internal/figaro"
-	"github.com/gluck/ebac/internal/form"
-	keelcfg "github.com/gluck/ebac/sdk/cfg/keel"
-	"github.com/gluck/ebac/sdk/model"
+	"github.com/jack-work/ebac/internal/figaro"
+	"github.com/jack-work/ebac/internal/form"
+	keelcfg "github.com/jack-work/ebac/sdk/cfg/keel"
+	"github.com/jack-work/ebac/sdk/model"
 )
 
 // cmdAddKeel mints a keel-threads watch: role form, critic, optional seat, timer.

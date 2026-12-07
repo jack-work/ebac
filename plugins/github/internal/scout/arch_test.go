@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gluck/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/model"
 )
 
 // archComment is an architect-review[bot] verdict comment on #101, shaped as the bot posts it (#951100, 11-12).

@@ -11,7 +11,7 @@ import (
 	"syscall"
 	"testing"
 
-	"github.com/gluck/ebac/sdk/forge"
+	"github.com/jack-work/ebac/sdk/forge"
 )
 
 // The booking parser's pattern for ebac's journal (copied verbatim 11-25): what a verb's line must match to be booked as ebac:<verb>.

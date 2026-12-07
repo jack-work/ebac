@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gluck/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/model"
 )
 
 // GraphQL points are charged per CALL (min 1), not per node, and every gh

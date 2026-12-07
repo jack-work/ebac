@@ -3,7 +3,7 @@ package fleet
 import (
 	"context"
 	"encoding/json"
-	"github.com/gluck/ebac/internal/livetest"
+	"github.com/jack-work/ebac/internal/livetest"
 	"os"
 	"reflect"
 	"regexp"
@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gluck/ebac/internal/figaro"
-	"github.com/gluck/ebac/internal/form"
-	"github.com/gluck/ebac/sdk/model"
+	"github.com/jack-work/ebac/internal/figaro"
+	"github.com/jack-work/ebac/internal/form"
+	"github.com/jack-work/ebac/sdk/model"
 )
 
 // fill sets every string in v (recursively; one element in each slice, map and pointer) to s.

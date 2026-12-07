@@ -14,7 +14,7 @@ import (
 
 	"github.com/jack-work/figaro/api/rpc"
 
-	"github.com/gluck/ebac/internal/figaro/figarotest"
+	"github.com/jack-work/ebac/internal/figaro/figarotest"
 )
 
 // fakeEbacd answers ebacd's roster endpoint protocol (one JSON request line, one

@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gluck/ebac/sdk/model"
-	"github.com/gluck/ebac/sdk/plugin"
+	"github.com/jack-work/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/plugin"
 )
 
 // Every critic round that calls its plugin leaves one cost line: the upstream spend (GraphQL

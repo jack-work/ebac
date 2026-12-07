@@ -17,7 +17,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gluck/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/model"
 )
 
 // RuleSHA is sha256[:16] of the rule.merge_ready text Steps encode.

@@ -3,7 +3,7 @@ package bandstate
 import (
 	"encoding/json"
 	"fmt"
-	"github.com/gluck/ebac/sdk/bandhub"
+	"github.com/jack-work/ebac/sdk/bandhub"
 	"sort"
 	"strings"
 	"time"

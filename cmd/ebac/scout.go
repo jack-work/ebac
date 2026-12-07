@@ -3,16 +3,16 @@ package main
 import (
 	"context"
 	"fmt"
-	"github.com/gluck/ebac/sdk/cfg/github"
+	"github.com/jack-work/ebac/sdk/cfg/github"
 	"regexp"
 	"strings"
 	"time"
 
-	"github.com/gluck/ebac/internal/figaro"
-	"github.com/gluck/ebac/internal/form"
-	"github.com/gluck/ebac/sdk/forge"
-	"github.com/gluck/ebac/sdk/model"
-	"github.com/gluck/ebac/sdk/relevance"
+	"github.com/jack-work/ebac/internal/figaro"
+	"github.com/jack-work/ebac/internal/form"
+	"github.com/jack-work/ebac/sdk/forge"
+	"github.com/jack-work/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/relevance"
 )
 
 // cmdAddScout mints the GitHub scout (source github-scout): no seat; it

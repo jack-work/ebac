@@ -16,7 +16,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/gluck/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/model"
 )
 
 // DefaultParallel bounds the follows dialled at once (review B2).

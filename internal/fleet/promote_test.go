@@ -3,7 +3,7 @@ package fleet
 import (
 	"testing"
 
-	"github.com/gluck/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/model"
 )
 
 func TestReapPromotedClosesItemsOfFinishedCritics(t *testing.T) {

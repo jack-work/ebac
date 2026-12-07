@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gluck/ebac/sdk/model"
-	"github.com/gluck/ebac/sdk/plugin"
+	"github.com/jack-work/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/plugin"
 )
 
 // August auto-requeue (#165): an issue created from an ask naming a queue

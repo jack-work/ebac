@@ -4,13 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	keelcfg "github.com/gluck/ebac/sdk/cfg/keel"
+	keelcfg "github.com/jack-work/ebac/sdk/cfg/keel"
 	"reflect"
 	"testing"
 	"time"
 
-	"github.com/gluck/ebac/sdk/model"
-	"github.com/gluck/ebac/sdk/plugin"
+	"github.com/jack-work/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/plugin"
 )
 
 func allStamped(string, Verdict) bool { return true }

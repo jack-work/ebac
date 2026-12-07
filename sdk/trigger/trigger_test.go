@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gluck/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/model"
 )
 
 func mustParse(t *testing.T, s string) Rules {

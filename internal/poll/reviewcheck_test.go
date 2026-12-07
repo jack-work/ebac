@@ -4,12 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/gluck/ebac/sdk/plugin"
+	"github.com/jack-work/ebac/sdk/plugin"
 	"strings"
 	"testing"
 
-	"github.com/gluck/ebac/internal/identity"
-	"github.com/gluck/ebac/sdk/model"
+	"github.com/jack-work/ebac/internal/identity"
+	"github.com/jack-work/ebac/sdk/model"
 )
 
 func TestCheckVerdictCountsOnlyAStampedBoundVerdictOfTheCurrentHolder(t *testing.T) {

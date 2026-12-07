@@ -2,13 +2,13 @@ package bandstate
 
 import (
 	"context"
-	"github.com/gluck/ebac/sdk/bandhub"
+	"github.com/jack-work/ebac/sdk/bandhub"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/gluck/ebac/sdk/model"
-	"github.com/gluck/ebac/sdk/plugin"
+	"github.com/jack-work/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/plugin"
 )
 
 func mirror() model.Critic {

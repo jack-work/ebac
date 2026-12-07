@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gluck/ebac/internal/figaro"
+	"github.com/jack-work/ebac/internal/figaro"
 )
 
 // forms is a fake store: id -> keys; an id mapped to nil is gone; "@err" is unreadable.

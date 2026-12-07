@@ -7,9 +7,9 @@ import (
 
 	"github.com/jack-work/figaro/api/rpc"
 
-	"github.com/gluck/ebac/internal/figaro"
-	"github.com/gluck/ebac/internal/figaro/figarotest"
-	"github.com/gluck/ebac/internal/form"
+	"github.com/jack-work/ebac/internal/figaro"
+	"github.com/jack-work/ebac/internal/figaro/figarotest"
+	"github.com/jack-work/ebac/internal/form"
 )
 
 // #102 acceptance: one roster (ebac ls --live, and ebacd's own) lists figaro

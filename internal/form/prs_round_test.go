@@ -3,15 +3,15 @@ package form_test
 import (
 	"bytes"
 	"encoding/json"
-	"github.com/gluck/ebac/sdk/prdelta"
+	"github.com/jack-work/ebac/sdk/prdelta"
 	"os"
 	"sort"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/gluck/ebac/internal/form"
-	"github.com/gluck/ebac/sdk/model"
+	"github.com/jack-work/ebac/internal/form"
+	"github.com/jack-work/ebac/sdk/model"
 )
 
 const formID = "@ac44d671aaaaaaaaaaaaaaaaaaaaaaaa"

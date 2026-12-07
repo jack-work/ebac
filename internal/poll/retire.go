@@ -4,8 +4,8 @@ import (
 	"sort"
 	"time"
 
-	"github.com/gluck/ebac/sdk/model"
-	"github.com/gluck/ebac/sdk/plugin"
+	"github.com/jack-work/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/plugin"
 )
 
 // maxArchived bounds runtime.archived_children: past it the entries ending

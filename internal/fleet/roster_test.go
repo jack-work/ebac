@@ -4,12 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/gluck/ebac/internal/sched"
+	"github.com/jack-work/ebac/internal/sched"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/gluck/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/model"
 )
 
 // Health reads ebacd's heartbeat, never last_polled (a quiet round persists nothing, so last_polled lags by hours on

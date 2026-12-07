@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gluck/ebac/sdk/model"
-	"github.com/gluck/ebac/sdk/plugin"
+	"github.com/jack-work/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/plugin"
 )
 
 var orgCritic = &model.Critic{Name: "oa", Source: model.SourceOrgApprove, InputsForm: "@board",

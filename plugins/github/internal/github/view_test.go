@@ -11,11 +11,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gluck/ebac/internal/form"
-	"github.com/gluck/ebac/plugins/github/internal/ghcache"
-	"github.com/gluck/ebac/sdk/forge/forgetest"
-	"github.com/gluck/ebac/sdk/model"
-	"github.com/gluck/ebac/sdk/plugin"
+	"github.com/jack-work/ebac/internal/form"
+	"github.com/jack-work/ebac/plugins/github/internal/ghcache"
+	"github.com/jack-work/ebac/sdk/forge/forgetest"
+	"github.com/jack-work/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/plugin"
 )
 
 //go:embed testdata/view/cases.json

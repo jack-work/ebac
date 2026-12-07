@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gluck/ebac/internal/praxis"
+	"github.com/jack-work/ebac/internal/praxis"
 )
 
 // #165 (August auto-requeue), the CLI's side: a child's create ask names the queue its parent names, so the sync

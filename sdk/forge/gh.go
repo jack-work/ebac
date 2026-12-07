@@ -15,7 +15,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/gluck/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/model"
 )
 
 // GitHub access goes through the authenticated `gh` CLI rather than a token

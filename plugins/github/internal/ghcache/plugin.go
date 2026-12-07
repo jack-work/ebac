@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gluck/ebac/sdk/forge"
-	"github.com/gluck/ebac/sdk/model"
-	"github.com/gluck/ebac/sdk/plugin"
+	"github.com/jack-work/ebac/sdk/forge"
+	"github.com/jack-work/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/plugin"
 )
 
 // Plugin serves github-cache. GH and Now replace the forge and the clock in

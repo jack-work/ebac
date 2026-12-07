@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gluck/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/model"
 )
 
 // #71gg D3 (12-04): the entity cap is the core's MaxChildren, raised 100 -> 160 so the work CONFORM apply

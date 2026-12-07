@@ -3,7 +3,7 @@ package poll
 import (
 	"testing"
 
-	"github.com/gluck/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/model"
 )
 
 // Observed live in production use: one reviewer's single review

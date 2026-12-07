@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gluck/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/model"
 )
 
 // fakeCommentGH holds comments by node id as GitHub would answer the

@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gluck/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/model"
 )
 
 func routedEv(id, route string, tier model.Tier) model.Event {

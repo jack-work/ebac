@@ -6,7 +6,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/gluck/ebac/sdk/prbody"
+	"github.com/jack-work/ebac/sdk/prbody"
 )
 
 // merge_ready (#92 P3). Synthesized fixtures only: example/repo#7 by "ours", head "h2", reviewers r1..r3.

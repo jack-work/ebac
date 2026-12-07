@@ -7,7 +7,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/gluck/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/model"
 )
 
 type cwLog struct {

@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gluck/ebac/sdk/forge"
-	"github.com/gluck/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/forge"
+	"github.com/jack-work/ebac/sdk/model"
 )
 
 // comment_edit (#64). Synthesized fixtures only: repo example/repo, logins "ours" / "someone", node ids

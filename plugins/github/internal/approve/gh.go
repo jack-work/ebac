@@ -5,14 +5,14 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/gluck/ebac/sdk/cfg/github"
-	"github.com/gluck/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/cfg/github"
+	"github.com/jack-work/ebac/sdk/model"
 	"os"
 	"strconv"
 	"strings"
 	"time"
 
-	"github.com/gluck/ebac/sdk/forge"
+	"github.com/jack-work/ebac/sdk/forge"
 )
 
 // GH is this source's whole GHE surface: two reads and one APPROVE, on Repo

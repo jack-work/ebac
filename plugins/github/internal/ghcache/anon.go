@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gluck/ebac/sdk/forge"
+	"github.com/jack-work/ebac/sdk/forge"
 )
 
 const AnonAPI = "https://api.github.com"

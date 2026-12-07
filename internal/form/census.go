@@ -13,8 +13,8 @@ import (
 
 	"github.com/jack-work/figaro/api/rpc"
 
-	"github.com/gluck/ebac/internal/figaro"
-	"github.com/gluck/ebac/sdk/model"
+	"github.com/jack-work/ebac/internal/figaro"
+	"github.com/jack-work/ebac/sdk/model"
 )
 
 // Census is ONE listing of figaro and the ebac forms read from it (#102):

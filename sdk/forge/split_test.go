@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/gluck/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/model"
 )
 
 func refsN(n int) []model.PRRef {

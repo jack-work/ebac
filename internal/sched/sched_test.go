@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gluck/ebac/internal/budget"
-	"github.com/gluck/ebac/sdk/model"
+	"github.com/jack-work/ebac/internal/budget"
+	"github.com/jack-work/ebac/sdk/model"
 )
 
 const ghe = "github:microsoft.ghe.com"

@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gluck/ebac/internal/form"
-	"github.com/gluck/ebac/sdk/model"
+	"github.com/jack-work/ebac/internal/form"
+	"github.com/jack-work/ebac/sdk/model"
 )
 
 const child = `{"form":{"praxis":{"topic":"T","k":1,"n":1,"parent":1000,"summary":"First piece","delivers":"one outcome","status":"in-progress"}},"parent":{"number":1000,"open":true,"status":"split"}}`

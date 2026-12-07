@@ -20,7 +20,7 @@ package plugin
 import (
 	"encoding/json"
 
-	"github.com/gluck/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/model"
 )
 
 // Version is the protocol's MAJOR revision; a reply of any other major is

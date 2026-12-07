@@ -27,9 +27,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gluck/ebac/sdk/grants"
-	"github.com/gluck/ebac/sdk/model"
-	"github.com/gluck/ebac/sdk/tomb"
+	"github.com/jack-work/ebac/sdk/grants"
+	"github.com/jack-work/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/tomb"
 )
 
 //go:embed testdata/replay-double-approve/reviews-before.json

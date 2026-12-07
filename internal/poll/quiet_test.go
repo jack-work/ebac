@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/gluck/ebac/sdk/plugin"
+	"github.com/jack-work/ebac/sdk/plugin"
 )
 
 func TestOnlyACleanQuietReplyMakesAQuietRound(t *testing.T) {

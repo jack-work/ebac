@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gluck/ebac/internal/praxis"
+	"github.com/jack-work/ebac/internal/praxis"
 )
 
 // #157: a child is created with every leaf section, so split takes one JSON file per child, and every

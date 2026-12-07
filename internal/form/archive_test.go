@@ -5,13 +5,13 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/gluck/ebac/internal/livetest"
+	"github.com/jack-work/ebac/internal/livetest"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/gluck/ebac/internal/figaro"
-	"github.com/gluck/ebac/sdk/model"
+	"github.com/jack-work/ebac/internal/figaro"
+	"github.com/jack-work/ebac/sdk/model"
 	"github.com/jack-work/figaro/api/rpc"
 )
 

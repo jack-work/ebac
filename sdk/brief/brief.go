@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gluck/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/model"
 )
 
 // The brief is what actually costs money: it is a turn. The round's change is

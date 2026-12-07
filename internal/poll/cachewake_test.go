@@ -5,8 +5,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/gluck/ebac/internal/wake"
-	"github.com/gluck/ebac/sdk/model"
+	"github.com/jack-work/ebac/internal/wake"
+	"github.com/jack-work/ebac/sdk/model"
 )
 
 // #107: a cache-driven critic's round carries its wake keys (the PRs to

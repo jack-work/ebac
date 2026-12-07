@@ -6,9 +6,9 @@ import (
 
 	"github.com/jack-work/figaro/api/rpc"
 
-	"github.com/gluck/ebac/internal/figaro"
-	"github.com/gluck/ebac/internal/figaro/figarotest"
-	"github.com/gluck/ebac/internal/form"
+	"github.com/jack-work/ebac/internal/figaro"
+	"github.com/jack-work/ebac/internal/figaro/figarotest"
+	"github.com/jack-work/ebac/internal/form"
 )
 
 // twinCritics is a fake figaro with critic c1 claimed by two forms and critic

@@ -2,7 +2,7 @@ package pluginrun
 
 import (
 	"context"
-	"github.com/gluck/ebac/sdk/plugin"
+	"github.com/jack-work/ebac/sdk/plugin"
 	"net"
 	"os"
 	"os/exec"
@@ -12,7 +12,7 @@ import (
 	"syscall"
 	"testing"
 
-	"github.com/gluck/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/model"
 )
 
 // probe is the fake plugin's look at the sandbox from inside: it reaches for

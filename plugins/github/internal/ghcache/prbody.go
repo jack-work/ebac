@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gluck/ebac/sdk/model"
-	"github.com/gluck/ebac/sdk/prbody"
+	"github.com/jack-work/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/prbody"
 )
 
 // The PR body renderer. A pull request whose repo has a trusted body schema

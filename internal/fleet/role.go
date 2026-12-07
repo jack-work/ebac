@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/gluck/ebac/internal/figaro"
+	"github.com/jack-work/ebac/internal/figaro"
 )
 
 // FormReader reads a form's keys (figaro.Figaro.Form; a fake in tests).

@@ -10,10 +10,10 @@ import (
 	"strings"
 	"time"
 
-	praxisstd "github.com/gluck/ebac/internal/praxis"
-	"github.com/gluck/ebac/sdk/disclose"
-	"github.com/gluck/ebac/sdk/model"
-	"github.com/gluck/ebac/sdk/plugin"
+	praxisstd "github.com/jack-work/ebac/internal/praxis"
+	"github.com/jack-work/ebac/sdk/disclose"
+	"github.com/jack-work/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/plugin"
 )
 
 // Creation (A2): the two writes with no base to diff, so each is made

@@ -16,13 +16,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gluck/ebac/internal/figaro"
-	"github.com/gluck/ebac/internal/form"
-	"github.com/gluck/ebac/internal/livetest"
-	"github.com/gluck/ebac/internal/pluginrun"
-	"github.com/gluck/ebac/internal/poll"
-	"github.com/gluck/ebac/sdk/model"
-	"github.com/gluck/ebac/sdk/plugin"
+	"github.com/jack-work/ebac/internal/figaro"
+	"github.com/jack-work/ebac/internal/form"
+	"github.com/jack-work/ebac/internal/livetest"
+	"github.com/jack-work/ebac/internal/pluginrun"
+	"github.com/jack-work/ebac/internal/poll"
+	"github.com/jack-work/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/plugin"
 )
 
 // The shipped plugin binaries answer the protocol through a real exec: each

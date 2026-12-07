@@ -7,8 +7,8 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	keelcfg "github.com/gluck/ebac/sdk/cfg/keel"
-	"github.com/gluck/ebac/sdk/model"
+	keelcfg "github.com/jack-work/ebac/sdk/cfg/keel"
+	"github.com/jack-work/ebac/sdk/model"
 )
 
 func FuzzExactNametag(f *testing.F) {
@@ -46,7 +46,7 @@ func FuzzExactNametag(f *testing.F) {
 
 func FuzzSeatNametags(f *testing.F) {
 	f.Add("c9ff4e17aabbccddeeff00112233445", "admin", "jack")
-	f.Add("@000000ce", "admin", "")
+	f.Add("@c9ff4e17", "admin", "")
 	f.Add(" ", "a", "b")
 	f.Add("x ⟩ y", "a", "b")
 	f.Fuzz(func(t *testing.T, seat, a1, a2 string) {

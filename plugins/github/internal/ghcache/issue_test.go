@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gluck/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/model"
 )
 
 // #45: issue entity forms. One form per tracked issue (<repo>-issue-<n>), gh.kind issue, the conversation

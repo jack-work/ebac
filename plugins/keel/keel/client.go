@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	keelcfg "github.com/gluck/ebac/sdk/cfg/keel"
+	keelcfg "github.com/jack-work/ebac/sdk/cfg/keel"
 	"io"
 	"net"
 	"net/http"
@@ -16,7 +16,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/gluck/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/model"
 )
 
 // ErrGone is keel saying the repo is not there for us: the socket is missing

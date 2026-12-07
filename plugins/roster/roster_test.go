@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gluck/ebac/sdk/model"
-	"github.com/gluck/ebac/sdk/plugin"
+	"github.com/jack-work/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/plugin"
 )
 
 var now = time.Date(2026, 11, 10, 12, 0, 0, 0, time.UTC)

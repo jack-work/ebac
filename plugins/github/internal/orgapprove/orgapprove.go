@@ -14,17 +14,17 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/gluck/ebac/sdk/cfg/github"
-	"github.com/gluck/ebac/sdk/grants"
+	"github.com/jack-work/ebac/sdk/cfg/github"
+	"github.com/jack-work/ebac/sdk/grants"
 	"regexp"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
 
-	"github.com/gluck/ebac/plugins/github/internal/approve"
-	"github.com/gluck/ebac/sdk/model"
-	"github.com/gluck/ebac/sdk/plugin"
+	"github.com/jack-work/ebac/plugins/github/internal/approve"
+	"github.com/jack-work/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/plugin"
 )
 
 const (

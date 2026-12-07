@@ -28,7 +28,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/gluck/ebac/sdk/disclose"
+	"github.com/jack-work/ebac/sdk/disclose"
 )
 
 // Slot types.

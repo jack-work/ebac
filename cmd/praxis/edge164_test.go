@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gluck/ebac/internal/praxis"
+	"github.com/jack-work/ebac/internal/praxis"
 )
 
 // #164 (August piece 1): the hand verbs (status, done, split) move an issue only along an edge

@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gluck/ebac/sdk/plugin"
+	"github.com/jack-work/ebac/sdk/plugin"
 )
 
 // #108: a review critic failed every round with 'plugin gh round: reply

@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	praxisstd "github.com/gluck/ebac/internal/praxis"
-	"github.com/gluck/ebac/sdk/forge"
-	"github.com/gluck/ebac/sdk/model"
+	praxisstd "github.com/jack-work/ebac/internal/praxis"
+	"github.com/jack-work/ebac/sdk/forge"
+	"github.com/jack-work/ebac/sdk/model"
 )
 
 // createGH is GitHub for the creation tests: our issues (open and closed,

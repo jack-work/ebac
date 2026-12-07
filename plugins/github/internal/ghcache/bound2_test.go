@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gluck/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/model"
 )
 
 // busyWorld: n open PRs each with comments comments, the first ours of them ours.

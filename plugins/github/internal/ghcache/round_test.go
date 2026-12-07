@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gluck/ebac/sdk/forge"
-	"github.com/gluck/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/forge"
+	"github.com/jack-work/ebac/sdk/model"
 )
 
 // fakeGH answers the queries this package sends from a world of PRs (production-shaped: the captured deep reads),

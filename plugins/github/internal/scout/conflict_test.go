@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gluck/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/model"
 )
 
 // A merge into a PR's base does not bump the PR's updatedAt (gate-10 #951000, 11-12): the base-head watch rides the

@@ -18,7 +18,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gluck/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/model"
 )
 
 // costKeepDays is how many day files of round lines a critic keeps.

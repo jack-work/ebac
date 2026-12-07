@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gluck/ebac/sdk/model"
-	"github.com/gluck/ebac/sdk/plugin"
+	"github.com/jack-work/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/plugin"
 )
 
 // #search-split: the first marks call carried EVERY search plus up to 40 PR marks. Live (gh-cache, an internal repo,

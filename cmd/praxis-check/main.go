@@ -12,8 +12,8 @@ import (
 	"io"
 	"os"
 
-	"github.com/gluck/ebac/internal/form"
-	"github.com/gluck/ebac/internal/praxis"
+	"github.com/jack-work/ebac/internal/form"
+	"github.com/jack-work/ebac/internal/praxis"
 )
 
 type input struct {

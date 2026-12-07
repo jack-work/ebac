@@ -8,9 +8,9 @@ import (
 	"strconv"
 	"strings"
 
-	praxisstd "github.com/gluck/ebac/internal/praxis"
-	"github.com/gluck/ebac/sdk/model"
-	"github.com/gluck/ebac/sdk/plugin"
+	praxisstd "github.com/jack-work/ebac/internal/praxis"
+	"github.com/jack-work/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/plugin"
 )
 
 func RootsKey(repo string) string { return repoKey(repo) + "-roots" }

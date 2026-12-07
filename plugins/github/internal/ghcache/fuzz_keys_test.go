@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	praxisstd "github.com/gluck/ebac/internal/praxis"
-	"github.com/gluck/ebac/sdk/model"
+	praxisstd "github.com/jack-work/ebac/internal/praxis"
+	"github.com/jack-work/ebac/sdk/model"
 )
 
 func FuzzParseConfigBounds(f *testing.F) {

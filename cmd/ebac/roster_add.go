@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/gluck/ebac/internal/figaro"
-	"github.com/gluck/ebac/internal/form"
-	"github.com/gluck/ebac/sdk/model"
+	"github.com/jack-work/ebac/internal/figaro"
+	"github.com/jack-work/ebac/internal/form"
+	"github.com/jack-work/ebac/sdk/model"
 )
 
 // cmdAddRoster mints the role roster (plugin ebac-roster): a role form the

@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gluck/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/model"
 )
 
 // #150 (b): the form budget follows figaro's segment size: 3/32 of it, so

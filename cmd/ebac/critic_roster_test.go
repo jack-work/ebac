@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 
-	"github.com/gluck/ebac/internal/figaro"
-	"github.com/gluck/ebac/internal/form"
+	"github.com/jack-work/ebac/internal/figaro"
+	"github.com/jack-work/ebac/internal/form"
 )
 
 // #156b review B3: ebacd's endpoint never names a critic two forms claim, so a

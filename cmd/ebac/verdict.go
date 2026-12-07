@@ -8,12 +8,12 @@ import (
 	"io"
 	"time"
 
-	"github.com/gluck/ebac/internal/figaro"
-	"github.com/gluck/ebac/internal/form"
-	"github.com/gluck/ebac/internal/identity"
-	"github.com/gluck/ebac/internal/poll"
-	keelcfg "github.com/gluck/ebac/sdk/cfg/keel"
-	"github.com/gluck/ebac/sdk/model"
+	"github.com/jack-work/ebac/internal/figaro"
+	"github.com/jack-work/ebac/internal/form"
+	"github.com/jack-work/ebac/internal/identity"
+	"github.com/jack-work/ebac/internal/poll"
+	keelcfg "github.com/jack-work/ebac/sdk/cfg/keel"
+	"github.com/jack-work/ebac/sdk/model"
 )
 
 // cmdVerdict records the caller's verdict on a keel critic's review: the

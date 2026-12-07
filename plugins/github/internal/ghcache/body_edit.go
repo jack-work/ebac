@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"strings"
 
-	praxisstd "github.com/gluck/ebac/internal/praxis"
-	"github.com/gluck/ebac/sdk/disclose"
-	"github.com/gluck/ebac/sdk/model"
+	praxisstd "github.com/jack-work/ebac/internal/praxis"
+	"github.com/jack-work/ebac/sdk/disclose"
+	"github.com/jack-work/ebac/sdk/model"
 )
 
 // #71aa (11-30 23:50Z): praxis adopt wrote praxis.* on two issue forms and

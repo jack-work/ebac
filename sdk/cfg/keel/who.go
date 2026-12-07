@@ -5,7 +5,7 @@ import (
 	"path"
 	"strings"
 
-	"github.com/gluck/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/model"
 )
 
 const NametagSep = " ⟩ "

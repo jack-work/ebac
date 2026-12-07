@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gluck/ebac/sdk/forge/forgetest"
-	"github.com/gluck/ebac/sdk/model"
-	"github.com/gluck/ebac/sdk/plugin"
+	"github.com/jack-work/ebac/sdk/forge/forgetest"
+	"github.com/jack-work/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/plugin"
 )
 
 // #107: a cache-driven critic's woken round reads ONLY the woken PRs (and a

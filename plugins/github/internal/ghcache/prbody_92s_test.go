@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gluck/ebac/sdk/prbody"
+	"github.com/jack-work/ebac/sdk/prbody"
 )
 
 // #92s: the PR body renderer never drops prose silently (a line of a body taken in from outside whose facts the

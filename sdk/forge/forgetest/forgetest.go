@@ -16,8 +16,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gluck/ebac/sdk/forge"
-	"github.com/gluck/ebac/sdk/forge/fakegql"
+	"github.com/jack-work/ebac/sdk/forge"
+	"github.com/jack-work/ebac/sdk/forge/fakegql"
 )
 
 // FakeGH points GH.run at THIS test binary, re-executed as a child process

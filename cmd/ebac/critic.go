@@ -5,18 +5,18 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
-	"github.com/gluck/ebac/sdk/cfg/github"
+	"github.com/jack-work/ebac/sdk/cfg/github"
 	"os"
 	"strings"
 	"time"
 
-	"github.com/gluck/ebac/internal/figaro"
-	"github.com/gluck/ebac/internal/fleet"
-	"github.com/gluck/ebac/internal/form"
-	"github.com/gluck/ebac/sdk/brief"
-	keelcfg "github.com/gluck/ebac/sdk/cfg/keel"
-	"github.com/gluck/ebac/sdk/forge"
-	"github.com/gluck/ebac/sdk/model"
+	"github.com/jack-work/ebac/internal/figaro"
+	"github.com/jack-work/ebac/internal/fleet"
+	"github.com/jack-work/ebac/internal/form"
+	"github.com/jack-work/ebac/sdk/brief"
+	keelcfg "github.com/jack-work/ebac/sdk/cfg/keel"
+	"github.com/jack-work/ebac/sdk/forge"
+	"github.com/jack-work/ebac/sdk/model"
 )
 
 // ---------- add ----------

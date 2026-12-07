@@ -4,19 +4,19 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/gluck/ebac/internal/pluginrun"
+	"github.com/jack-work/ebac/internal/pluginrun"
 	"io"
 	"sort"
 	"strings"
 	"time"
 
-	"github.com/gluck/ebac/internal/figaro"
-	"github.com/gluck/ebac/internal/form"
-	"github.com/gluck/ebac/internal/identity"
-	"github.com/gluck/ebac/internal/otel"
-	"github.com/gluck/ebac/internal/wake"
-	"github.com/gluck/ebac/sdk/model"
-	"github.com/gluck/ebac/sdk/plugin"
+	"github.com/jack-work/ebac/internal/figaro"
+	"github.com/jack-work/ebac/internal/form"
+	"github.com/jack-work/ebac/internal/identity"
+	"github.com/jack-work/ebac/internal/otel"
+	"github.com/jack-work/ebac/internal/wake"
+	"github.com/jack-work/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/plugin"
 )
 
 // backoff mirrors prangl's proven policy: five attempts, 30s doubling to a

@@ -8,8 +8,8 @@ import (
 
 	"github.com/jack-work/figaro/api/rpc"
 
-	"github.com/gluck/ebac/internal/figaro"
-	"github.com/gluck/ebac/internal/figaro/figarotest"
+	"github.com/jack-work/ebac/internal/figaro"
+	"github.com/jack-work/ebac/internal/figaro/figarotest"
 )
 
 // Listing critics reads every candidate form (#100: ls read 380-670) with at

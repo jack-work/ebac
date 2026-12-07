@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/gluck/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/model"
 )
 
 // --view needs a cache-driven critic (a view with no cache would read

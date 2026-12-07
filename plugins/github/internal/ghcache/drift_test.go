@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gluck/ebac/sdk/model"
-	"github.com/gluck/ebac/sdk/plugin"
-	"github.com/gluck/ebac/sdk/prbody"
+	"github.com/jack-work/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/plugin"
+	"github.com/jack-work/ebac/sdk/prbody"
 )
 
 // Template drift and the one-shot body import (#92 P4). Synthesized fixtures only (prbody_test.go's template).

@@ -11,10 +11,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gluck/ebac/internal/form"
-	"github.com/gluck/ebac/internal/praxis"
-	"github.com/gluck/ebac/sdk/model"
-	"github.com/gluck/ebac/sdk/plugin"
+	"github.com/jack-work/ebac/internal/form"
+	"github.com/jack-work/ebac/internal/praxis"
+	"github.com/jack-work/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/plugin"
 )
 
 // #165 (August auto-requeue): the core's queue writes. Literal oracles: the entry keys below are

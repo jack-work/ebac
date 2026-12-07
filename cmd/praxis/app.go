@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gluck/ebac/internal/praxis"
+	"github.com/jack-work/ebac/internal/praxis"
 )
 
 // App holds praxis's collaborators; tests replace Forms, Now, NewID and Sleep.

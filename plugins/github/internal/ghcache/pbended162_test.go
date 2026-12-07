@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gluck/ebac/sdk/model"
-	"github.com/gluck/ebac/sdk/prbody"
+	"github.com/jack-work/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/prbody"
 )
 
 // #162 incident replay: a CLOSED PR (another author's) whose form a seat enrolled (prbody.enrolled true, slots on

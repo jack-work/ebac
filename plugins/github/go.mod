@@ -1,10 +1,10 @@
-module github.com/gluck/ebac/plugins/github
+module github.com/jack-work/ebac/plugins/github
 
 go 1.25.8
 
 require (
-	github.com/gluck/ebac v0.0.0
-	github.com/gluck/ebac/sdk v0.0.0
+	github.com/jack-work/ebac v0.0.0
+	github.com/jack-work/ebac/sdk v0.0.0
 )
 
 require (
@@ -16,6 +16,6 @@ require (
 // The core is required only by the EBAC_LIVE tests (they drive the plugin
 // through the core's poller); the plugin binaries import sdk only.
 replace (
-	github.com/gluck/ebac => ../..
-	github.com/gluck/ebac/sdk => ../../sdk
+	github.com/jack-work/ebac => ../..
+	github.com/jack-work/ebac/sdk => ../../sdk
 )

@@ -6,8 +6,8 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/gluck/ebac/plugins/github/internal/mergecheck"
-	"github.com/gluck/ebac/sdk/model"
+	"github.com/jack-work/ebac/plugins/github/internal/mergecheck"
+	"github.com/jack-work/ebac/sdk/model"
 )
 
 // prFields is everything a pass reads about one PR, in one GraphQL selection:

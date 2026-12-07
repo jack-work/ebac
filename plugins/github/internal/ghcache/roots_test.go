@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gluck/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/model"
 )
 
 // issue-trees: one roots form per repo lists the repo's issue 0 forms, newest first, for the order page.

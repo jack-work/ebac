@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gluck/ebac/sdk/model"
-	"github.com/gluck/ebac/sdk/plugin"
-	"github.com/gluck/ebac/sdk/trigger"
+	"github.com/jack-work/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/plugin"
+	"github.com/jack-work/ebac/sdk/trigger"
 )
 
 // figaro's real recent tags (2026-11-09), newest first as the API returns them.

@@ -6,10 +6,10 @@ package main
 import (
 	"context"
 
-	"github.com/gluck/ebac/plugins/keel/keel"
-	"github.com/gluck/ebac/plugins/keel/keelbranch"
-	"github.com/gluck/ebac/sdk/model"
-	"github.com/gluck/ebac/sdk/plugin"
+	"github.com/jack-work/ebac/plugins/keel/keel"
+	"github.com/jack-work/ebac/plugins/keel/keelbranch"
+	"github.com/jack-work/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/plugin"
 )
 
 func main() {

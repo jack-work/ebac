@@ -3,7 +3,7 @@ package github
 import (
 	"testing"
 
-	"github.com/gluck/ebac/sdk/forge/forgetest"
+	"github.com/jack-work/ebac/sdk/forge/forgetest"
 )
 
 // TestHelperProcess is the fake gh child; see forgetest.FakeGH.

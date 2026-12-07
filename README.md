@@ -228,7 +228,7 @@ the critic's source fields and snapshot), `post` (posts the core has already aut
 delivery, lease, archival and the schedule (ebacd).
 
 **Sandbox.** Each plugin execs under bubblewrap (path fixed at build time,
-`-X github.com/gluck/ebac/internal/pluginrun.BwrapPath=...`, never PATH): own user, pid and mount
+`-X github.com/jack-work/ebac/internal/pluginrun.BwrapPath=...`, never PATH): own user, pid and mount
 namespaces, no capabilities, no nested user namespaces, host network. Of the core uid's grants it
 sees only what it needs; the others are empty tmpfs dirs. The figaro socket is hidden from all.
 

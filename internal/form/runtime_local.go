@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gluck/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/model"
 )
 
 // A scout's runtime state (Runtime.Scout: the cursor, every tracked PR's and

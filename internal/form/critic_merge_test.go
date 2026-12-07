@@ -3,13 +3,13 @@ package form
 import (
 	"context"
 	"encoding/json"
-	"github.com/gluck/ebac/internal/livetest"
+	"github.com/jack-work/ebac/internal/livetest"
 	"os/exec"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/gluck/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/model"
 )
 
 func TestMergeCritic(t *testing.T) {

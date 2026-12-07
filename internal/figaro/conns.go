@@ -12,7 +12,7 @@ import (
 	"github.com/jack-work/figaro/api/transport"
 	"github.com/jack-work/jkrpc"
 
-	"github.com/gluck/ebac/internal/figclient"
+	"github.com/jack-work/ebac/internal/figclient"
 )
 
 // Connections (#100, 12-01). figarod answers each connection

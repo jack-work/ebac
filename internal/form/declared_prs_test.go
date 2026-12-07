@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gluck/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/model"
 )
 
 // #85/#88: a registration's declared critic.prs are the one source of truth for that critic's declared PRs.

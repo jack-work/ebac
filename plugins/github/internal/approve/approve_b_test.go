@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gluck/ebac/sdk/grants"
-	"github.com/gluck/ebac/sdk/model"
-	"github.com/gluck/ebac/sdk/plugin"
+	"github.com/jack-work/ebac/sdk/grants"
+	"github.com/jack-work/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/plugin"
 )
 
 // #27 B: OpRound prepares and posts nothing; the record carries this round's token. RED if the post moves back into

@@ -7,10 +7,10 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/gluck/ebac/plugins/github/internal/ghcache"
-	"github.com/gluck/ebac/sdk/forge"
-	"github.com/gluck/ebac/sdk/model"
-	"github.com/gluck/ebac/sdk/plugin"
+	"github.com/jack-work/ebac/plugins/github/internal/ghcache"
+	"github.com/jack-work/ebac/sdk/forge"
+	"github.com/jack-work/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/plugin"
 )
 
 // A view critic (model.Critic.View) builds its PR states from the GitHub

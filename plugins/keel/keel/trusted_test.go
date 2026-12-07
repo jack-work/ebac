@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gluck/ebac/internal/form"
-	"github.com/gluck/ebac/plugins/keel/keel"
-	"github.com/gluck/ebac/sdk/model"
+	"github.com/jack-work/ebac/internal/form"
+	"github.com/jack-work/ebac/plugins/keel/keel"
+	"github.com/jack-work/ebac/sdk/model"
 )
 
 // The negative: a keel critic whose FORM carries a token_cmd (a script that leaves a marker) and a keel URL, read

@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/gluck/ebac/internal/systemd"
+	"github.com/jack-work/ebac/internal/systemd"
 )
 
 // ---------- init ----------

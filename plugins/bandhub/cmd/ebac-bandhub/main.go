@@ -4,8 +4,8 @@
 package main
 
 import (
-	"github.com/gluck/ebac/plugins/bandhub/internal/bandstate"
-	"github.com/gluck/ebac/sdk/plugin"
+	"github.com/jack-work/ebac/plugins/bandhub/internal/bandstate"
+	"github.com/jack-work/ebac/sdk/plugin"
 )
 
 func main() {

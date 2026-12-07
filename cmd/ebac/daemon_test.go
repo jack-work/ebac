@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gluck/ebac/internal/figaro"
-	"github.com/gluck/ebac/internal/livetest"
-	"github.com/gluck/ebac/internal/sched"
+	"github.com/jack-work/ebac/internal/figaro"
+	"github.com/jack-work/ebac/internal/livetest"
+	"github.com/jack-work/ebac/internal/sched"
 )
 
 // RED if a default budget number moves: GHE GraphQL 40/h burst 10 floor 1000, REST 600/h burst 60; beat every minute.

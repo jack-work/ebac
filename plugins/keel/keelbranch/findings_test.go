@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	keel "github.com/gluck/ebac/plugins/keel/keel"
+	keel "github.com/jack-work/ebac/plugins/keel/keel"
 )
 
 func TestFindingShortOrEmptyCommitClaimsEveryThread(t *testing.T) {

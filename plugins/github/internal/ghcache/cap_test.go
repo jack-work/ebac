@@ -9,10 +9,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gluck/ebac/internal/poll"
-	praxisstd "github.com/gluck/ebac/internal/praxis"
-	"github.com/gluck/ebac/sdk/model"
-	"github.com/gluck/ebac/sdk/plugin"
+	"github.com/jack-work/ebac/internal/poll"
+	praxisstd "github.com/jack-work/ebac/internal/praxis"
+	"github.com/jack-work/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/plugin"
 )
 
 // #71w: creates stalled at the form cap (11-26 03Z, 11-27 21-22Z, 11-28 02Z):

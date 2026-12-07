@@ -5,9 +5,9 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/gluck/ebac/internal/form"
-	"github.com/gluck/ebac/sdk/model"
-	"github.com/gluck/ebac/sdk/trigger"
+	"github.com/jack-work/ebac/internal/form"
+	"github.com/jack-work/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/trigger"
 )
 
 // Classify is the core's decision for every source: the critic's trigger

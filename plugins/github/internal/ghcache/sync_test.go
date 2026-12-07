@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gluck/ebac/sdk/forge"
-	"github.com/gluck/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/forge"
+	"github.com/jack-work/ebac/sdk/model"
 )
 
 // Every fixture here is synthesized: repo acme/widget, logins our-author / other-author / stranger, node ids

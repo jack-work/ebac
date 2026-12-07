@@ -9,7 +9,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/gluck/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/model"
 )
 
 // cacheWaker turns a moved GitHub-cache entity into wakes of the critics

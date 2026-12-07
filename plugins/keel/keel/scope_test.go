@@ -2,14 +2,14 @@ package keel
 
 import (
 	"encoding/json"
-	keelcfg "github.com/gluck/ebac/sdk/cfg/keel"
+	keelcfg "github.com/jack-work/ebac/sdk/cfg/keel"
 	"reflect"
 	"sort"
 	"strings"
 	"testing"
 
-	"github.com/gluck/ebac/sdk/model"
-	"github.com/gluck/ebac/sdk/plugin"
+	"github.com/jack-work/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/plugin"
 )
 
 func keysOf(kv ...string) map[string]json.RawMessage {

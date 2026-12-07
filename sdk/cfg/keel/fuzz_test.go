@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gluck/ebac/sdk/model"
-	"github.com/gluck/ebac/sdk/trigger"
+	"github.com/jack-work/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/trigger"
 )
 
 func FuzzPathGlobs(f *testing.F) {

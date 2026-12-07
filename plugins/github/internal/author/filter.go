@@ -4,13 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/gluck/ebac/sdk/cfg/github"
+	"github.com/jack-work/ebac/sdk/cfg/github"
 	"strings"
 	"sync"
 
-	"github.com/gluck/ebac/sdk/forge"
-	"github.com/gluck/ebac/sdk/model"
-	"github.com/gluck/ebac/sdk/relevance"
+	"github.com/jack-work/ebac/sdk/forge"
+	"github.com/jack-work/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/relevance"
 )
 
 // The relevance filter (ops work order 2026-11-09, owner via the Lead:

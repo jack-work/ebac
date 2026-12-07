@@ -1,15 +1,15 @@
 package fleet
 
 import (
-	"github.com/gluck/ebac/sdk/prdelta"
+	"github.com/jack-work/ebac/sdk/prdelta"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
-	ebacbrief "github.com/gluck/ebac/sdk/brief"
-	"github.com/gluck/ebac/sdk/forge"
-	"github.com/gluck/ebac/sdk/model"
+	ebacbrief "github.com/jack-work/ebac/sdk/brief"
+	"github.com/jack-work/ebac/sdk/forge"
+	"github.com/jack-work/ebac/sdk/model"
 )
 
 func TestAsReviewerWakesOnPushAndOwnDismissal(t *testing.T) {

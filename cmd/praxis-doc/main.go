@@ -4,7 +4,7 @@ package main
 import (
 	"fmt"
 
-	"github.com/gluck/ebac/internal/praxis"
+	"github.com/jack-work/ebac/internal/praxis"
 )
 
 func main() { fmt.Print(praxis.GenDoc()) }

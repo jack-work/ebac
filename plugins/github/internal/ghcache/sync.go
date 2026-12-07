@@ -12,11 +12,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gluck/ebac/sdk/disclose"
-	"github.com/gluck/ebac/sdk/forge"
-	"github.com/gluck/ebac/sdk/model"
-	"github.com/gluck/ebac/sdk/plugin"
-	"github.com/gluck/ebac/sdk/prbody"
+	"github.com/jack-work/ebac/sdk/disclose"
+	"github.com/jack-work/ebac/sdk/forge"
+	"github.com/jack-work/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/plugin"
+	"github.com/jack-work/ebac/sdk/prbody"
 )
 
 // The write path (slice 3, wave 1; DESIGN 2 and 8). A seat changes GitHub by

@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gluck/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/model"
 )
 
 // #93r B3 (12-02: the live cache sat at max 90 with 57 open issues of ours + 33 PRs while 6 open PRs of ours went

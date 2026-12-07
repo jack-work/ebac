@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gluck/ebac/sdk/disclose"
-	"github.com/gluck/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/disclose"
+	"github.com/jack-work/ebac/sdk/model"
 )
 
 // Authorize refuses a disclosing body and passes the same post clean (the term list: sdk/disclose).

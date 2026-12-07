@@ -9,10 +9,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gluck/ebac/internal/figaro"
-	"github.com/gluck/ebac/internal/fleet"
-	"github.com/gluck/ebac/internal/form"
-	"github.com/gluck/ebac/sdk/forge"
+	"github.com/jack-work/ebac/internal/figaro"
+	"github.com/jack-work/ebac/internal/fleet"
+	"github.com/jack-work/ebac/internal/form"
+	"github.com/jack-work/ebac/sdk/forge"
 )
 
 // ---------- roster ----------

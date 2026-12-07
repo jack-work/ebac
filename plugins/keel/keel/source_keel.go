@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	keelcfg "github.com/gluck/ebac/sdk/cfg/keel"
+	keelcfg "github.com/jack-work/ebac/sdk/cfg/keel"
 	"reflect"
 	"sort"
 	"strings"
@@ -13,8 +13,8 @@ import (
 
 	"github.com/jack-work/figaro/api/handle"
 
-	"github.com/gluck/ebac/sdk/model"
-	"github.com/gluck/ebac/sdk/plugin"
+	"github.com/jack-work/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/plugin"
 )
 
 // Source translates one keel repo's comment threads into a critic's inbox and

@@ -4,13 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/gluck/ebac/sdk/cfg/github"
+	"github.com/jack-work/ebac/sdk/cfg/github"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
 
-	"github.com/gluck/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/model"
 )
 
 // leanFields: scalars and one totalCount, no comment bodies (1 point for 14

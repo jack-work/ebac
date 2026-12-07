@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gluck/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/model"
 )
 
 // testRV are synthetic review identities (#147b: the real ones are the fleet's trusted config); the fixtures use them.

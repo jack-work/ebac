@@ -10,12 +10,12 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/gluck/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/model"
 )
 
 // BwrapPath is bubblewrap's absolute path, fixed at build time:
 //
-//	-ldflags "-X github.com/gluck/ebac/internal/pluginrun.BwrapPath=<store>/bin/bwrap"
+//	-ldflags "-X github.com/jack-work/ebac/internal/pluginrun.BwrapPath=<store>/bin/bwrap"
 //
 // It is never looked up on PATH: whoever controls PATH would choose the
 // sandbox.

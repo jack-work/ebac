@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"sync"
 
-	"github.com/gluck/ebac/internal/figaro"
+	"github.com/jack-work/ebac/internal/figaro"
 )
 
 // ---------- paths ----------

@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gluck/ebac/internal/wake"
-	"github.com/gluck/ebac/sdk/model"
+	"github.com/jack-work/ebac/internal/wake"
+	"github.com/jack-work/ebac/sdk/model"
 )
 
 // keysRun records each round's wake keys (nil: a full round). A round
