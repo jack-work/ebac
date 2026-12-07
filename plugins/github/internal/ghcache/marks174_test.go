@@ -135,18 +135,5 @@ func TestMarksReadOneFailedCallKeepsTheOthers(t *testing.T) {
 	}
 }
 
-// Rejecting witness: the FIRST marks call (it carries the searches) still fails the round, as before #174.
-func TestMarksReadFirstCallStillFailsTheRound(t *testing.T) {
-	gh, c, st := many(t, 85)
-	_, ttl := cfg(t, hotAuthor)
-	gh.failGQL = func(q string) error {
-		if strings.Contains(q, "s0: search(") { // the first marks call: it carries the searches
-			return errors.New("graphql: timeout")
-		}
-		return nil
-	}
-	_, err := Run(context.Background(), gh, st, Pass{Reviewers: testRV, Config: c, ClosedTTL: ttl, Now: t0.Add(HotEvery), Children: gh.children, Landed: gh.landed})
-	if err == nil || err.Error() != "marks read: graphql: timeout" {
-		t.Fatalf("err = %v; want 'marks read: graphql: timeout'", err)
-	}
-}
+// The former witness "the first marks call (it carries the searches) still fails the round" is gone with
+// #search-split: a search is its own call and a failed one leaves the round incomplete (searchsplit_test.go).
