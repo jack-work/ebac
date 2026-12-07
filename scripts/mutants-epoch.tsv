@@ -1,5 +1,5 @@
 # deep-read epoch mutants (#71ee): id file old new package test-regex
-E1-no-epoch-stored	plugins/github/internal/ghcache/ghcache.go	e.Epoch = DeepEpoch	_ = DeepEpoch	./plugins/github/internal/ghcache	TestAnOlderDeepReadIsRedoneOncePerPR
+E1-no-epoch-stored	plugins/github/internal/ghcache/run_write.go	e.Epoch = DeepEpoch	_ = DeepEpoch	./plugins/github/internal/ghcache	TestAnOlderDeepReadIsRedoneOncePerPR
 E2-no-cap	plugins/github/internal/ghcache/run_diff.go	dp.epochDue[:min(len(dp.epochDue), EpochPerRound)]	dp.epochDue	./plugins/github/internal/ghcache	TestAnOlderDeepReadIsRedoneOncePerPR
 E3-no-trigger	plugins/github/internal/ghcache/run_diff.go	!e.DeepAt.IsZero() && (e.Epoch < DeepEpoch || rd.renderDue[k])	!e.DeepAt.IsZero() && (false || rd.renderDue[k])	./plugins/github/internal/ghcache	TestAnOlderDeepReadIsRedoneOncePerPR
 E4-epoch-bumped	plugins/github/internal/ghcache/config.go	const DeepEpoch = 2	const DeepEpoch = 3	./plugins/github/internal/ghcache	TestAnOlderDeepReadIsRedoneOncePerPR

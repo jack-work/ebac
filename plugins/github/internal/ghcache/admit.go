@@ -266,7 +266,7 @@ func admitAtCap(p Pass, st *State, ents map[string]*Entity, marks map[string]Mar
 // prIdle: a held PR may leave its slot: it is open, its form was read this
 // round, and nothing is open on it (a pending write, a redo, an alarm, an
 // over-bound episode or conflict, a comment create, a want, a form edit;
-// step 4b's tests, pendingWrite and formEdited: the cap runs before 4b, so
+// judgeForm's tests, pendingWrite and formEdited: the cap runs before it, so
 // a seat's edit is not yet a redo).
 func prIdle(p Pass, k string, e *Entity) bool {
 	if e.cold || e.ended() || e.Pend != nil || e.Redo || len(e.Alarms) > 0 || len(e.Over) > 0 || len(e.Conflicts) > 0 || len(e.CommentNew) > 0 {
@@ -282,7 +282,7 @@ func prIdle(p Pass, k string, e *Entity) bool {
 
 // endedWriteOpen: a held ENDED form may not leave at the cap while a write
 // to GitHub is in flight on it (#71gg D2 N6). In flight:
-//   - a redo (step 0 resolves every Pend before the cap: an unlanded write
+//   - a redo (land resolves every Pend before the cap: an unlanded write
 //     is a redo; a cold entity's kept Pend is one too);
 //   - its form not read this round: what it asks is not known (as prIdle);
 //   - the round it ends, while its write path is not yet shed (Base or PB
@@ -296,7 +296,7 @@ func prIdle(p Pass, k string, e *Entity) bool {
 // Bounds: from its second ended round the ended mirror reverts label, draft
 // and resolved edits (nothing written), so only a comment ask can hold it; a
 // same ask still "creating" past CreatedTTL (24 h from its record) no longer
-// holds the slot, and every ended form retires at ClosedTTL (step 3) whatever
+// holds the slot, and every ended form retires at ClosedTTL (lifetimes) whatever
 // it holds. Held here, it is a form with work open: tier-1 PRs of ours wait
 // behind it (AlarmCapOurs names them).
 func endedWriteOpen(p Pass, k string, e *Entity, now time.Time) bool {
@@ -328,14 +328,14 @@ func endedWriteOpen(p Pass, k string, e *Entity, now time.Time) bool {
 }
 
 // pendingWrite: the form asks for a write to GitHub (a gh field, a new
-// comment, a PR body slot, a merge key citation): step 4b reads it deep.
+// comment, a PR body slot, a merge key citation): judgeForm reads it deep.
 func pendingWrite(p Pass, fv *formView, e *Entity) bool {
 	return (fv.gh != nil && e.Base != nil && pending(fv.gh, e.Base)) || len(fv.want.New) > 0 || pbPending(fv, e, p.Schemas) ||
 		(len(fv.mergeRaw) > 0 && hash12(string(fv.mergeRaw)) != e.MergeIn)
 }
 
 // formEdited: a seat edited the form outside its write fields (a read-only
-// field or an unknown key): step 4b reads it deep.
+// field or an unknown key): judgeForm reads it deep.
 func formEdited(fv *formView, e *Entity) bool {
 	return fv.gh != nil && ((e.RO != "" && roHash(fv.gh) != e.RO) || len(fv.unknown) > 0)
 }

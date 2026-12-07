@@ -283,7 +283,7 @@ func compactCreated(cr *Create) {
 const AlarmCreateWaiting = "create-waiting"
 
 // waitingCreates counts the creates recorded and not yet posted: each wants
-// a form slot this round (Run step 4 makes room for them first).
+// a form slot this round (admit makes room for them first).
 func waitingCreates(cs map[string]*Create) int {
 	n := 0
 	for _, cr := range cs {
@@ -400,7 +400,7 @@ func (c *creator) finish(id string, cr *Create) ([]plugin.FormWrite, bool) {
 	// No slot, no spend (#71w): the adopt listing waits with the create. A
 	// create still waiting at its second round is an alarm on the register,
 	// one value for as long as it waits (the register is not rewritten for
-	// it); the cap's ended forms already yielded to it (Run step 4).
+	// it); the cap's ended forms already yielded to it (admit).
 	if c.room() <= 0 {
 		if cr.Waits < 2 {
 			cr.Waits++ // counted to 2 only: a stable state writes nothing new while it waits

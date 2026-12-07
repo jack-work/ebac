@@ -164,7 +164,7 @@ func (s *syncer) praxisBody(k string, e *Entity, pr *PR, G GH, F *GH, fv *formVi
 		s.alarm(k, e, kind, FieldBodyAlarm, detail, nil, form, gh)
 		e.PraxisSeen, e.Render = seen, RenderEpoch
 	}
-	// An issue the cache created is seeded in Run step 4b (never rewritten for that alone).
+	// An issue the cache created is seeded in judgeForm (never rewritten for that alone).
 	want, wantT, gotT := hash12(body), hash12(title), hash12(G.Title)
 	if want == G.Body.Hash && wantT == gotT {
 		e.PraxisBody, e.PraxisTitle, e.PraxisSeen, e.Render = want, wantT, seen, RenderEpoch // GitHub has the rendered title and body

@@ -4,8 +4,24 @@ import (
 	"context"
 	"fmt"
 	"maps"
+	"strings"
 	"time"
 )
+
+// Run is one round.
+func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
+	if m := p.Reviewers.Missing(); len(m) > 0 {
+		return Result{State: prev}, fmt.Errorf("the trusted config does not set %s (#147b)", strings.Join(m, ", "))
+	}
+	rd := newRoundRun(ctx, gh, prev, p)
+	rd.hydrate()
+	if err := rd.fetch(); err != nil {
+		return rd.r, err
+	}
+	rd.diff()
+	rd.write()
+	return rd.r, nil
+}
 
 type roundRun struct {
 	ctx      context.Context
