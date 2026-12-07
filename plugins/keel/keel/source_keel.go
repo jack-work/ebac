@@ -273,6 +273,7 @@ type keelRound struct {
 	pos map[string]int
 	// byPath is the threads read this round (nil: none read).
 	byPath map[string][]Thread
+	quiet  bool
 }
 
 // positions maps every comment's inbox key to its place in its thread.
@@ -295,7 +296,7 @@ func fetchRound(ctx context.Context, cl *Client, st *model.KeelState, ref *model
 			return keelRound{}, err
 		}
 		ev, items, index := keelDiff(st, ref, byPath)
-		return keelRound{ev, items, index, positions(byPath), byPath}, nil
+		return keelRound{events: ev, items: items, index: index, pos: positions(byPath), byPath: byPath}, nil
 	}
 	if !st.FeedStarted {
 		head, err := feedHead(ctx, cl, ref.Repo)
@@ -309,7 +310,7 @@ func fetchRound(ctx context.Context, cl *Client, st *model.KeelState, ref *model
 		ev, items, index := keelDiff(st, ref, byPath)
 		st.Cursor, st.FeedStarted = head, true
 		st.Seen, st.Resolved = nil, nil
-		return keelRound{ev, items, index, positions(byPath), byPath}, nil
+		return keelRound{events: ev, items: items, index: index, pos: positions(byPath), byPath: byPath}, nil
 	}
 	evs, next, err := cl.Events(ctx, ref.Repo, st.Cursor, feedWait)
 	if err != nil {
@@ -317,7 +318,7 @@ func fetchRound(ctx context.Context, cl *Client, st *model.KeelState, ref *model
 	}
 	if len(evs) == 0 {
 		st.Cursor = next
-		return keelRound{}, nil
+		return keelRound{quiet: feedWait > 0}, nil
 	}
 	byPath, err := cl.Threads(ctx, ref.Repo)
 	if err != nil {
@@ -469,6 +470,8 @@ func round(ctx context.Context, cl *Client, w *model.Critic, seat string, keys m
 		rep.SetKey("threads", sc.indexValue(r.index))
 	}
 	reviewRound(ctx, cl, rep, w, st, keys, r.byPath)
+	rep.Quiet = r.quiet && len(rep.Events) == 0 && len(rep.Inbox) == 0 && len(rep.Wake) == 0 &&
+		len(rep.Set) == 0 && len(rep.Forms) == 0 && len(rep.Pings) == 0
 	return rep
 }
 
