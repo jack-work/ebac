@@ -6,8 +6,14 @@ import (
 	"strings"
 )
 
-// Signature is how every comment of ours is signed.
-const Signature = "John Kelliher's agents (figaro builder)"
+const DefaultSignature = "figaro builder"
+
+func signature(sig string) string {
+	if s := strings.TrimSpace(sig); s != "" {
+		return s
+	}
+	return DefaultSignature
+}
 
 // Title renders "[<topic>]", one "[k-n]" per ancestor piece (its path, root first), its own
 // "[<k>-<n>]" and the summary: a child of piece [2-5] reads "[topic][2-5][1-3] ..." (#157).
@@ -108,36 +114,36 @@ func Body(i Issue) string {
 }
 
 // ClaimComment is posted once, when the issue is claimed.
-func ClaimComment(i Issue) string {
+func ClaimComment(i Issue, sig string) string {
 	who := ""
 	if i.Assignee != "" {
 		who = fmt.Sprintf(" Assignee: @%s.", i.Assignee)
 	}
-	return fmt.Sprintf("Claimed by %s.%s", Signature, who)
+	return fmt.Sprintf("Claimed by %s.%s", signature(sig), who)
 }
 
 // StatusComment is posted on each status change other than claim, split and done.
-func StatusComment(i Issue) string {
+func StatusComment(i Issue, sig string) string {
 	s := fmt.Sprintf("**Status:** %s", i.Status)
 	if len(i.PRs) > 0 {
 		s += " (" + prList(i.PRs) + ")"
 	}
-	return s + "\n\n" + Signature
+	return s + "\n\n" + signature(sig)
 }
 
 // SplitComment is posted when the issue splits into its children; it lists them in k order.
-func SplitComment(i Issue) string {
+func SplitComment(i Issue, sig string) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "**Status:** split into a stack of %s\n\n", pieces(stackN(i)))
 	for _, c := range sortedChildren(i) {
 		b.WriteString(childLine(i, c) + "\n")
 	}
-	b.WriteString("\n" + Signature)
+	b.WriteString("\n" + signature(sig))
 	return b.String()
 }
 
 // DoneComment is posted when the issue is done, with its PRs (or, for an issue 0, its children).
-func DoneComment(i Issue) string {
+func DoneComment(i Issue, sig string) string {
 	var b strings.Builder
 	b.WriteString("**Status:** done")
 	if len(i.PRs) > 0 {
@@ -145,7 +151,7 @@ func DoneComment(i Issue) string {
 	} else if len(i.Children) > 0 {
 		b.WriteString(": every piece of the stack is done")
 	}
-	b.WriteString("\n\n" + Signature)
+	b.WriteString("\n\n" + signature(sig))
 	return b.String()
 }
 
@@ -157,28 +163,16 @@ func prList(prs []int) string {
 	return strings.Join(ps, ", ")
 }
 
-// Rendered is every text GitHub shows for an issue.
 type Rendered struct {
-	Title, Body, Comment string
+	Title, Body string
 }
 
-// Render validates and renders an issue; Comment is the comment its current status posts.
+// Render validates and renders an issue.
 func Render(i Issue, parent *ParentState) (Rendered, error) {
 	if err := Validate(i, parent); err != nil {
 		return Rendered{}, err
 	}
-	r := Rendered{Title: Title(i), Body: Body(i)}
-	switch i.Status {
-	case Claimed:
-		r.Comment = ClaimComment(i)
-	case Split:
-		r.Comment = SplitComment(i)
-	case Done:
-		r.Comment = DoneComment(i)
-	default:
-		r.Comment = StatusComment(i)
-	}
-	return r, nil
+	return Rendered{Title: Title(i), Body: Body(i)}, nil
 }
 
 func pieces(n int) string {

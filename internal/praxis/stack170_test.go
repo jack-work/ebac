@@ -32,7 +32,7 @@ func TestASplitPieceRendersItsStack(t *testing.T) {
 			t.Errorf("body lacks %q:\n%s", want, b)
 		}
 	}
-	if s := SplitComment(splitPiece()); !strings.Contains(s, "split into a stack of 2 pieces") || !strings.Contains(s, "- [4-15][1-2] #3627") {
+	if s := SplitComment(splitPiece(), exampleSig); !strings.Contains(s, "split into a stack of 2 pieces") || !strings.Contains(s, "- [4-15][1-2] #3627") {
 		t.Errorf("split comment:\n%s", s)
 	}
 }

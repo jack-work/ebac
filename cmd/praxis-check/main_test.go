@@ -3,16 +3,26 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/gluck/ebac/internal/form"
+	"github.com/gluck/ebac/sdk/model"
 )
 
 const child = `{"form":{"praxis":{"topic":"T","k":1,"n":1,"parent":1000,"summary":"First piece","delivers":"one outcome","status":"in-progress"}},"parent":{"number":1000,"open":true,"status":"split"}}`
 
 func call(t *testing.T, verb, in string) (int, map[string]string) {
 	t.Helper()
+	return callSigned(t, verb, in, "")
+}
+
+func callSigned(t *testing.T, verb, in, sig string) (int, map[string]string) {
+	t.Helper()
 	var out, errb bytes.Buffer
-	code := run([]string{verb}, strings.NewReader(in), &out, &errb)
+	code := run([]string{verb}, sig, strings.NewReader(in), &out, &errb)
 	m := map[string]string{}
 	_ = json.Unmarshal(out.Bytes(), &m)
 	return code, m
@@ -54,5 +64,24 @@ func TestValidateChildKOverTheParentsNExitsThree(t *testing.T) {
 	code, m := call(t, "validate", in)
 	if code != 3 || m["rule"] != "k_over_parent_n" || m["detail"] != "child #0 has k = 4, but its parent #1000 has n = 3" {
 		t.Fatalf("exit %d %v", code, m)
+	}
+}
+
+// The claim is signed with the trusted praxis_signature, read from ebac's trusted config; with none it is signed
+// "figaro builder", naming no one. RED if the claim ignores the trusted value or the unset one names someone.
+func TestRenderSignsTheClaimWithTheTrustedSignature(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "config.json")
+	if err := os.WriteFile(p, []byte(`{"trusted":{"praxis_signature":"Ada Example's agents (figaro builder)"}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	form.ResetTrusted(p)
+	t.Cleanup(func() { form.ResetTrusted(model.TrustedConfigPath) })
+	code, m := callSigned(t, "render", child, form.TrustedConfig().PraxisSignature)
+	if code != 0 || m["claim"] != "Claimed by Ada Example's agents (figaro builder)." {
+		t.Fatalf("trusted signature: %d %q", code, m["claim"])
+	}
+	code, m = call(t, "render", child)
+	if code != 0 || m["claim"] != "Claimed by figaro builder." {
+		t.Fatalf("unset signature: %d %q", code, m["claim"])
 	}
 }

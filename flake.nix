@@ -60,11 +60,11 @@
       };
 
       vendorHashes = {
-        core = "sha256-JxjMlIqLll6XGZNPkMDY+kvQxZMR6QXyBCYlhAZ2uIk=";
-        "plugins/github" = "sha256-ZgV/KjpqKGw9L8gELvis7jqu/5ZBka6IiuipqT5pSlU=";
-        "plugins/keel" = "sha256-RoufXCX08hm3mYR8FrzSHyhH9u2fFKogNDbfAkqo+ZM=";
-        "plugins/bandhub" = "sha256-6bf/mAOVqg5vAvAfz8g0G6mja4Z5fvXdI3BGxR1EQlQ=";
-        "plugins/roster" = "sha256-bpi0WO4Ki+a5kOwion3Zj0vnUZDoH0w+l0Uj/DQ1nW8=";
+        core = "sha256-i9mn6UVvlXbn53+LcNsiwKozmTpEkTolxxlCFaHh+vk=";
+        "plugins/github" = "sha256-srtc+/E0j+hG6uJlxs76wfG9uKIHQ53uGdTGjL9Qai0=";
+        "plugins/keel" = "sha256-4ajVk8rWNYTxzWBVTVJTNB8P11UH1nX28DQmAfnW9jk=";
+        "plugins/bandhub" = "sha256-8P48fDm8D2qcUgg1kttPiZmspTsYLhI+wohQ410WxZQ=";
+        "plugins/roster" = "sha256-fmC1ZSoojKVqNDVyn5X3aJ9ItBwGMzAAUA3a8fIkwjg=";
       };
     in
     {

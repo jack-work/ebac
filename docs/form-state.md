@@ -87,6 +87,9 @@ dropped is really gone.
   inferred from a form. It records the **least** authority (`model.CreationAuthority`: no write, no
   approve, no approval settings, never reviewer mode), because every seat can run `ebac add` through the
   sudo door; anything more comes only from the trusted config. It never overwrites a record.
+- `trusted.praxis_signature` signs every praxis comment (`praxis-check render`'s claim; the claim,
+  status, split and done comments). One line, no control characters, else the config fails the load.
+  Unset, comments are signed `figaro builder`, naming no one.
 - On a GitHub cache register, a seat-writable `config.maintainer` that differs from the trusted
   maintainer, and any `scope`, `write_fields` or `approve_prs`, never widen what the cache writes or whom
   it wakes; `ebac ls` flags them like any ignored form value (`ghConfigIgnored`).

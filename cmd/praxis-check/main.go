@@ -12,6 +12,7 @@ import (
 	"io"
 	"os"
 
+	"github.com/gluck/ebac/internal/form"
 	"github.com/gluck/ebac/internal/praxis"
 )
 
@@ -25,10 +26,13 @@ type input struct {
 	} `json:"parent"`
 }
 
-func main() { os.Exit(run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr)) }
+func main() {
+	form.PreferRootElseUserTrusted()
+	os.Exit(run(os.Args[1:], form.TrustedConfig().PraxisSignature, os.Stdin, os.Stdout, os.Stderr))
+}
 
 // run is main without the process: it returns the exit code.
-func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
+func run(args []string, sig string, stdin io.Reader, stdout, stderr io.Writer) int {
 	emit := func(code int, v any) int {
 		_ = json.NewEncoder(stdout).Encode(v)
 		return code
@@ -67,5 +71,5 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	if err != nil {
 		return emit(2, map[string]string{"error": err.Error()})
 	}
-	return emit(0, map[string]string{"title": out.Title, "body": out.Body, "claim": praxis.ClaimComment(issue)})
+	return emit(0, map[string]string{"title": out.Title, "body": out.Body, "claim": praxis.ClaimComment(issue, sig)})
 }

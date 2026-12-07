@@ -1,0 +1,11 @@
+# praxis comments signed with the trusted praxis_signature, else figaro builder: id file old new package test-regex
+P1-claim-ignores-signature	internal/praxis/render.go	return fmt.Sprintf("Claimed by %s.%s", signature(sig), who)	return fmt.Sprintf("Claimed by %s.%s", DefaultSignature, who)	./internal/praxis	^TestCommentsAreSignedWithTheGivenSignatureElseTheDefault$
+P2-status-ignores-signature	internal/praxis/render.go	func StatusComment(i Issue, sig string) string {	func StatusComment(i Issue, _ string) string {\n\tsig := ""	./internal/praxis	^TestCommentsAreSignedWithTheGivenSignatureElseTheDefault$
+P3-split-ignores-signature	internal/praxis/render.go	func SplitComment(i Issue, sig string) string {	func SplitComment(i Issue, _ string) string {\n\tsig := ""	./internal/praxis	^TestCommentsAreSignedWithTheGivenSignatureElseTheDefault$
+P4-done-ignores-signature	internal/praxis/render.go	func DoneComment(i Issue, sig string) string {	func DoneComment(i Issue, _ string) string {\n\tsig := ""	./internal/praxis	^TestCommentsAreSignedWithTheGivenSignatureElseTheDefault$
+P5-unset-not-defaulted	internal/praxis/render.go	return DefaultSignature	return sig	./internal/praxis	^TestCommentsAreSignedWithTheGivenSignatureElseTheDefault$
+P6-blank-not-defaulted	internal/praxis/render.go	if s := strings.TrimSpace(sig); s != "" {	if s := sig; s != "" {	./internal/praxis	^TestCommentsAreSignedWithTheGivenSignatureElseTheDefault$
+P7-default-names-someone	internal/praxis/render.go	const DefaultSignature = "figaro builder"	const DefaultSignature = "Ada Example's agents (figaro builder)"	./internal/praxis	^TestCommentsAreSignedWithTheGivenSignatureElseTheDefault$
+C1-check-claim-unsigned	cmd/praxis-check/main.go	praxis.ClaimComment(issue, sig)	praxis.ClaimComment(issue, "")	./cmd/praxis-check	^TestRenderSignsTheClaimWithTheTrustedSignature$
+T1-signature-key-unread	sdk/model/trusted.go	`json:"praxis_signature,omitempty"`	`json:"-"`	./sdk/model	^TestLoadTrustedPraxisSignature$
+T2-multiline-signature-loads	sdk/model/trusted.go	if strings.ContainsFunc(f.Trusted.PraxisSignature, unicode.IsControl) {	if false && strings.ContainsFunc(f.Trusted.PraxisSignature, unicode.IsControl) {	./sdk/model	^TestLoadTrustedPraxisSignature$

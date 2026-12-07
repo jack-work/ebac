@@ -7,6 +7,7 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"unicode"
 )
 
 // Trusted is what only ebac's own configuration (the system flake renders
@@ -32,7 +33,8 @@ type Trusted struct {
 	// (figaro config [store] segment_size; 0: figaro's default, 2 MiB). A
 	// form's whole state is written at the head of every log segment, so the
 	// form budget is derived from it (FormStateBudget).
-	FigaroSegmentSize int `json:"figaro_segment_size,omitempty"`
+	FigaroSegmentSize int    `json:"figaro_segment_size,omitempty"`
+	PraxisSignature   string `json:"praxis_signature,omitempty"`
 }
 
 // DefaultFigaroSegmentSize is figaro's own default segment_size (2 MiB).
@@ -99,6 +101,9 @@ func LoadTrusted(path string) (Trusted, error) {
 	}
 	if err := f.Trusted.checkForgeCreds(); err != nil {
 		return Trusted{}, fmt.Errorf("%s: %w", path, err)
+	}
+	if strings.ContainsFunc(f.Trusted.PraxisSignature, unicode.IsControl) {
+		return Trusted{}, fmt.Errorf("%s: praxis_signature must be one line with no control characters", path)
 	}
 	return *f.Trusted, nil
 }

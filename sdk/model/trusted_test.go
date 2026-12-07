@@ -152,3 +152,28 @@ func TestTrustedApplyForgeCred(t *testing.T) {
 		t.Fatalf("Strip kept forge_cred: %+v", w)
 	}
 }
+
+// praxis_signature is read from the trusted key; one with a line break or another control character fails the load
+// (callers fail closed). RED if the key is not read or a multi-line signature loads.
+func TestLoadTrustedPraxisSignature(t *testing.T) {
+	dir := t.TempDir()
+	p := filepath.Join(dir, "c.json")
+	load := func(body string) (Trusted, error) {
+		_ = os.WriteFile(p, []byte(body), 0o600)
+		return LoadTrusted(p)
+	}
+	if tr, err := load(`{"trusted":{"praxis_signature":"Ada Example's agents (figaro builder)"}}`); err != nil || tr.PraxisSignature != "Ada Example's agents (figaro builder)" {
+		t.Fatalf("set: %+v %v", tr, err)
+	}
+	if tr, err := load(`{"trusted":{"forge_hosts":["github.com"]}}`); err != nil || tr.PraxisSignature != "" {
+		t.Fatalf("unset: %+v %v", tr, err)
+	}
+	if tr, err := LoadTrusted(filepath.Join(dir, "absent.json")); err != nil || tr.PraxisSignature != "" {
+		t.Fatalf("absent: %+v %v", tr, err)
+	}
+	for _, bad := range []string{`"Ada Example\nforged line"`, `"Ada Example\r"`, `"Ada\tExample"`} {
+		if tr, err := load(`{"trusted":{"praxis_signature":` + bad + `}}`); err == nil || !strings.Contains(err.Error(), "praxis_signature") {
+			t.Errorf("loaded %s: %+v %v", bad, tr, err)
+		}
+	}
+}

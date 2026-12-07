@@ -57,6 +57,8 @@ func childIssue() Issue {
 
 var openParent = &ParentState{Number: 1000, Open: true, Status: Split}
 
+const exampleSig = "Ada Example's agents (figaro builder)"
+
 func TestRenderGoldens(t *testing.T) {
 	p, c := parentIssue(), childIssue()
 	deeper := c
@@ -67,12 +69,12 @@ func TestRenderGoldens(t *testing.T) {
 	cases := map[string]string{
 		"parent.title": Title(p),
 		"parent.body":  Body(p),
-		"parent.split": SplitComment(p),
+		"parent.split": SplitComment(p, exampleSig),
 		"child.title":  Title(c),
 		"child.body":   Body(c),
-		"child.claim":  ClaimComment(c),
-		"child.status": StatusComment(c),
-		"child.done":   DoneComment(done),
+		"child.claim":  ClaimComment(c, exampleSig),
+		"child.status": StatusComment(c, exampleSig),
+		"child.done":   DoneComment(done, exampleSig),
 		"deeper.title": Title(deeper),
 		"deeper.body":  Body(deeper),
 	}
@@ -153,8 +155,8 @@ func TestValidateAccepts(t *testing.T) {
 	}
 }
 
-// Render refuses what Validate refuses and renders the status's own comment otherwise.
-func TestRenderRefusesAndPicksComment(t *testing.T) {
+// Render refuses what Validate refuses and renders the title and body otherwise.
+func TestRenderRefusesOrRendersTitleAndBody(t *testing.T) {
 	bad := childIssue()
 	bad.Parent = 0
 	if _, err := Render(bad, nil); err == nil {
@@ -164,7 +166,7 @@ func TestRenderRefusesAndPicksComment(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if r.Comment != StatusComment(childIssue()) || r.Title != Title(childIssue()) {
+	if r.Title != Title(childIssue()) {
 		t.Fatalf("render: %+v", r)
 	}
 	if !strings.HasPrefix(r.Body, "Part of #1000\nStack: 1 of 1\nDelivers: ") {
@@ -185,8 +187,8 @@ func TestSplitReRendersParentChildList(t *testing.T) {
 	if i1 < 0 || i2 < 0 || i1 > i2 {
 		t.Fatalf("child list not in k order:\n%s", b)
 	}
-	if !strings.Contains(SplitComment(p), "split into a stack of 2 pieces") {
-		t.Fatalf("split comment: %q", SplitComment(p))
+	if !strings.Contains(SplitComment(p, exampleSig), "split into a stack of 2 pieces") {
+		t.Fatalf("split comment: %q", SplitComment(p, exampleSig))
 	}
 }
 
@@ -212,5 +214,36 @@ func TestGenDoc(t *testing.T) {
 		if !strings.Contains(d, "`"+string(r)+"`") {
 			t.Errorf("doc misses rule %s", r)
 		}
+	}
+}
+
+// Every comment is signed with the signature it is given, else DefaultSignature, which names no one. RED if a comment
+// ignores the trusted signature or an unset one signs with anything but the default.
+func TestCommentsAreSignedWithTheGivenSignatureElseTheDefault(t *testing.T) {
+	p, c := parentIssue(), childIssue()
+	done := c
+	done.Status, done.PRs = Done, []int{2001}
+	render := map[string]func(string) string{
+		"claim":  func(s string) string { return ClaimComment(c, s) },
+		"status": func(s string) string { return StatusComment(c, s) },
+		"split":  func(s string) string { return SplitComment(p, s) },
+		"done":   func(s string) string { return DoneComment(done, s) },
+	}
+	for name, f := range render {
+		if got := f("Grace Sample's agents"); !strings.Contains(got, "Grace Sample's agents") || strings.Contains(got, DefaultSignature) {
+			t.Errorf("%s: want the given signature only:\n%s", name, got)
+		}
+		for _, unset := range []string{"", "  "} {
+			got := f(unset)
+			if !strings.HasSuffix(got, "\n"+DefaultSignature) && !strings.HasPrefix(got, "Claimed by "+DefaultSignature+".") {
+				t.Errorf("%s with %q: want the default signature:\n%s", name, unset, got)
+			}
+			if strings.Contains(got, "'s agents") {
+				t.Errorf("%s with %q: the default names someone:\n%s", name, unset, got)
+			}
+		}
+	}
+	if DefaultSignature != "figaro builder" {
+		t.Fatalf("DefaultSignature %q", DefaultSignature)
 	}
 }

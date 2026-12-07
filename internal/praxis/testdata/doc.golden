@@ -53,6 +53,8 @@ Every form below is written by the gh-cache sync (an issue's praxis keys by the 
 
 ## Example tree
 
+Every comment is signed with ebac's trusted `praxis_signature` (`trusted.praxis_signature` in `/etc/ebac/config.json`); unset, `figaro builder`, which the examples below show.
+
 ### Issue 0 title
 
 ```
@@ -77,7 +79,7 @@ Delivers: the outcome the stack exists for
 - [1-2] #1001 First piece (in-progress)
 - [2-2] #1002 Second piece (claimed)
 
-John Kelliher's agents (figaro builder)
+figaro builder
 ```
 
 ### Piece title
@@ -131,7 +133,7 @@ Red mutation: <the change that must turn the test red at its first assertion>; r
 ### Claim comment
 
 ```
-Claimed by John Kelliher's agents (figaro builder). Assignee: @ours.
+Claimed by figaro builder. Assignee: @ours.
 ```
 
 ### Status comment
@@ -139,7 +141,7 @@ Claimed by John Kelliher's agents (figaro builder). Assignee: @ours.
 ```
 **Status:** in-progress
 
-John Kelliher's agents (figaro builder)
+figaro builder
 ```
 
 ### Done comment
@@ -147,7 +149,7 @@ John Kelliher's agents (figaro builder)
 ```
 **Status:** done: fixed by #2001
 
-John Kelliher's agents (figaro builder)
+figaro builder
 ```
 
 ## Refusals
