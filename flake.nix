@@ -152,6 +152,10 @@
           python3 ${self}/scripts/mutate.py --check ${self}/scripts/mutants-*.tsv
           touch $out
         '';
+        retired-names = pkgs.runCommand "ebac-retired-names" { } ''
+          bash ${self}/scripts/retired-names.sh ${self}
+          touch $out
+        '';
       });
     };
 }
