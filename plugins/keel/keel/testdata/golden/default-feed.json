@@ -12,7 +12,7 @@
    "keel": {
     "repo": "jack-work/notes",
     "waiting_on": [
-     "Jack Kelliher ⟩ jack"
+     "Ada Example ⟩ jack"
     ],
     "self": [
      "figaro-seat ⟩ jack"
@@ -60,7 +60,7 @@
      "path": "other/b.md",
      "line": 3,
      "n": 1,
-     "last_by": "Jack Kelliher ⟩ jack"
+     "last_by": "Ada Example ⟩ jack"
     }
    }
   }
@@ -78,7 +78,7 @@
    "keel": {
     "repo": "jack-work/notes",
     "waiting_on": [
-     "Jack Kelliher ⟩ jack"
+     "Ada Example ⟩ jack"
     ],
     "self": [
      "figaro-seat ⟩ jack"
@@ -115,7 +115,7 @@
     "pr": "jack-work/notes",
     "thread_id": "t1",
     "comment_id": "c2",
-    "author": "Jack Kelliher ⟩ jack",
+    "author": "Ada Example ⟩ jack",
     "path": "doc/a.md",
     "detail": "yes, ship it",
     "text": "yes, ship it",
@@ -150,7 +150,7 @@
     "pr": "jack-work/notes",
     "thread_id": "t4",
     "comment_id": "h1",
-    "author": "Jack Kelliher ⟩ jack",
+    "author": "Ada Example ⟩ jack",
     "path": "doc/a.md",
     "detail": "new thread head",
     "text": "new thread head",
@@ -164,7 +164,7 @@
     "pr": "jack-work/notes",
     "thread_id": "t4",
     "comment_id": "h2",
-    "author": "Jack Kelliher ⟩ jack",
+    "author": "Ada Example ⟩ jack",
     "path": "doc/a.md",
     "detail": "and a follow-up",
     "text": "and a follow-up",
@@ -178,7 +178,7 @@
     "time": "1970-01-01T00:00:01Z",
     "fetch": "keel jack-work/notes, thread t1: GET /api/r/jack-work-notes/threads | jq '.paths[\"doc/a.md\"][] | select(.id==\"t1\")'",
     "kind": "keel_new",
-    "by": "Jack Kelliher ⟩ jack",
+    "by": "Ada Example ⟩ jack",
     "at": "AT",
     "thread": "t1",
     "path": "doc/a.md",
@@ -190,7 +190,7 @@
     "time": "1970-01-01T00:00:01Z",
     "fetch": "keel jack-work/notes, thread t4: GET /api/r/jack-work-notes/threads | jq '.paths[\"doc/a.md\"][] | select(.id==\"t4\")'",
     "kind": "keel_new",
-    "by": "Jack Kelliher ⟩ jack",
+    "by": "Ada Example ⟩ jack",
     "at": "AT",
     "thread": "t4",
     "path": "doc/a.md",
@@ -202,7 +202,7 @@
     "time": "1970-01-01T00:00:01Z",
     "fetch": "keel jack-work/notes, thread t4: GET /api/r/jack-work-notes/threads | jq '.paths[\"doc/a.md\"][] | select(.id==\"t4\")'",
     "kind": "keel_new",
-    "by": "Jack Kelliher ⟩ jack",
+    "by": "Ada Example ⟩ jack",
     "at": "AT",
     "thread": "t4",
     "path": "doc/a.md",
@@ -229,7 +229,7 @@
      "path": "doc/a.md",
      "line": 12,
      "n": 2,
-     "last_by": "Jack Kelliher ⟩ jack"
+     "last_by": "Ada Example ⟩ jack"
     },
     "t2": {
      "path": "doc/a.md",
@@ -242,13 +242,13 @@
      "line": 3,
      "resolved": true,
      "n": 1,
-     "last_by": "Jack Kelliher ⟩ jack"
+     "last_by": "Ada Example ⟩ jack"
     },
     "t4": {
      "path": "doc/a.md",
      "line": 12,
      "n": 2,
-     "last_by": "Jack Kelliher ⟩ jack"
+     "last_by": "Ada Example ⟩ jack"
     }
    }
   }
@@ -266,7 +266,7 @@
    "keel": {
     "repo": "jack-work/notes",
     "waiting_on": [
-     "Jack Kelliher ⟩ jack"
+     "Ada Example ⟩ jack"
     ],
     "self": [
      "figaro-seat ⟩ jack"
@@ -310,7 +310,7 @@
    "keel": {
     "repo": "jack-work/notes",
     "waiting_on": [
-     "Jack Kelliher ⟩ jack"
+     "Ada Example ⟩ jack"
     ],
     "self": [
      "figaro-seat ⟩ jack"
@@ -347,7 +347,7 @@
     "pr": "jack-work/notes",
     "thread_id": "t1",
     "comment_id": "c2",
-    "author": "Jack Kelliher ⟩ jack",
+    "author": "Ada Example ⟩ jack",
     "path": "doc/a.md",
     "detail": "yes, ship it (edited)",
     "text": "yes, ship it (edited)",
@@ -361,7 +361,7 @@
     "time": "1970-01-01T00:00:01Z",
     "fetch": "keel jack-work/notes, thread t1: GET /api/r/jack-work-notes/threads | jq '.paths[\"doc/a.md\"][] | select(.id==\"t1\")'",
     "kind": "keel_edited",
-    "by": "Jack Kelliher ⟩ jack",
+    "by": "Ada Example ⟩ jack",
     "at": "AT",
     "thread": "t1",
     "path": "doc/a.md",
@@ -376,7 +376,7 @@
      "path": "doc/a.md",
      "line": 12,
      "n": 2,
-     "last_by": "Jack Kelliher ⟩ jack"
+     "last_by": "Ada Example ⟩ jack"
     },
     "t2": {
      "path": "doc/a.md",
@@ -389,13 +389,13 @@
      "line": 3,
      "resolved": true,
      "n": 1,
-     "last_by": "Jack Kelliher ⟩ jack"
+     "last_by": "Ada Example ⟩ jack"
     },
     "t4": {
      "path": "doc/a.md",
      "line": 12,
      "n": 2,
-     "last_by": "Jack Kelliher ⟩ jack"
+     "last_by": "Ada Example ⟩ jack"
     }
    }
   }

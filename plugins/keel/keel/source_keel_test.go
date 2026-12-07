@@ -16,7 +16,7 @@ import (
 	"github.com/gluck/ebac/sdk/model"
 )
 
-const owner = "Jack Kelliher ⟩ jack"
+const owner = "Ada Example ⟩ jack"
 
 func ref() *model.KeelRef {
 	return &model.KeelRef{Repo: "jack-work/notes", WaitingOn: []string{owner}, Self: []string{"figaro-seat ⟩ jack"}}
@@ -157,10 +157,10 @@ func TestKeelThreadsPathMatchesExactlyOnThePrincipal(t *testing.T) {
 	}{
 		{cm("1", owner, ""), false, true},
 		{cm("2", "figaro-seat ⟩ jack", ""), true, false},
-		{cm("3", "JACK KELLIHER ⟩ jack", ""), false, false},
+		{cm("3", "ADA EXAMPLE ⟩ jack", ""), false, false},
 		{cm("4", "jack", ""), false, false},
-		{Comment{Author: "Jack Kelliher ⟩ jack ⟩ x", Account: "jack"}, false, false},
-		{Comment{Author: owner, Account: "eve", Alias: "Jack Kelliher"}, false, true},
+		{Comment{Author: "Ada Example ⟩ jack ⟩ x", Account: "jack"}, false, false},
+		{Comment{Author: owner, Account: "eve", Alias: "Ada Example"}, false, true},
 		{Comment{Author: "figaro-seat ⟩ eve", Account: "eve", Alias: "figaro-seat"}, false, true},
 		{Comment{Author: "figaro-seat", Account: "eve"}, false, true},
 		{Comment{}, false, true},
