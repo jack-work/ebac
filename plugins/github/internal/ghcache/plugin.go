@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/gluck/ebac/sdk/forge"
@@ -87,8 +88,18 @@ func (pl Plugin) Handle(ctx context.Context, req plugin.Request) (*plugin.Reply,
 	if err != nil {
 		return fail(err)
 	}
-	w.Runtime.ConsecutiveFailures, w.Runtime.LastError = 0, ""
-	w.Runtime.LastSuccess = now().UTC()
+	if len(r.Unread) > 0 {
+		// #search-split: a round that left a read undone keeps what it read
+		// (state, forms) but is not a success for health: last_success stays,
+		// so the staleness line still fires while a search keeps failing.
+		msg := cut("unread: "+strings.Join(r.Unread, "; "), 300)
+		w.Runtime.ConsecutiveFailures++
+		w.Runtime.LastError = msg
+		rep.Error = msg
+	} else {
+		w.Runtime.ConsecutiveFailures, w.Runtime.LastError = 0, ""
+		w.Runtime.LastSuccess = now().UTC()
+	}
 	w.Runtime.GHCache = model.MustJSON(r.State)
 	rep.Forms = r.Forms
 	rep.Rewake = pbRewake(r.Rewake)
