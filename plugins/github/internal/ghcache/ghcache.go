@@ -638,19 +638,30 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 		if doSearch {
 			ss = searches
 		}
-		// #174: the marks read is cut into calls of at most MarksBatchRefs refs
-		// and MarksBatchBytes bytes (one 35 KB call timed out on GitHub and failed
-		// the whole round). The first call carries the searches and fails the
-		// round as before; a later call that fails is split in two and each half
-		// asked once; a half that still fails is left unread this round (no mark,
-		// so nothing it holds is untracked or forgotten: the round is incomplete).
+		// #174: the marks are cut into calls of at most MarksBatchRefs refs and
+		// MarksBatchBytes bytes (one 35 KB call timed out on GitHub and failed the
+		// whole round); a call that fails is split in two and each half asked
+		// once; a half that still fails is left unread this round (no mark, so
+		// nothing it holds is untracked or forgotten: the round is incomplete).
+		// #search-split: each search is its own call, never with marks: the
+		// live searches together took 9 s of GitHub's ~10 s limit (mergeability
+		// per PR), so a first call with them and 40 marks timed out and failed
+		// the round. A search that fails is unread this round: the round goes on
+		// incomplete (nothing untracked) and names it in Result.Unread.
 		type marksPart struct {
 			raw     map[string]json.RawMessage
 			aliases map[string]string
 		}
 		call := func(bss []Search, refs []Ref) (marksPart, map[string]bool, error) {
 			aliases := repoAliases(refs)
-			data, errs, err := gh.GraphQLPartial(ctx, MarksQuery(bss, refs))
+			q := MarksQuery(bss, refs)
+			data, errs, err := gh.GraphQLPartial(ctx, q)
+			if err != nil && timedOut(err) {
+				// #search-split: GitHub's timeouts on these reads come and go; one
+				// more ask before the read counts as unread.
+				logf("marks read: %d B call timed out, asked once more: %v", len(q), err)
+				data, errs, err = gh.GraphQLPartial(ctx, q)
+			}
 			if err != nil {
 				return marksPart{}, nil, err
 			}
@@ -667,17 +678,27 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 		var parts []marksPart
 		miss := map[string]bool{}
 		var unread []Ref
-		batches := marksBatches(ss, due)
-		for i, b := range batches {
-			if i == 0 {
-				p0, m0, err := call(ss, b)
-				if err != nil {
-					return r, fmt.Errorf("marks read: %w", err)
-				}
-				parts = append(parts, p0)
-				maps.Copy(miss, m0)
+		searchRaw := map[string]json.RawMessage{}
+		var answered []Search // the searches that answered, in order
+		for _, s := range ss {
+			ps, _, err := call([]Search{s}, nil)
+			if err == nil && (len(ps.raw[s.Alias]) == 0 || string(ps.raw[s.Alias]) == "null") {
+				err = fmt.Errorf("no answer")
+			}
+			if err != nil {
+				logf("search %s (%s): unread: %v; nothing untracked this round", s.Alias, s.Query, err)
+				r.Unread = append(r.Unread, fmt.Sprintf("search %s (%s): %s", s.Alias, s.Query, cut(err.Error(), 200)))
+				complete = false
 				continue
 			}
+			searchRaw[s.Alias] = ps.raw[s.Alias]
+			answered = append(answered, s)
+		}
+		var batches [][]Ref
+		if len(due) > 0 {
+			batches = marksBatches(nil, due)
+		}
+		for i, b := range batches {
 			pb, mb, err := call(nil, b)
 			if err == nil {
 				parts = append(parts, pb)
@@ -699,6 +720,7 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 					}
 					err = herr
 				}
+				r.Unread = append(r.Unread, fmt.Sprintf("marks: %d refs: %s", len(h), cut(err.Error(), 200)))
 				logf("marks read: %d refs unread this round: %v; nothing untracked this round", len(h), err)
 				unread = append(unread, h...)
 			}
@@ -727,7 +749,7 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 			unresolved[listed] = explicit[listed]
 		}
 		missing = miss
-		raw := parts[0].raw
+		raw := searchRaw
 		// #71gg-d3b: a search past SearchFirst is read on, page by page (after its
 		// cursor), up to SearchPages pages; it counts as complete only when its
 		// last page was read and it answered every PR it counts.
@@ -784,7 +806,7 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 				}
 			}
 		}
-		for _, s := range ss {
+		for _, s := range answered {
 			var sp searchPage
 			if err := json.Unmarshal(raw[s.Alias], &sp); err != nil {
 				return r, fmt.Errorf("marks read: %s: %w", s.Alias, err)
@@ -793,7 +815,7 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 		}
 		for {
 			var next []Search
-			for _, s := range ss {
+			for _, s := range answered {
 				if _, ok := after[s.Alias]; ok && pages[s.Alias] < SearchPages {
 					next = append(next, s)
 				}
@@ -811,6 +833,7 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 				// (nothing it no longer answers is untracked this round).
 				for _, s := range next {
 					logf("search %s (%s): page %d unread: %v; nothing untracked this round", s.Alias, s.Query, pages[s.Alias]+1, perr)
+					r.Unread = append(r.Unread, fmt.Sprintf("search %s (%s) page %d: %s", s.Alias, s.Query, pages[s.Alias]+1, cut(perr.Error(), 200)))
 				}
 				complete = false
 				break
@@ -824,6 +847,7 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 				}
 				if err != nil {
 					logf("search %s (%s): page %d unread: %v; nothing untracked this round", s.Alias, s.Query, pages[s.Alias]+1, err)
+					r.Unread = append(r.Unread, fmt.Sprintf("search %s (%s) page %d: %s", s.Alias, s.Query, pages[s.Alias]+1, cut(err.Error(), 200)))
 					complete = false
 					delete(after, s.Alias)
 					continue
@@ -831,7 +855,7 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 				take(s, sp)
 			}
 		}
-		for _, s := range ss {
+		for _, s := range answered {
 			if m := moved[s.Alias]; m >= 0 {
 				complete = false
 				logf("search %s (%s): moved between pages (%d PRs, then %d); nothing untracked this round", s.Alias, s.Query, counted[s.Alias], m)
@@ -2432,4 +2456,12 @@ func pageThreads(ctx context.Context, gh GitHub, items []deepItem, budget *int, 
 func mustJSONBytes(v any) []byte {
 	b, _ := json.Marshal(v)
 	return b
+}
+
+// timedOut is a GraphQL error GitHub gives when a query ran past its time
+// limit ("Something went wrong while executing your query ... may be the
+// result of a timeout"), or a transport timeout.
+func timedOut(err error) bool {
+	m := strings.ToLower(err.Error())
+	return strings.Contains(m, "timeout") || strings.Contains(m, "timed out") || strings.Contains(m, "something went wrong while executing your query")
 }

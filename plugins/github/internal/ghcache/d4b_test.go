@@ -133,8 +133,8 @@ func TestD4BAConflictIsWrittenFromTheMarkAndUnknownIsNot(t *testing.T) {
 	k := ChildKey(c.Repos[0], 905200)
 	pr.Mergeable, pr.MergeSt = "CONFLICTING", "DIRTY"
 	r, calls := round(t, gh, r.State, c, ttl, t0.Add(HotEvery))
-	if calls != 1 || keys(r) != k {
-		t.Fatalf("conflict: %d calls, writes %q; want 1 (marks only), %s", calls, keys(r), k)
+	if calls != 2 || keys(r) != k {
+		t.Fatalf("conflict: %d calls, writes %q; want 2 (the search, the marks), %s", calls, keys(r), k)
 	}
 	var g GH
 	if err := json.Unmarshal(gh.owned[k]["gh"], &g); err != nil {
@@ -144,13 +144,13 @@ func TestD4BAConflictIsWrittenFromTheMarkAndUnknownIsNot(t *testing.T) {
 		t.Fatalf("form after the conflict: %q %q, want CONFLICTING DIRTY", g.Mergeable, g.MergeState)
 	}
 	r, calls = round(t, gh, r.State, c, ttl, t0.Add(2*HotEvery))
-	if calls != 1 || len(r.Forms) != 0 {
-		t.Fatalf("unchanged after the write: %d calls, writes %q; want 1, none (the write is not a seat's edit)", calls, keys(r))
+	if calls != 2 || len(r.Forms) != 0 {
+		t.Fatalf("unchanged after the write: %d calls, writes %q; want 2 (the search, the marks), none (the write is not a seat's edit)", calls, keys(r))
 	}
 	pr.Mergeable, pr.MergeSt = "UNKNOWN", "UNKNOWN"
 	r, calls = round(t, gh, r.State, c, ttl, t0.Add(3*HotEvery))
-	if calls != 1 || len(r.Forms) != 0 {
-		t.Fatalf("UNKNOWN: %d calls, writes %q; want 1, none", calls, keys(r))
+	if calls != 2 || len(r.Forms) != 0 {
+		t.Fatalf("UNKNOWN: %d calls, writes %q; want 2 (the search, the marks), none", calls, keys(r))
 	}
 	if err := json.Unmarshal(gh.owned[k]["gh"], &g); err != nil || g.Mergeable != "CONFLICTING" {
 		t.Fatalf("form after UNKNOWN: %q (%v), want CONFLICTING kept", g.Mergeable, err)
