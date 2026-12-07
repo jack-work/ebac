@@ -15,14 +15,14 @@ import (
 	"github.com/gluck/ebac/internal/form"
 )
 
-// queueDoor is the #156 incident, production-shaped (synthetic names): figaro
+// queueEndpoint is the #156 incident, production-shaped (synthetic names): figaro
 // holds the queue form ebac-queue with its items in the given states, a stray
 // form that took the name ebac-queue but is not a queue, nCritics critic
 // forms, each with a child it claims, and a non-ebac form. On 12-04 the live
 // figaro held ~10,700 forms, ~9,900 of them ebac-*; ebac queue promote read
 // every one of them three times every 10 minutes to find a queue whose items
 // were all done.
-func queueDoor(t *testing.T, nCritics int, states ...string) (*figarotest.Angelus, string, string, []string) {
+func queueEndpoint(t *testing.T, nCritics int, states ...string) (*figarotest.Angelus, string, string, []string) {
 	t.Helper()
 	ids := figarotest.FormIDs(3 + 2*nCritics)
 	at := func(i int) string { return "@" + ids[i] }
@@ -88,7 +88,7 @@ func promoteWith(t *testing.T, fa *figarotest.Angelus, readCap int) (*PromoteRes
 // and a stray that took the name, refused on its kind), never any other form.
 // RED at 41e2cadb: QueueForm read every form in figaro.
 func TestFindingTheQueueReadsOnlyFormsNamedForIt(t *testing.T) {
-	fa, queue, stray, others := queueDoor(t, 20, "done")
+	fa, queue, stray, others := queueEndpoint(t, 20, "done")
 	f := figaro.NewFigaro(fa.Sock)
 	defer f.Close()
 	got, err := QueueForm(context.Background(), f)
@@ -148,7 +148,7 @@ func TestFindFormsRefusesPastTheNamedCapWithoutReading(t *testing.T) {
 // critic census: no critic, child or other form is read, and figaro is listed
 // twice (find the queue, renew its lease). RED at 41e2cadb: every form read.
 func TestAnIdleQueueIsPromotedWithoutACensus(t *testing.T) {
-	fa, queue, _, others := queueDoor(t, 20, "done", "done", "dropped", "claimed")
+	fa, queue, _, others := queueEndpoint(t, 20, "done", "done", "dropped", "claimed")
 	res, out, err := promoteWith(t, fa, 0)
 	if err != nil {
 		t.Fatal(err)
@@ -177,7 +177,7 @@ func TestAnIdleQueueIsPromotedWithoutACensus(t *testing.T) {
 // The other arm: a pending item needs the critics (coverage, capacity), so
 // the census runs and reads each critic once, never a claimed child.
 func TestAPendingItemTakesTheCensus(t *testing.T) {
-	fa, _, _, _ := queueDoor(t, 3, "pending")
+	fa, _, _, _ := queueEndpoint(t, 3, "pending")
 	// The census reads 5 forms (the queue, the stray, 3 critics): a cap of
 	// exactly 5 admits it.
 	res, out, err := promoteWith(t, fa, 5)
@@ -201,7 +201,7 @@ func TestAPendingItemTakesTheCensus(t *testing.T) {
 // A census over Store.CensusReadCap refuses before it reads the batch that
 // would cross the cap: promote fails (the unit's alarm) having read none.
 func TestACensusOverItsReadCapRefusesUnread(t *testing.T) {
-	fa, _, _, others := queueDoor(t, 3, "pending")
+	fa, _, _, others := queueEndpoint(t, 3, "pending")
 	_, _, err := promoteWith(t, fa, 4) // one under the 5 it would read
 
 	if !errors.Is(err, form.ErrCensusOverCap) {

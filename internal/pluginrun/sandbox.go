@@ -38,8 +38,8 @@ const (
 	GrantBandCred Grant = "band-cred"
 	// GrantCredCache is the runtime-dir cache of minted tokens.
 	GrantCredCache Grant = "cred-cache"
-	// GrantKeelDoor is the keel door: read-only keel threads.
-	GrantKeelDoor Grant = "keel-door"
+	// GrantKeelEndpoint is the keel endpoint: read-only keel threads.
+	GrantKeelEndpoint Grant = "keel-endpoint"
 	// GrantBandGrants is band-grants' request socket: the uid files
 	// requests as its principal (org-approve's tap requests).
 	GrantBandGrants Grant = "band-grants"
@@ -54,11 +54,11 @@ const (
 	// GrantRelayKey is ebac's relay caller key (#80). No plugin ever sees it:
 	// only the adapter, a separate unit, reads it.
 	GrantRelayKey Grant = "relay-key"
-	// GrantRosterDoor is ebacd's roster door (#102): the whole fleet's
+	// GrantRosterEndpoint is ebacd's roster endpoint (#102): the whole fleet's
 	// roster. No plugin ever sees it (a plugin runs as ebac's uid, and a
 	// read-only bind does not stop connect(2) on a socket).
-	GrantRosterDoor Grant = "roster-door"
-	GrantGHConfig   Grant = "gh-config"
+	GrantRosterEndpoint Grant = "roster-endpoint"
+	GrantGHConfig       Grant = "gh-config"
 )
 
 var GHTokenEnv = []string{"GH_TOKEN", "GITHUB_TOKEN", "GH_ENTERPRISE_TOKEN", "GITHUB_ENTERPRISE_TOKEN"}
@@ -122,7 +122,7 @@ func needs(plugin string, c *model.Critic) []Grant {
 		// grants file it reads is world-readable band-grants state.
 		return []Grant{GrantBandCred, GrantCredCache}
 	case "keel":
-		return []Grant{GrantKeelDoor}
+		return []Grant{GrantKeelEndpoint}
 	case "bandhub":
 		// The hub, and GHE for the superseded check's branch tips.
 		return []Grant{GrantBandHub, GrantBandCred, GrantCredCache}
@@ -164,7 +164,7 @@ type Sandbox struct {
 
 // RuntimeDirs are this uid's runtime dirs: /run/user/<uid>, and
 // $XDG_RUNTIME_DIR when it differs. Everything there but a needed grant is a
-// door a plugin must not reach (#86): the user bus and the systemd user
+// endpoint a plugin must not reach (#86): the user bus and the systemd user
 // manager (systemd-run --user starts a unit OUTSIDE the sandbox, where every
 // hidden grant is in reach: measured 11-29, systemd-run --user --wait true
 // exited 0 from inside), dbus-1, the vault agent, gcr's ssh agent.
@@ -186,12 +186,12 @@ func RuntimeDirs() []string {
 var HomeWritable = []string{".config/tomb", ".local/share/tomb"}
 
 // ProfilesRoot holds each user's nix profiles: /etc/profiles/per-user/<name>
-// and the ebac CLI's sudo door resolve through <root>/<name> (review r2 B1).
+// and the ebac CLI's sudo endpoint resolve through <root>/<name> (review r2 B1).
 var ProfilesRoot = "/nix/var/nix/profiles/per-user"
 
-// WSLDoors run Windows binaries OUTSIDE the sandbox through WSL interop
+// WSLEndpoints run Windows binaries OUTSIDE the sandbox through WSL interop
 // (binfmt + the /run/WSL interop sockets; review r2 B3), and WSLg's sockets.
-var WSLDoors = []string{"/run/WSL", "/mnt/wslg"}
+var WSLEndpoints = []string{"/run/WSL", "/mnt/wslg"}
 
 // DrvfsMounts are the mount points of WSL drvfs (fstype 9p with
 // aname=drvfs, or drvfs) in a /proc/<pid>/mountinfo text: the Windows
@@ -371,7 +371,7 @@ func (s *Sandbox) Args(exe string, hide, keep []string) []string {
 			args = append(args, "--tmpfs", d)
 		}
 	}
-	for _, d := range WSLDoors {
+	for _, d := range WSLEndpoints {
 		if fi, err := os.Stat(d); err == nil && fi.IsDir() {
 			args = append(args, "--tmpfs", d)
 		}

@@ -30,11 +30,11 @@ func liveOrSkip(t *testing.T) *figaro.Figaro {
 }
 
 // One keel critic through baseline, an owner answer, blind and gone, against a
-// fake door on a unix socket.
+// fake endpoint on a unix socket.
 func TestLiveKeelRoundsBaselineAnswerBlindGone(t *testing.T) {
 	f := liveOrSkip(t)
 	ctx := context.Background()
-	d := newDoor(t)
+	d := newEndpoint(t)
 	t.Setenv("EBAC_KEEL_SOCKET", d.sock)
 	st, err := form.NewStore(f)
 	if err != nil {
@@ -155,7 +155,7 @@ func TestLiveKeelFeedRoundsBaselineAnswerCursor(t *testing.T) {
 	q := th("t1", false, cm("c1", seat, "question?"))
 	fk.threads = byPathOf(q)
 	fk.events = []FeedEvent{ev(1, "comment.created", "t1", "c1", "admin", seat)}
-	sock := unixKeel(t, fk).T.(Door).Socket
+	sock := unixKeel(t, fk).T.(Endpoint).Socket
 	t.Setenv("EBAC_KEEL_SOCKET", sock)
 	st, err := form.NewStore(f)
 	if err != nil {

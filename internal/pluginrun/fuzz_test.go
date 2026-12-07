@@ -27,7 +27,7 @@ func FuzzInStore(f *testing.F) {
 	})
 }
 
-func FuzzSandboxHideKeepsDoorsApartFromHiddenGrants(f *testing.F) {
+func FuzzSandboxHideKeepsEndpointsApartFromHiddenGrants(f *testing.F) {
 	f.Add([]byte{0, 1, 2, 0, 1, 2, 0, 1}, byte(0))
 	f.Add([]byte{0, 0, 0, 0, 0, 0, 0, 0}, byte(1))
 	f.Add([]byte{2, 2, 2, 2, 1, 1, 1, 1}, byte(2))
@@ -43,7 +43,7 @@ func FuzzSandboxHideKeepsDoorsApartFromHiddenGrants(f *testing.F) {
 			}
 		}
 		grants := Grants{}
-		order := []Grant{GrantFigaro, GrantBandCred, GrantCredCache, GrantKeelDoor, GrantBandGrants, GrantBandHub, GrantStampKey, GrantRosterDoor}
+		order := []Grant{GrantFigaro, GrantBandCred, GrantCredCache, GrantKeelEndpoint, GrantBandGrants, GrantBandHub, GrantStampKey, GrantRosterEndpoint}
 		for i, g := range order {
 			p := filepath.Join(dirs[int(layout[i])%3], string(g)+".sock")
 			if err := os.WriteFile(p, nil, 0o600); err != nil {
@@ -88,7 +88,7 @@ func FuzzSandboxHideKeepsDoorsApartFromHiddenGrants(f *testing.F) {
 				}
 			}
 			if !covered {
-				t.Fatalf("unneeded grant %s (%s) is neither hidden nor beside a needed door for %s", g, ps[0], plugin)
+				t.Fatalf("unneeded grant %s (%s) is neither hidden nor beside a needed endpoint for %s", g, ps[0], plugin)
 			}
 		}
 	})

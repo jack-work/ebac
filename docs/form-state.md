@@ -86,7 +86,7 @@ dropped is really gone.
 - `RegisterAuthority` records a NEW critic's authority only from the explicit creation paths, never
   inferred from a form. It records the **least** authority (`model.CreationAuthority`: no write, no
   approve, no approval settings, never reviewer mode), because every seat can run `ebac add` through the
-  sudo door; anything more comes only from the trusted config. It never overwrites a record.
+  sudo endpoint; anything more comes only from the trusted config. It never overwrites a record.
 - `trusted.praxis_signature` signs every praxis comment (`praxis-check render`'s claim; the claim,
   status, split and done comments). One line, no control characters, else the config fails the load.
   Unset, comments are signed `figaro builder`, naming no one.
@@ -195,11 +195,11 @@ twins (two forms named `ebac-queue`) are read in one batch.
 most forms one census may read; past it the census refuses before reading the batch that would cross it
 (`ErrCensusOverCap`). It is zero (no cap) for ebacd and the operator's verbs, and `ebac queue promote` sets it.
 
-`locate` finds critic `name`'s form as ebacd's roster names it: one door request and one read instead of a
-census. It answers nil, nil when there is no locator, the door is down, the roster does not hold the name, or
+`locate` finds critic `name`'s form as ebacd's roster names it: one endpoint request and one read instead of a
+census. It answers nil, nil when there is no locator, the endpoint is down, the roster does not hold the name, or
 the form it names no longer carries the critic (or is archived); the caller then lists figaro. The roster never
 names a critic two forms claim, so a duplicate falls back to the census, which refuses with both ids. `Locate`
-on the store is set by the CLI; ebacd never sets it (it would ask its own door).
+on the store is set by the CLI; ebacd never sets it (it would ask its own endpoint).
 
 ## Concurrency
 

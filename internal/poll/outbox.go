@@ -422,13 +422,13 @@ func (p *Poller) post(ctx context.Context, w *model.Critic, snap *model.Snapshot
 var keelRoleForm = regexp.MustCompile(`^@[0-9a-f]{8}([0-9a-f]{24})?$`)
 
 // KeelBodyMax is keel-web's comment limit (16384 chars) less room for the
-// door's stamp and the post marker.
+// endpoint's stamp and the post marker.
 const KeelBodyMax = 16000
 
 // authorizeKeel is Authorize for a keel critic: a reply (reply_to), a new
 // thread on a file line (path + line, optional rev), and resolve (reply_to).
 // keel has no reviews, events or reactions. The writing seat must be named:
-// keel's door stamps every comment with it.
+// keel's endpoint stamps every comment with it.
 func authorizeKeel(w *model.Critic, p *model.Post) string {
 	if w.Keel == nil {
 		return "keel critic without a repo"

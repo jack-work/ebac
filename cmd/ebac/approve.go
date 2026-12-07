@@ -12,7 +12,7 @@ import (
 	"github.com/gluck/ebac/sdk/model"
 )
 
-// cmdAddApprove mints an approve-requests critic (the owner's approval door):
+// cmdAddApprove mints an approve-requests critic (the owner's approval endpoint):
 // no seat; it reads requests on the inputs form and writes their results.
 // Its configuration lives on its own role form, minted here, which the
 // requester cannot write.

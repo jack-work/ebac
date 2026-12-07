@@ -1,10 +1,10 @@
 // Package figclient says where ebac's figaro daemon is: one endpoint, from
 // configuration, behind which every call takes the same code path. A local
-// daemon is a unix socket; a remote one is a wss door with a bearer token.
+// daemon is a unix socket; a remote one is a wss endpoint with a bearer token.
 //
 //	""                     EBAC_FIGARO if set, else the local angelus socket
 //	"/path" | "unix:/path" the daemon's unix socket
-//	"wss://host/door"      a remote door; the token comes from the command in
+//	"wss://host/<path>"      a remote endpoint; the token comes from the command in
 //	                       EBAC_FIGARO_BEARER_CMD (run without a shell, its
 //	                       stdout trimmed), never from argv or a log
 package figclient
@@ -26,7 +26,7 @@ import (
 const (
 	// EnvEndpoint names the daemon when no --socket is given.
 	EnvEndpoint = "EBAC_FIGARO"
-	// EnvBearerCmd is the command that prints a wss door's bearer token.
+	// EnvBearerCmd is the command that prints a wss endpoint's bearer token.
 	EnvBearerCmd = "EBAC_FIGARO_BEARER_CMD"
 )
 
@@ -50,7 +50,7 @@ func Endpoint(spec string) (transport.Endpoint, error) {
 	case strings.HasPrefix(spec, "/"):
 		return transport.UnixEndpoint(spec), nil
 	}
-	return transport.Endpoint{}, fmt.Errorf("figaro endpoint %q: want a socket path, unix:/path or wss://host/door", spec)
+	return transport.Endpoint{}, fmt.Errorf("figaro endpoint %q: want a socket path, unix:/path or wss://host/<path>", spec)
 }
 
 // LocalSocket finds the local daemon. XDG_RUNTIME_DIR is the real source; the
@@ -66,7 +66,7 @@ func LocalSocket() string {
 	return filepath.Join("/run/user", strconv.Itoa(os.Getuid()), "figaro", "angelus.sock")
 }
 
-// CmdBearer runs Cmd for a token and keeps it until the door refuses it.
+// CmdBearer runs Cmd for a token and keeps it until the endpoint refuses it.
 type CmdBearer struct {
 	Cmd []string
 

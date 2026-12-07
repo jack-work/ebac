@@ -15,8 +15,8 @@ import (
 )
 
 // ebacd's listing (#102): ONE census gives the scheduler its critics and the
-// door its roster, built at the listing's time; figaro is listed once.
-func TestEbacdsListingRebuildsTheRosterItsDoorAnswers(t *testing.T) {
+// endpoint its roster, built at the listing's time; figaro is listed once.
+func TestEbacdsListingRebuildsTheRosterItsEndpointAnswers(t *testing.T) {
 	state := stateDir(t)
 	fa, ids := critics30(t)
 	f := figaro.NewFigaro(fa.Sock)
@@ -46,10 +46,10 @@ func TestEbacdsListingRebuildsTheRosterItsDoorAnswers(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !rep.BuiltAt.Equal(at) || len(rep.Critics) != 30 || rep.Critics[0].Critic != ids[0] {
-		t.Fatalf("door roster built %s with %d critics (first %q); want %s, 30, %s", rep.BuiltAt, len(rep.Critics), rep.Critics[0].Critic, at, ids[0])
+		t.Fatalf("endpoint roster built %s with %d critics (first %q); want %s, 30, %s", rep.BuiltAt, len(rep.Critics), rep.Critics[0].Critic, at, ids[0])
 	}
 	if id, err := fleet.AskForm(ctx, fleet.RosterSock(state), ids[17]); err != nil || id != ids[17] {
-		t.Fatalf("door form of %s: %q %v", ids[17], id, err)
+		t.Fatalf("endpoint form of %s: %q %v", ids[17], id, err)
 	}
 }
 

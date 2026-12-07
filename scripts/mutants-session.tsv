@@ -5,7 +5,7 @@ R3-profile-rw	internal/pluginrun/sandbox.go	args = append(args, "--ro-bind", s.P
 R4-hide-off	internal/pluginrun/sandbox.go	for _, d := range hide {\n\t\targs = append(args, "--tmpfs", d)	for _, d := range hide {\n\t\t_ = d	./internal/pluginrun	TestSandbox
 R5-runtime-open	internal/pluginrun/sandbox.go	args = append(args, "--tmpfs", rt)	_ = rt	./internal/pluginrun	TestSandboxHidesTheSessionManager
 R6-keep-dropped	internal/pluginrun/sandbox.go	if strings.HasPrefix(p, rt+"/") {	if false && strings.HasPrefix(p, rt+"/") {	./internal/pluginrun	TestSandboxHidesTheSessionManager
-R7-wsl-open	internal/pluginrun/sandbox.go	var WSLDoors = []string{"/run/WSL", "/mnt/wslg"}	var WSLDoors = []string{"/mnt/wslg"}	./internal/pluginrun	TestSandboxHidesTheSessionManager
+R7-wsl-open	internal/pluginrun/sandbox.go	var WSLEndpoints = []string{"/run/WSL", "/mnt/wslg"}	var WSLEndpoints = []string{"/mnt/wslg"}	./internal/pluginrun	TestSandboxHidesTheSessionManager
 R8-env-kept	internal/pluginrun/sandbox.go	args = append(args, "--unsetenv", v)	_ = v	./internal/pluginrun	TestSandboxHidesTheSessionManager
 R9-ignore-xdg	internal/pluginrun/sandbox.go	if rt := os.Getenv("XDG_RUNTIME_DIR"); rt != ""	if rt := os.Getenv("XDG_RUNTIME_DIR"); false	./internal/pluginrun	TestSandboxHidesTheSessionManager
 R10-no-profile	internal/pluginrun/sandbox.go	profile = filepath.Join(ProfilesRoot, u.Username)	profile = ""	./internal/pluginrun	TestSandboxHidesTheSessionManager

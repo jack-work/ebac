@@ -1,7 +1,7 @@
 package model
 
 // SourceApprove is the approve path for a sandboxed principal that holds no
-// GHE credential (the owner's approval door): it writes requests.<id> on
+// GHE credential (the owner's approval endpoint): it writes requests.<id> on
 // the critic's inputs form, and the plugin (ebac-approve) posts an APPROVE
 // review on its one repository only after every check passes, writing
 // requests.<id>.result. Its configuration lives on ebac's own role form,

@@ -7,7 +7,7 @@
 // the holder or a live fork of it.
 //
 // Its limit: the caller's aria is a CLAIM. Every seat reaches ebac as the
-// same uid through the same door, so ebac cannot tell which aria called it;
+// same uid through the same endpoint, so ebac cannot tell which aria called it;
 // this stops acting for a role by mistake and ties every stamped write to the
 // role form and holder that were checked, but a seat that names another aria
 // is not stopped until figaro attests the writer of a form patch (figaro#139).

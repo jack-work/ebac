@@ -68,12 +68,12 @@ F1-absorbed-not-ended	internal/sched/sched.go	\t\t\tcase cur != w.Stop.WithRole:
 F2-hop-bound	internal/fleet/role.go	\t\tif hop > MaxRoleHops {	\t\tif hop > 100*MaxRoleHops {	./internal/fleet	TestFollowRole
 F3-cycle	internal/fleet/role.go	\t\tif seen[cur] {	\t\tif seen[cur] && false {	./internal/fleet	TestFollowRole
 F4-absorbed-refused-at-set	internal/fleet/role.go	\tcase cur != id:\n\t\treturn fmt.Errorf("%s was absorbed into %s: name that role", id, cur)	\tcase cur != id && false:\n\t\treturn fmt.Errorf("%s was absorbed into %s: name that role", id, cur)	./internal/fleet	TestIsRosterRole
-D1-socket-listed	cmd/ebac/sudo.go	\t"socket":        "a socket ebac dials (figaro, band-hub, band-grants)",\n		./cmd/ebac	TestSudoDoor
-D2-token-cmd-listed	cmd/ebac/sudo.go	\t"token-cmd":     "a command ebac runs to obtain a bearer token",\n		./cmd/ebac	TestSudoDoor
-D3-eq-form	cmd/ebac/sudo.go	\t\tif k, v, ok := strings.Cut(name, "="); ok {	\t\tif k, v, ok := strings.Cut(name, "="); false && ok {	./cmd/ebac	TestSudoDoor
-D4-single-dash	cmd/ebac/sudo.go	\t\tname := strings.TrimLeft(a, "-")	\t\tname := strings.TrimPrefix(a, "--")	./cmd/ebac	TestSudoDoor
-D5-stdin-only	cmd/ebac/sudo.go	\t\t\tif val == "-" {	\t\t\tif val != "" {	./cmd/ebac	TestSudoDoor
-D6-sudo-keyed	cmd/ebac/sudo.go	\tif sudoUID == "" {\n\t\treturn nil\n\t}	\tif sudoUID == "never" {\n\t\treturn nil\n\t}	./cmd/ebac	TestSudoDoor
+D1-socket-listed	cmd/ebac/sudo.go	\t"socket":        "a socket ebac dials (figaro, band-hub, band-grants)",\n		./cmd/ebac	TestSudoEndpoint
+D2-token-cmd-listed	cmd/ebac/sudo.go	\t"token-cmd":     "a command ebac runs to obtain a bearer token",\n		./cmd/ebac	TestSudoEndpoint
+D3-eq-form	cmd/ebac/sudo.go	\t\tif k, v, ok := strings.Cut(name, "="); ok {	\t\tif k, v, ok := strings.Cut(name, "="); false && ok {	./cmd/ebac	TestSudoEndpoint
+D4-single-dash	cmd/ebac/sudo.go	\t\tname := strings.TrimLeft(a, "-")	\t\tname := strings.TrimPrefix(a, "--")	./cmd/ebac	TestSudoEndpoint
+D5-stdin-only	cmd/ebac/sudo.go	\t\t\tif val == "-" {	\t\t\tif val != "" {	./cmd/ebac	TestSudoEndpoint
+D6-sudo-keyed	cmd/ebac/sudo.go	\tif sudoUID == "" {\n\t\treturn nil\n\t}	\tif sudoUID == "never" {\n\t\treturn nil\n\t}	./cmd/ebac	TestSudoEndpoint
 D7-double-dash-stops	cmd/ebac/sudo.go	\t\tif !strings.HasPrefix(a, "-") || a == "-" || a == "--" {	\t\tif a == "--" {\n\t\t\treturn nil\n\t\t}\n\t\tif !strings.HasPrefix(a, "-") || a == "-" {	./cmd/ebac	TestSudo
 P3-gate-scans	cmd/ebac/sudo.go	\tif err := refuseSudoFlags(uid, args); err != nil {\n\t\treturn err\n\t}	\t_ = refuseSudoFlags	./cmd/ebac	TestSudo
 D8-credential-listed	cmd/ebac/sudo.go	\t"credential":    "the band-grants credential ebac asks for",\n		./cmd/ebac	TestSudo
@@ -105,7 +105,7 @@ A9-apply-source	sdk/model/authority.go	\tset("source", w.Source, a.Source, &w.So
 A10-apply-approver	sdk/model/authority.go	\t\tset("org_approve.approver", o.Approver, a.Approver, &o.Approver)\n		./sdk/model	TestAuthorityApply
 S1-missing-once	internal/poll/identity.go	\t\tif !errors.Is(err, os.ErrNotExist) || !stampKeyMissingLogged.Swap(true) {	\t\tif !errors.Is(err, os.ErrNotExist) || true {	./internal/poll	TestMissingStampKey
 S2-other-always	internal/poll/identity.go	\t\tif !errors.Is(err, os.ErrNotExist) || !stampKeyMissingLogged.Swap(true) {	\t\tif errors.Is(err, os.ErrNotExist) && !stampKeyMissingLogged.Swap(true) {	./internal/poll	TestMissingStampKey
-A12-least-source-mode	internal/form/formstate.go	\tleast.Source, least.Mode = "", "" // a critic with no authority runs nothing (review r1 B2)\n		./internal/form	TestAuthorityComesFrom
+A12-least-source-mode	internal/form/formstate.go	\tleast.Source, least.Mode = "", "" // a critic with no authority runs nothing (review f0f3a1d9 B2)\n		./internal/form	TestAuthorityComesFrom
 A13-adopt-authority	internal/form/formstate.go	\tfresh.FormIgnored = append(fresh.FormIgnored, applyAuthority(&fresh)...)\n		./internal/form	TestAdoptWrittenReappliesAuthority
 A14-poll-refuses	internal/poll/poll.go	\tif w.NoAuthority {\n\t\treturn fmt.Errorf("%s: %s", w.Name, model.NoAuthorityNote(w.FormID))\n\t}	\t_ = model.NoAuthorityNote	./internal/poll	TestPollRefusesNoAuthority
 A15-record-uses-creation	internal/form/formstate.go	\tb, _ := json.Marshal(model.CreationAuthority(w))	\tb, _ := json.Marshal(model.AuthorityOf(w))	./internal/form	TestAuthorityComesFrom

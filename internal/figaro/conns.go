@@ -103,7 +103,7 @@ func (n *Node) Cast(ctx context.Context, req rpc.CastRequest) (*rpc.CastResponse
 	return &resp, nil
 }
 
-// dial opens one connection to the daemon's door, audited like every other.
+// dial opens one connection to the daemon's endpoint, audited like every other.
 func (f *Figaro) dial(onNotify jkrpc.NotifyFunc) (*jkrpc.Client, error) {
 	if f.epErr != nil {
 		return nil, f.epErr

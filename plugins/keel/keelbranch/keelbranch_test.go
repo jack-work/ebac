@@ -594,10 +594,10 @@ func TestThreadsPerBranchAtItsHead(t *testing.T) {
 	}
 	// The feed fails: the round still succeeds and its cursor stays, so the reply made meanwhile is read next pass.
 	w.k.revs = nil
-	w.k.fail["events"] = errors.New("door 403")
+	w.k.fail["events"] = errors.New("endpoint 403")
 	w.k.threads["elsewhere.go"][0].Comments = append(w.k.threads["elsewhere.go"][0].Comments, comment("c7", "rev-b", "again", w.now.Add(4*time.Minute)))
 	r = w.pass()
-	if !strings.Contains(strings.Join(r.Log, " "), "feed: door 403") {
+	if !strings.Contains(strings.Join(r.Log, " "), "feed: endpoint 403") {
 		t.Fatalf("feed down: log %v", r.Log)
 	}
 	delete(w.k.fail, "events")

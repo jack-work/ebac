@@ -225,7 +225,7 @@ func unixKeel(t *testing.T, f *fakeKeel) *Client {
 	srv.Listener = ln
 	srv.Start()
 	t.Cleanup(srv.Close)
-	return &Client{T: Door{Socket: sock}}
+	return &Client{T: Endpoint{Socket: sock}}
 }
 
 func TestFeedRoundsBaselineThenCursor(t *testing.T) {
@@ -304,9 +304,9 @@ func TestFeedGoneAndBlind(t *testing.T) {
 	if st.Cursor != 3 {
 		t.Fatalf("a failed round moved the cursor to %d", st.Cursor)
 	}
-	gone := &Client{T: Door{Socket: filepath.Join(t.TempDir(), "none.sock")}}
+	gone := &Client{T: Endpoint{Socket: filepath.Join(t.TempDir(), "none.sock")}}
 	if _, err := fetchRound(context.Background(), gone, st, feedRef()); !errors.Is(err, ErrGone) {
-		t.Fatalf("missing door: %v", err)
+		t.Fatalf("missing endpoint: %v", err)
 	}
 }
 
@@ -408,8 +408,8 @@ func TestHTTPSFollowsNoRedirect(t *testing.T) {
 }
 
 func TestAddKeelTransportForRef(t *testing.T) {
-	if _, ok := ForRef(&model.KeelRef{}).T.(Door); !ok {
-		t.Fatal("no url: not the door")
+	if _, ok := ForRef(&model.KeelRef{}).T.(Endpoint); !ok {
+		t.Fatal("no url: not the endpoint")
 	}
 	h, ok := ForRef(&model.KeelRef{URL: "https://keel.example", TokenCmd: []string{"vault", "oauth", "get", "ebac"}}).T.(HTTPS)
 	if !ok || h.Base != "https://keel.example" || len(h.TokenCmd) != 4 {

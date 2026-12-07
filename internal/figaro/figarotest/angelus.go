@@ -1,4 +1,4 @@
-// Package figarotest is a fake figaro door for tests: a unix socket that
+// Package figarotest is a fake figaro endpoint for tests: a unix socket that
 // COUNTS the connections dialled to it (#100: ebac dialled one per form) and
 // answers what ebac calls (list, attach, form, set, follow, unfollow). Like
 // figarod (jkrpc's server), it answers each connection's requests one at a
@@ -200,7 +200,7 @@ func (a *Angelus) notify(id, method, params string) {
 	}
 }
 
-// Dialled is how many connections were ever opened to the door.
+// Dialled is how many connections were ever opened to the endpoint.
 func (a *Angelus) Dialled() int {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -221,7 +221,7 @@ func (a *Angelus) Unfollows() []string {
 	return append([]string(nil), a.unfollows...)
 }
 
-// DropAll closes every connection the door holds (a daemon restart).
+// DropAll closes every connection the endpoint holds (a daemon restart).
 func (a *Angelus) DropAll() {
 	a.mu.Lock()
 	conns := a.conns

@@ -37,7 +37,7 @@ type Post struct {
 	// view at this commit instead of the file at main's head.
 	Rev string `json:"rev,omitempty"`
 	// ByAria and ByRole, keel only: the seat that wrote the post. keel's
-	// write door stamps every comment with them ("jack via Figaro <aria8>
+	// write endpoint stamps every comment with them ("jack via Figaro <aria8>
 	// (<role>): "), so the thread names its writer, never ebac.
 	ByAria string `json:"by_aria,omitempty"`
 	ByRole string `json:"by_role,omitempty"`
@@ -66,9 +66,9 @@ var (
 	keelRole = regexp.MustCompile(`^[a-z0-9-]{1,40}$`)
 )
 
-// KeelWriter says why a keel post's writer is not one keel's write door
+// KeelWriter says why a keel post's writer is not one keel's write endpoint
 // accepts ("" when it is): by_aria 8-32 hex, by_role 1-40 of [a-z-]. The
-// door stamps both onto the comment, so a post never goes out unmarked.
+// endpoint stamps both onto the comment, so a post never goes out unmarked.
 func KeelWriter(aria, role string) string {
 	if !keelAria.MatchString(aria) {
 		return fmt.Sprintf("by_aria %q: the writing seat's aria id, 8-32 lowercase hex", aria)

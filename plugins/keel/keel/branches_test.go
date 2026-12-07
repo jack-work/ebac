@@ -9,12 +9,12 @@ import (
 	"time"
 )
 
-// cannedDoor serves files captured from keel's own viewer (go test in jack-work/keel viewer at f0036db, a repo with
+// cannedEndpoint serves files captured from keel's own viewer (go test in jack-work/keel viewer at f0036db, a repo with
 // main and work/john/effort-x, one diff thread posted through POST /threads), by path.
-type cannedDoor map[string]string
+type cannedEndpoint map[string]string
 
-func (d cannedDoor) Where() string { return "canned" }
-func (d cannedDoor) Get(_ context.Context, path string, _ time.Duration) (int, []byte, error) {
+func (d cannedEndpoint) Where() string { return "canned" }
+func (d cannedEndpoint) Get(_ context.Context, path string, _ time.Duration) (int, []byte, error) {
 	for prefix, file := range d {
 		if strings.HasPrefix(path, prefix) {
 			b, err := os.ReadFile("testdata/branches/" + file)
@@ -26,7 +26,7 @@ func (d cannedDoor) Get(_ context.Context, path string, _ time.Duration) (int, [
 
 // The branch reads decode keel's real answers.
 func TestBranchReadsDecodeKeel(t *testing.T) {
-	c := &Client{T: cannedDoor{"/api/r/demo/refs": "refs.json", "/api/r/demo/span": "span.json", "/api/r/demo/log": "log.json",
+	c := &Client{T: cannedEndpoint{"/api/r/demo/refs": "refs.json", "/api/r/demo/span": "span.json", "/api/r/demo/log": "log.json",
 		"/api/r/demo/threads": "threads_span.json"}}
 	ctx := context.Background()
 	refs, err := c.Refs(ctx, "demo")
@@ -73,10 +73,10 @@ func (f fixed) Get(context.Context, string, time.Duration) (int, []byte, error) 
 	return 200, []byte(f), nil
 }
 
-type pathDoor struct{ paths *[]string }
+type pathEndpoint struct{ paths *[]string }
 
-func (d pathDoor) Where() string { return "paths" }
-func (d pathDoor) Get(_ context.Context, path string, _ time.Duration) (int, []byte, error) {
+func (d pathEndpoint) Where() string { return "paths" }
+func (d pathEndpoint) Get(_ context.Context, path string, _ time.Duration) (int, []byte, error) {
 	*d.paths = append(*d.paths, path)
 	return 200, []byte(`{"paths":{}}`), nil
 }
@@ -84,7 +84,7 @@ func (d pathDoor) Get(_ context.Context, path string, _ time.Duration) (int, []b
 // ThreadsAt asks keel for the threads at the given revision, unplaced (place=0); Threads asks at main's head.
 func TestThreadsAtRev(t *testing.T) {
 	var got []string
-	c := &Client{T: pathDoor{&got}}
+	c := &Client{T: pathEndpoint{&got}}
 	if _, err := c.ThreadsAt(context.Background(), "example-org/example-repo", "8bee10b764d98b5ce43029d83db06c650ff269d2"); err != nil {
 		t.Fatal(err)
 	}

@@ -21,7 +21,7 @@ func cmdAddKeelBranches(ctx context.Context, g globals, args []string) error {
 	prefix := fs.String("prefix", "work/", "the branches followed: <prefix><owner>/<topic>")
 	reviewer := fs.String("reviewer", "", "the role (@form) pinged when code_ready turns true and on each new head after (the Reviewer)")
 	every := fs.Duration("every", 2*time.Minute, "poll interval")
-	keelURL := fs.String("keel-url", "", "read keel over HTTPS at this base (https://...) instead of the unix door")
+	keelURL := fs.String("keel-url", "", "read keel over HTTPS at this base (https://...) instead of the unix endpoint")
 	tokenCmd := fs.String("token-cmd", "", "with --keel-url: the command that prints the bearer token (run without a shell)")
 	_ = fs.Parse(args)
 	if fs.NArg() > 0 {

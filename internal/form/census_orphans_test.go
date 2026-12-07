@@ -11,11 +11,11 @@ import (
 	"github.com/gluck/ebac/internal/figaro/figarotest"
 )
 
-// orphanDoor is a fake figaro holding critic c1 (its runtime.children lists
+// orphanEndpoint is a fake figaro holding critic c1 (its runtime.children lists
 // NOTHING: its state write was refused), `names` distinct
 // child names under it with `twins` forms each (kind ebac.child, parent c1),
 // and a critic c2 whose form has a stale twin (two forms claim c2).
-func orphanDoor(t *testing.T, names, twins int) (*figarotest.Angelus, map[string]string, []string) {
+func orphanEndpoint(t *testing.T, names, twins int) (*figarotest.Angelus, map[string]string, []string) {
 	ids := figarotest.FormIDs(3 + names*twins)
 	id := map[string]string{"c1": ids[0], "c2": ids[1], "c2b": ids[2]}
 	fa := figarotest.New(t)
@@ -56,7 +56,7 @@ func orphanReads(fa *figarotest.Angelus, orphans []string) int {
 // 1000 orphan reads.
 func TestACensusReadsOneOrphanPerName(t *testing.T) {
 	t.Setenv("EBAC_STATE", t.TempDir())
-	fa, id, orphans := orphanDoor(t, 10, 100)
+	fa, id, orphans := orphanEndpoint(t, 10, 100)
 	f := figaro.NewFigaro(fa.Sock)
 	defer f.Close()
 	st, err := NewStore(f)

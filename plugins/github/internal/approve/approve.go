@@ -2,7 +2,7 @@
 // principal that holds no GHE credential asks ebac to APPROVE a example-org/example-repo
 // pull request by writing requests.<id> on the critic's inputs form; ebac
 // posts the review only when every check passes, in order, and writes
-// requests.<id>.result (the owner's approval door).
+// requests.<id>.result (the owner's approval endpoint).
 //
 // Every request field is untrusted: the requester can write anything on the
 // inputs form, including a claim about who it is (by is ignored). The

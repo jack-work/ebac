@@ -408,9 +408,9 @@ func (s *Store) FindCritic(ctx context.Context, name string) (*CriticForm, error
 	return nil, fmt.Errorf("%d forms claim critic %q (%s): remove the stale ones", len(hits), name, strings.Join(ids, ", "))
 }
 
-// locate is critic name's form as ebacd's roster names it (#156b): one door
+// locate is critic name's form as ebacd's roster names it (#156b): one endpoint
 // request and ONE read instead of a census, which reads every ebac form (with
-// ~9.6k orphan children, 64 s; 12-04). nil, nil: no locator, the door is
+// ~9.6k orphan children, 64 s; 12-04). nil, nil: no locator, the endpoint is
 // down, the roster does not hold the name, or the form it names no longer
 // carries the critic (or is archived): the caller lists figaro instead.
 // ebacd's roster never names a critic two forms claim (#156b review B3), so a
@@ -1042,7 +1042,7 @@ func readAuthority(formID string) (model.Authority, bool) {
 // creation paths (ebac add-*, queue promote: CreateCritic), never inferred
 // from a form. It records the LEAST authority (model.CreationAuthority: no
 // write, no approve, no approval settings, never reviewer mode): every seat
-// can run ebac add through the sudo door (review r1 B1), so anything
+// can run ebac add through the sudo endpoint (review r1 B1), so anything
 // more comes only from the trusted config. It never overwrites a record.
 func (s *Store) RegisterAuthority(w *model.Critic) error {
 	p, ok := authorityPath(w.FormID)

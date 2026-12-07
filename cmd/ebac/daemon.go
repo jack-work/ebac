@@ -138,7 +138,7 @@ func cmdDaemon(ctx context.Context, g globals, args []string) error {
 	base := poll.Poller{Store: st, Fig: st.Fig, Plugins: pl, Out: os.Stdout, GH: g.gh, Host: g.host, BackoffDir: st.Root,
 		OTel: otel.New(os.Getenv("EBAC_OTLP_ENDPOINT"))} // the node's agent, e.g. http://127.0.0.1:4318; unset exports nothing
 	// #102: every listing also rebuilds the roster ebac ls and ebac show
-	// answer from, over ebacd's door, instead of listing figaro themselves.
+	// answer from, over ebacd's endpoint, instead of listing figaro themselves.
 	roster := &fleet.RosterServer{UID: os.Getuid()}
 	var s *sched.Scheduler
 	s = &sched.Scheduler{
@@ -200,13 +200,13 @@ func cmdDaemon(ctx context.Context, g globals, args []string) error {
 		watch.Sync(ctx, ws)
 	}
 	fmt.Printf("ebacd: scheduling (pool %d, round deadline %s, budget %s, trusted %s)\n", *pool, *timeout, *cfgPath, form.TrustedPath)
-	door := fleet.RosterSock(st.Root)
-	ln, err := roster.Listen(door)
+	endpoint := fleet.RosterSock(st.Root)
+	ln, err := roster.Listen(endpoint)
 	if err != nil {
-		return fmt.Errorf("ebacd: roster door %s: %w", door, err)
+		return fmt.Errorf("ebacd: roster endpoint %s: %w", endpoint, err)
 	}
 	go roster.Serve(ctx, ln)
-	fmt.Printf("ebacd: roster door %s\n", door)
+	fmt.Printf("ebacd: roster endpoint %s\n", endpoint)
 
 	beatID := ""
 	beat := func() {
@@ -245,7 +245,7 @@ func cmdDaemon(ctx context.Context, g globals, args []string) error {
 }
 
 // listAndRoster is ebacd's listing (#102): ONE census gives the critics the
-// scheduler runs and the roster the door answers, judged against ebacd's own
+// scheduler runs and the roster the endpoint answers, judged against ebacd's own
 // heartbeat (entries is the scheduler's, as the beat form carries them).
 func listAndRoster(ctx context.Context, st *form.Store, roster *fleet.RosterServer, entries func() map[string]sched.Entry, now func() time.Time) ([]*model.Critic, error) {
 	c, err := st.Census(ctx)
@@ -261,8 +261,8 @@ func listAndRoster(ctx context.Context, st *form.Store, roster *fleet.RosterServ
 	return ws, nil
 }
 
-// rosterForms is the door's critic -> form map. A name two forms claim is
-// left out (#156b review B3): the door then answers no form, the CLI falls
+// rosterForms is the endpoint's critic -> form map. A name two forms claim is
+// left out (#156b review B3): the endpoint then answers no form, the CLI falls
 // back to the census, and the census refuses naming both forms, instead of a
 // verb quietly acting on the claimant the scheduler happened to keep.
 func rosterForms(c *form.Census, ws []*model.Critic) map[string]string {

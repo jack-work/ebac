@@ -168,7 +168,7 @@ func TestStampRoleRoutesFindingsToTheBuilderAndAnswersToThePool(t *testing.T) {
 	}
 }
 
-// A critic skips figaro posts by author, not by a body stamp the door may
+// A critic skips figaro posts by author, not by a body stamp the endpoint may
 // stop writing.
 func TestStampRoleStarMatchesAnyFigaroAuthorAndNoOneElse(t *testing.T) {
 	rs := mustParse(t, `[{"stamp_role":"*","action":"drop"},

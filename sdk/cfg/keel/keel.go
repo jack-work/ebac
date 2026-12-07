@@ -21,7 +21,7 @@ func MinEvery(feed bool) time.Duration {
 	return 0
 }
 
-// DefaultSocket is ebac's read door to keel: admits uid 988 named ebac only,
+// DefaultSocket is ebac's read endpoint to keel: admits uid 988 named ebac only,
 // and only GET /api/r/<viewer-id>/threads, the events feed and, for listed
 // repos, refs, span and log.
 const DefaultSocket = "/run/kweb-ebac/threads.sock"

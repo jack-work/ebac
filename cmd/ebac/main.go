@@ -130,7 +130,7 @@ it with figaro set and ebac reads it every round. add-* writes the source's defa
   the last rule must be {"default": true, "action": ...}. A set that does not parse is never applied: the last good
   set stays in force and the form key trigger_error says why. ebac show prints the set in force.
 
-Global flags: --gh <path> --socket <angelus.sock | unix:/path | wss://host/door> (default $EBAC_FIGARO, else the local socket; a wss door reads its token from the command in $EBAC_FIGARO_BEARER_CMD) --host <ghe host>
+Global flags: --gh <path> --socket <angelus.sock | unix:/path | wss://host/<path>> (default $EBAC_FIGARO, else the local socket; a wss endpoint reads its token from the command in $EBAC_FIGARO_BEARER_CMD) --host <ghe host>
 `
 
 type globals struct {
@@ -379,9 +379,9 @@ func newFlagSet(name string) *flag.FlagSet {
 }
 
 // installLocator makes every verb but the daemon find a critic's form through
-// ebacd's roster door (#156b): ONE door request and one read, where a census
+// ebacd's roster endpoint (#156b): ONE endpoint request and one read, where a census
 // reads every ebac form (64 s with ~9.6k orphan children, 12-04, so stop/post/
-// ack timed out before writing). ebacd itself never asks its own door.
+// ack timed out before writing). ebacd itself never asks its own endpoint.
 func installLocator(cmd string) {
 	if cmd == "daemon" {
 		return
@@ -390,8 +390,8 @@ func installLocator(cmd string) {
 	if err != nil {
 		return
 	}
-	door := fleet.RosterSock(root)
+	endpoint := fleet.RosterSock(root)
 	form.DefaultLocate = func(ctx context.Context, critic string) (string, error) {
-		return fleet.AskForm(ctx, door, critic)
+		return fleet.AskForm(ctx, endpoint, critic)
 	}
 }

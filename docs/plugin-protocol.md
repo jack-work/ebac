@@ -165,14 +165,14 @@ except the grants it does not need.
 - A `Grant` is one of the core uid's access grants: a socket (or directory) that uid may
   reach and nothing else on the box can stand in for. Each grant a plugin does not need is
   an empty tmpfs in its mount namespace, so for it the socket does not exist. The figaro
-  grant is always hidden; the roster door (the whole fleet's roster) is never given to any
+  grant is always hidden; the roster endpoint (the whole fleet's roster) is never given to any
   plugin.
 - The sandbox keeps no capabilities (bwrap drops them), so it cannot unmount a tmpfs; it
   may not create a nested user namespace (`--disable-userns`), so it cannot win them back;
   its own `/proc` (`--unshare-pid`) hides `/proc/<core pid>/root`, the other way to a hidden
   socket.
 - `RuntimeDirs` (`/run/user/<uid>` and `$XDG_RUNTIME_DIR`) are empty tmpfs but for the
-  needed grant paths inside them. Everything else there is a door a plugin must not reach:
+  needed grant paths inside them. Everything else there is an endpoint a plugin must not reach:
   the user bus and the systemd user manager (a `systemd-run --user` unit starts outside the
   sandbox, where every hidden grant is in reach), dbus, the vault agent, gcr's ssh agent.
 - The home is read-only with only `HomeWritable` dirs bound back, and those are directories

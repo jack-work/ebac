@@ -18,7 +18,7 @@ import (
 	"github.com/gluck/ebac/sdk/plugin"
 )
 
-// The fixtures are synthetic keel answers with the shape the ebac door
+// The fixtures are synthetic keel answers with the shape the ebac endpoint
 // returns: {author "", mayWrite, paths, rev}, every thread with its anchor
 // keys, origin and loc, comments signed "alias ⟩ account", and an events page
 // from seq 116. Every body, quote, commit and path is made up.
@@ -137,7 +137,7 @@ func (l *liveKeel) client(t *testing.T) *Client {
 	srv.Listener = ln
 	srv.Start()
 	t.Cleanup(srv.Close)
-	return &Client{T: Door{Socket: sock}}
+	return &Client{T: Endpoint{Socket: sock}}
 }
 
 func liveRef(paths []string, waiting, self string) *model.KeelRef {

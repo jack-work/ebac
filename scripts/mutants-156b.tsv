@@ -6,5 +6,5 @@ M4-locator-skipped	internal/form/formstate.go	if f, err := s.locate(ctx, name); 
 M5-locator-trusts-a-wrong-critic	internal/form/formstate.go	err != nil || w.Name != name || w.Runtime.Archived	err != nil || w.Runtime.Archived	./internal/form	^TestFindCriticAsksTheLocatorFirst$
 M6-every-twin-waits	internal/form/census.go	(childShaped[i] && first[cands[i].Name] != i)	((childShaped[i] || true) && first[cands[i].Name] != i)	./internal/fleet	^TestACensusOverItsReadCapRefusesUnread$
 M7-locator-takes-archived	internal/form/formstate.go	w.Runtime.Archived || strings.HasPrefix(formName(f), model.ArchivedFormPrefix)	false	./internal/form	^TestFindCriticAsksTheLocatorFirst$
-M8-door-names-twin-claimed	cmd/ebac/daemon.go	if claims[w.Name] == 1 {	if claims[w.Name] >= 1 {	./cmd/ebac	^TestTheRosterDoorLeavesOutATwiceClaimedCritic$
+M8-endpoint-names-twin-claimed	cmd/ebac/daemon.go	if claims[w.Name] == 1 {	if claims[w.Name] >= 1 {	./cmd/ebac	^TestTheRosterEndpointLeavesOutATwiceClaimedCritic$
 M9-live-asks-roster	cmd/ebac/show.go	st.Locate = nil // --live	_ = st // --live	./cmd/ebac	^TestShowLiveNeverAsksTheRoster$

@@ -657,7 +657,7 @@ type TeamsState struct {
 const ModeKeel Mode = "keel"
 
 // KeelRef is a keel-threads watch: one keel repo's comment threads, read
-// through ebac's own unix socket door (read-only, GET threads only).
+// through ebac's own unix socket endpoint (read-only, GET threads only).
 type KeelRef struct {
 	Repo  string   `json:"repo"`            // owner/name; the viewer id is owner-name
 	Paths []string `json:"paths,omitempty"` // globs; empty = every path
@@ -1052,7 +1052,7 @@ type KeelBranches struct {
 	// Reviewer is the role (@form) pinged on code_ready and on each new head
 	// once code_ready is set.
 	Reviewer string `json:"reviewer,omitempty"`
-	// URL and TokenCmd read keel over HTTPS; unset reads ebac's keel door.
+	// URL and TokenCmd read keel over HTTPS; unset reads ebac's keel endpoint.
 	URL      string   `json:"url,omitempty"`
 	TokenCmd []string `json:"token_cmd,omitempty"`
 	// MaxThreadReads caps a pass's threads reads of DUE branches (0: 8);

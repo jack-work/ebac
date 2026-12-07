@@ -91,18 +91,18 @@ func TestReadReviewParsesAndRefuses(t *testing.T) {
 	}
 }
 
-// logDoor answers keel's log for one path and records the query.
-type logDoor struct{ got *string }
+// logEndpoint answers keel's log for one path and records the query.
+type logEndpoint struct{ got *string }
 
-func (d logDoor) Where() string { return "log" }
-func (d logDoor) Get(_ context.Context, path string, _ time.Duration) (int, []byte, error) {
+func (d logEndpoint) Where() string { return "log" }
+func (d logEndpoint) Get(_ context.Context, path string, _ time.Duration) (int, []byte, error) {
 	*d.got = path
 	return 200, []byte(`[{"sha":"a1b2c3","parents":[],"author":"jack","time":1,"subject":"edit d.md"}]`), nil
 }
 
 func TestDocRevAsksKeelsLogForThePathOnMain(t *testing.T) {
 	var got string
-	rev, err := DocRev(context.Background(), &Client{T: logDoor{&got}}, "team/notes", "2026/11/19/d.md")
+	rev, err := DocRev(context.Background(), &Client{T: logEndpoint{&got}}, "team/notes", "2026/11/19/d.md")
 	if err != nil || rev != "a1b2c3" {
 		t.Fatalf("rev %q err %v", rev, err)
 	}
@@ -174,7 +174,7 @@ func TestReviewRoundPassesOnlyOnTheCoresCheckAndFreshFacts(t *testing.T) {
 // keel unreadable: waiting; the rev read failing: waiting, rev_checked false.
 func TestReviewRoundFailsClosedOnUnreadableFacts(t *testing.T) {
 	stubRev(t, "r9", nil)
-	if rs, _ := roundState(t, roundKeys(true, true, nil), nil, &Client{T: cannedDoor{}}); rs.State != "waiting" || rs.RevChecked {
+	if rs, _ := roundState(t, roundKeys(true, true, nil), nil, &Client{T: cannedEndpoint{}}); rs.State != "waiting" || rs.RevChecked {
 		t.Errorf("threads unreadable: %+v", rs)
 	}
 	stubRev(t, "r9", errors.New("keel down")) // a value with the error must not be used
@@ -206,7 +206,7 @@ func TestReviewRoundRewritesAHandWrittenState(t *testing.T) {
 
 func TestOpDocRevAnswersKeelsLogForTheDoc(t *testing.T) {
 	var got string
-	pl := Plugin{Client: &Client{T: logDoor{&got}}}
+	pl := Plugin{Client: &Client{T: logEndpoint{&got}}}
 	w := model.Critic{Name: "k", Mode: model.ModeKeel, Keel: &model.KeelRef{Repo: "team/notes"}}
 	rep, err := pl.Handle(context.Background(), plugin.Request{Op: plugin.OpDocRev, Critic: w, Doc: "2026/11/19/d.md"})
 	if err != nil || rep.Rev != "a1b2c3" || got != "/api/r/team-notes/log?n=1&path=2026%2F11%2F19%2Fd.md&rev=main" {

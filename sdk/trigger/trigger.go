@@ -99,7 +99,7 @@ type Rule struct {
 	Kind     list   `json:"kind,omitempty"`
 	Path     list   `json:"path,omitempty"`
 	// StampRole matches a comment stamped by a figaro seat of one of these
-	// roles: keel's write door writes "jack via Figaro <aria8> (<role>)" and
+	// roles: keel's write endpoint writes "jack via Figaro <aria8> (<role>)" and
 	// names the author "Figaro <aria8> (<role>) ⟩ <account>". "*" matches
 	// any figaro-stamped author (any role), and never anyone else.
 	StampRole list `json:"stamp_role,omitempty"`

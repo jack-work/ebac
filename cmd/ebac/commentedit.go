@@ -181,7 +181,7 @@ func cmdCommentEdit(ctx context.Context, g globals, args []string) error {
 	name := fs.String("critic", "gh-cache", "the github-cache critic whose trusted write authority applies")
 	repo := fs.String("repo", "", "owner/name the comment is in")
 	id := fs.String("comment", "", "the comment's node id (IC_... or PRRC_...)")
-	bodyFile := fs.String("body-file", "", "the new body: - for stdin (the only form through the sudo door), or a path")
+	bodyFile := fs.String("body-file", "", "the new body: - for stdin (the only form through the sudo endpoint), or a path")
 	expect := fs.String("expect", "", "the current body's hash, as --dry-run prints it: the edit is refused if GitHub's body moved")
 	dry := fs.Bool("dry-run", false, "read and check only; print the current body's --expect value")
 	_ = fs.Parse(args)

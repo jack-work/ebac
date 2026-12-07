@@ -14,7 +14,7 @@ import (
 )
 
 // The negative: a keel critic whose FORM carries a token_cmd (a script that leaves a marker) and a keel URL, read
-// through the core's critic load, reaches the keel client without either, so a read goes to ebac's door and the
+// through the core's critic load, reaches the keel client without either, so a read goes to ebac's endpoint and the
 // command never runs; the critic is flagged. RED if Critic() stops applying the trusted config (review F5, #10).
 func TestFormTokenCmdIsNeverExecuted(t *testing.T) {
 	dir := t.TempDir()
@@ -25,7 +25,7 @@ func TestFormTokenCmdIsNeverExecuted(t *testing.T) {
 	}
 	form.ResetTrusted(filepath.Join(dir, "absent.json"))
 	t.Cleanup(func() { form.ResetTrusted(model.TrustedConfigPath) })
-	t.Setenv("EBAC_KEEL_SOCKET", filepath.Join(dir, "no-door.sock"))
+	t.Setenv("EBAC_KEEL_SOCKET", filepath.Join(dir, "no-endpoint.sock"))
 
 	critic, _ := json.Marshal(map[string]any{"name": "keel-x", "source": "keel-threads",
 		"keel": map[string]any{"repo": "a/b", "url": "https://keel.invalid", "token_cmd": []string{script}}})
@@ -39,7 +39,7 @@ func TestFormTokenCmdIsNeverExecuted(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
-	_, _ = keel.ForRef(w.Keel).Threads(ctx, "a/b") // the door is absent: the read fails, and must not exec anything
+	_, _ = keel.ForRef(w.Keel).Threads(ctx, "a/b") // the endpoint is absent: the read fails, and must not exec anything
 	if _, err := os.Stat(marker); !os.IsNotExist(err) {
 		t.Fatal("the form's token_cmd was executed")
 	}

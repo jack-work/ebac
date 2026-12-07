@@ -20,7 +20,7 @@ import (
 )
 
 // ErrGone is keel saying the repo is not there for us: the socket is missing
-// or refuses connections, or the door answers 404 (unlisted repo).
+// or refuses connections, or the endpoint answers 404 (unlisted repo).
 var ErrGone = errors.New("keel threads gone")
 
 // Thread and Comment are the fields ebac reads from keel/viewer/threads.go.
@@ -60,11 +60,11 @@ type Transport interface {
 	Where() string
 }
 
-type Door struct{ Socket string }
+type Endpoint struct{ Socket string }
 
-func (d Door) Where() string { return d.Socket }
+func (d Endpoint) Where() string { return d.Socket }
 
-func (d Door) Get(ctx context.Context, path string, timeout time.Duration) (int, []byte, error) {
+func (d Endpoint) Get(ctx context.Context, path string, timeout time.Duration) (int, []byte, error) {
 	sock := d.Socket
 	hc := &http.Client{Timeout: timeout, Transport: &http.Transport{
 		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
@@ -164,7 +164,7 @@ func readAll(resp *http.Response) (int, []byte, error) {
 }
 
 // Client reads one repo's threads and events through a Transport. No identity
-// header goes through the door: the door reads as its own principal.
+// header goes through the endpoint: the endpoint reads as its own principal.
 type Client struct {
 	T       Transport
 	Timeout time.Duration
@@ -174,7 +174,7 @@ func ForRef(ref *model.KeelRef) *Client {
 	if ref != nil && ref.URL != "" {
 		return &Client{T: HTTPS{Base: ref.URL, TokenCmd: ref.TokenCmd}}
 	}
-	return &Client{T: Door{Socket: keelcfg.Socket()}}
+	return &Client{T: Endpoint{Socket: keelcfg.Socket()}}
 }
 
 // ViewerID is keel's id for a repo: owner/name with / replaced by -.

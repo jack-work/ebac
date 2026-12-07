@@ -45,17 +45,17 @@ func TestGrantsRegisterTheGHESocketAndTheRelayKey(t *testing.T) {
 	}
 }
 
-// #102 review B1: ebacd's roster door directory is a grant, so the sandbox hides it from every plugin (no plugin's
+// #102 review B1: ebacd's roster endpoint directory is a grant, so the sandbox hides it from every plugin (no plugin's
 // Needs names it).
-func TestGrantsRegisterTheRosterDoor(t *testing.T) {
+func TestGrantsRegisterTheRosterEndpoint(t *testing.T) {
 	t.Setenv("EBAC_STATE", "/var/lib/ebac/.local/state/ebac")
-	if got := pluginGrants(globals{})[pluginrun.GrantRosterDoor]; !reflect.DeepEqual(got, []string{"/var/lib/ebac/.local/state/ebac-door"}) {
-		t.Fatalf("roster-door grant %v", got)
+	if got := pluginGrants(globals{})[pluginrun.GrantRosterEndpoint]; !reflect.DeepEqual(got, []string{"/var/lib/ebac/.local/state/ebac-endpoint"}) {
+		t.Fatalf("roster-endpoint grant %v", got)
 	}
 	for _, p := range []string{"keel", "gh", "tomb", "approve", "bandhub", "roster"} {
 		for _, g := range pluginrun.Needs(p, nil) {
-			if g == pluginrun.GrantRosterDoor {
-				t.Errorf("plugin %s needs the roster door", p)
+			if g == pluginrun.GrantRosterEndpoint {
+				t.Errorf("plugin %s needs the roster endpoint", p)
 			}
 		}
 	}

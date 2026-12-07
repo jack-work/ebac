@@ -19,18 +19,18 @@ import (
 // sandbox shows each plugin only the ones it needs (pluginrun.Needs).
 func pluginGrants(g globals) pluginrun.Grants {
 	gr := pluginrun.Grants{
-		pluginrun.GrantFigaro:   {figaro.AngelusSocket()},
-		pluginrun.GrantKeelDoor: {keelcfg.Socket()},
-		pluginrun.GrantBandHub:  {bandhub.DefaultSocket},
+		pluginrun.GrantFigaro:       {figaro.AngelusSocket()},
+		pluginrun.GrantKeelEndpoint: {keelcfg.Socket()},
+		pluginrun.GrantBandHub:      {bandhub.DefaultSocket},
 		// Hides /run/band-grants (request and honor sockets) from every
 		// plugin but org-approve's.
 		pluginrun.GrantBandGrants: {grants.RequestSocket},
 		// Never in any plugin's Needs: hidden from every plugin.
 		pluginrun.GrantStampKey: {identity.KeyPath()},
 	}
-	// #102: ebacd's roster door, in its own directory; in no plugin's Needs.
+	// #102: ebacd's roster endpoint, in its own directory; in no plugin's Needs.
 	if root, err := form.StateRoot(); err == nil {
-		gr[pluginrun.GrantRosterDoor] = []string{fleet.RosterDir(root)}
+		gr[pluginrun.GrantRosterEndpoint] = []string{fleet.RosterDir(root)}
 	}
 	if g.figaro != "" {
 		gr[pluginrun.GrantFigaro] = append(gr[pluginrun.GrantFigaro], g.figaro)

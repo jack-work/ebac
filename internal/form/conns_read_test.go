@@ -13,7 +13,7 @@ import (
 )
 
 // Listing critics reads every candidate form (#100: ls read 380-670) with at
-// most ReadConcurrency (8) in flight, and keeps the list's order. The door
+// most ReadConcurrency (8) in flight, and keeps the list's order. The endpoint
 // holds each read until a 9th is in flight or 1 s passes, so an unbounded
 // lister shows 9 and a sequential one 1.
 func TestListingReadsAtMostEightFormsAtOnceInListOrder(t *testing.T) {

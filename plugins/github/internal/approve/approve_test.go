@@ -689,7 +689,7 @@ func TestSentButUnreadAskIsUsed(t *testing.T) {
 	}
 }
 
-// #147b: the approve door's repository comes from the trusted config only; a watch without one refuses the whole round
+// #147b: the approve endpoint's repository comes from the trusted config only; a watch without one refuses the whole round
 // (no built-in default: public ebac names no repository).
 func TestNoTrustedRepoRefusesTheRound(t *testing.T) {
 	w := watch

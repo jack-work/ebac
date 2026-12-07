@@ -16,10 +16,10 @@ func TestMinEveryLiterals(t *testing.T) {
 	}
 }
 
-// Socket: EBAC_KEEL_SOCKET wins; unset falls back to the literal default door.
+// Socket: EBAC_KEEL_SOCKET wins; unset falls back to the literal default endpoint.
 func TestSocketFromEnvElseDefault(t *testing.T) {
-	t.Setenv("EBAC_KEEL_SOCKET", "/tmp/fake-door.sock")
-	if got := Socket(); got != "/tmp/fake-door.sock" {
+	t.Setenv("EBAC_KEEL_SOCKET", "/tmp/fake-endpoint.sock")
+	if got := Socket(); got != "/tmp/fake-endpoint.sock" {
 		t.Fatalf("Socket() with env = %q", got)
 	}
 	t.Setenv("EBAC_KEEL_SOCKET", "")

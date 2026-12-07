@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-// The sudo door: an operator runs ebac as uid ebac through sudo (the wrapper
+// The sudo endpoint: an operator runs ebac as uid ebac through sudo (the wrapper
 // in pkgs/ebac.nix), which resets the environment (measured 11-19: an
 // EBAC_SOCKET set by the caller does not reach ebac) but passes every
 // argument. So while SUDO_UID is set, no ARGUMENT may choose what ebac (with
@@ -33,7 +33,7 @@ var sudoRefused = map[string]string{
 }
 
 // refuseSudoFlags returns an error naming the first argument that picks a
-// path while ebac runs through the sudo door (sudoUID non-empty). Both flag
+// path while ebac runs through the sudo endpoint (sudoUID non-empty). Both flag
 // spellings (-name, --name) and both value forms (--name v, --name=v) count;
 // --body-file - (stdin) is allowed. EVERY token is scanned, also after a bare
 // "--" and in value positions: ebac's own global-flag extraction takes
@@ -67,12 +67,12 @@ func refuseSudoFlags(sudoUID string, args []string) error {
 				continue
 			}
 		}
-		return fmt.Errorf("--%s refused through the sudo door (SUDO_UID=%s): it would choose %s; ebac takes it from its own unit and wrapper", name, sudoUID, why)
+		return fmt.Errorf("--%s refused through the sudo endpoint (SUDO_UID=%s): it would choose %s; ebac takes it from its own unit and wrapper", name, sudoUID, why)
 	}
 	return nil
 }
 
-// sudoPATH is the whole PATH under the sudo door: sudo keeps the caller's
+// sudoPATH is the whole PATH under the sudo endpoint: sudo keeps the caller's
 // PATH (no secure_path), so a bare "systemctl", "gh" or "git" would run a
 // binary the caller chose, as uid ebac (review d9d993be F3). Filtering the
 // caller's PATH is not enough: a prefix match passes "..", and /nix/store
@@ -83,7 +83,7 @@ func refuseSudoFlags(sudoUID string, args []string) error {
 // root-owned system profile and setuid wrappers only.
 var sudoPATH = "/run/current-system/sw/bin:/run/wrappers/bin"
 
-// sudoGate is main's sudo-door check: refuse path-picking flags and replace
+// sudoGate is main's sudo-endpoint check: refuse path-picking flags and replace
 // PATH with sudoPATH, when SUDO_UID is set. getenv/setenv are
 // os.Getenv/os.Setenv.
 func sudoGate(args []string, getenv func(string) string, setenv func(string, string) error) error {
@@ -97,5 +97,5 @@ func sudoGate(args []string, getenv func(string) string, setenv func(string, str
 	return setenv("PATH", sudoPATH)
 }
 
-// mainGate is main's call into the door, on the real argv and environment.
+// mainGate is main's call into the endpoint, on the real argv and environment.
 func mainGate() error { return sudoGate(os.Args[1:], os.Getenv, os.Setenv) }

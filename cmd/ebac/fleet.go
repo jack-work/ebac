@@ -70,7 +70,7 @@ func cmdIssue(ctx context.Context, g globals, args []string) error {
 	fs := flag.NewFlagSet("issue", flag.ExitOnError)
 	name := fs.String("critic", "", "critic name")
 	title := fs.String("title", "", "issue title")
-	bodyFile := fs.String("body-file", "", "the issue body: - for stdin (the only form through the sudo door), or a path")
+	bodyFile := fs.String("body-file", "", "the issue body: - for stdin (the only form through the sudo endpoint), or a path")
 	repo := fs.String("repo", "", "override the critic's issue repo")
 	var labels stringList
 	fs.Var(&labels, "label", "label (repeatable)")
@@ -95,7 +95,7 @@ func cmdIssue(ctx context.Context, g globals, args []string) error {
 	}
 	var body []byte
 	if *bodyFile == "-" {
-		body, err = io.ReadAll(os.Stdin) // the only form the sudo door lets through
+		body, err = io.ReadAll(os.Stdin) // the only form the sudo endpoint lets through
 	} else {
 		body, err = os.ReadFile(*bodyFile)
 	}

@@ -41,7 +41,7 @@ type Store struct {
 	// Locate, when set, names the form ebacd's roster holds for a critic
 	// (#156b): FindCritic asks it before a census, so an operator verb reads
 	// ONE form, not every ebac form. The CLI sets it (DefaultLocate); ebacd
-	// never does (it would ask its own door).
+	// never does (it would ask its own endpoint).
 	Locate func(ctx context.Context, critic string) (string, error)
 	// CommitFn, when set, stands in for every Commit (the critic's state
 	// saves and its child writes): a test sees which write lands or is
@@ -50,7 +50,7 @@ type Store struct {
 }
 
 // DefaultLocate is the Locate every NewStore gets; cmd/ebac sets it to
-// ebacd's roster door for every verb but the daemon (#156b).
+// ebacd's roster endpoint for every verb but the daemon (#156b).
 var DefaultLocate func(ctx context.Context, critic string) (string, error)
 
 // StateRoot is ebac's state directory: $EBAC_STATE, else

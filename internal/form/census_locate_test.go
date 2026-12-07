@@ -11,15 +11,15 @@ import (
 	"github.com/gluck/ebac/internal/figaro/figarotest"
 )
 
-// #156b: with a locator (ebacd's roster door), FindCritic reads ONE form and
+// #156b: with a locator (ebacd's roster endpoint), FindCritic reads ONE form and
 // never lists figaro; a locator that is down, names nothing, or names a form
 // that now carries another critic falls back to the census.
 func TestFindCriticAsksTheLocatorFirst(t *testing.T) {
 	t.Setenv("EBAC_STATE", t.TempDir())
-	fa, id, orphans := orphanDoor(t, 10, 100)
+	fa, id, orphans := orphanEndpoint(t, 10, 100)
 	// #156b review B2: an archived form of c1 that a stale roster still names
 	// (archived flag, and a form renamed ebac-archived-*): no answer.
-	arch := figarotest.FormIDs(1005)[1003:] // past orphanDoor(10, 100)'s 1003 ids
+	arch := figarotest.FormIDs(1005)[1003:] // past orphanEndpoint(10, 100)'s 1003 ids
 	fa.Forms[arch[0]] = `{"kind":"ebac.critic","name":"ebac-c1","critic":{"name":"c1"},"system":{"ebac":{"runtime":{"archived":true}}}}`
 	fa.Forms[arch[1]] = `{"kind":"ebac.critic","name":"ebac-archived-c1","critic":{"name":"c1"}}`
 	f := figaro.NewFigaro(fa.Sock)
@@ -30,12 +30,12 @@ func TestFindCriticAsksTheLocatorFirst(t *testing.T) {
 		locate func(context.Context, string) (string, error)
 		lists  int
 	}{
-		{"door names the form", func(context.Context, string) (string, error) { return id["c1"], nil }, 0},
-		{"door down", func(context.Context, string) (string, error) { return "", errors.New("no roster door") }, 1},
-		{"door names nothing", func(context.Context, string) (string, error) { return "", nil }, 1},
-		{"door names another critic's form", func(context.Context, string) (string, error) { return id["c2"], nil }, 1},
-		{"door names an archived form (flag)", func(context.Context, string) (string, error) { return arch[0], nil }, 1},
-		{"door names an archived form (name)", func(context.Context, string) (string, error) { return arch[1], nil }, 1},
+		{"endpoint names the form", func(context.Context, string) (string, error) { return id["c1"], nil }, 0},
+		{"endpoint down", func(context.Context, string) (string, error) { return "", errors.New("no roster endpoint") }, 1},
+		{"endpoint names nothing", func(context.Context, string) (string, error) { return "", nil }, 1},
+		{"endpoint names another critic's form", func(context.Context, string) (string, error) { return id["c2"], nil }, 1},
+		{"endpoint names an archived form (flag)", func(context.Context, string) (string, error) { return arch[0], nil }, 1},
+		{"endpoint names an archived form (name)", func(context.Context, string) (string, error) { return arch[1], nil }, 1},
 	} {
 		st, err := NewStore(f)
 		if err != nil {
@@ -54,7 +54,7 @@ func TestFindCriticAsksTheLocatorFirst(t *testing.T) {
 			t.Fatalf("%s: figaro lists %d; want %d", tc.name, n, tc.lists)
 		}
 		if tc.lists == 0 && orphanReads(fa, orphans) != beforeOrphans {
-			t.Fatalf("%s: read orphans on the door path", tc.name)
+			t.Fatalf("%s: read orphans on the endpoint path", tc.name)
 		}
 	}
 }

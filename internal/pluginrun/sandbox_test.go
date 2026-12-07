@@ -142,7 +142,7 @@ func newBox(t *testing.T) *box {
 	}
 	sock(GrantFigaro, "figaro")
 	sock(GrantBandCred, "band-cred")
-	sock(GrantKeelDoor, "kweb-ebac")
+	sock(GrantKeelEndpoint, "kweb-ebac")
 	sock(GrantBandHub, "band-hub")
 	cache := filepath.Join(root, "ebac-cred")
 	if err := os.Mkdir(cache, 0o700); err != nil {
@@ -446,14 +446,14 @@ func TestSandboxGHESocketAndRelayKey(t *testing.T) {
 	}
 }
 
-// #102 review B1: ebacd's roster door directory is hidden from every plugin (a plugin runs as ebac's uid, and a
+// #102 review B1: ebacd's roster endpoint directory is hidden from every plugin (a plugin runs as ebac's uid, and a
 // read-only bind does not stop connect(2) on the socket). RED if the grant is ever needed by a plugin.
-func TestSandboxHidesTheRosterDoorFromEveryPlugin(t *testing.T) {
-	dir := filepath.Join(t.TempDir(), "ebac-door")
+func TestSandboxHidesTheRosterEndpointFromEveryPlugin(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "ebac-endpoint")
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	sb := &Sandbox{Bwrap: "bwrap", Grants: Grants{GrantFigaro: {"/nonexistent/fig.sock"}, GrantRosterDoor: {dir}}}
+	sb := &Sandbox{Bwrap: "bwrap", Grants: Grants{GrantFigaro: {"/nonexistent/fig.sock"}, GrantRosterEndpoint: {dir}}}
 	for _, p := range []string{"keel", "gh", "tomb", "approve", "bandhub", "roster"} {
 		found := false
 		for _, d := range sb.Hide(p, &model.Critic{}) {
@@ -462,7 +462,7 @@ func TestSandboxHidesTheRosterDoorFromEveryPlugin(t *testing.T) {
 			}
 		}
 		if !found {
-			t.Errorf("plugin %s sees the roster door dir: hide %v", p, sb.Hide(p, &model.Critic{}))
+			t.Errorf("plugin %s sees the roster endpoint dir: hide %v", p, sb.Hide(p, &model.Critic{}))
 		}
 	}
 }

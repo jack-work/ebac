@@ -8,8 +8,8 @@ parsing is `sdk/cfg/keel`.
 ## Threads: `keel-threads`
 
 `Source` translates one keel repo's comment threads into a critic's inbox and wakes the seat when
-the waited-on author answers, like GitHub threads. It reads through the read door; the outbox
-(`post.<id>`: replies, new threads on a file line, resolves) goes through the write door.
+the waited-on author answers, like GitHub threads. It reads through the read endpoint; the outbox
+(`post.<id>`: replies, new threads on a file line, resolves) goes through the write endpoint.
 
 - **Diff.** `keelDiff` compares a fetch with what was seen. The first round only records. A new or
   edited comment by a waited-on author in an open thread wakes. Any other comment, and a resolve or
@@ -21,9 +21,9 @@ the waited-on author answers, like GitHub threads. It reads through the read doo
   as written, no blame, no loc): keel branches only count and resolve, and placing blames every threaded
   file at that sha, which is cold and slower than the client timeout. A keel that does not know `place=0`
   ignores it and places at the revision.
-- **Writes.** `DefaultWriteSocket` is keel's write door for ebac: POST a thread or a comment, PATCH a
+- **Writes.** `DefaultWriteSocket` is keel's write endpoint for ebac: POST a thread or a comment, PATCH a
   thread's resolved state, nothing else. Every write carries the writing seat's aria and role, which the
-  door stamps onto the comment. `sendPosts` takes the authorized posts as far as they go this round. The
+  endpoint stamps onto the comment. `sendPosts` takes the authorized posts as far as they go this round. The
   threads are read once, and a post whose marker is already on keel (a write that landed but was never
   acknowledged) is recovered, never sent twice.
 
@@ -76,7 +76,7 @@ branch's facts: head, base, merge base, diff stat, changed files, commits, revie
   reviewer when `code_ready` turns true and on each new head once it is set.
 - On its own role form it keeps the registry (key `branches`: branch to child form) and the branches it could not
   follow (key `overflow`).
-- The branch reads (refs, span, log) go through ebac's door with keel-lanes' allowlist, or over HTTPS with a read
+- The branch reads (refs, span, log) go through ebac's endpoint with keel-lanes' allowlist, or over HTTPS with a read
   token.
 
 ### Which branches' threads to read

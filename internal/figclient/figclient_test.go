@@ -15,7 +15,7 @@ func TestEndpointSpecs(t *testing.T) {
 		{"", "unix", "/run/x/angelus.sock"},
 		{"/a/b.sock", "unix", "/a/b.sock"},
 		{"unix:/a/b.sock", "unix", "/a/b.sock"},
-		{"wss://fig.example/door", "wss", "wss://fig.example/door"},
+		{"wss://fig.example/ws", "wss", "wss://fig.example/ws"},
 	} {
 		ep, err := Endpoint(c.spec)
 		if err != nil || ep.Scheme != c.scheme || ep.Address != c.addr {
@@ -38,7 +38,7 @@ func TestEndpointSpecs(t *testing.T) {
 		}
 	}
 	t.Setenv(EnvBearerCmd, "")
-	if _, err := Endpoint("wss://fig.example/door"); err == nil || !strings.Contains(err.Error(), EnvBearerCmd) {
+	if _, err := Endpoint("wss://fig.example/ws"); err == nil || !strings.Contains(err.Error(), EnvBearerCmd) {
 		t.Errorf("wss without a bearer command: %v", err)
 	}
 }

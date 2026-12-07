@@ -147,7 +147,7 @@ A plugin failure is every post's error for this round and each is retried next r
   queued (never refused, never terminal): its receipt (`post.<id>.paced`) is a new write on the form, so the next round's outbox delta
   carries it again. A keel critic writes to keel, never the forge: not paced.
 - **Keel posts.** `authorizeKeel`: a reply (`reply_to`), a new thread on a file line (`path` and `line`, optional `rev`) and resolve
-  (`reply_to`). Keel has no reviews, events or reactions, and the writing seat must be named: keel's door stamps every comment with
+  (`reply_to`). Keel has no reviews, events or reactions, and the writing seat must be named: keel's endpoint stamps every comment with
   it. Keel is internal, so a keel thread may name internal tools, roles and nodes: the internal-term scrub guards only text bound for
   the github plugin's forges, and is skipped only when the post really goes to keel (source `keel-threads`). A critic whose mode says
   keel but whose source is a forge stays scrubbed. `recheckKeelRoles` re-checks, right before sending, that each keel post's writer

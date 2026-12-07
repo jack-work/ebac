@@ -18,9 +18,9 @@ import (
 	"github.com/gluck/ebac/sdk/model"
 )
 
-// DefaultWriteSocket is keel's write door for ebac: POST a thread or a
+// DefaultWriteSocket is keel's write endpoint for ebac: POST a thread or a
 // comment, PATCH a thread's resolved state, nothing else. Every write carries
-// the writing seat's aria and role, which the door stamps onto the comment.
+// the writing seat's aria and role, which the endpoint stamps onto the comment.
 const DefaultWriteSocket = "/run/kweb-ebac-write/threads.sock"
 
 func WriteSocket() string {
@@ -36,9 +36,9 @@ type Writer interface {
 	Write(ctx context.Context, method, path string, aria, role string, body []byte) (status int, reply []byte, err error)
 }
 
-type WriteDoor struct{ Socket string }
+type WriteEndpoint struct{ Socket string }
 
-func (d WriteDoor) Write(ctx context.Context, method, path, aria, role string, body []byte) (int, []byte, error) {
+func (d WriteEndpoint) Write(ctx context.Context, method, path, aria, role string, body []byte) (int, []byte, error) {
 	sock := d.Socket
 	hc := &http.Client{Timeout: 30 * time.Second, Transport: &http.Transport{
 		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
@@ -57,9 +57,9 @@ func (d WriteDoor) Write(ctx context.Context, method, path, aria, role string, b
 	resp, err := hc.Do(req)
 	if err != nil {
 		if errors.Is(err, syscall.ENOENT) || errors.Is(err, syscall.ECONNREFUSED) || errors.Is(err, syscall.EACCES) {
-			return 0, nil, fmt.Errorf("keel write door %s: %v", sock, err)
+			return 0, nil, fmt.Errorf("keel write endpoint %s: %v", sock, err)
 		}
-		return 0, nil, fmt.Errorf("keel write door %s: %w", sock, err)
+		return 0, nil, fmt.Errorf("keel write endpoint %s: %w", sock, err)
 	}
 	return readAll(resp)
 }
@@ -186,7 +186,7 @@ func sendPost(ctx context.Context, wr Writer, w *model.Critic, id string, post *
 	}
 }
 
-// refusal is a 4xx from the door: final, never retried.
+// refusal is a 4xx from the endpoint: final, never retried.
 type refusal struct {
 	status int
 	body   string

@@ -12,11 +12,11 @@ import (
 	"github.com/gluck/ebac/sdk/plugin"
 )
 
-// threadsDoor answers GET threads with a fixed set.
-type threadsDoor struct{ byPath map[string][]Thread }
+// threadsEndpoint answers GET threads with a fixed set.
+type threadsEndpoint struct{ byPath map[string][]Thread }
 
-func (d threadsDoor) Where() string { return "threads" }
-func (d threadsDoor) Get(_ context.Context, path string, _ time.Duration) (int, []byte, error) {
+func (d threadsEndpoint) Where() string { return "threads" }
+func (d threadsEndpoint) Get(_ context.Context, path string, _ time.Duration) (int, []byte, error) {
 	if !strings.HasSuffix(path, "/threads") {
 		return 404, []byte("no route"), nil
 	}
@@ -72,7 +72,7 @@ func runPosts(t *testing.T, byPath map[string][]Thread, wr *fakeWriter, posts ma
 	if byPath == nil {
 		byPath = map[string][]Thread{}
 	}
-	sendPosts(context.Background(), &Client{T: threadsDoor{byPath}}, wr, keelCritic(), posts)
+	sendPosts(context.Background(), &Client{T: threadsEndpoint{byPath}}, wr, keelCritic(), posts)
 }
 
 func TestKeelReplyPostsToTheThreadWithMarkerAndWriterHeaders(t *testing.T) {
@@ -222,7 +222,7 @@ func TestKeelClientRefusesAnUnmarkedWriteWithoutSending(t *testing.T) {
 func TestKeelUnreadableThreadsHoldsABodyPostForRetry(t *testing.T) {
 	wr := &fakeWriter{}
 	p := &model.Post{PR: repo, ReplyTo: "t1", Body: "x", ByAria: aria, ByRole: role}
-	sendPosts(context.Background(), &Client{T: cannedDoor{}}, wr, keelCritic(), map[string]*model.Post{"c": p})
+	sendPosts(context.Background(), &Client{T: cannedEndpoint{}}, wr, keelCritic(), map[string]*model.Post{"c": p})
 	if len(wr.calls) != 0 || !strings.Contains(p.Error, "read threads before posting") || p.Attempts != 0 {
 		t.Fatalf("calls %d post %+v", len(wr.calls), p)
 	}
@@ -239,7 +239,7 @@ func TestKeelResolveSkippedWhenTheThreadIsAlreadyResolved(t *testing.T) {
 
 func TestKeelPluginHandlesOpPostThroughItsWriter(t *testing.T) {
 	wr := &fakeWriter{}
-	pl := Plugin{Client: &Client{T: threadsDoor{map[string][]Thread{"a.md": {{ID: "t1"}}}}}, Writer: wr}
+	pl := Plugin{Client: &Client{T: threadsEndpoint{map[string][]Thread{"a.md": {{ID: "t1"}}}}}, Writer: wr}
 	posts := map[string]*model.Post{"r5": {PR: repo, ReplyTo: "t1", Body: "x", ByAria: aria, ByRole: role}}
 	rep, err := pl.Handle(context.Background(), plugin.Request{Op: plugin.OpPost, Critic: *keelCritic(), Posts: posts})
 	if err != nil || rep.Posts["r5"] == nil || rep.Posts["r5"].Sent == nil || len(wr.calls) != 1 {
@@ -247,7 +247,7 @@ func TestKeelPluginHandlesOpPostThroughItsWriter(t *testing.T) {
 	}
 }
 
-func TestKeelWriterRoleRuleMatchesTheDoor(t *testing.T) {
+func TestKeelWriterRoleRuleMatchesTheEndpoint(t *testing.T) {
 	for role, ok := range map[string]bool{"system1-engineer": true, "figaro-builder": true, "Builder": false, "a_b": false, "": false,
 		"abcdefghijabcdefghijabcdefghijabcdefghij": true, "abcdefghijabcdefghijabcdefghijabcdefghijk": false} {
 		if got := model.KeelWriter(aria, role) == ""; got != ok {

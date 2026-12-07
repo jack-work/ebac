@@ -19,15 +19,15 @@ import (
 
 // Source translates one keel repo's comment threads into a critic's inbox and
 // wakes the seat when the waited-on author answers, like GitHub threads. It
-// reads through the read door; the outbox (post.<id>: replies, new threads on
-// a file line, resolves) goes through the write door (post.go).
+// reads through the read endpoint; the outbox (post.<id>: replies, new threads on
+// a file line, resolves) goes through the write endpoint (post.go).
 //
 // It is the ebac-keel plugin.
 type Plugin struct {
 	// Client, when set, is used as is (tests); otherwise it is built from the
 	// critic's keel ref.
 	Client *Client
-	// Writer, when set, replaces the write door (tests).
+	// Writer, when set, replaces the write endpoint (tests).
 	Writer Writer
 }
 
@@ -55,7 +55,7 @@ func (pl Plugin) Handle(ctx context.Context, req plugin.Request) (*plugin.Reply,
 		}
 		wr := pl.Writer
 		if wr == nil {
-			wr = WriteDoor{Socket: WriteSocket()}
+			wr = WriteEndpoint{Socket: WriteSocket()}
 		}
 		sendPosts(ctx, cl, wr, w, req.Posts)
 		return &plugin.Reply{Posts: req.Posts}, nil
@@ -622,7 +622,7 @@ func keelGone(rep *plugin.Reply, w *model.Critic, cause error) {
 	st := w.Runtime.Keel
 	w.Runtime.Stopped = true
 	w.Runtime.StopReason = fmt.Sprintf("keel threads gone since %s after %d consecutive answers: %v", st.GoneSince, st.GoneStreak, cause)
-	action := "polling stopped. If the repo is not on ebac's keel allowlist (ebacThreadRepos) or the door is down, fix that, then " +
+	action := "polling stopped. If the repo is not on ebac's keel allowlist (ebacThreadRepos) or the endpoint is down, fix that, then " +
 		"ebac resume --critic " + w.Name + "; otherwise remove it: ebac rm --critic " + w.Name
 	rep.Gone = append(rep.Gone, plugin.Gone{Key: "keel", Resource: "keel threads of " + w.Keel.Repo, Since: st.GoneSince, Error: cause.Error(), Action: action})
 	rep.Wake = append(rep.Wake, fmt.Sprintf("ebac %s: keel threads of %s are gone (%v). Polling stopped; form %s's key gone says what to do.", w.Name, w.Keel.Repo, cause, w.FormID))

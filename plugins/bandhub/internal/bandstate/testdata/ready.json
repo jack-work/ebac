@@ -382,10 +382,10 @@
   "payload": {
    "params": {
     "expect_d_equal": false,
-    "label": "keel-ebac-door: forward GET /api/v1/r/<id>/events",
+    "label": "keel-ebac-endpoint: forward GET /api/v1/r/<id>/events",
     "needs_go": "",
     "sha": "d1885f8767404b9676cf52715ab684b41fa6e7d3",
-    "why": "ops order extended 11-09: door also forwards read-only events for the same declared ids; events upstream timeout 90s (keel-feed long-polls 30s). Toy 29/29; old door fails events cases; timeout-30 mutant fails only the long-poll.",
+    "why": "ops order extended 11-09: endpoint also forwards read-only events for the same declared ids; events upstream timeout 90s (keel-feed long-polls 30s). Toy 29/29; old endpoint fails events cases; timeout-30 mutant fails only the long-poll.",
     "worker_change": false
    },
    "template": "gate.change"

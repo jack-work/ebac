@@ -15,33 +15,33 @@ import (
 	"time"
 )
 
-// ebacd's roster door (#102). ebacd rebuilds the roster after each listing of
+// ebacd's roster endpoint (#102). ebacd rebuilds the roster after each listing of
 // its own (every minute) and answers `ebac ls` and `ebac show` from it over a
 // unix socket in its state directory, so neither lists figaro nor reads every
 // critic form per run (each `ebac ls -j` cost figarod 10-20 CPU-s on 12-01).
 //
-// The door is read-only: it answers the roster and a critic's form id, and
+// The endpoint is read-only: it answers the roster and a critic's form id, and
 // nothing else. It answers ebacd's own uid only (SO_PEERCRED): every caller
 // reaches ebac through the `ebac` wrapper (sudo -u ebac), so the CLI is uid
 // ebac too. A sandboxed plugin runs as the same uid, so the uid alone does
-// not keep it out (review B1): the door sits in its own directory (<state
-// root>-door, 0700), registered as the roster-door grant, which no plugin
+// not keep it out (review B1): the endpoint sits in its own directory (<state
+// root>-endpoint, 0700), registered as the roster-endpoint grant, which no plugin
 // needs, so the plugin sandbox hides it. (A user-namespace check cannot do
 // it: ebacd's unit already runs in a private user namespace, the implicit
 // PrivateUsers= of a hardened user-manager unit, so the CLI never shares
 // ebacd's.) The socket is 0600. Its path is fixed under the state
-// root, never a flag (the sudo door refuses arguments that pick a socket).
+// root, never a flag (the sudo endpoint refuses arguments that pick a socket).
 
-// RosterSockName is the door's file in its directory.
+// RosterSockName is the endpoint's file in its directory.
 const RosterSockName = "ebacd.sock"
 
-// RosterDir is the door's own directory beside state root root.
-func RosterDir(root string) string { return filepath.Clean(root) + "-door" }
+// RosterDir is the endpoint's own directory beside state root root.
+func RosterDir(root string) string { return filepath.Clean(root) + "-endpoint" }
 
-// RosterSock is the door's path for state root root.
+// RosterSock is the endpoint's path for state root root.
 func RosterSock(root string) string { return filepath.Join(RosterDir(root), RosterSockName) }
 
-// RosterReply is the door's answer to one request.
+// RosterReply is the endpoint's answer to one request.
 type RosterReply struct {
 	Error   string            `json:"error,omitempty"`
 	BuiltAt time.Time         `json:"built_at"`
@@ -55,7 +55,7 @@ type rosterReq struct {
 	Critic string `json:"critic,omitempty"` // op form: the critic's name
 }
 
-// RosterServer holds ebacd's last roster and answers the door.
+// RosterServer holds ebacd's last roster and answers the endpoint.
 type RosterServer struct {
 	// UID is the only peer uid answered (ebacd's own).
 	UID int
@@ -94,7 +94,7 @@ func (r *RosterServer) answer(q rosterReq) RosterReply {
 	return RosterReply{Error: fmt.Sprintf("unknown op %q", q.Op)}
 }
 
-// Listen opens the door at path in its 0700 directory: a door another
+// Listen opens the endpoint at path in its 0700 directory: an endpoint another
 // process still answers on is refused (never unlinked under it); a stale
 // socket file is replaced; the new one is 0600.
 func (r *RosterServer) Listen(path string) (net.Listener, error) {
@@ -106,7 +106,7 @@ func (r *RosterServer) Listen(path string) (net.Listener, error) {
 	}
 	if c, err := net.DialTimeout("unix", path, time.Second); err == nil {
 		c.Close()
-		return nil, fmt.Errorf("%s: another ebacd answers on this door", path)
+		return nil, fmt.Errorf("%s: another ebacd answers on this endpoint", path)
 	}
 	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return nil, err
@@ -185,15 +185,15 @@ func peerCred(c net.Conn) (*syscall.Ucred, error) {
 	return cred, nil
 }
 
-// ErrNoRosterDoor: ebacd's door could not be reached (ebacd down, or not yet
+// ErrNoRosterEndpoint: ebacd's endpoint could not be reached (ebacd down, or not yet
 // listening). The caller says so and names --live; it never falls back.
-var ErrNoRosterDoor = errors.New("ebacd's roster door is not answering (is ebacd running? --live reads the forms instead)")
+var ErrNoRosterEndpoint = errors.New("ebacd's roster endpoint is not answering (is ebacd running? --live reads the forms instead)")
 
 func ask(ctx context.Context, path string, q rosterReq) (RosterReply, error) {
 	var d net.Dialer
 	c, err := d.DialContext(ctx, "unix", path)
 	if err != nil {
-		return RosterReply{}, fmt.Errorf("%w: %v", ErrNoRosterDoor, err)
+		return RosterReply{}, fmt.Errorf("%w: %v", ErrNoRosterEndpoint, err)
 	}
 	defer c.Close()
 	dl := time.Now().Add(10 * time.Second)
@@ -203,11 +203,11 @@ func ask(ctx context.Context, path string, q rosterReq) (RosterReply, error) {
 	_ = c.SetDeadline(dl)
 	b, _ := json.Marshal(q)
 	if _, err := c.Write(append(b, '\n')); err != nil {
-		return RosterReply{}, fmt.Errorf("%w: %v", ErrNoRosterDoor, err)
+		return RosterReply{}, fmt.Errorf("%w: %v", ErrNoRosterEndpoint, err)
 	}
 	var rep RosterReply
 	if err := json.NewDecoder(c).Decode(&rep); err != nil {
-		return RosterReply{}, fmt.Errorf("%w: %v", ErrNoRosterDoor, err)
+		return RosterReply{}, fmt.Errorf("%w: %v", ErrNoRosterEndpoint, err)
 	}
 	if rep.Error != "" {
 		return rep, errors.New(rep.Error)

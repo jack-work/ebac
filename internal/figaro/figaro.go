@@ -74,7 +74,7 @@ type Figaro struct {
 }
 
 // NewFigaro takes the daemon's endpoint spec (figclient.Endpoint): a socket
-// path, unix:/path or wss://host/door; empty discovers it. A bad spec fails
+// path, unix:/path or wss://host/<path>; empty discovers it. A bad spec fails
 // the first call.
 func NewFigaro(spec string) *Figaro {
 	ep, err := figclient.Endpoint(spec)
@@ -124,7 +124,7 @@ func (f *Figaro) Node(ctx context.Context, id string) (*Node, error) {
 	if err != nil {
 		return nil, err
 	}
-	// Attach still matters: it restores a dormant aria or form so the door
+	// Attach still matters: it restores a dormant aria or form so the endpoint
 	// has someone to route to.
 	if _, err := AuditAng(rpc.MethodAttach, id, ang).Attach(ctx, id); err != nil {
 		return nil, fmt.Errorf("attach %s: %w", id, Gone(err))

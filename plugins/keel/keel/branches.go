@@ -9,7 +9,7 @@ import (
 )
 
 // The branch reads keel-branches needs (keel viewer api.go: refs, span, log).
-// Through ebac's door they need keel-lanes' allowlist (K1); over HTTPS they
+// Through ebac's endpoint they need keel-lanes' allowlist (K1); over HTTPS they
 // need a read token.
 
 // Ref is one ref as keel lists it (GET /api/r/<id>/refs).

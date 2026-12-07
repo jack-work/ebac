@@ -28,7 +28,7 @@ func cmdLs(ctx context.Context, g globals, args []string) error {
 	asJSON := fs.Bool("j", false, "JSON")
 	live := fs.Bool("live", false, "read every critic form now (one figaro list + one read per form) instead of ebacd's roster")
 	_ = fs.Parse(args)
-	// #102: ebacd's roster, over its door, rebuilt after each of its
+	// #102: ebacd's roster, over its endpoint, rebuilt after each of its
 	// listings (every minute) and shown with its age: one ls listed figaro
 	// and read every ebac form twice (10-20 CPU-s of figarod, 12-01). --live
 	// reads the forms, as ls always did since the planner's 11-19 ruling
@@ -230,7 +230,7 @@ func keelFormThreads(f *form.CriticForm) int {
 }
 
 // showForm is critic name's form, read now. ebacd's roster names the form
-// (one door request, then ONE figaro read); --live finds it by listing
+// (one endpoint request, then ONE figaro read); --live finds it by listing
 // figaro. A form the roster names that no longer carries the critic is an
 // error naming --live, never a silent second lookup.
 func showForm(ctx context.Context, st *form.Store, name string, live bool) (*form.CriticForm, error) {

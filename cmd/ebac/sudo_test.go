@@ -11,9 +11,9 @@ import (
 	"github.com/gluck/ebac/sdk/model"
 )
 
-// One row per refused flag, in both spellings and both value forms: refused through the sudo door, accepted without
-// it. RED if a flag leaves the list, a spelling slips past the scan, or the door is not keyed on SUDO_UID.
-func TestSudoDoorRefusesEveryPathFlag(t *testing.T) {
+// One row per refused flag, in both spellings and both value forms: refused through the sudo endpoint, accepted without
+// it. RED if a flag leaves the list, a spelling slips past the scan, or the endpoint is not keyed on SUDO_UID.
+func TestSudoEndpointRefusesEveryPathFlag(t *testing.T) {
 	for name := range sudoRefused {
 		for _, args := range [][]string{
 			{"show", "--" + name, "/x"},
@@ -23,7 +23,7 @@ func TestSudoDoorRefusesEveryPathFlag(t *testing.T) {
 			{"add-keel", "--repo", "a/b", "--" + name, "/x"},
 		} {
 			err := refuseSudoFlags("1000", args)
-			if err == nil || !strings.Contains(err.Error(), "--"+name+" refused through the sudo door (SUDO_UID=1000)") {
+			if err == nil || !strings.Contains(err.Error(), "--"+name+" refused through the sudo endpoint (SUDO_UID=1000)") {
 				t.Errorf("%v under sudo: %v", args, err)
 			}
 			if err := refuseSudoFlags("", args); err != nil {
@@ -43,10 +43,10 @@ func TestSudoDoorRefusesEveryPathFlag(t *testing.T) {
 	}
 }
 
-// What passes through the door: harmless flags and --body-file - (stdin) in both forms. A refused name anywhere,
+// What passes through the endpoint: harmless flags and --body-file - (stdin) in both forms. A refused name anywhere,
 // also after "--" or as another flag's value, is refused (review d9d993be F1, F2: main's global extraction and Go's
 // flag package both read past those). RED if the stdin exception goes or a "--" stops the scan.
-func TestSudoDoorLetsHarmlessArgumentsThrough(t *testing.T) {
+func TestSudoEndpointLetsHarmlessArgumentsThrough(t *testing.T) {
 	for _, args := range [][]string{
 		{"show", "--critic", "author-jack"},
 		{"set", "--critic", "x", "--end", "expires=30d"},
@@ -68,7 +68,7 @@ func TestSudoDoorLetsHarmlessArgumentsThrough(t *testing.T) {
 	}
 }
 
-func TestSudoDoorScansPastDoubleDashAndValuePositions(t *testing.T) {
+func TestSudoEndpointScansPastDoubleDashAndValuePositions(t *testing.T) {
 	for _, args := range [][]string{
 		{"show", "--critic", "x", "--", "--socket", "/nonexistent/x.sock"},
 		{"add-keel", "--name", "--", "--token-cmd", "X"},
@@ -108,14 +108,14 @@ func TestMainHelper(t *testing.T) {
 	main()
 }
 
-// The real binary's main refuses a path flag under SUDO_UID with exit 2 and the door's message, before it dials
+// The real binary's main refuses a path flag under SUDO_UID with exit 2 and the endpoint's message, before it dials
 // anything. RED if main stops calling the gate (review F7).
 func TestMainRefusesUnderSudo(t *testing.T) {
 	cmd := exec.Command(os.Args[0], "-test.run=^TestMainHelper$")
 	cmd.Env = append(os.Environ(), "EBAC_MAIN_HELPER=1", "SUDO_UID=1000", "EBAC_MAIN_ARGS=show --critic x --socket /nonexistent/x.sock")
 	out, err := cmd.CombinedOutput()
 	var ee *exec.ExitError
-	if !errors.As(err, &ee) || ee.ExitCode() != 2 || !strings.Contains(string(out), "--socket refused through the sudo door (SUDO_UID=1000)") {
+	if !errors.As(err, &ee) || ee.ExitCode() != 2 || !strings.Contains(string(out), "--socket refused through the sudo endpoint (SUDO_UID=1000)") {
 		t.Fatalf("exit %v, output:\n%s", err, out)
 	}
 }
@@ -133,10 +133,10 @@ func TestMainGateReplacesPath(t *testing.T) {
 	}
 }
 
-// Every ebac command the harness and the brief teach a seat must pass the sudo door: each --body-file in that text is
-// "- < <file>" (the body on stdin), and the command, cut at the redirect, is accepted by the door. RED if any taught
+// Every ebac command the harness and the brief teach a seat must pass the sudo endpoint: each --body-file in that text is
+// "- < <file>" (the body on stdin), and the command, cut at the redirect, is accepted by the endpoint. RED if any taught
 // command goes back to --body-file <file> (a seat following the form would be refused).
-func TestTaughtCommandsPassTheDoor(t *testing.T) {
+func TestTaughtCommandsPassTheEndpoint(t *testing.T) {
 	w := &model.Critic{Name: "review-1", Mode: model.ModeReviewer, IssueRepo: "a/b", FormID: "@f"}
 	h := brief.NewHarnessContract(w)
 	text := h.Post + "\n" + h.Issue + "\n" + brief.ProtocolText(w, &model.Snapshot{}, "me")
@@ -162,7 +162,7 @@ func TestTaughtCommandsPassTheDoor(t *testing.T) {
 		}
 		argv := strings.Fields(strings.SplitN(c, "<", 2)[0])
 		if err := refuseSudoFlags("1000", argv[1:]); err != nil {
-			t.Errorf("taught command refused by the door: %q: %v", c, err)
+			t.Errorf("taught command refused by the endpoint: %q: %v", c, err)
 		}
 	}
 }

@@ -204,9 +204,9 @@ func TestKeelThreadsPathAStrangerSigningTheSeatsNameWakes(t *testing.T) {
 	}
 }
 
-// ---------- the client against a fake unix-socket door ----------
+// ---------- the client against a fake unix-socket endpoint ----------
 
-type door struct {
+type endpoint struct {
 	mu      sync.Mutex
 	status  int
 	body    string
@@ -216,9 +216,9 @@ type door struct {
 	srv     *httptest.Server
 }
 
-func newDoor(t *testing.T) *door {
+func newEndpoint(t *testing.T) *endpoint {
 	t.Helper()
-	d := &door{status: 200, body: `{"rev":"abc","paths":{}}`, sock: filepath.Join(t.TempDir(), "threads.sock")}
+	d := &endpoint{status: 200, body: `{"rev":"abc","paths":{}}`, sock: filepath.Join(t.TempDir(), "threads.sock")}
 	ln, err := net.Listen("unix", d.sock)
 	if err != nil {
 		t.Fatal(err)
@@ -236,14 +236,14 @@ func newDoor(t *testing.T) *door {
 	return d
 }
 
-func (d *door) stop() {
+func (d *endpoint) stop() {
 	if !d.stopped {
 		d.stopped = true
 		d.srv.Close()
 	}
 }
 
-func (d *door) set(status int, body string) {
+func (d *endpoint) set(status int, body string) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.status, d.body = status, body
@@ -255,9 +255,9 @@ func payload(byPath map[string][]Thread) string {
 }
 
 func TestClientGetsThreadsWithoutIdentity(t *testing.T) {
-	d := newDoor(t)
+	d := newEndpoint(t)
 	d.set(200, payload(map[string][]Thread{"doc/a.md": {th("t1", false, cm("c1", owner, "hi"))}}))
-	got, err := (&Client{T: Door{Socket: d.sock}}).Threads(context.Background(), "jack-work/notes")
+	got, err := (&Client{T: Endpoint{Socket: d.sock}}).Threads(context.Background(), "jack-work/notes")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -276,8 +276,8 @@ func TestClientGetsThreadsWithoutIdentity(t *testing.T) {
 }
 
 func TestClientClassifiesGone(t *testing.T) {
-	d := newDoor(t)
-	cl := &Client{T: Door{Socket: d.sock}}
+	d := newEndpoint(t)
+	cl := &Client{T: Endpoint{Socket: d.sock}}
 	ctx := context.Background()
 	d.set(404, "404 page not found")
 	if _, err := cl.Threads(ctx, "a/b"); !errors.Is(err, ErrGone) || !strings.Contains(err.Error(), "404") {
@@ -299,9 +299,9 @@ func TestClientClassifiesGone(t *testing.T) {
 	}
 	d.stop()
 	if _, err := cl.Threads(ctx, "a/b"); !errors.Is(err, ErrGone) {
-		t.Fatalf("stopped door: %v", err)
+		t.Fatalf("stopped endpoint: %v", err)
 	}
-	if _, err := (&Client{T: Door{Socket: filepath.Join(t.TempDir(), "none.sock")}}).Threads(ctx, "a/b"); !errors.Is(err, ErrGone) {
+	if _, err := (&Client{T: Endpoint{Socket: filepath.Join(t.TempDir(), "none.sock")}}).Threads(ctx, "a/b"); !errors.Is(err, ErrGone) {
 		t.Fatalf("missing socket: %v", err)
 	}
 }

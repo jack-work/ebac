@@ -11,12 +11,12 @@ import (
 	"github.com/gluck/ebac/internal/figaro/figarotest"
 )
 
-// censusDoor is a fake figaro holding: critic c1 (claiming children k1, k2
+// censusEndpoint is a fake figaro holding: critic c1 (claiming children k1, k2
 // in its runtime.children, one written with figaro's @ prefix), its two
 // claimed children, an orphan child k3 no live critic claims, a critic named
 // c1-x (its name extends c1's), the ebacd heartbeat, a non-ebac form and an
 // archived ebac form.
-func censusDoor(t *testing.T) (*figarotest.Angelus, map[string]string) {
+func censusEndpoint(t *testing.T) (*figarotest.Angelus, map[string]string) {
 	ids := figarotest.FormIDs(8)
 	id := map[string]string{"c1": ids[0], "k1": ids[1], "k2": ids[2], "k3": ids[3], "c1x": ids[4], "beat": ids[5], "notes": ids[6], "arch": ids[7]}
 	fa := figarotest.New(t)
@@ -47,7 +47,7 @@ func censusDoor(t *testing.T) (*figarotest.Angelus, map[string]string) {
 // is never read. RED at 0ed1b7f: every ebac-* form was read, per listing.
 func TestACensusListsOnceAndNeverReadsAClaimedChild(t *testing.T) {
 	t.Setenv("EBAC_STATE", t.TempDir())
-	fa, id := censusDoor(t)
+	fa, id := censusEndpoint(t)
 	f := figaro.NewFigaro(fa.Sock)
 	defer f.Close()
 	st, err := NewStore(f)
@@ -80,7 +80,7 @@ func TestACensusListsOnceAndNeverReadsAClaimedChild(t *testing.T) {
 // own), so no form is dropped on its name alone.
 func TestACensusReadsAnUnclaimedNameExtendingForm(t *testing.T) {
 	t.Setenv("EBAC_STATE", t.TempDir())
-	fa, id := censusDoor(t)
+	fa, id := censusEndpoint(t)
 	fa.Forms[id["c1"]] = `{"kind":"ebac.critic","name":"ebac-c1","critic":{"name":"c1"}}`
 	f := figaro.NewFigaro(fa.Sock)
 	defer f.Close()

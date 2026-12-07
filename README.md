@@ -235,7 +235,7 @@ sees only what it needs; the others are empty tmpfs dirs. The figaro socket is h
 | Plugin | Sees |
 |---|---|
 | `ebac-gh`, `ebac-tomb` | band-cred socket, token cache |
-| `ebac-keel` | keel door |
+| `ebac-keel` | keel endpoint |
 | `ebac-bandhub` | band-hub socket (default or the critic's), band-cred socket, token cache |
 | `ebac-roster` | nothing: the core reads the aria store and passes it on stdin |
 
@@ -277,7 +277,7 @@ line; `rev` anchors it on a diff instead) and `resolve`. The operator wrapper pa
 argument (`--caller=<aria>`, the only place ebac reads it). `ebac post` makes that caller the writer (`by_aria`),
 requires `--by-role` to be a role the caller holds (the holder of the one live role form of that name, or a live
 fork of it, walking through reaped ancestors; a name carried by two live forms is refused) and records the form (`by_role_form`); the flush re-checks
-caller and form right before sending (a figaro read failure only delays). keel's write door stamps each comment
+caller and form right before sending (a figaro read failure only delays). keel's write endpoint stamps each comment
 `jack via Figaro <aria8> (<role>)`. `ebac review --critic N --doc D --reviewers R[,R] --author-role A` (only the
 author role's side) sets a review; `ebac verdict --critic N --role R --verdict pass|changes|comment --rev <rev>`
 (the reviewer role's holder only, at the doc's current revision read from keel, never the author side) records

@@ -35,15 +35,15 @@ func listen(t *testing.T, p string) {
 	}()
 }
 
-// #86: the core uid's session manager is a door out of the sandbox. Through
+// #86: the core uid's session manager is an endpoint out of the sandbox. Through
 // the user bus ($XDG_RUNTIME_DIR/bus) or systemd's private socket
 // ($XDG_RUNTIME_DIR/systemd/private) a plugin could run `systemd-run --user`
 // as the core uid OUTSIDE bubblewrap, where every hidden grant is in reach
 // (measured 11-29 on the box: from inside today's sandbox args,
 // `systemd-run --user --wait true` exits 0). Every plugin's sandbox must show
-// neither door, nor DBUS_SESSION_BUS_ADDRESS, nor the stamp key, while a
+// neither endpoint, nor DBUS_SESSION_BUS_ADDRESS, nor the stamp key, while a
 // needed grant in the same runtime dir (the cred cache) stays readable.
-// Controls: unsandboxed, the same probe reaches every door.
+// Controls: unsandboxed, the same probe reaches every endpoint.
 func TestSandboxHidesTheSessionManager(t *testing.T) {
 	bw := testBwrap(t)
 	saved := BwrapPath
@@ -87,7 +87,7 @@ func TestSandboxHidesTheSessionManager(t *testing.T) {
 	gcr := filepath.Join(rt, "gcr", "ssh")
 	listen(t, vault)
 	listen(t, gcr)
-	doors := []string{bus, private, svc, vault, gcr}
+	endpoints := []string{bus, private, svc, vault, gcr}
 
 	// r2 (review B1): the home's executed or loaded paths. A plugin must not
 	// write a user unit drop-in, an environment.d file or a git config that
@@ -154,7 +154,7 @@ func TestSandboxHidesTheSessionManager(t *testing.T) {
 		t.Cleanup(func() { _ = os.Remove(winProbe) })
 	}
 	t.Logf("drvfs row: %q", winProbe)
-	t.Setenv("EBAC_FAKE_PROBE", strings.Join(append(append([]string{}, doors...), tok, stamp), "\n"))
+	t.Setenv("EBAC_FAKE_PROBE", strings.Join(append(append([]string{}, endpoints...), tok, stamp), "\n"))
 
 	sb, err := NewSandbox(Grants{GrantFigaro: {fig}, GrantCredCache: {cache}, GrantStampKey: {stamp}})
 	if err != nil || sb == nil {
@@ -163,12 +163,12 @@ func TestSandboxHidesTheSessionManager(t *testing.T) {
 	r := runner(t, "probe")
 	critic := plugin.Request{Op: plugin.OpRound, Critic: model.Critic{Name: "c"}}
 
-	// Control: unsandboxed, the probe reaches every door and sees the address.
+	// Control: unsandboxed, the probe reaches every endpoint and sees the address.
 	open, err := r.Call(context.Background(), "fake", critic)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, p := range append(doors, tok, stamp) {
+	for _, p := range append(endpoints, tok, stamp) {
 		if got := lineFor(open.Log, p); got != "ok" {
 			t.Fatalf("control: unsandboxed probe cannot reach %s: %s; it proves nothing", p, got)
 		}
@@ -206,7 +206,7 @@ func TestSandboxHidesTheSessionManager(t *testing.T) {
 				t.Fatalf("sandboxed plugin failed outright: %v", err)
 			}
 			t.Logf("%s sees:\n%s", plug, strings.Join(got.Log, "\n"))
-			for _, p := range doors {
+			for _, p := range endpoints {
 				if line := lineFor(got.Log, p); line == "ok" || strings.HasPrefix(line, "(no line") {
 					t.Errorf("%s reaches the session manager at %s: %s", plug, p, line)
 				}
@@ -248,7 +248,7 @@ func TestSandboxHidesTheSessionManager(t *testing.T) {
 				needCache = needCache || g == GrantCredCache
 			}
 			if line := lineFor(got.Log, tok); needCache && line != "ok" {
-				t.Errorf("%s needs the cred cache beside the masked doors but cannot read it: %s", plug, line)
+				t.Errorf("%s needs the cred cache beside the masked endpoints but cannot read it: %s", plug, line)
 			}
 		})
 	}
