@@ -175,6 +175,9 @@ func ParseTitle(p *Parsed, title string) {
 		rest = m[2]
 		for _, t := range oneTag.FindAllStringSubmatch(m[1], -1) {
 			tag := strings.TrimSpace(t[1])
+			if tag == "" {
+				continue // "[ ]" names no topic (found by FuzzParseTitle)
+			}
 			if s := stackTag.FindStringSubmatch(tag); s != nil && p.Stack == nil {
 				k, _ := strconv.Atoi(s[2])
 				sub, _ := strconv.Atoi(s[3])
@@ -194,7 +197,10 @@ func ParseTitle(p *Parsed, title string) {
 func ParseBody(p *Parsed, body string) {
 	sets := map[string]map[int]bool{"fixes": {}, "part_of": {}, "design": {}}
 	for _, m := range linkRe.FindAllStringSubmatch(body, -1) {
-		n, _ := strconv.Atoi(m[2])
+		n, err := strconv.Atoi(m[2])
+		if err != nil || n < 1 {
+			continue // "#0" or a number past int names no issue (found by FuzzParseBody)
+		}
 		switch strings.ToLower(m[1]) {
 		case "fixes", "closes", "resolves":
 			sets["fixes"][n] = true

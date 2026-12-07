@@ -3,6 +3,7 @@ package model
 import (
 	"fmt"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 )
@@ -64,7 +65,7 @@ func ParsePRRef(s string) (PRRef, error) {
 				if err != nil {
 					return PRRef{}, fmt.Errorf("bad PR number in %q", s)
 				}
-				return PRRef{Owner: parts[i-2], Repo: parts[i-1], Number: n, URL: s}, nil
+				return checkPRRef(s, PRRef{Owner: parts[i-2], Repo: parts[i-1], Number: n, URL: s})
 			}
 		}
 		return PRRef{}, fmt.Errorf("not a pull request URL: %q", s)
@@ -81,5 +82,20 @@ func ParsePRRef(s string) (PRRef, error) {
 	if err != nil {
 		return PRRef{}, fmt.Errorf("bad PR number in %q", s)
 	}
-	return PRRef{Owner: owner, Repo: repo, Number: n}, nil
+	return checkPRRef(s, PRRef{Owner: owner, Repo: repo, Number: n})
+}
+
+// forgeName is what a forge allows in an owner or repo name (FuzzParsePRRef found " " and "#" accepted).
+var forgeName = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
+
+// checkPRRef refuses a parsed reference that names no PR: an owner or repo that is empty or holds a
+// character no forge allows (a '/', a space, '#'), or a number below 1 (FuzzParsePRRef found "a/b#0", "/#1" and "a/b/c#1" accepted).
+func checkPRRef(s string, r PRRef) (PRRef, error) {
+	if !forgeName.MatchString(r.Owner) || !forgeName.MatchString(r.Repo) {
+		return PRRef{}, fmt.Errorf("expected owner/repo of letters, digits, '.', '_' or '-', got %q", s)
+	}
+	if r.Number < 1 {
+		return PRRef{}, fmt.Errorf("bad PR number in %q (must be 1 or more)", s)
+	}
+	return r, nil
 }
