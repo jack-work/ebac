@@ -18,30 +18,29 @@ func Glob(g, p string) bool {
 }
 
 func globSegs(gs, ps []string) bool {
-	for len(gs) > 0 {
-		if gs[0] == "**" {
-			for len(gs) > 0 && gs[0] == "**" {
-				gs = gs[1:]
+	at := make([]bool, len(ps)+1)
+	at[0] = true
+	for _, g := range gs {
+		if g == "**" {
+			for j := 1; j <= len(ps); j++ {
+				at[j] = at[j] || at[j-1]
 			}
-			if len(gs) == 0 {
-				return true
+			continue
+		}
+		live := false
+		for j := len(ps); j > 0; j-- {
+			at[j] = false
+			if at[j-1] {
+				at[j], _ = path.Match(g, ps[j-1])
+				live = live || at[j]
 			}
-			for i := 0; i <= len(ps); i++ {
-				if globSegs(gs, ps[i:]) {
-					return true
-				}
-			}
+		}
+		at[0] = false
+		if !live {
 			return false
 		}
-		if len(ps) == 0 {
-			return false
-		}
-		if ok, _ := path.Match(gs[0], ps[0]); !ok {
-			return false
-		}
-		gs, ps = gs[1:], ps[1:]
 	}
-	return len(ps) == 0
+	return at[len(ps)]
 }
 
 // CheckGlob refuses a pattern Glob could not apply: empty, a bad
