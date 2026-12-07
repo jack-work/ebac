@@ -415,140 +415,10 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 	if m := p.Reviewers.Missing(); len(m) > 0 {
 		return Result{State: prev}, fmt.Errorf("the trusted config does not set %s (#147b)", strings.Join(m, ", "))
 	}
-	r := Result{State: State{Entities: map[string]*Entity{}, SearchAt: prev.SearchAt, Creates: map[string]*Create{}, OurIssues: map[string]Ref{},
-		RegHash: prev.RegHash, DeepBatch: prev.DeepBatch}}
-	for k, e := range prev.Entities {
-		c := *e
-		r.State.Entities[k] = &c
-	}
-	// Creations carry over every round (create.go): their record-first rule
-	// rests on this state, and so does the tracking of the issues they made.
-	for id, c := range prev.Creates {
-		cc := *c
-		r.State.Creates[id] = &cc
-	}
-	maps.Copy(r.State.OurIssues, prev.OurIssues)
-	if len(prev.Drift) > 0 {
-		r.State.Drift = map[string]*Drift{}
-		for repo, d := range prev.Drift {
-			dd := *d
-			r.State.Drift[repo] = &dd
-		}
-	}
-	if len(prev.Imports) > 0 {
-		r.State.Imports = map[string]*Import{}
-		for id, im := range prev.Imports {
-			c := *im
-			c.Missing = maps.Clone(im.Missing)
-			r.State.Imports[id] = &c
-		}
-	}
-	if len(prev.PRNews) > 0 {
-		r.State.PRNews = map[string]*PRCreate{}
-		for id, c := range prev.PRNews {
-			cc := *c
-			r.State.PRNews[id] = &cc
-		}
-	}
-	if len(prev.Idle) > 0 { // #71y: the PRs retired for a create stay out until they move
-		r.State.Idle = maps.Clone(prev.Idle)
-	}
-	if len(prev.IdleIssues) > 0 { // #71gg: the issues retired for a PR of ours stay out until they move
-		r.State.IdleIssues = map[string]*IdleIssue{}
-		for k, ii := range prev.IdleIssues {
-			c := *ii
-			r.State.IdleIssues[k] = &c
-		}
-	}
-	ents := r.State.Entities
-	now := p.Now.UTC()
-	wakeOnly := len(p.Wake) > 0
-	inScope := func(k string) bool { return !wakeOnly || p.Wake[k] }
-	logf := func(f string, a ...any) { r.Log = append(r.Log, fmt.Sprintf(f, a...)) }
-	retire := map[string]bool{}
-	// #71gg D1: an issue back from idle whose form is live again is tracked
-	// again (its cache read back below), its record done.
-	for k, ii := range r.State.IdleIssues {
-		if _, held := p.Children[k]; held && ii.Back && ents[k] == nil && ii.Entity != nil {
-			c := *ii.Entity
-			c.Redo = true // it moved: read deep now its form is live
-			ents[k] = &c
-			r.State.OurIssues[k] = ii.Ref
-			delete(r.State.IdleIssues, k)
-		}
-	}
-	hyd := hydrate(p, ents, logf)
-
-	// 0. Landing: the last reply's writes past forms_landed did not land;
-	// an entity written but not among the core's children was never minted.
-	// Both are read and written again. A child the core holds that the
-	// cache no longer tracks (a retire that did not land) is retired again.
-	// why is each entity's reason to be read deep this round (telemetry):
-	// the first reason set wins.
-	why := map[string]string{}
-	for k, e := range ents {
-		if e.Redo {
-			why[k] = "retry" // the last round's deep read failed or its write did not land
-		}
-	}
-	redoBecause := func(k string, e *Entity, reason string) {
-		e.Redo = true
-		if why[k] == "" || why[k] == "retry" {
-			why[k] = reason
-		}
-	}
-	unlanded := map[string]bool{}
-	if p.Landed < len(prev.Wrote) {
-		logf("%d of %d form write(s) of the last round did not land: redone", len(prev.Wrote)-p.Landed, len(prev.Wrote))
-		for _, k := range prev.Wrote[p.Landed:] {
-			unlanded[k] = true
-			if e := ents[k]; e != nil {
-				redoBecause(k, e, "unlanded")
-				e.Digest = "" // what was sent never landed: the rewrite must not be skipped as unchanged
-				e.Ended = nil // what the form shows is unknown: taken again from the form
-			}
-		}
-	}
-	// A base agreed last round counts once the form shows it: its write
-	// landed (or was not needed). An unlanded one is dropped: the form still
-	// shows the old base, and a diff against the new one would read GitHub's
-	// pulled change as a seat's edit and push it back.
-	for k, e := range ents {
-		if e.cold {
-			if e.Pend != nil && unlanded[k] {
-				e.Pend.Kept = true // its write did not land: so it stays, whatever reply comes between
-			}
-			continue // its base is unknown this round: its agreement waits with it
-		}
-		if !e.hydrated {
-			e.cachedBase, e.cachedRO, e.cachedPB = e.Base, e.RO, e.PB
-		}
-		switch {
-		case e.Pend != nil && (e.Pend.Landed || !unlanded[k] && !e.Pend.Kept):
-			e.landPend() // #71gg D1: kept in the index until its cache is written with it (entitycache.go)
-		case e.Pend != nil && e.Pend.Pushed != nil && e.Base != nil:
-			// The form write did not land, but our GitHub writes did: GitHub
-			// and the base agree on those fields (a form still showing the
-			// old value asks to write it back).
-			b := e.Pend.Pushed.onto(*e.Base)
-			e.Base = &b
-		}
-		e.Pend = nil
-	}
-	for _, e := range ents {
-		e.startBase, e.startRO = e.Base, e.RO
-	}
-	for k, e := range ents {
-		if _, ok := p.Children[k]; !ok && (e.Digest != "" || hyd.unminted[k]) && !e.Redo {
-			redoBecause(k, e, "unminted")
-		}
-	}
-	roots := rootsKeys(p)
-	for k := range p.Children {
-		if ents[k] == nil && roots[k] == "" {
-			retire[k] = true
-		}
-	}
+	rd := newRoundRun(ctx, gh, prev, p)
+	rd.hydrate()
+	r, ents, now, wakeOnly, retire, hyd, why, roots := &rd.r, rd.ents, rd.now, rd.wakeOnly, rd.retire, rd.hyd, rd.why, rd.roots
+	inScope, logf, redoBecause := rd.inScope, rd.logf, rd.redoBecause
 
 	// 1. Pull heads over ls-refs, every round, 0 quota: a moved head is read
 	// in full now, whatever its tier.
@@ -826,7 +696,7 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 		for _, s := range answered {
 			var sp searchPage
 			if err := json.Unmarshal(raw[s.Alias], &sp); err != nil {
-				return r, fmt.Errorf("marks read: %s: %w", s.Alias, err)
+				return *r, fmt.Errorf("marks read: %s: %w", s.Alias, err)
 			}
 			take(s, sp)
 		}
@@ -888,7 +758,7 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 			for alias, repo := range part.aliases {
 				var nodes map[string]json.RawMessage
 				if err := json.Unmarshal(part.raw[alias], &nodes); err != nil {
-					return r, fmt.Errorf("marks read: %s: %w", alias, err)
+					return *r, fmt.Errorf("marks read: %s: %w", alias, err)
 				}
 				for name, node := range nodes {
 					if len(node) == 0 || string(node) == "null" {
@@ -901,13 +771,13 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 							Number   int    `json:"number"`
 						}
 						if err := json.Unmarshal(node, &t); err != nil || t.Number == 0 {
-							return r, fmt.Errorf("marks read: %s.%s: %v", alias, name, err)
+							return *r, fmt.Errorf("marks read: %s.%s: %v", alias, name, err)
 						}
 						var k string
 						if t.Typename == "PullRequest" {
 							var n MarkNode
 							if err := json.Unmarshal(node, &n); err != nil {
-								return r, fmt.Errorf("marks read: %s.%s: %w", alias, name, err)
+								return *r, fmt.Errorf("marks read: %s.%s: %w", alias, name, err)
 							}
 							k = ChildKey(repo, n.Number)
 							marks[k] = n.Mark()
@@ -917,7 +787,7 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 								IState string `json:"istate"`
 							}
 							if err := json.Unmarshal(node, &n); err != nil || json.Unmarshal(node, &is) != nil {
-								return r, fmt.Errorf("marks read: %s.%s: %v", alias, name, err)
+								return *r, fmt.Errorf("marks read: %s.%s: %v", alias, name, err)
 							}
 							n.State = is.IState // eitherIssueSel's alias
 							k = IssueKey(repo, n.Number)
@@ -929,14 +799,14 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 					if strings.HasPrefix(name, "i") {
 						var n IssueMarkNode
 						if err := json.Unmarshal(node, &n); err != nil {
-							return r, fmt.Errorf("marks read: %s.%s: %w", alias, name, err)
+							return *r, fmt.Errorf("marks read: %s.%s: %w", alias, name, err)
 						}
 						marks[IssueKey(repo, n.Number)] = n.Mark()
 						continue
 					}
 					var n MarkNode
 					if err := json.Unmarshal(node, &n); err != nil {
-						return r, fmt.Errorf("marks read: %s.%s: %w", alias, name, err)
+						return *r, fmt.Errorf("marks read: %s.%s: %w", alias, name, err)
 					}
 					marks[ChildKey(repo, n.Number)] = n.Mark()
 				}
@@ -1569,7 +1439,7 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 	judgeFutile(asked, ents, now, sy.held)
 
 	r.Track = trackOf(ents)
-	boundState(&r, sy)
+	boundState(r, sy)
 	r.Rewake = sy.rewakes
 	r.Pings = sy.pings(p.Critic)
 	r.Telemetry.finish(now, len(ents), len(due), doSearch, inSearch, due, r.Forms, sy)
@@ -1582,7 +1452,7 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 	// The queue writes last (#165): never counted among the child writes (State.Wrote), and a child write
 	// that does not land stops them too; queueStep writes each again until the core answers it.
 	r.Forms = append(r.Forms, cr.queued...)
-	logf("%s", stateLine(&r, p))
+	logf("%s", stateLine(r, p))
 	// The register, last: its state-headroom alarm reads the round's
 	// completed state (#71gg review r2 B3), raised while less than the
 	// headroom is left or when an issue retire was refused for it, cleared
@@ -1599,7 +1469,7 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 		r.Register, r.State.RegHash = cr.reg, h
 	}
 	logf("%d tracked, %d head move(s), %d due, search %v, %d deep, %d form write(s)", len(ents), len(moved), len(due), doSearch, len(deep), len(r.Forms))
-	return r, nil
+	return *r, nil
 }
 
 // seatAsked are the deep-read reasons a seat's form change gives: the ones a

@@ -11,7 +11,7 @@ S3-empty-form-written	cmd/praxis/app.go	\t\tif form != "" {	\t\tif true {	./cmd/
 S4-formed-stays-pending	cmd/praxis/app.go	p.Children[i].Form, p.Children[i].State = form, ""	p.Children[i].Form, p.Children[i].State = form, praxis.ChildPending	./cmd/praxis	^TestAChildGainsItsFormOnlyOnceTheSyncNamesIt$
 A1-await-takes-no-form	cmd/praxis/app.go	made = n	return n, "", nil	./cmd/praxis	^TestAChildGainsItsFormOnlyOnceTheSyncNamesIt$
 A2-created-lost-at-deadline	cmd/praxis/app.go	if made != 0 {	if false {	./cmd/praxis	^TestAChildWhoseFormNeverComesStaysPendingWithItsNumber$
-R1-roots-retired	plugins/github/internal/ghcache/ghcache.go	if ents[k] == nil && roots[k] == "" {	if ents[k] == nil {	./plugins/github/internal/ghcache	^TestTheRootsFormListsTheHeldIssueZerosButNotOneLeavingThisRound$
+R1-roots-retired	plugins/github/internal/ghcache/run.go	if ents[k] == nil && rd.roots[k] == "" {	if ents[k] == nil {	./plugins/github/internal/ghcache	^TestTheRootsFormListsTheHeldIssueZerosButNotOneLeavingThisRound$
 R2-leaving-listed	plugins/github/internal/ghcache/ghcache.go	r.Forms = append(r.Forms, rootsWrites(p, roots, retire)...)	r.Forms = append(r.Forms, rootsWrites(p, roots, nil)...)	./plugins/github/internal/ghcache	^TestTheRootsFormListsTheHeldIssueZerosButNotOneLeavingThisRound$
 R3-never-written	plugins/github/internal/ghcache/roots.go	out = append(out, plugin.FormWrite{	_ = append(out, plugin.FormWrite{	./plugins/github/internal/ghcache	^TestTheRowsAreTheIssueZerosNewestFirst$
 R4-unchanged-rewritten	plugins/github/internal/ghcache/roots.go	held && sameJSON(	held && false && sameJSON(	./plugins/github/internal/ghcache	^TestTheRootsFormListsTheHeldIssueZerosButNotOneLeavingThisRound$

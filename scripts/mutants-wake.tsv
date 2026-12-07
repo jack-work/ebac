@@ -1,5 +1,5 @@
 # A3 write-on-change mutants (#71 L4): id file old new package test-regex
-W1-wake-mode-off	plugins/github/internal/ghcache/ghcache.go	wakeOnly := len(p.Wake) > 0	wakeOnly := false	./plugins/github/internal/ghcache	TestAWakeRound
+W1-wake-mode-off	plugins/github/internal/ghcache/run.go	wakeOnly: len(p.Wake) > 0,	wakeOnly: false,	./plugins/github/internal/ghcache	TestAWakeRound
 W2-wake-reads-heads	plugins/github/internal/ghcache/ghcache.go	if !e.ended() && e.Kind != KindIssue && !wakeOnly {	if !e.ended() && e.Kind != KindIssue {	./plugins/github/internal/ghcache	TestAWakeRoundWritesTheWokenEntityAndReadsNothingElse
 W3-wake-moves-cadence	internal/sched/sched.go	\tif wakeOnly {\n\t\t// A write-only round leaves	\tif wakeOnly && false {\n\t\t// A write-only round leaves	./internal/sched	TestAWakeWritesOnlyDueKeysAndLeavesTheCadence
 W4-wake-is-full-round	internal/sched/sched.go	cadence := !e.Next.After(now)	cadence := true	./internal/sched	TestAWakeWritesOnlyDueKeysAndLeavesTheCadence
