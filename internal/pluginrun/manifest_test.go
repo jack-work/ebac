@@ -72,7 +72,7 @@ func TestDiscoverRefusesEachBadPluginAndKeepsTheOthers(t *testing.T) {
 		why     string
 	}{
 		"sha":     {"gh", []string{"github-pr"}, func(m map[string]any) { m["sha256"] = strings.Repeat("0", 64) }, "manifest pins"},
-		"major":   {"keel", []string{"keel-threads"}, func(m map[string]any) { m["protocol"] = map[string]int{"major": 2, "minor": 0} }, "speaks protocol 2.0, this ebac speaks 1.1"},
+		"major":   {"keel", []string{"keel-threads"}, func(m map[string]any) { m["protocol"] = map[string]int{"major": 2, "minor": 0} }, "speaks protocol 2.0, this ebac speaks 1.2"},
 		"unknown": {"roster", []string{"aria-roster"}, func(m map[string]any) { m["grants"] = "all" }, "unknown field"},
 		"escape":  {"bandhub", []string{"band-hub"}, func(m map[string]any) { m["exe"] = "../bin/ebac-bandhub" }, "inside the plugin dir"},
 		"route":   {"approve", []string{"teams-chat-x"}, nil, "not one this ebac routes"},

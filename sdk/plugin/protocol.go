@@ -28,7 +28,7 @@ import (
 // or lower.
 const (
 	Version = 1
-	Minor   = 1
+	Minor   = 2
 )
 
 // MaxReply caps a plugin's stdout. A reply this large is a bug, not news.
@@ -236,6 +236,10 @@ type Reply struct {
 	Rewake map[string]string `json:"rewake,omitempty"`
 	// Me is the operator's upstream login, if the plugin resolved it.
 	Me string `json:"me,omitempty"`
+	// Quiet says the round was one upstream long-poll, held open for its wait,
+	// that returned nothing new and left the reply empty of work: the
+	// scheduler may start the next round at once.
+	Quiet bool `json:"quiet,omitempty"`
 	// Done ends the round early: effects are applied, nothing is delivered.
 	Done bool `json:"done,omitempty"`
 	// Error fails the round after its effects are applied.
