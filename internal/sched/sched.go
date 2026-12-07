@@ -35,9 +35,15 @@ const (
 	DefaultWakeGap   = 5 * time.Second
 )
 
+const (
+	DefaultMinHold    = 5 * time.Second
+	DefaultQuickQuiet = 3
+)
+
 // Runner runs one round of the named critic. settle is called with what the
-// round spent (it may be called more than once: once per plugin call).
-type Runner func(ctx context.Context, name string, settle func([]model.Spend)) error
+// round spent (it may be called more than once: once per plugin call). quiet
+// reports a round that held an upstream long-poll open and heard nothing.
+type Runner func(ctx context.Context, name string, settle func([]model.Spend)) (quiet bool, err error)
 
 // Entry is one critic's place in the schedule, as the heartbeat shows it.
 type Entry struct {
@@ -61,6 +67,8 @@ type Entry struct {
 	WakeAt   time.Time `json:"wake_at,omitzero"`
 	LastWake time.Time `json:"last_wake,omitzero"`
 	interval time.Duration
+	started  time.Time
+	quick    int
 	pend     map[string]time.Time // key -> deadline
 	wrote    map[string]time.Time // key -> when a round last took it
 	taken    []string             // the keys the running round took
@@ -104,6 +112,8 @@ type Scheduler struct {
 	// writes of one entity (contract 5: written within 2 s, at most once per
 	// entity per 5 s; the tick is 1 s). Zero: the defaults.
 	WakeDelay, WakeGap time.Duration
+	MinHold            time.Duration
+	QuickQuiet         int
 
 	mu       sync.Mutex
 	entries  map[string]*Entry
@@ -136,6 +146,12 @@ func (s *Scheduler) defaults() {
 	}
 	if s.WakeGap <= 0 {
 		s.WakeGap = DefaultWakeGap
+	}
+	if s.MinHold <= 0 {
+		s.MinHold = DefaultMinHold
+	}
+	if s.QuickQuiet <= 0 {
+		s.QuickQuiet = DefaultQuickQuiet
 	}
 }
 
@@ -194,6 +210,7 @@ func (s *Scheduler) Tick(ctx context.Context) {
 		}
 		e.Deferred = ""
 		e.Running = true
+		e.started = now
 		s.slots++
 		s.inflight.Add(1)
 		go s.round(rctx, name, g)
@@ -405,6 +422,15 @@ func (e *Entry) take(now time.Time, cadence bool) []string {
 	return out
 }
 
+func (e *Entry) rearm(held, minHold time.Duration, quickMax int) bool {
+	if held >= minHold {
+		e.quick = 0
+		return true
+	}
+	e.quick++
+	return e.quick <= quickMax
+}
+
 // deferWake moves every due key to until (a budget deferral).
 func (e *Entry) deferWake(now, until time.Time) {
 	for k, at := range e.pend {
@@ -453,21 +479,27 @@ func (s *Scheduler) round(ctx context.Context, name string, g budget.Grant) {
 	defer cancel()
 	var spentMu sync.Mutex
 	var spent []model.Spend
-	done := make(chan error, 1)
+	type outcome struct {
+		quiet bool
+		err   error
+	}
+	done := make(chan outcome, 1)
 	go func() {
-		done <- s.Run(rctx, name, func(sp []model.Spend) {
+		quiet, err := s.Run(rctx, name, func(sp []model.Spend) {
 			spentMu.Lock()
 			spent = append(spent, sp...)
 			spentMu.Unlock()
 		})
+		done <- outcome{quiet, err}
 	}()
-	var err error
+	var out outcome
 	select {
-	case err = <-done:
+	case out = <-done:
 	case <-rctx.Done():
 		if ctx.Err() != nil {
 			// ebacd is stopping, not a hung round: wait for it like any other.
-			s.finish(name, g, spent, &spentMu, <-done, true)
+			out = <-done
+			s.finish(name, g, spent, &spentMu, out.quiet, out.err, true)
 			return
 		}
 		s.mu.Lock()
@@ -477,14 +509,14 @@ func (s *Scheduler) round(ctx context.Context, name string, g budget.Grant) {
 		s.slots--
 		s.mu.Unlock()
 		fmt.Fprintf(s.Out, "%s: round passed its %s deadline: killed, pool slot released\n", name, s.RoundTimeout)
-		err = <-done // the runner's own context is cancelled: wait for it to return
-		s.finish(name, g, spent, &spentMu, fmt.Errorf("deadline %s: %v", s.RoundTimeout, err), false)
+		out = <-done // the runner's own context is cancelled: wait for it to return
+		s.finish(name, g, spent, &spentMu, false, fmt.Errorf("deadline %s: %v", s.RoundTimeout, out.err), false)
 		return
 	}
-	s.finish(name, g, spent, &spentMu, err, true)
+	s.finish(name, g, spent, &spentMu, out.quiet, out.err, true)
 }
 
-func (s *Scheduler) finish(name string, g budget.Grant, spent []model.Spend, mu *sync.Mutex, err error, releaseSlot bool) {
+func (s *Scheduler) finish(name string, g budget.Grant, spent []model.Spend, mu *sync.Mutex, quiet bool, err error, releaseSlot bool) {
 	mu.Lock()
 	sp := append([]model.Spend(nil), spent...)
 	mu.Unlock()
@@ -523,6 +555,9 @@ func (s *Scheduler) finish(name string, g budget.Grant, spent []model.Spend, mu 
 	}
 	e.Last = now
 	e.Next = now.Add(e.interval)
+	if quiet && err == nil && e.rearm(now.Sub(e.started), s.MinHold, s.QuickQuiet) {
+		e.Next = now
+	}
 	if err != nil {
 		e.Err = model.FirstLine(err.Error())
 		fmt.Fprintf(s.Out, "%s: %v\n", name, err)

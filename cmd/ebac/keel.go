@@ -24,7 +24,7 @@ func cmdAddKeel(ctx context.Context, g globals, args []string) error {
 	alert := fs.String("alert", "", "role to wake (@form) instead; its target-aria is resolved at every send")
 	waiting := fs.String("waiting-on", "", "comma-separated nametags whose answer wakes the seat, exactly as /threads shows them (\"admin ⟩ admin\"); a bare name matches no comment and is refused")
 	self := fs.String("self", "", "comma-separated nametags that are the seat itself: never announced (\"Reviewer ⟩ admin\")")
-	every := fs.Duration("every", 0, "poll interval (default 45s with --feed, each round long-polls up to 30s; 5m without)")
+	every := fs.Duration("every", 0, "poll interval (default 45s with --feed: the spacing after a round that heard something or failed; each round long-polls up to 30s and a quiet one is followed at once; 5m without)")
 	feed := fs.Bool("feed", true, "read keel's event feed (GET /api/v1/r/<id>/events, long-poll); false diffs /threads every round")
 	keelURL := fs.String("keel-url", "", "read keel over HTTPS at this base (https://...) instead of the unix door")
 	tokenCmd := fs.String("token-cmd", "", "with --keel-url: the command that prints the bearer token, e.g. \"vault oauth get ebac\" (run without a shell)")

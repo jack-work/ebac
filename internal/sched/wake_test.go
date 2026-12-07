@@ -21,15 +21,15 @@ type keysRun struct {
 	hold   chan error // nil: return at once
 }
 
-func (k *keysRun) run(ctx context.Context, name string, settle func([]model.Spend)) error {
+func (k *keysRun) run(ctx context.Context, name string, settle func([]model.Spend)) (bool, error) {
 	k.mu.Lock()
 	k.rounds = append(k.rounds, wake.Keys(ctx))
 	h := k.hold
 	k.mu.Unlock()
 	if h != nil {
-		return <-h
+		return false, <-h
 	}
-	return nil
+	return false, nil
 }
 
 func (k *keysRun) got() [][]string {

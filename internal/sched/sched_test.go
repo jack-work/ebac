@@ -61,7 +61,7 @@ func (f *fake) ch(name string) chan []model.Spend {
 	return c
 }
 
-func (f *fake) run(ctx context.Context, name string, settle func([]model.Spend)) error {
+func (f *fake) run(ctx context.Context, name string, settle func([]model.Spend)) (bool, error) {
 	f.mu.Lock()
 	f.started = append(f.started, name)
 	f.mu.Unlock()
@@ -76,9 +76,9 @@ func (f *fake) run(ctx context.Context, name string, settle func([]model.Spend))
 	select {
 	case sp := <-f.ch(name):
 		settle(sp)
-		return nil
+		return false, nil
 	case <-ctx.Done():
-		return ctx.Err()
+		return false, ctx.Err()
 	}
 }
 
@@ -281,13 +281,13 @@ func TestAHungRoundReleasesItsSlotAndIsNotRunAgain(t *testing.T) {
 		cmu.Unlock()
 		return x, cancel
 	}
-	s.Run = func(ctx context.Context, name string, settle func([]model.Spend)) error {
+	s.Run = func(ctx context.Context, name string, settle func([]model.Spend)) (bool, error) {
 		if name == "hung" {
 			f.mu.Lock()
 			f.started = append(f.started, name)
 			f.mu.Unlock()
 			<-hang // ignores its context: truly hung
-			return nil
+			return false, nil
 		}
 		return f.run(ctx, name, settle)
 	}

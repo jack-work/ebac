@@ -69,7 +69,8 @@ type Poller struct {
 	// RoleCheck replaces CheckRole in tests.
 	RoleCheck func(ctx context.Context, caller, role string) (form, why string, err error)
 	// dir is this round's identity directory (Directory), read at most once.
-	dir *identity.Directory
+	dir   *identity.Directory
+	quiet bool
 	// Now replaces the clock in tests (nil: time.Now); the queue writes' day cap reads it (#165b).
 	Now func() time.Time
 	// RSS replaces figarod's resident-memory reading in tests (nil: /proc).
@@ -114,6 +115,7 @@ func (p *Poller) call(ctx context.Context, w *model.Critic, req plugin.Request) 
 // Poll runs one round for a critic, unless a figaro bounce has paused ebac
 // or the critic is backing off from an unreachable daemon (figbackoff.go).
 func (p *Poller) Poll(ctx context.Context, name string) error {
+	p.quiet = false
 	if Paused(p.PauseFile) {
 		fmt.Fprintf(p.Out, "%s: figaro bounce in progress (%s): round skipped\n", name, orDefault(p.PauseFile, PauseFile))
 		return nil
@@ -278,11 +280,19 @@ func (p *Poller) pollRound(ctx context.Context, name string) (err error) {
 		_ = p.Store.SaveCritic(ctx, w)
 		return fmt.Errorf("%s: %w", name, err)
 	}
-	return twoPhase(req, rep, p.DryRun, phases{
+	err = twoPhase(req, rep, p.DryRun, phases{
 		apply: func(r *plugin.Reply) (bool, error) { return p.apply(ctx, w, r) },
 		call:  func(r plugin.Request) (*plugin.Reply, error) { return p.call(ctx, w, r) },
 		check: func(r *plugin.Reply) error { return checkReply(w, r, plugin.OpCommit) },
 	})
+	p.quiet = quietRound(rep, err)
+	return err
+}
+
+func (p *Poller) Quiet() bool { return p.quiet }
+
+func quietRound(rep *plugin.Reply, err error) bool {
+	return err == nil && rep != nil && rep.Quiet && !rep.Commit && !rep.Done && rep.Error == ""
 }
 
 // SourceKeys are, per source, the only role-form keys its plugin may set or

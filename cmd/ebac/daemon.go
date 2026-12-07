@@ -149,10 +149,11 @@ func cmdDaemon(ctx context.Context, g globals, args []string) error {
 			}
 			return ws, err
 		},
-		Run: func(ctx context.Context, name string, settle func([]model.Spend)) error {
+		Run: func(ctx context.Context, name string, settle func([]model.Spend)) (bool, error) {
 			p := base // one Poller per round: OnSpend settles THIS round's grant
 			p.OnSpend = settle
-			return p.Poll(ctx, name)
+			err := p.Poll(ctx, name)
+			return p.Quiet(), err
 		},
 		End: func(ctx context.Context, w *model.Critic, reason string) error {
 			p := base

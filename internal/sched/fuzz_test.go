@@ -36,7 +36,7 @@ func FuzzSchedulerWakeLedger(f *testing.F) {
 		failNext, midWake := false, -1
 		usedWakeAt := false
 		var s *Scheduler
-		run := func(ctx context.Context, name string, settle func([]model.Spend)) error {
+		run := func(ctx context.Context, name string, settle func([]model.Spend)) (bool, error) {
 			mu.Lock()
 			ks := wake.Keys(ctx)
 			for _, k := range ks {
@@ -60,9 +60,9 @@ func FuzzSchedulerWakeLedger(f *testing.F) {
 					log = append(log, logEntry{"report", k, c.now(), false})
 				}
 				mu.Unlock()
-				return errors.New("write refused")
+				return false, errors.New("write refused")
 			}
-			return nil
+			return false, nil
 		}
 		s = &Scheduler{
 			List: func(context.Context) ([]*model.Critic, error) {
