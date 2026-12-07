@@ -10,17 +10,17 @@ import (
 
 // liveShapedRefs are refs in the exact shape the live critics and queue carry (a GHE pull URL, an
 // owner/repo#n slug), with the host, owner and repo renamed (this repository is public) but the
-// character classes and lengths kept: lowercase owner of 3, lowercase repo of 6, real PR numbers.
+// character classes and lengths kept: lowercase owner of 3, lowercase repo of 6, invented PR numbers of the live lengths.
 var liveShapedRefs = []struct {
 	in, owner, repo string
 	n               int
 }{
-	{"https://corp.ghe.com/abc/widget/pull/960980", "abc", "widget", 960980},
-	{"https://corp.ghe.com/abc/widget/pull/960990", "abc", "widget", 960990},
-	{"abc/widget#960970", "abc", "widget", 960970},
-	{"abc/widget#90010", "abc", "widget", 90010},
-	{"abc/widget#90020", "abc", "widget", 90020},
-	{"abc/widget#90030", "abc", "widget", 90030},
+	{"https://ghe.example/abc/widget/pull/512340", "abc", "widget", 512340},
+	{"https://ghe.example/abc/widget/pull/512377", "abc", "widget", 512377},
+	{"abc/widget#509812", "abc", "widget", 509812},
+	{"abc/widget#31402", "abc", "widget", 31402},
+	{"abc/widget#31455", "abc", "widget", 31455},
+	{"abc/widget#31459", "abc", "widget", 31459},
 	{"https://github.com/Some-User_x/widget.js/pull/7", "Some-User_x", "widget.js", 7},
 }
 

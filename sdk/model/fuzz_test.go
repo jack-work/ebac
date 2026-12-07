@@ -55,7 +55,7 @@ var queueKeyShape = regexp.MustCompile(`^queue\.[a-z]+-[a-z]+$`)
 
 // FuzzQueueEntryKey: the key is queue.<word>-<word> and the same id always names the same entry.
 func FuzzQueueEntryKey(f *testing.F) {
-	f.Add("acme/widget#961000")
+	f.Add("acme/widget#518806")
 	f.Add("")
 	f.Fuzz(func(t *testing.T, id string) {
 		k := QueueEntryKey(id)
