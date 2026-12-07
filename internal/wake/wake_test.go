@@ -208,11 +208,17 @@ func TestADroppedOrRefusedFollowIsFollowedAgain(t *testing.T) {
 	ws := []*model.Critic{cacheCritic("cache", map[string]string{"k": formA, "j": formB})}
 	ff.setFail(formB, true)
 	w.Sync(context.Background(), ws)
-	waitFor(t, "one follow up, one refused", func() bool { return w.Following() == 1 && ff.tries() == 2 })
+	w.Wait() // B's refusal settled: a Sync while it is still dialling rightly skips it
+	if w.Following() != 1 || ff.tries() != 2 {
+		t.Fatalf("following %d after %d dials, want A up and B refused (1, 2)", w.Following(), ff.tries())
+	}
 	ff.drop(formA)
 	ff.setFail(formB, false)
 	w.Sync(context.Background(), ws)
-	waitFor(t, "both followed", func() bool { return w.Following() == 2 })
+	w.Wait()
+	if w.Following() != 2 {
+		t.Fatalf("following %d after the next listing, want both (2)", w.Following())
+	}
 	if ff.stopped(formA) != 1 {
 		t.Fatalf("the dropped follow of A was stopped %d times, want 1", ff.stopped(formA))
 	}
