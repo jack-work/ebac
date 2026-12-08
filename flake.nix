@@ -22,6 +22,11 @@
           )
         );
       version = self.shortRev or self.dirtyShortRev or "dev";
+      packagesAsChecks =
+        pkgs:
+        nixpkgs.lib.mapAttrs' (name: nixpkgs.lib.nameValuePair "pkg-${name}") (
+          removeAttrs self.packages.${pkgs.stdenv.hostPlatform.system} [ "default" ]
+        );
 
       plugins = {
         gh = {
@@ -147,7 +152,7 @@
         default = pkgs.ebac;
       });
 
-      checks = forAllSystems (pkgs: {
+      checks = forAllSystems (pkgs: packagesAsChecks pkgs // {
         mutant-rows = pkgs.runCommand "ebac-mutant-rows" { nativeBuildInputs = [ pkgs.python3 ]; } ''
           python3 ${self}/scripts/mutate.py --check ${self}/scripts/mutants-*.tsv
           touch $out
