@@ -159,6 +159,13 @@ func (a *App) cmdConfess(ctx context.Context, args []string) error {
 		}
 		body, _ := lookup(pm, "gh.body.text")
 		c.Deviations = praxis.Deviations(is, strings.Split(string(raw), "\n"), fmt.Sprint(nz(body)), openThreads(pm))
+		// the cache trims a large PR's form (threads, body): silence there is not "no deviation"
+		if cut, _ := lookup(pm, "gh.body.cut"); cut == true {
+			c.Deviations = append(c.Deviations, praxis.Deviation{Kind: praxis.DevNote, Note: "the cached PR body was cut: deferred lines may be missing"})
+		}
+		if tr, ok := lookup(pm, "sync.trimmed"); ok && tr != nil {
+			c.Deviations = append(c.Deviations, praxis.Deviation{Kind: praxis.DevNote, Note: "the cached PR form was trimmed: open threads may be missing"})
+		}
 	} else {
 		c.Trigger = "manual: " + f.trigger
 	}
@@ -285,9 +292,10 @@ func (a *App) cmdRepraxis(ctx context.Context, args []string) error {
 	if err := praxis.ValidateConfession(c, tree); err != nil { // the tree may have moved since confess
 		return err
 	}
+	a.lastTree = tree
 	touched := []int{c.Issue}
 	for i, op := range c.Ops {
-		n, err := a.applyOp(ctx, op)
+		n, err := a.applyOp(ctx, c.ID, i, op)
 		if err != nil {
 			return fmt.Errorf("op %d (%s): %w; ops before it are applied, re-run repraxis to continue", i+1, op.Op, err)
 		}
@@ -316,7 +324,7 @@ func (a *App) cmdRepraxis(ctx context.Context, args []string) error {
 
 // applyOp runs one restructure op through the praxis edges; it returns the issues it touched. An op
 // already in effect is a no-op (a re-run after a partial failure skips it).
-func (a *App) applyOp(ctx context.Context, op praxis.Op) ([]int, error) {
+func (a *App) applyOp(ctx context.Context, cid string, idx int, op praxis.Op) ([]int, error) {
 	switch op.Op {
 	case praxis.OpUpdate:
 		is, _, err := a.loadIssue(ctx, op.Issue)
@@ -344,38 +352,52 @@ func (a *App) applyOp(ctx context.Context, op praxis.Op) ([]int, error) {
 		}
 		return []int{op.Issue}, a.writePraxis(ctx, a.IssueForm(op.Issue), up)
 	case praxis.OpReparent:
+		// converge in an order that never orphans the piece: list it under the new parent, point it there,
+		// then drop it from the old one; a re-run after a failure redoes the steps that did not land
 		is, _, err := a.loadIssue(ctx, op.Issue)
 		if err != nil {
 			return nil, err
 		}
 		old := is.Parent
-		if old == op.Parent {
-			return []int{op.Issue}, nil
-		}
-		if err := a.dropChild(ctx, old, op.Issue); err != nil {
-			return nil, err
-		}
-		is.Parent = op.Parent
-		if err := a.writePraxis(ctx, a.IssueForm(op.Issue), is); err != nil {
-			return nil, err
-		}
 		if err := a.putChild(ctx, op.Parent, praxis.Child{Number: op.Issue, K: is.K, Summary: is.Summary, Status: is.Status}); err != nil {
 			return nil, err
 		}
-		return []int{op.Issue, old, op.Parent}, nil
+		if old != op.Parent {
+			is.Parent = op.Parent
+			if err := a.writePraxis(ctx, a.IssueForm(op.Issue), is); err != nil {
+				return nil, err
+			}
+		}
+		touched := []int{op.Issue, op.Parent}
+		for _, p := range a.lastTree {
+			if p.Number == op.Parent || p.Number == op.Issue {
+				continue
+			}
+			for _, ch := range p.Children {
+				if ch.Number == op.Issue {
+					if err := a.dropChild(ctx, p.Number, op.Issue); err != nil {
+						return nil, err
+					}
+					touched = append(touched, p.Number)
+				}
+			}
+		}
+		return touched, nil
 	case praxis.OpReorder:
 		is, _, err := a.loadIssue(ctx, op.Issue)
 		if err != nil {
 			return nil, err
 		}
-		if is.K == op.K {
-			return []int{op.Issue}, nil
-		}
-		is.K = op.K
-		if err := a.writePraxis(ctx, a.IssueForm(op.Issue), is); err != nil {
+		if err := a.putChild(ctx, is.Parent, praxis.Child{Number: op.Issue, K: op.K, Summary: is.Summary, Status: is.Status}); err != nil {
 			return nil, err
 		}
-		return []int{op.Issue, is.Parent}, a.putChild(ctx, is.Parent, praxis.Child{Number: op.Issue, K: op.K, Summary: is.Summary, Status: is.Status})
+		if is.K != op.K {
+			is.K = op.K
+			if err := a.writePraxis(ctx, a.IssueForm(op.Issue), is); err != nil {
+				return nil, err
+			}
+		}
+		return []int{op.Issue, is.Parent}, nil
 	case praxis.OpAdd:
 		p, _, err := a.loadIssue(ctx, op.Parent)
 		if err != nil {
@@ -403,7 +425,9 @@ func (a *App) applyOp(ctx context.Context, op praxis.Op) ([]int, error) {
 		if err != nil {
 			return nil, err
 		}
-		num, _, err := a.newIssue(ctx, is, ps, "confess")
+		// the request id is fixed per (confession, op): a re-run after a failure asks with the same id, and
+		// the sync adopts the issue that id already created (its body carries the praxis-id marker)
+		num, _, err := a.askIssue(ctx, praxis.OpRequestID(cid, idx), is, ps, "confess")
 		if err != nil {
 			return nil, err
 		}
@@ -413,15 +437,14 @@ func (a *App) applyOp(ctx context.Context, op praxis.Op) ([]int, error) {
 		if err != nil {
 			return nil, err
 		}
-		if is.Status == praxis.Resolved {
-			return []int{op.Issue}, nil
-		}
-		if err := praxis.ValidateEdge(is.Status, praxis.Resolved); err != nil {
-			return nil, err
-		}
-		is.Status, is.Reason = praxis.Resolved, op.Reason
-		if err := a.writePraxis(ctx, a.IssueForm(op.Issue), is); err != nil {
-			return nil, err
+		if is.Status != praxis.Resolved {
+			if err := praxis.ValidateEdge(is.Status, praxis.Resolved); err != nil {
+				return nil, err
+			}
+			is.Status, is.Reason = praxis.Resolved, op.Reason
+			if err := a.writePraxis(ctx, a.IssueForm(op.Issue), is); err != nil {
+				return nil, err
+			}
 		}
 		return []int{op.Issue, is.Parent}, a.putChild(ctx, is.Parent, praxis.Child{Number: op.Issue, K: is.K, Summary: is.Summary, Status: praxis.Resolved})
 	}

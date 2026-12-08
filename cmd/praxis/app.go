@@ -27,6 +27,8 @@ type App struct {
 	NewID    func() string
 	Sleep    func(time.Duration)
 	Out      io.Writer
+	// lastTree is the stack repraxis loaded (reparent drops the piece from every other parent in it)
+	lastTree map[int]praxis.Issue
 }
 
 // Dispatch runs one command line ("issue <verb> ...").
