@@ -209,18 +209,37 @@ func read(ctx context.Context, gh *forge.GH, w *model.Critic, prev *model.Snapsh
 		_, pb := w.Runtime.Probe[string(w.PRs[at[b]].Key())]
 		return !pa && pb
 	})
+	// Defer BEFORE the fetch what the budget would defer after it: a PR's full read is estimated from its previous
+	// state, and once the estimates pass fullReadBudget the rest carry their previous state unread (no probe, so they
+	// are read first next round). The check after the fetch stays for a PR that grew, and for a PR new this round
+	// (no previous state, so no estimate).
 	ask = ask[:0]
+	keep := at[:0]
+	est, early := 0, 0
+	unread := map[int]bool{}
 	for _, i := range at {
+		old := prevOf(prev, w.PRs[i])
+		if old != nil && len(keep) > 0 && est+stateBytes(old) > fullReadBudget {
+			sts[i] = old
+			unread[i] = true
+			early++
+			continue
+		}
+		if old != nil {
+			est += stateBytes(old)
+		}
+		keep = append(keep, i)
 		ask = append(ask, w.PRs[i])
 	}
+	at = keep
 	got, gerrs := gh.FetchPRs(ctx, ask)
 	probe := map[string]string{}
 	for i, ref := range w.PRs {
-		if sts[i] != nil {
+		if sts[i] != nil && !unread[i] {
 			probe[string(ref.Key())] = fps[i]
 		}
 	}
-	used, deferred := 0, 0
+	used, deferred := 0, early
 	for k, i := range at {
 		if gerrs[k] == nil && got[k] != nil {
 			old := prevOf(prev, w.PRs[i])
