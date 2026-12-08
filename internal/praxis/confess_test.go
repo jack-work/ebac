@@ -109,6 +109,35 @@ func TestValidateConfession(t *testing.T) {
 			return c
 		}, RuleConfessBadOp},
 		{"unknown op", func(c Confession) Confession { c.Ops = []Op{{Op: "delete", Issue: 102}}; return c }, RuleConfessBadOp},
+		// review r1 B3: update may not reshape the tree; the ops' end state keeps one k per live slot
+		{"B3 update k=0 (a second issue 0)", func(c Confession) Confession {
+			c.Ops = []Op{{Op: OpUpdate, Issue: 102, Keys: map[string]any{"k": 0}}}
+			return c
+		}, RuleConfessBadOp},
+		{"B3 update children (graft a foreign issue)", func(c Confession) Confession {
+			c.Ops = []Op{{Op: OpUpdate, Issue: 100, Keys: map[string]any{"children": []any{999}}}}
+			return c
+		}, RuleConfessBadOp},
+		{"B3 update status skips the edge table", func(c Confession) Confession {
+			c.Ops = []Op{{Op: OpUpdate, Issue: 102, Keys: map[string]any{"status": "done"}}}
+			return c
+		}, RuleConfessBadOp},
+		{"B3 reorder the issue 0", func(c Confession) Confession {
+			c.Ops = []Op{{Op: OpReorder, Issue: 100, K: 2}}
+			return c
+		}, RuleConfessParallel},
+		{"B3 sibling k collision", func(c Confession) Confession {
+			c.Ops = []Op{{Op: OpReorder, Issue: 102, K: 1}}
+			return c
+		}, RuleConfessBadOp},
+		{"B3 add onto a taken k", func(c Confession) Confession {
+			c.Ops = []Op{{Op: OpAdd, Parent: 100, K: 3, Keys: map[string]any{"summary": "x"}}}
+			return c
+		}, RuleConfessBadOp},
+		{"k reused by a retired sibling is free", func(c Confession) Confession {
+			c.Ops = []Op{{Op: OpRetire, Issue: 101, Reason: "obsolete"}, {Op: OpReorder, Issue: 102, K: 1}}
+			return c
+		}, ""},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

@@ -3,6 +3,8 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -164,4 +166,95 @@ func fmtv(v any) string {
 	}
 	b, _ := json.Marshal(v)
 	return string(b)
+}
+
+// failOnce makes the first Set of one (ref, key) fail, like a figaro write lost mid-run.
+type failOnce struct {
+	*fakeForms
+	ref, key string
+	done     bool
+}
+
+func (f *failOnce) Set(ctx context.Context, ref, key string, value any) error {
+	if !f.done && ref == f.ref && key == f.key {
+		f.done = true
+		return errors.New("figaro form set: connection reset")
+	}
+	return f.fakeForms.Set(ctx, ref, key, value)
+}
+
+// adopting answers a request by id: the same id gets the same issue (the sync adopts by the praxis-id marker).
+func adopting(f *fakeForms) func(string, map[string]any) map[string]any {
+	byID := map[string]int{}
+	return func(id string, req map[string]any) map[string]any {
+		n, ok := byID[id]
+		if !ok {
+			f.next++
+			n = 5000 + f.next
+			byID[id] = n
+			form := f.ensure(fmt.Sprintf("@ebac-gh-cache-repo-issue-%d", n))
+			form["gh.state"] = "open"
+			for k, v := range req { // the sync mints the form holding the praxis keys (and the request id)
+				switch k {
+				case "repo", "by", "trigger", "at":
+				default:
+					form["praxis."+k] = norm(v)
+				}
+			}
+		}
+		return map[string]any{"sync.praxis_new." + id: map[string]any{"state": "created", "issue": n, "form": fmt.Sprintf("@ebac-gh-cache-repo-issue-%d", n)}}
+	}
+}
+
+// review r1 B1 + B2: a repraxis that fails partway converges on a re-run: no second issue, no orphan.
+func TestRepraxisConvergesAfterAFailure(t *testing.T) {
+	ctx := context.Background()
+	leaf := `"why":"w","approach":"a","files":["f.go: x"],"needs":["none"],"verify":["go test ./x"],"mutation":"none: docs",` +
+		`"must_not_break":["b"],"size":"1 file","risks":["r"],"live_change":"no","delivers":"d"`
+	cases := []struct {
+		name, ops, failRef, failKey string
+		minted                      int
+	}{
+		{"B1 add, then the next op fails once",
+			`[{"op":"retire","issue":702,"reason":"obsolete"},{"op":"add","parent":700,"k":2,"keys":{"summary":"carry",` + leaf + `}},` +
+				`{"op":"reparent","issue":703,"parent":701}]`, "@ebac-gh-cache-repo-issue-701", "praxis.children", 1},
+		{"B2 reparent, the moved piece's own write fails once (after r1 dropped it from its old parent)",
+			`[{"op":"reparent","issue":703,"parent":701}]`, "@ebac-gh-cache-repo-issue-703", "praxis.parent", 0},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			ff := newFake()
+			ff.ensure(reg)
+			ff.answer = adopting(ff)
+			seedStack(ff)
+			f := &failOnce{fakeForms: ff, ref: c.failRef, key: c.failKey}
+			a, _ := testApp(ff)
+			a.Forms = f
+			ops := write(t, "ops.json", c.ops)
+			if err := a.Dispatch(ctx, []string{"issue", "confess", "700", "--trigger", "re-cut", "--ops", ops}); err != nil {
+				t.Fatal(err)
+			}
+			cs, _ := confessions(nested(ff.forms["@ebac-gh-cache-repo-issue-700"]))
+			id := cs[0].ID
+			if err := a.Dispatch(ctx, []string{"issue", "repraxis", "700", "--confession", id}); err == nil {
+				t.Fatal("the injected failure did not fail the run")
+			}
+			if err := a.Dispatch(ctx, []string{"issue", "repraxis", "700", "--confession", id}); err != nil {
+				t.Fatalf("re-run: %v", err)
+			}
+			if ff.next != c.minted {
+				t.Fatalf("B1: %d issues minted, want %d", ff.next, c.minted)
+			}
+			m := func(n string) map[string]any { return ff.forms["@ebac-gh-cache-repo-issue-"+n] }
+			if c.minted == 1 && strings.Count(fmtv(m("700")["praxis.children"]), `"number":5001`) != 1 {
+				t.Fatalf("B1: #700 children %v", m("700")["praxis.children"])
+			}
+			if strings.Count(fmtv(m("701")["praxis.children"]), `"number":703`) != 1 {
+				t.Fatalf("#701 children %v", m("701")["praxis.children"])
+			}
+			if strings.Contains(fmtv(m("700")["praxis.children"]), `"number":703`) || fmtv(m("703")["praxis.parent"]) != "701" {
+				t.Fatalf("B2: #700 children %v, #703 parent %v", m("700")["praxis.children"], m("703")["praxis.parent"])
+			}
+		})
+	}
 }
