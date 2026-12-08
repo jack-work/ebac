@@ -32,7 +32,7 @@ type App struct {
 // Dispatch runs one command line ("issue <verb> ...").
 func (a *App) Dispatch(ctx context.Context, args []string) error {
 	if len(args) < 2 || args[0] != "issue" {
-		return errors.New("usage: praxis issue new|split|status|done|adopt ...")
+		return errors.New("usage: praxis issue new|split|status|done|adopt|confess|repraxis ...")
 	}
 	verb, rest := args[1], args[2:]
 	// #146b: --repo names the repository (it wins over PRAXIS_REPO); there is no installed default.
@@ -68,8 +68,12 @@ func (a *App) Dispatch(ctx context.Context, args []string) error {
 		return a.cmdDone(ctx, rest)
 	case "adopt":
 		err = a.cmdAdopt(ctx, rest)
+	case "confess":
+		err = a.cmdConfess(ctx, rest)
+	case "repraxis":
+		err = a.cmdRepraxis(ctx, rest)
 	default:
-		return fmt.Errorf("unknown verb %q (new|split|status|done|adopt)", verb)
+		return fmt.Errorf("unknown verb %q (new|split|status|done|adopt|confess|repraxis)", verb)
 	}
 	// #146: -h / --help on new, split or adopt prints that verb's usage (every flag + an example) and succeeds.
 	if errors.Is(err, flag.ErrHelp) {

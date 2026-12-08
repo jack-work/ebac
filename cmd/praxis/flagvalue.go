@@ -100,6 +100,8 @@ func verbFlagSet(verb string) *flag.FlagSet {
 		return adoptFlagSet(new(string))
 	case "status", "done":
 		return prsFlagSet(new([]int))
+	case "confess":
+		return confessFlagSet(&confessFlags{})
 	}
 	return nil
 }
