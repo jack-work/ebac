@@ -17,7 +17,8 @@ import (
 // part of) an issue that carries praxis keys, the cache posts ONE work entry on that issue's praxis.queue form:
 // the queue's owner claims it and runs `praxis issue confess <issue> --pr <pr>`, then repraxis. The write goes
 // through the #165 grant (set-if-absent by praxis id, at most QueueMaxPerDay a form a day). The cache writes no
-// GitHub text here. An issue with no queue gets an alarm on the PR's form instead.
+// GitHub text here. An issue with no queue gets a register alarm instead (sync.alarm.confess.pr-<pr>-issue-<issue>),
+// raised again every round (the register's alarms are rebuilt each round) until the ask leaves the state.
 
 // MaxConfessIssues bounds the issues one merged PR posts entries for.
 const MaxConfessIssues = 10
@@ -36,7 +37,7 @@ type ConfessAsk struct {
 	Issue  int             `json:"issue"`
 	Queue  string          `json:"queue"`
 	Entry  json.RawMessage `json:"entry"`
-	QState string          `json:"qstate,omitempty"` // "" asked, done, refused
+	QState string          `json:"qstate,omitempty"` // "" asked, done, refused, no-queue (never written)
 	QWhy   string          `json:"qwhy,omitempty"`
 }
 
@@ -98,8 +99,9 @@ func confessRound(merged []mergedPR, praxisOf func(repo string, n int) (json.Raw
 			}
 			queue, _ := px["queue"].(string)
 			if !model.QueueFormRe.MatchString(queue) {
-				note(m.N, n, fmt.Sprintf("PR #%d merged and names August issue #%d, which has no praxis.queue: "+
-					"no confession entry was posted; post one by hand (praxis issue confess %d --pr %d)", m.N, n, n, m.N))
+				// kept in the state (never written) so its alarm is raised again every round, like a refused one
+				st.Confess[id] = &ConfessAsk{At: now, Repo: m.Repo, PR: m.N, Issue: n, QState: "no-queue"}
+				asked[id] = true
 				continue
 			}
 			e := map[string]any{"kind": "work", "state": "posted", "state_at": now.UTC().Format(time.RFC3339),
@@ -123,7 +125,7 @@ func confessRound(merged []mergedPR, praxisOf func(repo string, n int) (json.Raw
 	sort.Strings(ids)
 	for _, id := range ids {
 		a := st.Confess[id]
-		if a.QState == "done" || a.QState == "refused" {
+		if a.QState == "done" || a.QState == "refused" || a.QState == "no-queue" {
 			if now.Sub(a.At) > ConfessKeep {
 				delete(st.Confess, id)
 			}
@@ -143,6 +145,10 @@ func confessRound(merged []mergedPR, praxisOf func(repo string, n int) (json.Raw
 		}
 	}
 	for _, id := range ids {
+		if a := st.Confess[id]; a != nil && a.QState == "no-queue" {
+			note(a.PR, a.Issue, fmt.Sprintf("PR #%d merged and names August issue #%d, which has no praxis.queue: "+
+				"no confession entry was posted; post one by hand (praxis issue confess %d --pr %d)", a.PR, a.Issue, a.Issue, a.PR))
+		}
 		if a := st.Confess[id]; a != nil && a.QState == "refused" {
 			note(a.PR, a.Issue, fmt.Sprintf("the confession entry for #%d on %s was refused (%s): %s",
 				a.Issue, a.Queue, a.QWhy, queueDetail(a.QWhy)))
