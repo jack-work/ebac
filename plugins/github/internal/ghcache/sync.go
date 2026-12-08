@@ -521,6 +521,8 @@ type syncer struct {
 	// made of them (#162, judgeFutile).
 	held    map[string]bool
 	pbEdits map[string]int
+	// merged are the PRs this round's deep reads saw MERGED (confess.go: the August merge signal)
+	merged []mergedPR
 }
 
 func (s *syncer) alarm(k string, e *Entity, kind, field, detail string, base, form, gh any) {
@@ -709,6 +711,9 @@ func refusedByGitHub(err error) bool {
 // sync.errors.
 func (s *syncer) entity(k string, e *Entity, pr *PR, g GH, fv *formView) (GH, []string) {
 	s.cur = k
+	if e.Kind != KindIssue && pr != nil && pr.State == "MERGED" {
+		s.merged = append(s.merged, mergedPR{Repo: e.Repo, URL: pr.URL, N: e.N, Issues: mergedIssues(g.Fixes, pr.Body)})
+	}
 	var notes []string
 	G := g // GitHub's, untouched
 	out := g

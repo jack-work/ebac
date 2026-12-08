@@ -41,6 +41,8 @@ type State struct {
 	Wrote []string `json:"wrote,omitempty"`
 	// Creates are the issues asked on the register (create.go), by praxis id.
 	Creates map[string]*Create `json:"creates,omitempty"`
+	// Confess are the merge-confession work entries asked (confess.go), by the entry's praxis id.
+	Confess map[string]*ConfessAsk `json:"confess,omitempty"`
 	// PRNews are the pull requests asked on the register (prnew.go), by id.
 	PRNews map[string]*PRCreate `json:"pr_news,omitempty"`
 	// Drift are the repos' PR templates' blobs as last read, Imports the
@@ -1564,6 +1566,13 @@ func Run(ctx context.Context, gh GitHub, prev State, p Pass) (Result, error) {
 	// The queue writes last (#165): never counted among the child writes (State.Wrote), and a child write
 	// that does not land stops them too; queueStep writes each again until the core answers it.
 	r.Forms = append(r.Forms, cr.queued...)
+	// the August merge signal (confess.go): its queue writes follow the same rule
+	cw, cn := confessRound(sy.merged, func(repo string, n int) (json.RawMessage, bool) { return sy.praxisAncestor(repo)(n) },
+		&r.State, p.Critic, p.Maintainer, p.QueueResults, now)
+	r.Forms = append(r.Forms, cw...)
+	for field, detail := range cn {
+		cr.regAlarm(AlarmConfess, field, map[string]any{"detail": detail})
+	}
 	logf("%s", stateLine(&r, p))
 	// The register, last: its state-headroom alarm reads the round's
 	// completed state (#71gg review r2 B3), raised while less than the
