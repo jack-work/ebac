@@ -425,11 +425,20 @@ func (a *App) applyOp(ctx context.Context, cid string, idx int, op praxis.Op) ([
 		if err != nil {
 			return nil, err
 		}
-		// the request id is fixed per (confession, op): a re-run after a failure asks with the same id, and
-		// the sync adopts the issue that id already created (its body carries the praxis-id marker)
-		num, _, err := a.askIssue(ctx, praxis.OpRequestID(cid, idx), is, ps, "confess")
-		if err != nil {
-			return nil, err
+		// the request id is fixed per (confession, op). A re-run first reuses a piece of the stack minted under
+		// that id (its form holds praxis.id), so it holds after the sync's 24 h created record is gone; else it
+		// asks again with the same id, and within those 24 h the sync answers with the issue it created.
+		rid := praxis.OpRequestID(cid, idx)
+		num := 0
+		for n, t := range a.lastTree {
+			if t.ID == rid {
+				num = n
+			}
+		}
+		if num == 0 {
+			if num, _, err = a.askIssue(ctx, rid, is, ps, "confess"); err != nil {
+				return nil, err
+			}
 		}
 		return []int{num, op.Parent}, a.putChild(ctx, op.Parent, praxis.Child{Number: num, K: op.K, Summary: is.Summary, Status: is.Status})
 	case praxis.OpRetire:
