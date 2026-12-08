@@ -59,6 +59,8 @@ type State struct {
 	Wrote []string `json:"wrote,omitempty"`
 	// Creates are the issues asked on the register (create.go), by praxis id.
 	Creates map[string]*Create `json:"creates,omitempty"`
+	// Confess are the merge-confession work entries asked (confess.go), by the entry's praxis id.
+	Confess map[string]*ConfessAsk `json:"confess,omitempty"`
 	// PRNews are the pull requests asked on the register (prnew.go), by id.
 	PRNews map[string]*PRCreate `json:"pr_news,omitempty"`
 	// Drift are the repos' PR templates' blobs as last read, Imports the
