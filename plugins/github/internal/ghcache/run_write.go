@@ -407,6 +407,13 @@ func (rd *roundRun) finish(cr *creator) {
 	// The queue writes last (#165): never counted among the child writes (State.Wrote), and a child write
 	// that does not land stops them too; queueStep writes each again until the core answers it.
 	r.Forms = append(r.Forms, cr.queued...)
+	// the August merge signal (confess.go): its queue writes follow the same rule
+	cw, cn := confessRound(sy.merged, func(repo string, n int) (json.RawMessage, bool) { return sy.praxisAncestor(repo)(n) },
+		&r.State, p.Critic, p.Maintainer, p.QueueResults, now)
+	r.Forms = append(r.Forms, cw...)
+	for field, detail := range cn {
+		cr.regAlarm(AlarmConfess, field, map[string]any{"detail": detail})
+	}
 	rd.logf("%s", stateLine(r, p))
 	// The register, last: its state-headroom alarm reads the round's
 	// completed state (#71gg review r2 B3), raised while less than the

@@ -1,9 +1,15 @@
 package ghcache
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
+	"fmt"
+	"sort"
+	"strings"
 	"time"
 
+	"github.com/jack-work/ebac/sdk/model"
 	"github.com/jack-work/ebac/sdk/plugin"
 )
 
@@ -41,14 +47,106 @@ type mergedPR struct {
 	Issues    []int // fixes, then part_of, deduped, at most MaxConfessIssues
 }
 
-// ConfessID (RED stub).
-func ConfessID(repo string, pr, issue int) string { return "" }
+// ConfessID is the work entry's praxis id for (repo, pr, issue): 12 hex, the same on every round.
+func ConfessID(repo string, pr, issue int) string {
+	sum := sha256.Sum256([]byte(fmt.Sprintf("confess/%s#%d/#%d", strings.ToLower(repo), pr, issue)))
+	return hex.EncodeToString(sum[:])[:12]
+}
 
-// mergedIssues (RED stub).
-func mergedIssues(fixes []int, body string) []int { return nil }
+// mergedIssues are the issue numbers a merged PR names: its closing references, its body's fixes, then its part-of links.
+func mergedIssues(fixes []int, body string) []int {
+	var p Parsed
+	ParseBody(&p, body)
+	seen := map[int]bool{}
+	var out []int
+	for _, n := range append(append(append([]int{}, fixes...), p.Links.Fixes...), p.Links.PartOf...) {
+		if n <= 0 || seen[n] || len(out) >= MaxConfessIssues {
+			continue
+		}
+		seen[n] = true
+		out = append(out, n)
+	}
+	return out
+}
 
-// confessRound (RED stub: posts nothing).
+// confessRound turns the round's merged PRs into work entries and follows the asks already made: an ask the core
+// answered landed or exists is done, refused is kept with its reason (an alarm line), unanswered is written again.
+// praxisOf reads an issue's praxis group from the cache's forms. It returns the queue writes and the register's
+// alarms (sync.alarm.confess.<field>: field pr-<pr>-issue-<issue> -> detail).
 func confessRound(merged []mergedPR, praxisOf func(repo string, n int) (json.RawMessage, bool), st *State, critic, maintainer string,
 	results map[string]string, now time.Time) ([]plugin.FormWrite, map[string]string) {
-	return nil, nil
+	var writes []plugin.FormWrite
+	notes := map[string]string{}
+	note := func(pr, issue int, detail string) { notes[fmt.Sprintf("pr-%d-issue-%d", pr, issue)] = detail }
+	if st.Confess == nil {
+		st.Confess = map[string]*ConfessAsk{}
+	}
+	asked := map[string]bool{}
+	for _, m := range merged {
+		for _, n := range m.Issues {
+			id := ConfessID(m.Repo, m.N, n)
+			if st.Confess[id] != nil {
+				continue
+			}
+			raw, ok := praxisOf(m.Repo, n)
+			if !ok || !hasPraxis(raw) {
+				continue // not an August issue (or not held): nothing to confess
+			}
+			var px map[string]any
+			if err := json.Unmarshal(raw, &px); err != nil {
+				continue
+			}
+			queue, _ := px["queue"].(string)
+			if !model.QueueFormRe.MatchString(queue) {
+				note(m.N, n, fmt.Sprintf("PR #%d merged and names August issue #%d, which has no praxis.queue: "+
+					"no confession entry was posted; post one by hand (praxis issue confess %d --pr %d)", m.N, n, n, m.N))
+				continue
+			}
+			e := map[string]any{"kind": "work", "state": "posted", "state_at": now.UTC().Format(time.RFC3339),
+				"title":     cut(fmt.Sprintf("confess #%d after PR #%d merged", n, m.N), QueueTextMax),
+				"praxis_id": id, "issue": n, "url": m.URL, "repo": m.Repo,
+				"source":       fmt.Sprintf("%s praxis confess: %s#%d merged, names %s#%d (praxis id %s)", critic, m.Repo, m.N, m.Repo, n, id),
+				"owner":        maintainer,
+				"requested_by": fmt.Sprintf("%s for %s (praxis confess)", critic, maintainer),
+				"priority":     QueuePriority, "by": "sync",
+				"acceptance": cut(fmt.Sprintf("praxis issue confess %d --pr %d --changed-from <the merge's changed paths>, then praxis issue repraxis", n, m.N), QueueTextMax)}
+			a := &ConfessAsk{At: now, Repo: m.Repo, PR: m.N, Issue: n, Queue: queue, Entry: mustJSON(e)}
+			st.Confess[id] = a
+			asked[id] = true
+			writes = append(writes, plugin.FormWrite{Queue: queue, Set: map[string]json.RawMessage{model.QueueEntryKey(id): a.Entry}})
+		}
+	}
+	ids := make([]string, 0, len(st.Confess))
+	for id := range st.Confess {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	for _, id := range ids {
+		a := st.Confess[id]
+		if a.QState == "done" || a.QState == "refused" {
+			if now.Sub(a.At) > ConfessKeep {
+				delete(st.Confess, id)
+			}
+			continue
+		}
+		if asked[id] {
+			continue // written this round
+		}
+		res := results[id]
+		switch {
+		case res == model.QueueLanded || res == model.QueueExists:
+			a.QState = "done"
+		case strings.HasPrefix(res, model.QueueRefused):
+			a.QState, a.QWhy = "refused", strings.TrimPrefix(res, model.QueueRefused)
+		default:
+			writes = append(writes, plugin.FormWrite{Queue: a.Queue, Set: map[string]json.RawMessage{model.QueueEntryKey(id): a.Entry}})
+		}
+	}
+	for _, id := range ids {
+		if a := st.Confess[id]; a != nil && a.QState == "refused" {
+			note(a.PR, a.Issue, fmt.Sprintf("the confession entry for #%d on %s was refused (%s): %s",
+				a.Issue, a.Queue, a.QWhy, queueDetail(a.QWhy)))
+		}
+	}
+	return writes, notes
 }
