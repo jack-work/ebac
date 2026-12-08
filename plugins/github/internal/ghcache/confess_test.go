@@ -60,10 +60,16 @@ func TestConfessRound(t *testing.T) {
 	if len(notes) != 1 || !strings.Contains(notes["pr-90-issue-11"], "no praxis.queue") {
 		t.Fatalf("T2: notes %v", notes)
 	}
+	// review r1: the register's alarms are rebuilt every round, so the no-queue alarm is raised again on a round
+	// that reads no merge (the ask stays in the state, and never writes)
+	if w, notes := confessRound(nil, confessPraxis, st, "gh-cache", "@00000001", nil, now.Add(30*time.Second)); len(w) != 1 ||
+		!strings.Contains(notes["pr-90-issue-11"], "no praxis.queue") {
+		t.Fatalf("T2 next round: writes %d, notes %v", len(w), notes)
+	}
 	// the same merge read again, the core not answered yet: written again, no second ask
 	w, _ = confessRound(m, confessPraxis, st, "gh-cache", "@00000001", nil, now.Add(time.Minute))
-	if len(w) != 1 || len(st.Confess) != 1 {
-		t.Fatalf("re-read: writes %d, asks %d", len(w), len(st.Confess))
+	if len(w) != 1 || len(st.Confess) != 2 {
+		t.Fatalf("re-read: writes %d, asks %d (the entry + the no-queue record)", len(w), len(st.Confess))
 	}
 	// the core landed it: done, nothing more
 	w, _ = confessRound(m, confessPraxis, st, "gh-cache", "@00000001", map[string]string{id: model.QueueLanded}, now.Add(2*time.Minute))
