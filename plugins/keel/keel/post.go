@@ -83,7 +83,9 @@ func sendPosts(ctx context.Context, cl *Client, wr Writer, w *model.Critic, post
 	var readErr error
 	needRead := false
 	for _, id := range ids {
-		if p := posts[id]; p.HasBody() && p.Sent == nil {
+		// A reply or resolve needs the thread's path (checked against the
+		// critic's paths); a new body needs the markers.
+		if p := posts[id]; (p.HasBody() && p.Sent == nil) || p.ReplyTo != "" {
 			needRead = true
 		}
 	}
@@ -104,6 +106,23 @@ func sendPost(ctx context.Context, wr Writer, w *model.Critic, id string, post *
 		}
 	}()
 	repo := w.Keel.Repo
+	if post.ReplyTo != "" {
+		// A reply or a resolve reaches the thread it names: only a thread
+		// on one of the critic's paths, read fresh this round.
+		if readErr != nil {
+			post.Error = "read threads before posting: " + readErr.Error()
+			return
+		}
+		tpath, ok := threadPath(byPath, post.ReplyTo)
+		if !ok {
+			post.Refused = fmt.Sprintf("thread %s is not in %s", post.ReplyTo, repo)
+			return
+		}
+		if !model.KeelPathMatches(tpath, w.Keel.Paths) {
+			post.Refused = fmt.Sprintf("thread %s is on %s, outside this critic's paths %v", post.ReplyTo, tpath, w.Keel.Paths)
+			return
+		}
+	}
 	if post.HasBody() && post.Sent == nil {
 		if readErr != nil {
 			post.Error = "read threads before posting: " + readErr.Error()
@@ -122,6 +141,17 @@ func sendPost(ctx context.Context, wr Writer, w *model.Critic, id string, post *
 				err = write(ctx, wr, "POST", writePath(repo)+"/threads/"+url.PathEscape(tid)+"/comments", post,
 					map[string]any{"body": body}, nil)
 			} else {
+				// A new thread: only on a canonical path under the critic's
+				// paths (the core checked both; checked again here, before
+				// any write, since keel cleans the path it anchors on).
+				if why := model.KeelPathCanonical(post.Path); why != "" {
+					post.Refused = why
+					return
+				}
+				if !model.KeelPathMatches(post.Path, w.Keel.Paths) {
+					post.Refused = fmt.Sprintf("path %s is outside this critic's paths %v", post.Path, w.Keel.Paths)
+					return
+				}
 				// keel anchors a new thread at a commit: the given diff rev, or
 				// main's, which locate resolves (and refuses a line not there).
 				rev := post.Rev
@@ -256,4 +286,16 @@ func findThread(byPath map[string][]Thread, id string) *Thread {
 		}
 	}
 	return nil
+}
+
+// threadPath is the path of the thread with this id, from a fresh read.
+func threadPath(byPath map[string][]Thread, id string) (string, bool) {
+	for p, ts := range byPath {
+		for _, t := range ts {
+			if t.ID == id {
+				return p, true
+			}
+		}
+	}
+	return "", false
 }

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/gluck/ebac/internal/form"
+	"github.com/gluck/ebac/internal/identity"
 	"github.com/gluck/ebac/sdk/disclose"
 	"github.com/gluck/ebac/sdk/forge"
 	"github.com/gluck/ebac/sdk/model"
@@ -393,8 +394,16 @@ func approveAlarm(w *model.Critic, id string, post *model.Post, head, why, first
 // on the next.
 func (p *Poller) post(ctx context.Context, w *model.Critic, snap *model.Snapshot, todo map[string]*model.Post) {
 	if w.Mode == model.ModeKeel {
-		// The enforcing point: the writer must still hold the role form
-		// recorded when the post was written, checked right before sending.
+		// The enforcing point, right before sending: the post carries the
+		// stamp `ebac post` made, and its writer still holds the role form
+		// recorded when the post was written.
+		stampOf := keelStampChecker(w)
+		for id, post := range todo {
+			if why := stampOf(id, post); why != "" {
+				post.Refused = why
+				delete(todo, id)
+			}
+		}
 		p.recheckKeelRoles(ctx, w, todo)
 	}
 	if len(todo) == 0 {
@@ -447,6 +456,12 @@ func authorizeKeel(w *model.Critic, p *model.Post) string {
 	if why := model.KeelWriter(p.ByAria, p.ByRole); why != "" {
 		return why
 	}
+	if len(w.Keel.Writers) == 0 {
+		return "this critic has no keel writers: they come from ebac's trusted config (authority.keel_writers, with keel_repo), not from its form"
+	}
+	if !slices.Contains(w.Keel.Writers, "*") && !slices.Contains(w.Keel.Writers, p.ByRole) {
+		return fmt.Sprintf("role %s may not write through this critic (its writers: %s)", p.ByRole, strings.Join(w.Keel.Writers, ", "))
+	}
 	if !keelRoleForm.MatchString(p.ByRoleForm) {
 		return "by_role_form: a keel post is written by `ebac post`, which checks the role and records its form"
 	}
@@ -482,10 +497,48 @@ func authorizeKeel(w *model.Critic, p *model.Post) string {
 	if p.Rev != "" && p.Path == "" {
 		return "rev anchors a new thread: it needs path and line"
 	}
+	if p.Path != "" {
+		if why := model.KeelPathCanonical(p.Path); why != "" {
+			return why
+		}
+	}
 	if p.Path != "" && !model.KeelPathMatches(p.Path, w.Keel.Paths) {
 		return fmt.Sprintf("path %s is outside this critic's paths %v", p.Path, w.Keel.Paths)
 	}
 	return ""
+}
+
+// keelStampChecker says, for a keel critic, why a post may not go out on its
+// stamp ("" when it verifies): `ebac post` stamps every keel post with ebac's
+// stamp key (the one `ebac verdict` uses), so a post written or edited on the
+// form by hand is refused. The key is read once per flush; an unreadable key
+// refuses every keel post (fail closed). Other critics: always "".
+func keelStampChecker(w *model.Critic) func(id string, p *model.Post) string {
+	if w.Mode != model.ModeKeel {
+		return func(string, *model.Post) string { return "" }
+	}
+	var key []byte
+	var keyErr error
+	loaded := false
+	return func(id string, p *model.Post) string {
+		if !loaded {
+			key, keyErr = identity.LoadKey(identity.KeyPath(), false)
+			loaded = true
+		}
+		if keyErr != nil {
+			return "stamp check: " + keyErr.Error()
+		}
+		if !identity.Verify(key, p.Stamp, model.KeelPostStampFields(w.FormID, w.Name, id, p)...) {
+			return "unstamped or edited: a keel post is written by `ebac post`, which stamps it; a post set on the form by hand is never sent"
+		}
+		return ""
+	}
+}
+
+// KeelPostStampRefusal is keelStampChecker for one post: why the flush would
+// refuse it on its stamp ("" when it verifies).
+func KeelPostStampRefusal(w *model.Critic, id string, p *model.Post) string {
+	return keelStampChecker(w)(id, p)
 }
 
 // recheckKeelRoles re-checks, right before sending, that each keel post's

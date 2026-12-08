@@ -181,22 +181,24 @@ func TestKeelResolveAfterReplyAndSkipWhenAlreadyResolved(t *testing.T) {
 	wr2 := &fakeWriter{}
 	p2 := &model.Post{PR: repo, ReplyTo: "t1", Resolve: true, ByAria: aria, ByRole: role}
 	runPosts(t, map[string][]Thread{"a.md": {{ID: "t1", Resolved: true}}}, wr2, map[string]*model.Post{"r3": p2})
-	// A resolve alone does not read threads first (no body): the PATCH goes out.
-	if len(wr2.calls) != 1 || p2.Resolved == "" {
+	// A resolve alone reads the threads too (the thread's path is checked),
+	// so a thread already resolved is recorded without a PATCH.
+	if len(wr2.calls) != 0 || p2.Resolved == "" {
 		t.Fatalf("resolve-only: calls %+v post %+v", wr2.calls, p2)
 	}
 }
 
 func TestKeel4xxIsAFinalRefusalAnd5xxIsARetry(t *testing.T) {
+	t1 := map[string][]Thread{"a.md": {{ID: "t1"}}}
 	wr := &fakeWriter{status: map[string]int{"POST": 400}}
 	p := &model.Post{PR: repo, ReplyTo: "t1", Body: "x", ByAria: aria, ByRole: role}
-	runPosts(t, nil, wr, map[string]*model.Post{"a": p})
+	runPosts(t, t1, wr, map[string]*model.Post{"a": p})
 	if !strings.HasPrefix(p.Refused, "keel refused it: 400") || p.Error != "" || !p.Terminal() {
 		t.Fatalf("400: %+v", p)
 	}
 	wr = &fakeWriter{status: map[string]int{"POST": 502}}
 	p = &model.Post{PR: repo, ReplyTo: "t1", Body: "x", ByAria: aria, ByRole: role}
-	runPosts(t, nil, wr, map[string]*model.Post{"b": p})
+	runPosts(t, t1, wr, map[string]*model.Post{"b": p})
 	if p.Refused != "" || !strings.Contains(p.Error, "502") || p.Attempts != 1 || p.Terminal() {
 		t.Fatalf("502: %+v", p)
 	}
@@ -212,7 +214,7 @@ func TestKeelClientRefusesAnUnmarkedWriteWithoutSending(t *testing.T) {
 		"short aria": {PR: repo, ReplyTo: "t1", Body: "x", ByAria: "e680", ByRole: role},
 	} {
 		wr := &fakeWriter{}
-		runPosts(t, nil, wr, map[string]*model.Post{"u": p})
+		runPosts(t, map[string][]Thread{"a.md": {{ID: "t1"}}}, wr, map[string]*model.Post{"u": p})
 		if len(wr.calls) != 0 || !strings.Contains(p.Refused, "unmarked") {
 			t.Errorf("%s: calls %d refused %q", name, len(wr.calls), p.Refused)
 		}

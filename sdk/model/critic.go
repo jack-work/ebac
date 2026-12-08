@@ -675,6 +675,27 @@ type KeelRef struct {
 	Feed      bool     `json:"feed,omitempty"`
 	URL       string   `json:"url,omitempty"`
 	TokenCmd  []string `json:"token_cmd,omitempty"`
+	// Writers are the roles that may write through a keel write critic ("*":
+	// any role its writer holds). They come only from the trusted authority
+	// (keel_writers), which also pins Repo and Paths; empty: no one writes.
+	Writers []string `json:"writers,omitempty"`
+}
+
+// KeelPathCanonical says why a keel file path is not canonical ("" when it
+// is): relative, no leading "/", no "." or ".." segment, and unchanged by
+// path.Clean. keel cleans a path before it anchors a thread, so a path is
+// matched against a critic's globs only in its canonical form: "a/../b.md"
+// would pass the raw prefix match of "a/**" and land outside "a".
+func KeelPathCanonical(p string) string {
+	if p == "" || strings.HasPrefix(p, "/") || path.Clean(p) != p {
+		return fmt.Sprintf("path %q is not canonical (relative, cleaned, no ./.. segments)", p)
+	}
+	for _, seg := range strings.Split(p, "/") {
+		if seg == "." || seg == ".." {
+			return fmt.Sprintf("path %q is not canonical (relative, cleaned, no ./.. segments)", p)
+		}
+	}
+	return ""
 }
 
 // KeelPathMatches applies a keel critic's path globs: path.Match, and dir/**

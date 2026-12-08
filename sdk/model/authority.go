@@ -62,6 +62,15 @@ type Authority struct {
 	// QueueWrite is a github-cache critic's grant to post work entries on team queue forms (#165,
 	// model.QueueWrite): unset, it posts none.
 	QueueWrite *QueueWrite `json:"queue_write,omitempty"`
+	// KeelRepo, KeelPaths and KeelWriters are a keel write critic's reach: the
+	// one keel repo it writes, the paths whose threads it may open, reply in or
+	// resolve (empty: every path), and the roles that may write through it
+	// ("*": any role the writer holds). Set only here: a keel critic whose
+	// authority has no KeelRepo keeps its form repo for reading and writes
+	// nothing.
+	KeelRepo    string   `json:"keel_repo,omitempty"`
+	KeelPaths   []string `json:"keel_paths,omitempty"`
+	KeelWriters []string `json:"keel_writers,omitempty"`
 }
 
 // AuthorityOf reads a critic's authority fields.
@@ -91,6 +100,9 @@ func AuthorityOf(w *Critic) Authority {
 		a.Reviewers = &rv
 	}
 	a.QueueWrite = cloneQueueWrite(w.QueueWrite)
+	if k := w.Keel; k != nil && len(k.Writers) > 0 {
+		a.KeelRepo, a.KeelPaths, a.KeelWriters = k.Repo, slices.Clone(k.Paths), slices.Clone(k.Writers)
+	}
 	return a
 }
 
@@ -175,6 +187,24 @@ func (a Authority) Apply(w *Critic) []string {
 		ignored = append(ignored, "queue_write")
 	}
 	w.QueueWrite = cloneQueueWrite(a.QueueWrite)
+	if k := w.Keel; k != nil {
+		// A form never grants a keel writer; with a pinned repo the trusted
+		// repo and paths replace the form's (a form value that differs is
+		// named). Without one the form repo stays for reading only.
+		if len(k.Writers) > 0 && !slices.Equal(k.Writers, a.KeelWriters) {
+			ignored = append(ignored, "keel.writers")
+		}
+		k.Writers = nil
+		if a.KeelRepo != "" {
+			if k.Repo != "" && k.Repo != a.KeelRepo {
+				ignored = append(ignored, "keel.repo")
+			}
+			if len(k.Paths) > 0 && !slices.Equal(k.Paths, a.KeelPaths) {
+				ignored = append(ignored, "keel.paths")
+			}
+			k.Repo, k.Paths, k.Writers = a.KeelRepo, slices.Clone(a.KeelPaths), slices.Clone(a.KeelWriters)
+		}
+	}
 	return ignored
 }
 

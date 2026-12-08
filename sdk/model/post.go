@@ -2,8 +2,10 @@ package model
 
 import (
 	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"regexp"
+	"strconv"
 	"strings"
 )
 
@@ -45,6 +47,11 @@ type Post struct {
 	// written (role-checked: ByAria held it); the flush re-checks that the
 	// caller still holds that same form.
 	ByRoleForm string `json:"by_role_form,omitempty"`
+	// Stamp, keel only: `ebac post`'s HMAC over the post (KeelPostStampFields)
+	// with ebac's stamp key. The flush sends no keel post whose stamp does
+	// not verify, so a post written or edited on the form by hand never goes
+	// out under someone's name.
+	Stamp string `json:"stamp,omitempty"`
 
 	Sent     *PostReceipt `json:"sent,omitempty"`
 	Resolved string       `json:"resolved,omitempty"` // when the thread was resolved
@@ -80,6 +87,15 @@ func KeelWriter(aria, role string) string {
 }
 
 func (p *Post) HasBody() bool { return strings.TrimSpace(p.Body) != "" }
+
+// KeelPostStampFields are the fields a keel post's stamp covers: the critic
+// (form id and name), the post id, and every field that says what is written,
+// where and by whom. The body is covered by its SHA-256.
+func KeelPostStampFields(formID, critic, id string, p *Post) []string {
+	body := sha256.Sum256([]byte(p.Body))
+	return []string{"keel-post/v1", formID, critic, id, p.PR, p.ByAria, p.ByRole, p.ByRoleForm,
+		p.ReplyTo, p.Path, strconv.Itoa(p.Line), p.Rev, strconv.FormatBool(p.Resolve), hex.EncodeToString(body[:])}
+}
 
 func (p *Post) Terminal() bool {
 	if p.Refused != "" || p.Attempts >= maxPostAttempts {
