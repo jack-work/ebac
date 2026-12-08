@@ -1010,6 +1010,8 @@ func applyAuthority(w *model.Critic) []string {
 	least.TeamsChat, least.Logins, least.KnownBreaks = "", nil, nil
 	least.Scope, least.WriteFields, least.Maintainer, least.ApprovePRs, least.AutomatedMarkers = nil, nil, "", nil, nil
 	least.QueueWrite = nil // no queue form either (#165 r1 W2)
+	// No keel writer from a form either.
+	least.KeelRepo, least.KeelPaths, least.KeelWriters = "", nil, nil
 	_ = least.Apply(w)
 	return nil
 }

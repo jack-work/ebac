@@ -12,6 +12,7 @@ import (
 
 	"github.com/jack-work/ebac/internal/figaro"
 	"github.com/jack-work/ebac/internal/form"
+	"github.com/jack-work/ebac/internal/identity"
 	"github.com/jack-work/ebac/internal/poll"
 	"github.com/jack-work/ebac/sdk/model"
 )
@@ -75,8 +76,8 @@ func cmdPost(ctx context.Context, g globals, args []string) error {
 			return err
 		}
 	}
-	if why := poll.Authorize(w, snap, "", post); why != "" {
-		return fmt.Errorf("refused: %s", why)
+	if err := authorizeAndStamp(w, snap, *id, post); err != nil {
+		return err
 	}
 	key := "post." + *id
 	if f, err := st.ReadForm(ctx, w.FormID); err != nil {
@@ -120,5 +121,24 @@ func keelWriter(ctx context.Context, g globals, st *form.Store, post *model.Post
 		return fmt.Errorf("refused: %s", why)
 	}
 	post.ByRoleForm = form
+	return nil
+}
+
+// authorizeAndStamp is the post's last step before the form: the core's
+// Authorize, then, for a keel critic, ebac's stamp over the post
+// (model.KeelPostStampFields, with the key `ebac verdict` uses). The flush
+// sends no keel post without it, so only a post written here goes out.
+func authorizeAndStamp(w *model.Critic, snap *model.Snapshot, id string, post *model.Post) error {
+	if why := poll.Authorize(w, snap, "", post); why != "" {
+		return fmt.Errorf("refused: %s", why)
+	}
+	if w.Mode != model.ModeKeel {
+		return nil
+	}
+	key, err := identity.LoadKey(identity.KeyPath(), true)
+	if err != nil {
+		return err
+	}
+	post.Stamp = identity.Stamp(key, model.KeelPostStampFields(w.FormID, w.Name, id, post)...)
 	return nil
 }

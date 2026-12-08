@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jack-work/ebac/internal/identity"
 	"github.com/jack-work/ebac/sdk/model"
 	"github.com/jack-work/ebac/sdk/plugin"
 )
@@ -64,12 +65,14 @@ func TestRecheckKeelRolesArms(t *testing.T) {
 }
 
 // The flush is the enforcing point: a post written by hand onto the form,
-// naming a holder, is refused there and never reaches keel.
+// naming a holder, is refused there (its stamp: only `ebac post` makes one)
+// and never reaches keel.
 func TestLiveHandWrittenKeelPostIsRefusedAtTheFlush(t *testing.T) {
 	f := liveOrSkip(t)
+	useStampKey(t)
 	ctx := context.Background()
 	st, w, snap := liveCritic(t, f, true)
-	w.Mode, w.Source, w.Keel = model.ModeKeel, "keel-threads", &model.KeelRef{Repo: "team/notes"}
+	w.Mode, w.Source, w.Keel = model.ModeKeel, "keel-threads", &model.KeelRef{Repo: "team/notes", Writers: []string{"reviewer"}}
 	if err := st.SaveRecordingForTest(ctx, w, snap, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -86,7 +89,7 @@ func TestLiveHandWrittenKeelPostIsRefusedAtTheFlush(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := readPost(t, f, w, "hand")
-	if cw.n != 0 || !strings.Contains(got.Refused, "(succession)") || got.Sent != nil {
+	if cw.n != 0 || !strings.HasPrefix(got.Refused, "unstamped or edited") || got.Sent != nil {
 		b, _ := json.Marshal(got)
 		t.Fatalf("writes %d post %s", cw.n, b)
 	}
@@ -101,8 +104,10 @@ func TestPostRechecksKeelRolesBeforeThePlugin(t *testing.T) {
 		RoleCheck: func(context.Context, string, string) (string, string, error) {
 			return poolForm, "caller " + holderAria + " is not the holder of role reviewer", nil
 		}}
+	key := useStampKey(t)
 	w := &model.Critic{Name: "k", Mode: model.ModeKeel, Source: "keel-threads", Write: true, Keel: &model.KeelRef{Repo: "team/notes"}}
 	post := &model.Post{PR: "team/notes", ReplyTo: "t1", Body: "claimed", ByAria: holderAria, ByRole: "reviewer", ByRoleForm: poolForm}
+	post.Stamp = identity.Stamp(key, model.KeelPostStampFields(w.FormID, w.Name, "hand", post)...)
 	p.post(context.Background(), w, nil, map[string]*model.Post{"hand": post})
 	if cw.n != 0 || !strings.Contains(post.Refused, "(succession)") || post.Sent != nil {
 		t.Fatalf("writes %d post %+v", cw.n, post)

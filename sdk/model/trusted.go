@@ -215,7 +215,7 @@ func IgnoredNote(fields []string) string {
 // seat-readable (review 5fd38 #4). Host stays (allowlisted, not a secret).
 func Strip(w *Critic) {
 	if k := w.Keel; k != nil {
-		k.URL, k.TokenCmd = "", nil
+		k.URL, k.TokenCmd, k.Writers = "", nil, nil
 	}
 	if b := w.Branches; b != nil {
 		b.URL, b.TokenCmd = "", nil
