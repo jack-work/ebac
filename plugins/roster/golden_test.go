@@ -47,11 +47,11 @@ func TestWireRepliesMatchTheGolden(t *testing.T) {
 	changed = append(changed[:3], changed[4:]...) // the family root is reaped
 	var kept []model.Aria
 	for _, a := range changed {
-		if a.ID != "@0000006c" { // the ghost role's form is deleted: its key goes
+		if a.ID != "@00000004" { // the ghost role's form is deleted: its key goes
 			kept = append(kept, a)
 		}
 	}
-	changed = append(kept, model.Aria{ID: "@0000005e", Kind: "form", Name: "alpha-scout", TargetAria: "33333333"})
+	changed = append(kept, model.Aria{ID: "@00000009", Kind: "form", Name: "alpha-scout", TargetAria: "33333333"})
 	second, _ := round(after, changed)
 
 	for name, rep := range map[string]*plugin.Reply{"first": first, "second": second} {

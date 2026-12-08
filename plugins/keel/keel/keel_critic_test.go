@@ -24,7 +24,7 @@ import (
 // from seq 116. Every body, quote, commit and path is made up.
 
 const (
-	adminTag     = "admin ⟩ admin"
+	adminTag    = "admin ⟩ admin"
 	reviewerTag = "Reviewer ⟩ admin"
 
 	headAtCreation = 145
@@ -162,7 +162,7 @@ func playRound(t *testing.T, cl *Client, w *model.Critic) *plugin.Reply {
 }
 
 func newLiveCritic(ref *model.KeelRef) *model.Critic {
-	return &model.Critic{Name: "design-review", Mode: model.ModeKeel, Source: "keel-threads", FormID: "@0000000a", Keel: ref}
+	return &model.Critic{Name: "design-review", Mode: model.ModeKeel, Source: "keel-threads", FormID: "@0e0e0e0e", Keel: ref}
 }
 
 func indexedThreads(t *testing.T, rep *plugin.Reply) map[string]string {

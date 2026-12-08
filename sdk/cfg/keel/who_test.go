@@ -10,10 +10,10 @@ import (
 func TestIsNametag(t *testing.T) {
 	for n, want := range map[string]bool{
 		"admin ⟩ admin":     true,
-		"Reviewer ⟩ admin": true,
+		"Reviewer ⟩ admin":  true,
 		" admin ⟩ admin ":   true,
 		"admin":             false,
-		"Reviewer":         false,
+		"Reviewer":          false,
 		"":                  false,
 		"admin⟩admin":       false,
 		" ⟩ admin":          false,
@@ -52,9 +52,9 @@ func TestCheckNamesRefusesTheBareNamesOfTheLiveCritic(t *testing.T) {
 
 func TestCheckPaths(t *testing.T) {
 	for g, ok := range map[string]bool{
-		"2030/03/03/widget-design.md":  true,
-		"*/*/*/widget-design*.md":      true,
-		"2030/*/*/widget-design*.md":   true,
+		"2030/03/03/widget-design.md":         true,
+		"*/*/*/widget-design*.md":             true,
+		"2030/*/*/widget-design*.md":          true,
 		"doc/**":                              true,
 		"README.md":                           true,
 		"[0-9][0-9][0-9][0-9]/*/*/design*.md": true,
@@ -62,8 +62,8 @@ func TestCheckPaths(t *testing.T) {
 		"a[b":                                 false,
 		`dir\`:                                false,
 		"**":                                  false,
-		"**/widget-design*.md":         false,
-		"2030/**/widget-design*.md":    false,
+		"**/widget-design*.md":                false,
+		"2030/**/widget-design*.md":           false,
 		"2026/*/**":                           false,
 		"2026/**/**":                          false,
 	} {

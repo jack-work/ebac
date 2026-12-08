@@ -1,26 +1,4 @@
-# Internal names (case-insensitive regex, one per line). A hit is a CANDIDATE: a fork judges context
-# (e.g. "maintainer" or "builder" in ordinary prose is not a disclosure).
-# ebac copy (sdk/disclose/disclose_names.txt): a HARD refuse list. Plain prose words (owner, builder, planner,
-# assistant, maintainer, aria, merge queue, notes/, bare band) and "fork" after a hex id are dropped (ebac-leader, 11-16).
-\bcheroot\b
-\bwarden\b
-\bpitmaster\b
-\bband[-_ ]?(work|hub|cred|build|obs|web|signin)\b
-\bkeel\b
-\brou2\b
-\bebac\b
-\btomb(-gw)?\b
-\bfigaro\b
-\bangelus\b
+# Built-in fallback list (case-insensitive regex, one per line). The deployment's own list of internal names
+# replaces it (EBAC_DISCLOSE_NAMES, set by the package wrapper); public ebac ships no internal name. A hit is a
+# CANDIDATE a reviewer judges in context.
 \b[0-9a-f]{8}(?:[0-9a-f]{24})?\b(?=.{0,40}\b(aria|seat|figaro)\b)
-\b(login|spoke-a|util-a|heavy-c|heavy-a|heavy-b|heavy-d|util-b)\b
-project november
-captains?[-_ ]log
-fleet-todo
-\.band\.internal
-\bgluck\b
-\bnixos-wsl\b
-\bflake[-_ ]gate\b
-\bmichelangelus\b
-\banthill\b
-\bnoisefloor\b

@@ -85,20 +85,20 @@ func TestUserQPaths(t *testing.T) {
 		"src/crates/widget_grpc/src/effort_stamp.rs":                     true,
 		"src/crates/widget_contracts_actors/src/effort_prediction.rs":    true,
 		"effort_tiers.rs": true, // ** spans zero directories
-		"src/crates/x/src/history_effort_ledger.rs":                                                    true,
-		"src/crates/x/src/system1.rs":                                                                  true,
-		"src/crates/x/src/system1/plan.rs":                                                             true, // a directory match
-		"src/crates/widget_routing/src/llm_handler/reasoning_effort.rs":                                true,
+		"src/crates/x/src/history_effort_ledger.rs":                                                  true,
+		"src/crates/x/src/system1.rs":                                                                true,
+		"src/crates/x/src/system1/plan.rs":                                                           true, // a directory match
+		"src/crates/widget_routing/src/llm_handler/reasoning_effort.rs":                              true,
 		"src/crates/widget_flight_defaults_kit/flags/work.reasoning_effort_early_start_enabled.json": true,
 		"src/crates/widget_flight_defaults_kit/config_values/work.reasoning_effort_mode.json":        true,
 		// The cite re-point and quality-slices kind of change.
-		"src/docs/design/2026-10-23-reasoning-effort-live.md":                   false,
-		"work_runtime/docs/configuration/reasoning-effort-prediction.md":              false,
-		"src/crates/widget_flights/src/defaults.json":                           false,
+		"src/docs/design/2026-10-23-reasoning-effort-live.md":                 false,
+		"work_runtime/docs/configuration/reasoning-effort-prediction.md":      false,
+		"src/crates/widget_flights/src/defaults.json":                         false,
 		"src/crates/widget_flight_defaults_kit/flags/work.other_enabled.json": false,
-		"src/crates/widget_routing/src/llm_handler/wire_effort.rs":              false,
-		"src/crates/quality_slices/src/floor.rs":                                false,
-		"src/crates/x/src/my_effort_y.rs":                                       false,
+		"src/crates/widget_routing/src/llm_handler/wire_effort.rs":            false,
+		"src/crates/quality_slices/src/floor.rs":                              false,
+		"src/crates/x/src/my_effort_y.rs":                                     false,
 	} {
 		if got := f.PathHit([]string{file}); got != want {
 			t.Errorf("file %s: tracked %v, want %v", file, got, want)

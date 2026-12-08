@@ -252,8 +252,8 @@ func TestEachInvalidSlotIsRefusedByName(t *testing.T) {
 			"code.mechanism_na", "not n/a with its reason"},
 		{"a none reason that is empty", Input{Values: with(full(), "contract", "none - "), ChangedPaths: codeAndTest},
 			"contract", "none without its reason"},
-		{"a body naming an internal term", Input{Values: with(full(), "contract", "the keel thread"), ChangedPaths: codeAndTest},
-			"body", `body names an internal term "keel" (rule \bkeel\b): GHE text may name figaro and nothing else internal; rephrase in broadly known terms`},
+		{"a body naming an internal term", Input{Values: with(full(), "contract", "the widgetbox thread"), ChangedPaths: codeAndTest},
+			"body", `body names an internal term "widgetbox" (rule \bwidgetbox\b): GHE text may name figaro and nothing else internal; rephrase in broadly known terms`},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			got := refusals(t, s, c.in)

@@ -101,7 +101,7 @@ func TestFilesOnTaggedPRs(t *testing.T) {
 	w.gh.items[104] = &item{n: 104, author: ours, title: "[Effort ledger][1-29] feat: the ledger", state: "OPEN", head: headC, mergeable: "MERGEABLE",
 		updated: w.now.Add(-time.Hour), files: []string{"src/crates/e/src/ledger.rs", "src/crates/e/src/mod.rs", "docs/x.md"}}
 	r := w.pass(0)
-	if fs := fmt.Sprint(entry(t, r, "pr:104")["fs"]); fs != "map[src/crates/e/src/:[ledger.rs mod.rs] docs/:[x.md]]" {
+	if fs := fmt.Sprint(entry(t, r, "pr:104")["fs"]); fs != "map[docs/:[x.md] src/crates/e/src/:[ledger.rs mod.rs]]" {
 		t.Fatalf("fs %s", fs)
 	}
 	if entry(t, r, "pr:101")["fs"] != nil {

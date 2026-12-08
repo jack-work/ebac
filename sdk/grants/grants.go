@@ -154,8 +154,17 @@ func (f Filer) do(ctx context.Context, method, path string, body []byte, out any
 	return json.Unmarshal(b, out)
 }
 
-// Page is where the owner taps a request.
-const Page = "https://approve.internal.example/grants/"
+// PageEnv names the URL where the owner approves a request: the deployment
+// sets it (the package wrapper); public ebac names none.
+const PageEnv = "EBAC_GRANTS_PAGE"
+
+// Page is where the owner taps a request: PageEnv, else "the grants page".
+func Page() string {
+	if u := strings.TrimSpace(os.Getenv(PageEnv)); u != "" {
+		return u
+	}
+	return "the grants page"
+}
 
 // oneLine is s on one line, cut at 200 bytes (a refusal quoted in an error).
 func oneLine(s string) string {

@@ -16,7 +16,7 @@ import (
 
 var update = flag.Bool("update", false, "rewrite testdata/golden")
 
-// scripted is four rounds of one repo: baseline; a owner answer, another
+// scripted is four rounds of one repo: baseline; an owner answer, another
 // author's reply, a resolve and a new two-comment thread; a quiet round; an
 // edit. Feed mode gets the matching events.
 func scripted() (rounds []map[string][]Thread, events [][]FeedEvent) {

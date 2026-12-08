@@ -26,7 +26,7 @@ func TestAuthorizeKeelArms(t *testing.T) {
 		"16000 chars of 2 bytes": ok(model.Post{ReplyTo: "t1", Body: strings.Repeat("é", KeelBodyMax)}),
 		// keel is internal: a body naming our tools is sent (backlog #34); the same body to a GHE PR is refused
 		// (TestDisclosure's GHE arm).
-		"names an internal term": ok(model.Post{ReplyTo: "t1", Body: "queued on band-hub, see the notes"}),
+		"names an internal term": ok(model.Post{ReplyTo: "t1", Body: "queued on widgetbox, see the teamnotes"}),
 		// A role form with figaro's 8-hex short id (11-25: keel posts for such a role were refused).
 		"short role form id": {PR: "team/notes", ByAria: aria, ByRole: role, ByRoleForm: "@000000ab", ReplyTo: "t1", Body: "x"},
 	}
@@ -67,7 +67,7 @@ func TestAuthorizeKeelArms(t *testing.T) {
 	// A keel-mode critic whose source is a forge (a trusted record could split them) is still scrubbed.
 	split := *w
 	split.Source = "github-pr"
-	if p := ok(model.Post{ReplyTo: "t1", Body: "queued on band-hub, see the notes"}); !strings.Contains(Authorize(&split, nil, "jack", &p), "internal term") {
+	if p := ok(model.Post{ReplyTo: "t1", Body: "queued on widgetbox, see the teamnotes"}); !strings.Contains(Authorize(&split, nil, "jack", &p), "internal term") {
 		t.Errorf("keel mode + github-pr source: a body naming band-hub was not refused")
 	}
 	ro := *w

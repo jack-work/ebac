@@ -38,6 +38,7 @@ import (
 	"time"
 
 	"github.com/jack-work/ebac/plugins/github/internal/mergecheck"
+	"github.com/jack-work/ebac/sdk/ciconf"
 	"github.com/jack-work/ebac/sdk/model"
 	"github.com/jack-work/ebac/sdk/plugin"
 	"github.com/jack-work/ebac/sdk/relevance"
@@ -283,7 +284,7 @@ func (b Band) MarshalJSON() ([]byte, error) {
 // tests param (evidence; the no-red step reads the check-ni).
 type Band struct {
 	ID      int64  `json:"i"`
-	Queue   string `json:"q"` // without example.
+	Queue   string `json:"q"` // without the work repository's queue prefix (ciconf)
 	Verdict string `json:"v,omitempty"`
 	Tests   *int   `json:"n,omitempty"` // tests_run, when the hub has counted
 	Crates  *int   `json:"k,omitempty"` // a check-ni's crates_checked, when the hub has counted
@@ -295,11 +296,11 @@ func bandOf(js headJobs) []Band {
 	var out []Band
 	for _, j := range js.jobs {
 		k := j.Queue + "|" + j.Tests
-		if seen[k] || !contains(mergecheck.FastJobs, j.Queue) || len(out) == 6 {
+		if seen[k] || !ciconf.Get().IsFast(j.Queue) || len(out) == 6 {
 			continue
 		}
 		seen[k] = true
-		b := Band{ID: j.ID, Queue: strings.TrimPrefix(j.Queue, "example."), Verdict: j.Verdict}
+		b := Band{ID: j.ID, Queue: ciconf.Get().Short(j.Queue), Verdict: j.Verdict}
 		if j.Tests != "" {
 			b.Queue += "(" + j.Tests + ")"
 		}
@@ -671,7 +672,7 @@ func Run(ctx context.Context, gh GitHub, hub Hub, prev State, in Pass) (Result, 
 		}
 		for _, j := range hj {
 			sha := cut(j.param("sha"), 12)
-			if !heads[sha] || !strings.HasPrefix(j.Queue, "example.") {
+			if !heads[sha] || !ciconf.Get().HasPrefix(j.Queue) {
 				continue
 			}
 			if present(j.Result.CancelledBy) || j.State == "cancelled" {
@@ -690,14 +691,15 @@ func Run(ctx context.Context, gh GitHub, hub Hub, prev State, in Pass) (Result, 
 			if mj.Verdict == "PASS" {
 				_, knownT := st.Tests[j.ID]
 				_, knownC := st.Crates[j.ID]
-				wantT := contains(mergecheck.TestJobs, j.Queue) && !knownT
-				wantC := j.Queue == "work.check-ni" && !knownC
+				names := ciconf.Get()
+				wantT := names.IsTest(j.Queue) && !knownT
+				wantC := names.LintJob != "" && j.Queue == names.LintJob && !knownC
 				if wantT || wantC {
 					if c, err := hub.Tests(ctx, j.ID); err == nil {
 						if c.TestsRun != nil {
 							st.Tests[j.ID] = *c.TestsRun
 						}
-						if c.Crates != nil && j.Queue == "work.check-ni" {
+						if c.Crates != nil && j.Queue == names.LintJob {
 							st.Crates[j.ID] = *c.Crates
 						}
 					}

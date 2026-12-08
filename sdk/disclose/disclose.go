@@ -8,10 +8,10 @@ import (
 	"strings"
 )
 
-// GHE text may name figaro and no other internal tool, role, node or path
-// (owner order 3, 2026-11-16). disclose_names.txt is a copy of the GHE audit's
-// list (the operator's private names list): one
-// case-insensitive regex per line, # comments. The figaro line is skipped.
+// GHE text may name figaro and no other internal tool, role, node or path.
+// The deployment's list of internal names (EnvList) is the real one; the
+// embedded disclose_names.txt is a fallback that names nothing internal: one
+// case-insensitive regex per line, # comments. A figaro line is skipped.
 //
 //go:embed disclose_names.txt
 var discloseNames string
@@ -68,6 +68,18 @@ func parseDisclose(list string) []discloseTerm {
 		out = append(out, discloseTerm{ln, re})
 	}
 	return out
+}
+
+// TestList is a stand-in deployment list for tests (synthetic names only).
+const TestList = "# a test deployment list\n\\bhubnode\\b\n\\bwidgetbox\\b\n\\bteamnotes\\b\n" +
+	"\\b[0-9a-f]{8}(?:[0-9a-f]{24})?\\b(?=.{0,40}\\b(aria|seat|figaro)\\b)\n"
+
+// SetTermsForTest replaces the terms with list (a test's stand-in for the
+// deployment's list) and returns the restore func.
+func SetTermsForTest(list string) func() {
+	old := discloseTerms
+	discloseTerms = parseDisclose(list)
+	return func() { discloseTerms = old }
 }
 
 // Disclosure returns why body may not go to GHE ("" when it is clean).

@@ -826,7 +826,7 @@ func TestMergeStateAndBandJobs(t *testing.T) {
 		t.Fatalf("a count outlived its job: %v", w.st.Tests)
 	}
 	// The retired policy text on the inputs form is not read.
-	w.in["rule"] = model.MustJSON("## band-jobs: band jobs\naether.check-ni at the head")
+	w.in["rule"] = model.MustJSON("## band-jobs: band jobs\nwork.check-ni at the head")
 	w.gh.items[101].updated = w.now.Add(time.Minute)
 	if r = w.pass(2 * time.Minute); ms(r, "101") != "ready" {
 		t.Fatalf("inputs key rule read: %v", ms(r, "101"))
@@ -1355,10 +1355,10 @@ func TestTitlesAndCheckNamesClipped(t *testing.T) {
 	}
 	for in, want := range map[string]string{
 		"Runtime PR Pipeline (Checks Trailer, frozen-path, registry, dashboard, CSC and supply-chain gates)": "Runtime PR Pipeline",
-		"Rust PR Pipeline": "Rust PR Pipeline",
-		"build (linux)":           "build",
-		"(only a suffix)":         "(only a suffix)",
-		strings.Repeat("x", 50):   strings.Repeat("x", 39) + "~",
+		"Rust PR Pipeline":      "Rust PR Pipeline",
+		"build (linux)":         "build",
+		"(only a suffix)":       "(only a suffix)",
+		strings.Repeat("x", 50): strings.Repeat("x", 39) + "~",
 	} {
 		if got := checkName(in); got != want {
 			t.Errorf("%q: %q, want %q", in, got, want)

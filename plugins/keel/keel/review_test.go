@@ -131,7 +131,7 @@ func roundKeys(config bool, valid bool, onForm json.RawMessage) map[string]json.
 func roundState(t *testing.T, keys map[string]json.RawMessage, byPath map[string][]Thread, cl *Client) (ReviewState, bool) {
 	t.Helper()
 	rep := &plugin.Reply{}
-	w := &model.Critic{Name: "k", FormID: "@00000023d2b89307f7041931a380ebe6", Mode: model.ModeKeel, Keel: &model.KeelRef{Repo: repo}}
+	w := &model.Critic{Name: "k", FormID: "@00000000000000000000000000000017", Mode: model.ModeKeel, Keel: &model.KeelRef{Repo: repo}}
 	reviewRound(context.Background(), cl, rep, w, &model.KeelState{}, keys, byPath)
 	raw, set := rep.Set[keelcfg.ReviewStateKey]
 	var rs ReviewState

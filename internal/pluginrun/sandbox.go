@@ -48,7 +48,7 @@ const (
 	// GrantStampKey is the HMAC key that stamps reviews and verdicts. No
 	// plugin ever sees it: the core verifies and tells the plugin.
 	GrantStampKey Grant = "stamp-key"
-	// GrantGHESocket is ebac's gh-relay adapter socket (#80): every GHE byte
+	// GrantGHESocket is ebac's GHE relay adapter socket (#80): every GHE byte
 	// leaves through it under ebac's relay identity.
 	GrantGHESocket Grant = "ghe-socket"
 	// GrantRelayKey is ebac's relay caller key (#80). No plugin ever sees it:
@@ -86,7 +86,7 @@ func holdsGHLogin(plugin string, c *model.Critic) bool {
 func Needs(plugin string, c *model.Critic) []Grant {
 	g := needs(plugin, c)
 	// #80: a plugin that holds GHE (band-cred) reaches GHE only through ebac's
-	// gh-relay adapter socket; one without it does not see the socket.
+	// GHE relay adapter socket; one without it does not see the socket.
 	if slices.Contains(g, GrantBandCred) {
 		g = append(g, GrantGHESocket, GrantGHConfig)
 	}

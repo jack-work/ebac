@@ -32,7 +32,7 @@ func TestAuthorityApplyEveryField(t *testing.T) {
 }
 
 // What ebac records when it creates a critic: source and mode only; reviewer (which posts without write) as review;
-// never write, approve, grants or outside forms (review r1 B1: any seat can run ebac add). RED if any of
+// never write, approve, grants or outside forms (review f0f3a1d9 B1: any seat can run ebac add). RED if any of
 // these reaches the record.
 func TestCreationAuthorityIsLeast(t *testing.T) {
 	w := &Critic{Source: SourceOrgApprove, Mode: ModeReviewer, Write: true, Approve: true, InputsForm: "@in",

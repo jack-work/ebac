@@ -31,27 +31,27 @@ func fixture() []model.Aria {
 		{ID: "55555555ffffffffffffffffffffffff", Handle: "fork-expired", Kind: "conversation", State: "dormant", Parent: "11111111", TTLMS: 3600000, ExpiresAt: ms(-time.Minute)},
 		{ID: "66666666000000000000000000000000", Handle: "fork-of-loner", Kind: "conversation", State: "idle", Parent: "33333333cccccccccccccccccccccccc", TTLMS: 600000, ExpiresAt: ms(5 * time.Minute)},
 		{ID: "77777777111111111111111111111111", Handle: "ttl-holder", Kind: "conversation", State: "idle", Parent: "11111111", TTLMS: 600000, ExpiresAt: ms(5 * time.Minute)},
-		{ID: "@00000089", Kind: "form", Name: "alpha-leader", TargetAria: "11111111"},
-		{ID: "@0000001c", Kind: "form", Name: "alpha-maintainer", TargetAria: "11111111aaaaaaaaaaaaaaaaaaaaaaaa"},
-		{ID: "@000000ce", Kind: "form", Name: "alpha-builder", TargetAria: "22222222"},
-		{ID: "@0000006c", Kind: "form", Name: "ghost", TargetAria: "deadbeef"},
-		{ID: "@000000ac", Kind: "form", Name: "loner.v2", TargetAria: "33333333"},
-		{ID: "@000000e8", Kind: "form", Name: "short-lived", TargetAria: "77777777"},
-		{ID: "@000000e8", Kind: "form", Name: "plain-form"}, // no target-aria: not a role
-		{ID: "@000000ea", Kind: "form", Name: "ebac-pr-critic", TargetAria: "22222222"},
+		{ID: "@00000001", Kind: "form", Name: "alpha-leader", TargetAria: "11111111"},
+		{ID: "@00000002", Kind: "form", Name: "alpha-maintainer", TargetAria: "11111111aaaaaaaaaaaaaaaaaaaaaaaa"},
+		{ID: "@00000003", Kind: "form", Name: "alpha-builder", TargetAria: "22222222"},
+		{ID: "@00000004", Kind: "form", Name: "ghost", TargetAria: "deadbeef"},
+		{ID: "@00000005", Kind: "form", Name: "loner.v2", TargetAria: "33333333"},
+		{ID: "@00000006", Kind: "form", Name: "short-lived", TargetAria: "77777777"},
+		{ID: "@00000007", Kind: "form", Name: "plain-form"}, // no target-aria: not a role
+		{ID: "@00000008", Kind: "form", Name: "ebac-pr-critic", TargetAria: "22222222"},
 	}
 }
 
 func TestDeriveTheRoster(t *testing.T) {
 	v := Derive(fixture(), now)
 	want := map[string]string{
-		"role:alpha-leader":   "@00000089 -> 11111111 lead-seat",
-		"role:alpha-maintainer":  "@0000001c -> 11111111 lead-seat",
-		"role:alpha-builder":  "@000000ce -> 22222222 lt-seat under alpha-leader/alpha-maintainer",
-		"role:ghost":          "@0000006c -> deadbeef (not in the store)",
-		"role:loner%2Ev2":     "@000000ac -> 33333333 lone-seat",
-		"role:short-lived":    "@000000e8 -> 77777777 ttl-holder under alpha-leader/alpha-maintainer",
-		"role:ebac-pr-critic": "@000000ea -> 22222222 lt-seat under alpha-leader/alpha-maintainer",
+		"role:alpha-leader":     "@00000001 -> 11111111 lead-seat",
+		"role:alpha-maintainer": "@00000002 -> 11111111 lead-seat",
+		"role:alpha-builder":    "@00000003 -> 22222222 lt-seat under alpha-leader/alpha-maintainer",
+		"role:ghost":            "@00000004 -> deadbeef (not in the store)",
+		"role:loner%2Ev2":       "@00000005 -> 33333333 lone-seat",
+		"role:short-lived":      "@00000006 -> 77777777 ttl-holder under alpha-leader/alpha-maintainer",
+		"role:ebac-pr-critic":   "@00000008 -> 22222222 lt-seat under alpha-leader/alpha-maintainer",
 	}
 	if len(v.Roles) != len(want) {
 		t.Errorf("roles: got %d keys, want %d: %v", len(v.Roles), len(want), v.Roles)

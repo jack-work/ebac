@@ -120,7 +120,7 @@ func TestPraxisTitleReadBackOtherThanWrittenIsRefused(t *testing.T) {
 // is clean: the summary is only in the title).
 func TestPraxisTitleNamingAnInternalTermIsNotWritten(t *testing.T) {
 	w, is := bodyWorld(t, "our-author")
-	term := "band-" + "work" // an internal term the disclosure check refuses
+	term := "widget" + "box" // an internal term the disclosure check refuses (the test list)
 	w.adopt(strings.Replace(praxisSpec, `"One outcome"`, `"One outcome on `+term+`"`, 1))
 	w.next()
 	if bodyEdits(w) != 0 || strings.Contains(is.Title, term) {

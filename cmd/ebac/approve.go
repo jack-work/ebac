@@ -23,7 +23,7 @@ func cmdAddApprove(ctx context.Context, g globals, args []string) error {
 	chat := fs.String("chat", "", "the Teams chat id the ask must be in (19:...)")
 	alias := fs.String("chat-alias", "", "the chat value a request must carry (e.g. asker)")
 	from := fs.String("ask-from", "", "the Teams sender id the ask must come from (8:orgid:<guid>)")
-	grant := fs.String("grant", "ebac-approve.example", "the band-grants credential that must be live for --principal (exact)")
+	grant := fs.String("grant", "", "the band-grants credential that must be live for --principal (exact; required)")
 	principal := fs.String("principal", "", "the band-grants principal, as stored in grants.json (required)")
 	ping := fs.String("ping", "", "the role (@form) told one line per approve")
 	askName := fs.String("ask-name", "", "the asker's name in the review body and ping (default: --chat-alias)")

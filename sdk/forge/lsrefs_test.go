@@ -84,8 +84,8 @@ func TestPullHeadsAuth(t *testing.T) {
 	}
 }
 
-// #80 (relay G3 C3): with EBAC_GHE_SOCKET set, ls-refs speaks plain HTTP over that unix socket (ebac's gh-relay adapter,
-// which carries it to relay /s/ghe-api with ebac's key) with the real Host, and never dials GHE itself: HTTPS_PROXY
+// #80: with EBAC_GHE_SOCKET set, ls-refs speaks plain HTTP over that unix socket (ebac's GHE relay adapter,
+// which carries it to the relay's GHE API route with ebac's key) with the real Host, and never dials GHE itself: HTTPS_PROXY
 // points nowhere, so a direct or proxied dial fails. RED if PullHeads ignores the socket.
 func TestPullHeadsThroughTheGHESocket(t *testing.T) {
 	sock := filepath.Join(t.TempDir(), "gh-relay.sock")

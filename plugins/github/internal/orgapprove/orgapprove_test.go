@@ -230,7 +230,7 @@ func TestCandidateAskedOnceWithRequestAndBoardQ(t *testing.T) {
 		t.Fatalf("filed %v", r.fl.filed)
 	}
 	q := o.Q[id]
-	if q == nil || q["status"] != "open" || !strings.Contains(q["context"].(string), "000000000001") || !strings.Contains(q["context"].(string), grants.Page) {
+	if q == nil || q["status"] != "open" || !strings.Contains(q["context"].(string), "000000000001") || !strings.Contains(q["context"].(string), grants.Page()) {
 		t.Fatalf("q %v", q)
 	}
 	for f := range q {

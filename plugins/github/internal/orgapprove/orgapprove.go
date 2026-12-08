@@ -377,7 +377,7 @@ func asks(ctx context.Context, wr Writer, fl Filer, p Pass, wh ident, out *Out, 
 		if len(pr.Sens) > 0 {
 			ctxt += " Sensitive paths (never auto-approved): " + strings.Join(pr.Sens, ", ") + "."
 		}
-		ctxt += fmt.Sprintf(" To approve: Approve request %s (%s) on %s within 24 h; ebac posts the review at head %s only. An answer here does not approve.", rid, reason, grants.Page, head7(pr.Head))
+		ctxt += fmt.Sprintf(" To approve: Approve request %s (%s) on %s within 24 h; ebac posts the review at head %s only. An answer here does not approve.", rid, reason, grants.Page(), head7(pr.Head))
 		out.Q[id] = map[string]any{
 			"ask":     fmt.Sprintf("Approve %s#%d (%s) by %s?", wh.repo, pr.Number, trunc(pr.Title, 60), pr.Author),
 			"context": ctxt,
