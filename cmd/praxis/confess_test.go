@@ -206,6 +206,25 @@ func adopting(f *fakeForms) func(string, map[string]any) map[string]any {
 	}
 }
 
+// minting answers every request with a new issue (no memory: the sync's created record expired), writing the praxis
+// keys and the request id on the minted form as the real sync does.
+func minting(f *fakeForms) func(string, map[string]any) map[string]any {
+	return func(id string, req map[string]any) map[string]any {
+		f.next++
+		n := 5000 + f.next
+		form := f.ensure(fmt.Sprintf("@ebac-gh-cache-repo-issue-%d", n))
+		form["gh.state"] = "open"
+		for k, v := range req {
+			switch k {
+			case "repo", "by", "trigger", "at":
+			default:
+				form["praxis."+k] = norm(v)
+			}
+		}
+		return map[string]any{"sync.praxis_new." + id: map[string]any{"state": "created", "issue": n, "form": fmt.Sprintf("@ebac-gh-cache-repo-issue-%d", n)}}
+	}
+}
+
 // review r1 B1 + B2: a repraxis that fails partway converges on a re-run: no second issue, no orphan.
 func TestRepraxisConvergesAfterAFailure(t *testing.T) {
 	ctx := context.Background()
@@ -214,18 +233,25 @@ func TestRepraxisConvergesAfterAFailure(t *testing.T) {
 	cases := []struct {
 		name, ops, failRef, failKey string
 		minted                      int
+		expire                      bool // review r2 C1: the re-run comes after the sync's created record expired
 	}{
 		{"B1 add, then the next op fails once",
 			`[{"op":"retire","issue":702,"reason":"obsolete"},{"op":"add","parent":700,"k":2,"keys":{"summary":"carry",` + leaf + `}},` +
-				`{"op":"reparent","issue":703,"parent":701}]`, "@ebac-gh-cache-repo-issue-701", "praxis.children", 1},
+				`{"op":"reparent","issue":703,"parent":701}]`, "@ebac-gh-cache-repo-issue-701", "praxis.children", 1, false},
+		{"C1 add, a failure, the created record expires, then the re-run",
+			`[{"op":"retire","issue":702,"reason":"obsolete"},{"op":"add","parent":700,"k":2,"keys":{"summary":"carry",` + leaf + `}},` +
+				`{"op":"reparent","issue":703,"parent":701}]`, "@ebac-gh-cache-repo-issue-701", "praxis.children", 1, true},
 		{"B2 reparent, the moved piece's own write fails once (after r1 dropped it from its old parent)",
-			`[{"op":"reparent","issue":703,"parent":701}]`, "@ebac-gh-cache-repo-issue-703", "praxis.parent", 0},
+			`[{"op":"reparent","issue":703,"parent":701}]`, "@ebac-gh-cache-repo-issue-703", "praxis.parent", 0, false},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			ff := newFake()
 			ff.ensure(reg)
 			ff.answer = adopting(ff)
+			if c.expire {
+				ff.answer = minting(ff)
+			}
 			seedStack(ff)
 			f := &failOnce{fakeForms: ff, ref: c.failRef, key: c.failKey}
 			a, _ := testApp(ff)
@@ -238,6 +264,13 @@ func TestRepraxisConvergesAfterAFailure(t *testing.T) {
 			id := cs[0].ID
 			if err := a.Dispatch(ctx, []string{"issue", "repraxis", "700", "--confession", id}); err == nil {
 				t.Fatal("the injected failure did not fail the run")
+			}
+			if c.expire { // the sync's created record is gone (24 h): only the minted form remembers the request
+				for k := range ff.forms[reg] {
+					if strings.HasPrefix(k, "sync.praxis_new.") {
+						delete(ff.forms[reg], k)
+					}
+				}
 			}
 			if err := a.Dispatch(ctx, []string{"issue", "repraxis", "700", "--confession", id}); err != nil {
 				t.Fatalf("re-run: %v", err)
