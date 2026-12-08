@@ -27,6 +27,8 @@ type App struct {
 	NewID    func() string
 	Sleep    func(time.Duration)
 	Out      io.Writer
+	// lastTree is the stack repraxis loaded (reparent drops the piece from every other parent in it)
+	lastTree map[int]praxis.Issue
 }
 
 // Dispatch runs one command line ("issue <verb> ...").
@@ -68,8 +70,12 @@ func (a *App) Dispatch(ctx context.Context, args []string) error {
 		return a.cmdDone(ctx, rest)
 	case "adopt":
 		err = a.cmdAdopt(ctx, rest)
+	case "confess":
+		err = a.cmdConfess(ctx, rest)
+	case "repraxis":
+		err = a.cmdRepraxis(ctx, rest)
 	default:
-		return fmt.Errorf("unknown verb %q (new|split|status|done|adopt)", verb)
+		return fmt.Errorf("unknown verb %q (new|split|status|done|adopt|confess|repraxis)", verb)
 	}
 	// #146: -h / --help on new, split or adopt prints that verb's usage (every flag + an example) and succeeds.
 	if errors.Is(err, flag.ErrHelp) {
@@ -333,10 +339,14 @@ func (a *App) cmdNew(ctx context.Context, args []string) error {
 // newIssue validates is against its parent's state ps, writes the register request, waits for
 // the sync's answer and returns the issue number and its form.
 func (a *App) newIssue(ctx context.Context, is praxis.Issue, ps *praxis.ParentState, trigger string) (int, string, error) {
+	return a.askIssue(ctx, a.NewID(), is, ps, trigger)
+}
+
+// askIssue is newIssue with the request id given (confess: a re-run asks with the same id, and is adopted).
+func (a *App) askIssue(ctx context.Context, id string, is praxis.Issue, ps *praxis.ParentState, trigger string) (int, string, error) {
 	if err := praxis.ValidateNew(is, ps); err != nil {
 		return 0, "", err
 	}
-	id := a.NewID()
 	is.ID = id
 	req := praxisKeys(is)
 	req["id"] = id
