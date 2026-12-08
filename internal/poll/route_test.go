@@ -136,11 +136,11 @@ func TestClassifyRoutesByRoleNamesAndFallsBackWhenTheRosterIsUnreadable(t *testi
 
 func TestParseRosterReadsRoleKeys(t *testing.T) {
 	f := map[string]any{
-		"role:ebac-owner":               "@000000a1 -> cb63b3d4 scarf-length under figaro-owner",
+		"role:ebac-owner":        "@000000a1 -> cb63b3d4 scarf-length under figaro-owner",
 		"role:notes-owner~moved": "@000000a8 -> 516d3b6b elves-pheasant",
-		"role:a%2Eb":                    "@000000b1 -> x",
-		"role:no-form":                  "deadbeef (not in the store)",
-		"name":                          "ebac-roles",
+		"role:a%2Eb":             "@000000b1 -> x",
+		"role:no-form":           "deadbeef (not in the store)",
+		"name":                   "ebac-roles",
 	}
 	want := map[string]string{"ebac-owner": "@000000a1", "a.b": "@000000b1"}
 	if got := ParseRoster(f); !reflect.DeepEqual(got, want) {

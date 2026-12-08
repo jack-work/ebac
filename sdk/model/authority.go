@@ -188,7 +188,7 @@ func NoAuthorityNote(formID string) string {
 // and mode (reviewer mode, which posts without write, is recorded as review),
 // and what it reads (teams chat, org-approve logins and known breaks), and
 // nothing else. Write, approve, approval grants and outside forms come
-// only from the trusted config (review r1 B1).
+// only from the trusted config (review f0f3a1d9 B1).
 func CreationAuthority(w *Critic) Authority {
 	mode := w.Mode
 	if mode == ModeReviewer {

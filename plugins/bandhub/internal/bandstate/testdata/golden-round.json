@@ -35,18 +35,18 @@
         "band_hub": {
           "view": {
             "queues": [
-              "work.clippy-pr ready=0 leased=1 oldest_ready=-",
-              "work.decision ready=0 leased=3 oldest_ready=-",
               "flake.gate ready=0 leased=1 oldest_ready=-",
-              "gate.change ready=9 leased=2 oldest_ready=4250@20:39Z"
+              "gate.change ready=9 leased=2 oldest_ready=4250@20:39Z",
+              "work.clippy-pr ready=0 leased=1 oldest_ready=-",
+              "work.decision ready=0 leased=3 oldest_ready=-"
             ],
             "nodes": [
+              "heavy-a class=heavy free_slots=3 running=4259 disk_free=250G tier=0",
+              "heavy-b class=heavy free_slots=3 running=4191 disk_free=210G tier=1",
+              "heavy-c class=heavy free_slots=3 running=4168 disk_free=180G tier=1",
               "heavy-d class=heavy free_slots=3 running=4246 disk_free=230G tier=1",
               "util-a class=utility free_slots=2 running=- disk_free=780G tier=0",
-              "heavy-b class=heavy free_slots=3 running=4191 disk_free=210G tier=1",
-              "util-b class=utility free_slots=3 running=4276 disk_free=910G tier=0",
-              "heavy-a class=heavy free_slots=3 running=4259 disk_free=250G tier=0",
-              "heavy-c class=heavy free_slots=3 running=4168 disk_free=180G tier=1"
+              "util-b class=utility free_slots=3 running=4276 disk_free=910G tier=0"
             ],
             "dupes": []
           },
@@ -64,26 +64,26 @@
     "set": {
       "dupes": [],
       "node_load": {
+        "heavy-a": "heavy-a free_slots=3 running=4259 disk_free=250G",
+        "heavy-b": "heavy-b free_slots=3 running=4191 disk_free=210G",
+        "heavy-c": "heavy-c free_slots=3 running=4168 disk_free=180G",
         "heavy-d": "heavy-d free_slots=3 running=4246 disk_free=230G",
         "util-a": "util-a free_slots=2 running=- disk_free=780G",
-        "heavy-b": "heavy-b free_slots=3 running=4191 disk_free=210G",
-        "util-b": "util-b free_slots=3 running=4276 disk_free=910G",
-        "heavy-a": "heavy-a free_slots=3 running=4259 disk_free=250G",
-        "heavy-c": "heavy-c free_slots=3 running=4168 disk_free=180G"
+        "util-b": "util-b free_slots=3 running=4276 disk_free=910G"
       },
       "nodes": {
+        "heavy-a": "heavy-a class=heavy tier=0",
+        "heavy-b": "heavy-b class=heavy tier=1",
+        "heavy-c": "heavy-c class=heavy tier=1",
         "heavy-d": "heavy-d class=heavy tier=1",
         "util-a": "util-a class=utility tier=0",
-        "heavy-b": "heavy-b class=heavy tier=1",
-        "util-b": "util-b class=utility tier=0",
-        "heavy-a": "heavy-a class=heavy tier=0",
-        "heavy-c": "heavy-c class=heavy tier=1"
+        "util-b": "util-b class=utility tier=0"
       },
       "queues": {
-        "work_clippy-pr": "work.clippy-pr ready=0 leased=1 oldest_ready=-",
-        "work_decision": "work.decision ready=0 leased=3 oldest_ready=-",
         "flake_gate": "flake.gate ready=0 leased=1 oldest_ready=-",
-        "gate_change": "gate.change ready=9 leased=2 oldest_ready=4250@20:39Z"
+        "gate_change": "gate.change ready=9 leased=2 oldest_ready=4250@20:39Z",
+        "work_clippy-pr": "work.clippy-pr ready=0 leased=1 oldest_ready=-",
+        "work_decision": "work.decision ready=0 leased=3 oldest_ready=-"
       },
       "updated": "2026-11-09T22:06:03Z"
     },
@@ -131,18 +131,18 @@
         "band_hub": {
           "view": {
             "queues": [
-              "work.clippy-pr ready=0 leased=1 oldest_ready=-",
-              "work.decision ready=0 leased=3 oldest_ready=-",
               "flake.gate ready=0 leased=1 oldest_ready=-",
-              "gate.change ready=9 leased=2 oldest_ready=4250@20:39Z"
+              "gate.change ready=9 leased=2 oldest_ready=4250@20:39Z",
+              "work.clippy-pr ready=0 leased=1 oldest_ready=-",
+              "work.decision ready=0 leased=3 oldest_ready=-"
             ],
             "nodes": [
+              "heavy-a class=heavy free_slots=3 running=4259 disk_free=250G tier=0",
+              "heavy-b class=heavy free_slots=3 running=4191 disk_free=210G tier=1",
+              "heavy-c class=heavy free_slots=3 running=4168 disk_free=180G tier=1",
               "heavy-d class=heavy free_slots=3 running=4246 disk_free=230G tier=1",
               "util-a class=utility free_slots=2 running=- disk_free=780G tier=0",
-              "heavy-b class=heavy free_slots=3 running=4191 disk_free=210G tier=1",
-              "util-b class=utility free_slots=3 running=4276 disk_free=910G tier=0",
-              "heavy-a class=heavy free_slots=3 running=4259 disk_free=250G tier=0",
-              "heavy-c class=heavy free_slots=3 running=4168 disk_free=180G tier=1"
+              "util-b class=utility free_slots=3 running=4276 disk_free=910G tier=0"
             ],
             "dupes": []
           },

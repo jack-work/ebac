@@ -14,7 +14,7 @@ import (
 
 func TestCheckVerdictCountsOnlyAStampedBoundVerdictOfTheCurrentHolder(t *testing.T) {
 	key := []byte(strings.Repeat("k", 32))
-	w := &model.Critic{Name: "k", FormID: "@00000023d2b89307f7041931a380ebe6", Keel: &model.KeelRef{Repo: "team/notes"}}
+	w := &model.Critic{Name: "k", FormID: "@00000000000000000000000000000017", Keel: &model.KeelRef{Repo: "team/notes"}}
 	cfg := model.KeelReviewConfig{Doc: "d.md", Reviewers: []string{"reviewer"}}
 	form, holder := "@000000a59578e0502343dbd0f6679c7c", fmt.Sprintf("%032x", 1)
 	d := identity.Directory{Forms: map[string][]string{"reviewer": {form}}, Holder: map[string]string{form: holder},

@@ -15,7 +15,7 @@ const (
 // base is an open PR at head with Runtime CI still running and nothing else: mergeable, no conflict.
 func base() In {
 	return In{Bots: BotsOf(testRV), Facts: Facts{Oid: head, Tree: tree, State: "OPEN", Heavy: true, Mergeable: "MERGEABLE", MergeState: "BLOCKED",
-		Contexts: []Context{{Name: Runtime + " (Build)", State: "PENDING"}}}, Files: []string{"src/x.rs"}}
+		Contexts: []Context{{Name: testRuntime + " (Build)", State: "PENDING"}}}, Files: []string{"src/x.rs"}}
 }
 
 func state(c In) string {
@@ -90,18 +90,18 @@ func TestNoRed(t *testing.T) {
 		mod  func(*In)
 		want string
 	}{
-		{"Runtime red", func(c *In) { c.Facts.Contexts = []Context{{Name: Runtime, State: "FAILURE"}} }, "waiting: no red of ours"},
+		{"Runtime red", func(c *In) { c.Facts.Contexts = []Context{{Name: testRuntime, State: "FAILURE"}} }, "waiting: no red of ours"},
 		{"Runtime red proven main-side", func(c *In) {
-			c.Facts.Contexts = []Context{{Name: Runtime, State: "FAILURE"}}
+			c.Facts.Contexts = []Context{{Name: testRuntime, State: "FAILURE"}}
 			c.Marks.Item = map[string]any{"red_not_ours": "main run 123 red too"}
 		}, "ready"},
-		{"Rust error", func(c *In) { c.Facts.Contexts = []Context{{Name: Rust, State: "ERROR"}} }, "waiting: no red of ours"},
+		{"Rust error", func(c *In) { c.Facts.Contexts = []Context{{Name: testRust, State: "ERROR"}} }, "waiting: no red of ours"},
 		{"Rust red, rust_not_ours", func(c *In) {
-			c.Facts.Contexts = []Context{{Name: Rust, State: "FAILURE"}}
+			c.Facts.Contexts = []Context{{Name: testRust, State: "FAILURE"}}
 			c.Marks.Row = map[string]any{"rust_not_ours": "flake"}
 		}, "ready"},
 		{"rust_not_ours does not cover Runtime", func(c *In) {
-			c.Facts.Contexts = []Context{{Name: Runtime, State: "FAILURE"}}
+			c.Facts.Contexts = []Context{{Name: testRuntime, State: "FAILURE"}}
 			c.Marks.Row = map[string]any{"rust_not_ours": "flake"}
 		}, "waiting: no red of ours"},
 		{"check-ni FAIL", func(c *In) { c.Jobs = []Job{{ID: 7, Queue: "work.check-ni", Verdict: "FAIL"}} }, "waiting: no red of ours"},
@@ -140,7 +140,7 @@ func TestConflict(t *testing.T) {
 	} {
 		c := base()
 		c.Facts.Mergeable, c.Facts.MergeState, c.Facts.LastMergeable = tc.mg, tc.ms, tc.last
-		c.Facts.Contexts = []Context{{Name: Runtime, State: "FAILURE"}}
+		c.Facts.Contexts = []Context{{Name: testRuntime, State: "FAILURE"}}
 		if tc.approved {
 			c.Facts.Contexts = nil
 			c.Facts.Reviews = []Review{rev(AgentReviewer, "APPROVED", head, tree)}

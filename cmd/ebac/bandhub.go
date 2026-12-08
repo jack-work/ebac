@@ -18,7 +18,7 @@ func cmdAddBandHub(ctx context.Context, g globals, args []string) error {
 	fs := newFlagSet("add-band-hub")
 	name := fs.String("name", "band-state", "critic name; the role form is ebac-<name>")
 	socket := fs.String("socket", bandhub.DefaultSocket, "the hub's unix socket (this account must be a hub meta reader)")
-	utility := fs.String("utility", "util-a,util-b", "the hub's utility nodes; every other node is heavy")
+	utility := fs.String("utility", "", "the hub's utility nodes, comma-separated (required); every other node is heavy")
 	repo := fs.String("repo", "", "owner/name of the jobs' branch params, for the superseded check (required)")
 	every := fs.Duration("every", 45*time.Second, "poll interval")
 	_ = fs.Parse(args)
@@ -27,6 +27,9 @@ func cmdAddBandHub(ctx context.Context, g globals, args []string) error {
 	}
 	if *repo == "" {
 		return fmt.Errorf("--repo is required (owner/name)")
+	}
+	if strings.TrimSpace(*utility) == "" {
+		return fmt.Errorf("--utility is required (the hub's utility nodes, comma-separated)")
 	}
 	st, err := form.NewStore(figaro.NewFigaro(g.figaro))
 	if err != nil {

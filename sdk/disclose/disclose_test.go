@@ -7,27 +7,33 @@ import (
 )
 
 func TestDisclosure(t *testing.T) {
+	restore := SetTermsForTest(TestList + "\\bfigaro\\b\n")
+	defer restore()
 	for _, tc := range []struct{ body, want string }{
 		{"Fixed at 1a2b3c4; the local CI run is green and the failing test now passes.", ""},
 		{"Reviewed by Figaro agent on behalf of Jack", ""},
 		{"FIGARO checked this", ""},
-		{"verified on the login stack", "login"},
-		{"see keel example/plan", "keel"},
+		{"verified on the hubnode stack", "hubnode"},
+		{"routed via WIDGETBOX", "WIDGETBOX"},
 		{"the boat keeled over; a stewardship model", ""},
-		{"the Lead ruled; aria-label kept; the merge queue landed it; docs/notes/x.md; frequency band", ""},
-		{"routed via RELAY", "RELAY"},
-		{"posted by ebac", "ebac"},
-		{"band-work gate-kit 5336", "band-work"},
+		{"from docs/teamnotes/x.md", "teamnotes"},
 		{"d6761919 forked it", ""},
 		{"branch d6761919, a fork of the parent", ""},
 		{"d6761919 is the seat that ran it", "d6761919"},
-		{"see bandhub and the band hub", "bandhub"},
-		{"from ~/team/notes/x.md", "notes"},
 	} {
 		got := Disclosure(tc.body)
 		if (tc.want == "") != (got == "") || !strings.Contains(got, tc.want) {
 			t.Errorf("%q: got %q, want a refusal naming %q", tc.body, got, tc.want)
 		}
+	}
+}
+
+// The embedded fallback names nothing internal: only the generic aria-id rule.
+// RED if an internal name list is shipped in the public package again.
+func TestEmbeddedListIsGeneric(t *testing.T) {
+	ts := parseDisclose(discloseNames)
+	if len(ts) != 1 || !strings.Contains(ts[0].src, "aria|seat|figaro") {
+		t.Fatalf("embedded list: %d terms %v, want only the aria-id rule", len(ts), ts)
 	}
 }
 

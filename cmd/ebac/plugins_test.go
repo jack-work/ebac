@@ -155,7 +155,7 @@ func TestRosterPluginBinaryRound(t *testing.T) {
 	}
 	arias := []model.Aria{
 		{ID: "11111111aaaaaaaaaaaaaaaaaaaaaaaa", Handle: "lead-seat", Kind: "conversation", State: "idle"},
-		{ID: "@00000089", Kind: "form", Name: "alpha-leader", TargetAria: "11111111"},
+		{ID: "@00000001", Kind: "form", Name: "alpha-leader", TargetAria: "11111111"},
 	}
 	c := model.Critic{Name: "roles", FormID: "@r", Source: model.SourceRoster}
 	rep, err := r.Call(context.Background(), "roster", plugin.Request{Op: plugin.OpRound, Critic: c, Arias: arias})

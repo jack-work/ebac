@@ -33,7 +33,7 @@ func tierOf(rs Rules, e model.Event) string {
 }
 
 var (
-	owner    = model.Event{Kind: "teams_new", Author: "Jack Kelliher", AuthorID: OperatorSender, Text: "owner note"}
+	owner   = model.Event{Kind: "teams_new", Author: "Jack Kelliher", AuthorID: OperatorSender, Text: "owner note"}
 	usera2  = model.Event{Kind: "teams_new", Author: "UserA2", AuthorID: "8:orgid:00000000-0000-0000-0000-00000000000a", Text: "Please LOOK at the build"}
 	comment = model.Event{Kind: model.EvCommentNew, Author: "userq", Text: "first line\nsecond line says SHIP", Tier: model.TierRecord}
 )
@@ -163,7 +163,7 @@ func TestParseRejects(t *testing.T) {
 }
 
 func TestMigrateQuietDropsOperatorKeepsOthers(t *testing.T) {
-	rs := MigrateQuiet([]string{"Jack Kelliher", " Liang Shi ", "00000000-0000-0000-0000-000000000000", "operator", ""}, "Jack Kelliher")
+	rs := MigrateQuiet([]string{"Jack Kelliher", " Liang Shi ", "bc3cb0f4-1239-4ec7-a528-4913522f79c5", "operator", ""}, "Jack Kelliher")
 	b := string(rs.JSON())
 	if strings.Contains(b, "Jack") || strings.Contains(b, "bc3cb0f4") {
 		t.Fatalf("operator survived migration: %s", b)

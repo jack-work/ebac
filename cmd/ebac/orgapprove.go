@@ -88,7 +88,7 @@ func cmdGrantRequest(ctx context.Context, args []string) error {
 		return err
 	}
 	if *principal != "" {
-		fmt.Printf("%s (%s for %s, %s: approve on %s)\n", id, *cred, *principal, ttl, grants.Page)
+		fmt.Printf("%s (%s for %s, %s: approve on %s)\n", id, *cred, *principal, ttl, grants.Page())
 		return nil
 	}
 	fmt.Println(id)

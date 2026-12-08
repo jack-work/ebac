@@ -157,8 +157,8 @@ func TestChecksOf(t *testing.T) {
 		{Typename: "StatusContext", Context: "banana/premerge", State: "SUCCESS"},
 	}
 	got, _ := json.Marshal(ChecksOf(cs))
-	want := `{"Rust PR Pipeline":{"state":"fail","run_id":192089995,"jobs_failed":["Lint"]},"Cancelled one":{"state":"cancelled"},` +
-		`"Jobs only":{"state":"fail","jobs_failed":["A"]},"Odd":{"state":"unknown"},"Pending one":{"state":"pending"},` +
+	want := `{"Cancelled one":{"state":"cancelled"},"Jobs only":{"state":"fail","jobs_failed":["A"]},"Odd":{"state":"unknown"},` +
+		`"Pending one":{"state":"pending"},"Rust PR Pipeline":{"state":"fail","run_id":192089995,"jobs_failed":["Lint"]},` +
 		`"Unstarted":{"state":"pending"},"banana/premerge":{"state":"pass"}}`
 	if string(got) != want {
 		t.Errorf("checks:\n got  %s\n want %s", got, want)

@@ -40,7 +40,7 @@ const usage = `ebac — snapshot GitHub pull requests into figaro forms and wake
                                             bad value -> last good + scope_error); wakes always see the full fetch;
                                             changed and last:N trade completeness for size (the brief names the
                                             full view)
-  ebac add-band-hub [--name band-state] [--every 45s] [--utility util-a,util-b] [--socket /run/band-hub/sock]
+  ebac add-band-hub --utility NODE[,NODE] [--name band-state] [--every 45s] [--socket /run/band-hub/sock]
                                             mirror the band hub (queues, nodes, dupes; slim) into a studied
                                             form (plugin ebac-bandhub); no seat, never a wake, writes only on change
   ebac add-approve --name approve-requests --inputs @FORM --chat 19:... --chat-alias asker --ask-from 8:orgid:<guid>

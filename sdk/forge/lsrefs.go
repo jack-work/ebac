@@ -34,8 +34,8 @@ func (g *GH) PullHeads(ctx context.Context, repo string, prs []int) (map[int]str
 	if base == "" {
 		base = "https://" + gitHost(g.Host)
 		if sock := os.Getenv(GHESocketEnv); sock != "" && g.HTTP == nil {
-			// #80 (relay G3 C3): plain HTTP with the real Host over ebac's gh-relay adapter socket, which carries it to
-			// relay /s/ghe-api with ebac's key. No proxy and no fallback: an absent socket fails the call.
+			// #80: plain HTTP with the real Host over ebac's GHE relay adapter socket, which carries it to
+			// the relay's GHE API route with ebac's key. No proxy and no fallback: an absent socket fails the call.
 			base, cl = "http://"+gitHost(g.Host), socketClient(sock)
 		}
 	}

@@ -98,7 +98,7 @@ func TestAuthorityComesFromConfigOrCreationRecord(t *testing.T) {
 }
 
 // adoptWritten re-applies the authority: a seat's mid-round write=true in the written key does not reach the
-// critic (review r1 M1). RED if adoptWritten stops overlaying authority.
+// critic (review f0f3a1d9 M1). RED if adoptWritten stops overlaying authority.
 func TestAdoptWrittenReappliesAuthority(t *testing.T) {
 	dir := t.TempDir()
 	p := filepath.Join(dir, "c.json")

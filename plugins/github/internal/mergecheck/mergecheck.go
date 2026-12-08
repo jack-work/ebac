@@ -17,17 +17,15 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gluck/ebac/sdk/ciconf"
 	"github.com/gluck/ebac/sdk/model"
 )
 
 // RuleSHA is sha256[:16] of the rule.merge_ready text Steps encode.
 const RuleSHA = "c951bc0b4047d33e"
 
-// Pipelines the steps read.
-const (
-	Runtime = "Runtime PR Pipeline"
-	Rust    = "Rust PR Pipeline"
-)
+// The pipelines and build queues the steps read are the deployment's (sdk/ciconf, EBAC_CI_NAMES): public ebac
+// names none.
 
 // BotsOf are the general review bots whose APPROVED review counts (rule.merge_ready): the architect approver, the
 // agent reviewer and the automaton, all from the trusted config (model.Reviewers; #147b: public ebac names none).
@@ -48,12 +46,10 @@ func inFold(s string, xs []string) bool {
 	return false
 }
 
-// FastJobs are the band-hub queues read at a head (evidence; a check-ni FAIL is a red). TestJobs run tests (the
-// hub's /jobs/<id>/tests counts them).
-var (
-	FastJobs = []string{"work.check-ni", "work.gate-kit", "work.gate-ext", "work.gate-services", "work.clippy-pr"}
-	TestJobs = []string{"work.gate-kit", "work.gate-ext", "work.gate-services"}
-)
+// FastJobs are the band-hub queues read at a head (evidence; a lint-job FAIL is a red). TestJobs run tests (the
+// hub's /jobs/<id>/tests counts them). Both come from the deployment (ciconf.Names).
+func FastJobs() []string { return ciconf.Get().FastJobs }
+func TestJobs() []string { return ciconf.Get().TestJobs }
 
 // Step is one step of the rule.
 type Step struct {
@@ -283,15 +279,12 @@ func evBotApproval(c In) (bool, string, string) {
 	return false, "", "no bot approval at this head; " + seen
 }
 
-// evNoRed: checks race the merge, so pending or absent never blocks; only a red at the head does (a check-ni FAIL,
-// a Runtime or Rust pipeline FAILURE or ERROR), until the board carries a not-ours proof (red_not_ours, or
-// rust_not_ours for the Rust pipeline).
+// evNoRed: checks race the merge, so pending or absent never blocks; only a red at the head does (a lint-job FAIL,
+// a configured pipeline's FAILURE or ERROR), until the board carries a not-ours proof (red_not_ours, or the
+// pipeline's own AltProof mark).
 func evNoRed(c In) (bool, string, string) {
+	names := ciconf.Get()
 	proof := c.Marks.str("red_not_ours")
-	rustProof := proof
-	if rustProof == "" {
-		rustProof = c.Marks.str("rust_not_ours")
-	}
 	var open, proven []string
 	running := false
 	red := func(what, pf string) {
@@ -303,27 +296,31 @@ func evNoRed(c In) (bool, string, string) {
 	}
 	if KindOf(c.Files) != "docs" {
 		for _, j := range c.Jobs { // newest first: the latest check-ni
-			if j.Queue != "work.check-ni" {
+			if names.LintJob == "" || j.Queue != names.LintJob {
 				continue
 			}
 			running = j.Verdict == ""
 			if j.Verdict != "" && j.Verdict != "PASS" {
-				red(fmt.Sprintf("check-ni job %d %s", j.ID, j.Verdict), proof)
+				red(fmt.Sprintf("%s job %d %s", names.Short(j.Queue), j.ID, j.Verdict), proof)
 			}
 			break
 		}
 	}
-	for _, p := range []struct{ name, proof string }{{Runtime, proof}, {Rust, rustProof}} {
+	for _, pl := range names.Pipelines {
+		pf := proof
+		if pf == "" && pl.AltProof != "" {
+			pf = c.Marks.str(pl.AltProof)
+		}
 		isRed := false
 		for _, x := range c.Facts.Contexts {
-			if !strings.HasPrefix(x.Name, p.name) {
+			if !strings.HasPrefix(x.Name, pl.Name) {
 				continue
 			}
 			running = running || x.State == "PENDING"
 			isRed = isRed || x.State == "FAILURE" || x.State == "ERROR"
 		}
 		if isRed {
-			red(p.name+" red", p.proof)
+			red(pl.Name+" red", pf)
 		}
 	}
 	switch {

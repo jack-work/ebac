@@ -42,7 +42,7 @@ func pluginGrants(g globals) pluginrun.Grants {
 	if s := os.Getenv("EBAC_BAND_CRED_SOCKET"); s != "" {
 		gr[pluginrun.GrantBandCred] = []string{s}
 	}
-	// #80: ebac's gh-relay adapter socket (GHE plugins only) and its relay key (no plugin), both set by the fleet wrapper.
+	// #80: ebac's GHE relay adapter socket (GHE plugins only) and its relay key (no plugin), both set by the fleet wrapper.
 	if s := os.Getenv(forge.GHESocketEnv); s != "" {
 		gr[pluginrun.GrantGHESocket] = []string{s}
 	}

@@ -379,7 +379,7 @@ func TestSandboxHidesTheStampKeyFromEveryPlugin(t *testing.T) {
 	}
 }
 
-// #80 (review GPT B1): ebac's GHE socket (its gh-relay adapter) is a grant: only a plugin that holds GHE (band-cred)
+// #80 (review GPT B1): ebac's GHE socket (its GHE relay adapter) is a grant: only a plugin that holds GHE (band-cred)
 // sees it; a plugin without one (keel, roster, a public releases critic) does not. ebac's relay key is never in any
 // plugin's reach (only the adapter, a separate unit, reads it). RED if either is left in the shared view.
 func TestSandboxGHESocketAndRelayKey(t *testing.T) {
