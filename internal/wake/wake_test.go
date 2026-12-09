@@ -51,6 +51,9 @@ type fakeFollow struct {
 	cancels map[string]int // hung dials ended by their ctx
 	stops   map[string]int
 	n       int
+	// slow: a refused dial of that form answers only after this long (a
+	// loaded node: the dial is counted, its refusal not yet settled).
+	slow map[string]time.Duration
 }
 
 func (f *fakeFollow) setFail(id string, v bool) { f.mu.Lock(); f.fail[id] = v; f.mu.Unlock() }
@@ -77,10 +80,13 @@ func (f *fakeFollow) follow(ctx context.Context, id string, on func(json.RawMess
 			return nil, nil, errors.New("dial refused")
 		}
 	}
-	defer f.mu.Unlock()
 	if f.fail[id] {
+		d := f.slow[id]
+		f.mu.Unlock()
+		time.Sleep(d)
 		return nil, nil, errors.New("dial refused")
 	}
+	defer f.mu.Unlock()
 	d := make(chan struct{})
 	f.on[id], f.done[id] = on, d
 	return func() {
@@ -126,14 +132,30 @@ func (l *wokeLog) add(c, k string) { l.mu.Lock(); l.all = append(l.all, woke{c, 
 func (l *wokeLog) n() int          { l.mu.Lock(); defer l.mu.Unlock(); return len(l.all) }
 
 // waitFor spins (no sleep) until cond holds: follows are dialled off the caller.
+// Its minute is a failure guard only, generous for a loaded node: a pass waits
+// on the condition itself.
 func waitFor(t *testing.T, what string, cond func() bool) {
 	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(time.Minute)
 	for !cond() {
 		if time.Now().After(deadline) {
 			t.Fatalf("timed out waiting for %s", what)
 		}
 		runtime.Gosched()
+	}
+}
+
+// settled waits for every dial started so far to answer and settle (Wait),
+// failing the test only if that takes a minute: the pass waits on the event
+// itself, never on a fixed race against the scheduler.
+func settled(t *testing.T, w *Watcher) {
+	t.Helper()
+	done := make(chan struct{})
+	go func() { w.Wait(); close(done) }()
+	select {
+	case <-done:
+	case <-time.After(time.Minute):
+		t.Fatal("dials did not settle within a minute")
 	}
 }
 
@@ -207,12 +229,21 @@ func TestADroppedOrRefusedFollowIsFollowedAgain(t *testing.T) {
 	defer w.Close()
 	ws := []*model.Critic{cacheCritic("cache", map[string]string{"k": formA, "j": formB})}
 	ff.setFail(formB, true)
+	// B's refusal settles late, as on a loaded node:
+	// counting B's dial is not the same as B's refusal being settled.
+	ff.slow = map[string]time.Duration{formB: 100 * time.Millisecond}
 	w.Sync(context.Background(), ws)
-	waitFor(t, "one follow up, one refused", func() bool { return w.Following() == 1 && ff.tries() == 2 })
+	settled(t, w) // every dial this Sync started has answered and settled
+	if w.Following() != 1 || ff.tries() != 2 {
+		t.Fatalf("after the first listing: following %d after %d dial(s); want 1 up, B refused", w.Following(), ff.tries())
+	}
 	ff.drop(formA)
 	ff.setFail(formB, false)
 	w.Sync(context.Background(), ws)
-	waitFor(t, "both followed", func() bool { return w.Following() == 2 })
+	settled(t, w)
+	if w.Following() != 2 {
+		t.Fatalf("after the second listing: following %d; want both", w.Following())
+	}
 	if ff.stopped(formA) != 1 {
 		t.Fatalf("the dropped follow of A was stopped %d times, want 1", ff.stopped(formA))
 	}
