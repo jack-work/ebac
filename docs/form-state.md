@@ -39,6 +39,15 @@ figaro (from 0.103.2) refuses a dot in a member name under `system` or `runtime`
 read back is written there whole, its maps keyed by free text (`cache-lost.cache`). Its object keys are escaped, `~`
 to `~t` and `.` to `~d`, and the line is marked `key_esc: 1`; only a marked line is unescaped.
 
+The whole runtime is escaped and marked the same way (`EbacState`), because its other maps are keyed by upstream text
+too: PR origins, sha ranges, child keys. Whoever reads `system.ebac.runtime` with jq sees `v1~d2` for `v1.2`. The plugin
+protocol is not escaped. A patch shape figaro refuses counts as a refused state write (`Refused`), not as an outage, so
+the critic turns unhealthy.
+
+An ebac older than the escape drops the marker and writes the escaped keys back unmarked, so `~d` then stays for good,
+also after the next upgrade: a child is not found under its key and is minted twice, a comment record is not found and
+the comment is posted again. Roll back only while no object key under `system.ebac.runtime` holds a `~`.
+
 Before any write lands, `guardCritic` checks the board the write would **produce**, not what the
 caller meant to set: when the form holds a usable `critic` key, the board after the write must hold
 one naming the same critic. A corruption below the caller (a form library bug that nulled a deleted
