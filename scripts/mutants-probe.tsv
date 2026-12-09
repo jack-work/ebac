@@ -1,0 +1,5 @@
+# ebac probe (scratch-daemon pre-upgrade check): id file old new package test-regex
+P1-live-socket-allowed	cmd/ebac/probe.go	if s == live {	if false {	./cmd/ebac	^TestProbeRefusesWhenItsSocketIsTheLiveOne$
+P2-caller-socket-allowed	cmd/ebac/probe.go	if g.figaro != "" && g.figaro != sock {	if false {	./cmd/ebac	^TestProbeRefusesACallerChosenSocket$
+P3-live-write-allowed	cmd/ebac/probe.go	if *live && *write {	if false {	./cmd/ebac	^TestProbeLiveRefusesAWrite$
+P4-symlink-allowed	cmd/ebac/probe.go	} else if sameSocket(sock, figclient.LocalSocket()) {	} else if false {	./cmd/ebac	^TestProbeRefusesASymlinkToTheLiveSocket$

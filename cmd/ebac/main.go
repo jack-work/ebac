@@ -96,6 +96,10 @@ const usage = `ebac — snapshot GitHub pull requests into figaro forms and wake
   ebac show   --critic N                     one critic in detail
   ebac poll   --critic N [--dry-run]         run one round now, by hand (ebacd runs them on schedule)
   ebac config check                         the declared critics (services.ebac) against the live ones; no lines = equal
+  ebac probe  [--live] [--write] [--follow ID[,ID]]   ebac's own write and follow paths against a scratch daemon of a
+                                            new figaro build (<live socket's runtime dir>/figaro-probe/angelus.sock, fixed);
+                                            --live: follows only, on the live daemon; --write mints forms that are
+                                            never removed (ebac holds no kill grant): scratch daemons only
   ebac daemon [--config F] [--pool N] [--round-timeout D]
                                             ebacd: schedule every critic under the shared budget (one per node)
   ebac cast   --critic N --aria ID           seat or re-seat the role (succession)
@@ -225,6 +229,8 @@ func main() {
 		err = cmdDaemon(ctx, g, args)
 	case "config":
 		err = cmdConfig(ctx, g, args)
+	case "probe":
+		err = cmdProbe(ctx, g, args)
 	case "cast":
 		err = cmdCast(ctx, g, args)
 	case "stop":
