@@ -12,6 +12,7 @@ import (
 	"github.com/gluck/ebac/internal/figaro"
 	"github.com/gluck/ebac/internal/figclient"
 	"github.com/gluck/ebac/internal/form"
+	"github.com/gluck/ebac/sdk/model"
 )
 
 // ProbeDir is the scratch daemon's runtime directory, a sibling of the live daemon's: the probe dials
@@ -43,12 +44,13 @@ func cmdProbe(ctx context.Context, g globals, args []string) error {
 	fs := flag.NewFlagSet("probe", flag.ContinueOnError)
 	write := fs.Bool("write", false, "mint a form and write ebac's runtime shapes to it")
 	live := fs.Bool("live", false, "follow on the live daemon (read-only; --write is refused with it)")
+	raw := fs.Bool("raw", false, "with --write, also write the dotted member UNESCAPED (the shape figaro >= 0.103.2 refuses): a control")
 	follow := fs.String("follow", "", "forms to follow, comma-separated")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
 	if !*write && *follow == "" {
-		return fmt.Errorf("usage: ebac probe [--live] [--write] [--follow ID[,ID...]]")
+		return fmt.Errorf("usage: ebac probe [--live] [--write [--raw]] [--follow ID[,ID...]]")
 	}
 	if *live && *write {
 		return fmt.Errorf("ebac probe --live only follows: --write never touches the live daemon")
@@ -69,11 +71,11 @@ func cmdProbe(ctx context.Context, g globals, args []string) error {
 	fig := figaro.NewFigaro(sock)
 	failed := 0
 	if *write {
-		if id, err := probeWrite(ctx, fig); err != nil {
+		if id, err := probeWrite(ctx, fig, *raw); err != nil {
 			fmt.Printf("write: FAIL %v\n", err)
 			failed++
 		} else {
-			fmt.Printf("write %s: ok (a dotted member under system.ebac.runtime, cache.mark)\n", id)
+			fmt.Printf("write %s: ok (the critic runtime with a dotted child key, escaped; cache.mark)\n", id)
 		}
 	}
 	for _, id := range strings.Split(*follow, ",") {
@@ -121,8 +123,11 @@ func sameSocket(a, b string) bool {
 }
 
 // probeWrite is --write: the form it minted, or the first refused step. The form is never removed (ebac holds no
-// kill grant): run --write against a scratch daemon only.
-func probeWrite(ctx context.Context, fig *figaro.Figaro) (string, error) {
+// kill grant): run --write against a scratch daemon only. It writes the critic runtime the way every round does (an
+// EbacState through Store.Commit, so its keys go out escaped and marked), with a child key holding a dot, and reads it
+// back unescaped; then cache.mark. With raw it first writes the same member UNESCAPED: the shape figaro >= 0.103.2
+// refuses, so on such a daemon that step must fail (the control that the escaped write is what lands).
+func probeWrite(ctx context.Context, fig *figaro.Figaro, raw bool) (string, error) {
 	st, err := form.NewStore(fig)
 	if err != nil {
 		return "", err
@@ -136,11 +141,29 @@ func probeWrite(ctx context.Context, fig *figaro.Figaro) (string, error) {
 			return map[string]json.RawMessage{k: json.RawMessage(v)}, nil
 		})
 	}
-	if err := set("system", `{"ebac":{"runtime":{"probe":{"alarms":{}}}}}`); err != nil {
-		return id, fmt.Errorf("system.ebac.runtime: %w", err)
+	if raw {
+		if err := set("system", `{"ebac":{"runtime":{"children":{"probe-raw.cache":"@probe"}}}}`); err != nil {
+			fmt.Printf("write raw (control, expected refused on figaro >= 0.103.2): REFUSED %v\n", err)
+		} else {
+			fmt.Println("write raw (control): ACCEPTED (this daemon takes a dotted member under system unescaped)")
+		}
 	}
-	if err := set("system", `{"ebac":{"runtime":{"probe":{"alarms":{"probe-lost.cache":{"at":"probe"}}}}}}`); err != nil {
-		return id, fmt.Errorf("a dotted member under system.ebac.runtime: %w", err)
+	sys, err := json.Marshal(map[string]any{"ebac": form.EbacState{Runtime: model.Runtime{Children: map[string]string{"probe-lost.cache": "@probe"}}}})
+	if err != nil {
+		return id, err
+	}
+	if err := set("system", string(sys)); err != nil {
+		return id, fmt.Errorf("the critic runtime write (escaped, a child key with a dot): %w", err)
+	}
+	var got form.EbacState
+	if err := st.Commit(ctx, id, func(_ map[string]json.RawMessage, s form.EbacState) (map[string]json.RawMessage, []string) {
+		got = s
+		return nil, nil
+	}); err != nil {
+		return id, fmt.Errorf("read back: %w", err)
+	}
+	if got.Runtime.Children["probe-lost.cache"] != "@probe" {
+		return id, fmt.Errorf("read back: runtime children %v, want probe-lost.cache", got.Runtime.Children)
 	}
 	if err := set("cache", `{"mark":"probe"}`); err != nil {
 		return id, fmt.Errorf("cache.mark: %w", err)
@@ -149,8 +172,8 @@ func probeWrite(ctx context.Context, fig *figaro.Figaro) (string, error) {
 	if err != nil {
 		return id, fmt.Errorf("read back: %w", err)
 	}
-	if !strings.Contains(string(keys["system"]), `"probe-lost.cache"`) || string(keys["cache"]) != `{"mark":"probe"}` {
-		return id, fmt.Errorf("read back: system %s, cache %s", keys["system"], keys["cache"])
+	if string(keys["cache"]) != `{"mark":"probe"}` {
+		return id, fmt.Errorf("read back: cache %s", keys["cache"])
 	}
 	return id, nil
 }
