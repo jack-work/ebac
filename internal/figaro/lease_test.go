@@ -166,3 +166,145 @@ func TestLiveRemovedFormIsGoneAndAnUnreachableDaemonIsNot(t *testing.T) {
 		t.Errorf("unreachable daemon: %v; must not read as gone", err)
 	}
 }
+
+// 150 children renewed together, then hourly rounds for four days through the bulk path (leaseTTLSpread): no round
+// renews more than 20 of them (the broker burst bound), each is renewed once a day after the first, and no deadline
+// ever comes nearer than lease/2 less one round.
+func TestSpreadRenewalsStayUnderTheBurstBound(t *testing.T) {
+	const lease = 48 * time.Hour
+	t0 := time.Date(2026, 12, 9, 13, 26, 0, 0, time.UTC)
+	type child struct {
+		id   string
+		exp  time.Time
+		ttl  time.Duration
+		last time.Time
+		n    int
+	}
+	kids := make([]*child, 150)
+	for i := range kids {
+		stamp := t0.Add(-72 * time.Hour)
+		kids[i] = &child{id: fmt.Sprintf("@%032x", i*7919+1), exp: t0.Add(lease), last: t0}
+		kids[i].ttl = kids[i].exp.Sub(stamp)
+	}
+	maxRound := 0
+	for h := 1; h <= 96; h++ {
+		now := t0.Add(time.Duration(h) * time.Hour)
+		n := 0
+		for _, c := range kids {
+			if left := c.exp.Sub(now); left < lease/2-time.Hour {
+				t.Fatalf("hour %d: %s deadline only %v away, want >= %v", h, c.id, left, lease/2-time.Hour)
+			}
+			ttl, due := leaseTTLSpread(now, c.id, c.ttl.Milliseconds(), c.exp.UnixMilli(), lease)
+			if !due {
+				if now.Sub(c.last) > lease/2+time.Hour {
+					t.Fatalf("hour %d: %s not renewed for %v", h, c.id, now.Sub(c.last))
+				}
+				continue
+			}
+			stamp := c.exp.Add(-c.ttl)
+			c.ttl, c.last, c.n = ttl, now, c.n+1
+			c.exp = stamp.Add(ttl)
+			if d := c.exp.Sub(now); d < lease || d > lease+2*time.Second {
+				t.Fatalf("hour %d: %s renewed to now+%v, want now+%v", h, c.id, d, lease)
+			}
+			n++
+		}
+		if n > maxRound {
+			maxRound = n
+		}
+	}
+	if maxRound > 20 {
+		t.Fatalf("a round renewed %d children, want <= 20", maxRound)
+	}
+	for _, c := range kids {
+		if c.n < 4 || c.n > 5 {
+			t.Fatalf("%s renewed %d times in 96 h, want 4-5 (once a day)", c.id, c.n)
+		}
+	}
+}
+
+// A renewal that fails (the form's deadline did not move) stays due in the next round; a form with no lifetime is due.
+func TestSpreadFailedRenewalStaysDue(t *testing.T) {
+	const lease = 48 * time.Hour
+	id := "@spread-test-form"
+	period := lease / 2
+	point := time.Unix(0, 0).Add(spreadPhase(id, period)).Add(10000 * period)
+	last := point.Add(-time.Minute) // renewed just before its grid point
+	exp := last.Add(lease)
+	ttlMS := (exp.Sub(last.Add(-72 * time.Hour))).Milliseconds()
+	if _, due := leaseTTLSpread(point.Add(-2*time.Second), id, ttlMS, exp.UnixMilli(), lease); due {
+		t.Fatal("due before its grid point")
+	}
+	for _, after := range []time.Duration{time.Second, time.Hour, 2 * time.Hour} {
+		if _, due := leaseTTLSpread(point.Add(after), id, ttlMS, exp.UnixMilli(), lease); !due {
+			t.Fatalf("not due %v after its grid point with the renewal not applied", after)
+		}
+	}
+	if ttl, due := leaseTTLSpread(point, id, 0, 0, lease); !due || ttl != lease {
+		t.Fatalf("no lifetime: due=%v ttl=%v, want true %v", due, ttl, lease)
+	}
+}
+
+// pickDue: no cap renews every due form; a cap keeps the forms with no lifetime first, then the nearest deadlines.
+func TestPickDueCapsNearestDeadlineFirst(t *testing.T) {
+	var due []dueLease
+	for i := 0; i < 30; i++ {
+		due = append(due, dueLease{id: fmt.Sprintf("@%02d", i), expMS: int64(1000 - i*10), hasTTL: true})
+	}
+	due = append(due, dueLease{id: "@new", hasTTL: false, expMS: 0})
+	if got := pickDue(append([]dueLease(nil), due...), 0); len(got) != 31 {
+		t.Fatalf("no cap: %d renewed, want 31", len(got))
+	}
+	got := pickDue(append([]dueLease(nil), due...), 20)
+	if len(got) != 20 || got[0].id != "@new" {
+		t.Fatalf("cap 20: %d renewed, first %s, want 20 with @new first", len(got), got[0].id)
+	}
+	for i := 1; i < len(got); i++ {
+		if i > 1 && got[i].expMS < got[i-1].expMS {
+			t.Fatalf("cap 20: not nearest deadline first at %d: %v", i, got)
+		}
+		if got[i].expMS > 1000-11*10 {
+			t.Fatalf("cap 20: %s (deadline %d) renewed before a nearer one", got[i].id, got[i].expMS)
+		}
+	}
+}
+
+// After a gap with no rounds (the daemon down 30 h) every child is due at once: the rounds that follow renew at most
+// SpreadRoundCap each, nearest deadline first, and every child is renewed before its deadline.
+func TestSpreadAfterAGapStaysUnderTheCap(t *testing.T) {
+	const lease = 48 * time.Hour
+	t0 := time.Date(2026, 12, 9, 13, 26, 0, 0, time.UTC)
+	type child struct {
+		id  string
+		exp time.Time
+		ttl time.Duration
+	}
+	kids := map[string]*child{}
+	for i := 0; i < 150; i++ {
+		stamp := t0.Add(-72 * time.Hour)
+		c := &child{id: fmt.Sprintf("@%032x", i*7919+1), exp: t0.Add(lease)}
+		c.ttl = c.exp.Sub(stamp)
+		kids[c.id] = c
+	}
+	for h := 30; h <= 60; h++ {
+		now := t0.Add(time.Duration(h) * time.Hour)
+		var due []dueLease
+		for _, c := range kids {
+			if !now.Before(c.exp) {
+				t.Fatalf("hour %d: %s lapsed", h, c.id)
+			}
+			if ttl, ok := leaseTTLSpread(now, c.id, c.ttl.Milliseconds(), c.exp.UnixMilli(), lease); ok {
+				due = append(due, dueLease{id: c.id, ttl: ttl, expMS: c.exp.UnixMilli(), hasTTL: true})
+			}
+		}
+		picked := pickDue(due, SpreadRoundCap)
+		if len(picked) > SpreadRoundCap {
+			t.Fatalf("hour %d: %d renewed, want <= %d", h, len(picked), SpreadRoundCap)
+		}
+		for _, d := range picked {
+			c := kids[d.id]
+			stamp := c.exp.Add(-c.ttl)
+			c.ttl, c.exp = d.ttl, stamp.Add(d.ttl)
+		}
+	}
+}

@@ -6,9 +6,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"hash/fnv"
 	"io"
 	"net"
 	"os"
+	"sort"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -262,6 +264,62 @@ func (f *Figaro) FormNewLease(ctx context.Context, name string, lease time.Durat
 // all of them (RenewLease lists per form). Forms the store no longer has are
 // skipped; the first write error is returned after trying the rest.
 func (f *Figaro) RenewLeases(ctx context.Context, ids []string, lease time.Duration) error {
+	return f.renewLeases(ctx, ids, lease, func(now time.Time, id string, ttlMS, expMS int64) (time.Duration, bool) {
+		return leaseTTLFor(now, ttlMS, expMS, lease)
+	}, 0)
+}
+
+// RenewLeasesSpread is RenewLeases for a critic's children, renewed in bulk every round: each child is renewed once
+// per lease/2, in the first round after its own point on a lease/2 grid (its phase, from a hash of its id), so the
+// children's renewals spread over the period instead of every child being rewritten in every round (an hourly round
+// of ~150 children was ~150 broker sets in one minute, every hour). A failed renewal stays due the next round.
+func (f *Figaro) RenewLeasesSpread(ctx context.Context, ids []string, lease time.Duration) error {
+	return f.renewLeases(ctx, ids, lease, func(now time.Time, id string, ttlMS, expMS int64) (time.Duration, bool) {
+		return leaseTTLSpread(now, id, ttlMS, expMS, lease)
+	}, SpreadRoundCap)
+}
+
+// SpreadRoundCap bounds one round's bulk renewals (the broker's burst bound): after a gap with no rounds more children
+// come due at once; the nearest deadlines go first and the rest the next round.
+const SpreadRoundCap = 20
+
+// spreadPhase is the form's offset on its renewal grid: a whole number of minutes below period, from a hash of its id.
+func spreadPhase(id string, period time.Duration) time.Duration {
+	mins := uint32(period / time.Minute)
+	if mins == 0 {
+		return 0
+	}
+	h := fnv.New32a()
+	_, _ = h.Write([]byte(id))
+	return time.Duration(h.Sum32()%mins) * time.Minute
+}
+
+// leaseTTLSpread is the bulk path's due test: the form's last renewal (its deadline minus lease) came before the
+// latest point of its grid (period lease/2, offset spreadPhase) at or before now. A form with no lifetime is due.
+func leaseTTLSpread(now time.Time, id string, ttlMS, expiresAtMS int64, lease time.Duration) (time.Duration, bool) {
+	if ttlMS <= 0 {
+		return lease, true
+	}
+	period := lease / 2
+	if period <= 0 {
+		return leaseTTLFor(now, ttlMS, expiresAtMS, lease)
+	}
+	phase := spreadPhase(id, period)
+	since := now.Sub(time.Unix(0, 0).Add(phase))
+	point := now.Add(-(since % period))
+	if since < 0 {
+		point = now.Add(-(since%period + period))
+	}
+	last := time.UnixMilli(expiresAtMS).Add(-lease)
+	if !last.Before(point) {
+		return 0, false
+	}
+	stamp := time.UnixMilli(expiresAtMS - ttlMS)
+	return (now.Sub(stamp) + lease).Truncate(time.Second) + time.Second, true
+}
+
+func (f *Figaro) renewLeases(ctx context.Context, ids []string, lease time.Duration,
+	dueTTL func(now time.Time, id string, ttlMS, expMS int64) (time.Duration, bool), roundCap int) error {
 	lctx, cancel := f.bound(ctx)
 	resp, err := f.ListGlobal(lctx)
 	cancel()
@@ -273,13 +331,40 @@ func (f *Figaro) RenewLeases(ctx context.Context, ids []string, lease time.Durat
 		want[id] = true
 	}
 	now := time.Now()
+	var due []dueLease
 	for _, r := range resp.Figaros {
 		if !want[r.ID] {
 			continue
 		}
-		if ttl, due := leaseTTLFor(now, r.TTLMS, r.ExpiresAt, lease); due {
-			f.renewTo(ctx, r.ID, ttl)
+		if ttl, ok := dueTTL(now, r.ID, r.TTLMS, r.ExpiresAt); ok {
+			due = append(due, dueLease{id: r.ID, ttl: ttl, expMS: r.ExpiresAt, hasTTL: r.TTLMS > 0})
 		}
 	}
+	for _, d := range pickDue(due, roundCap) {
+		f.renewTo(ctx, d.id, d.ttl)
+	}
 	return nil
+}
+
+// dueLease is one form a round will renew: its new ttl and its current deadline.
+type dueLease struct {
+	id     string
+	ttl    time.Duration
+	expMS  int64
+	hasTTL bool
+}
+
+// pickDue is the renewals one round makes: all of them when roundCap <= 0, else at most roundCap, a form with no
+// lifetime first, then the nearest deadline first (the rest stay due for the next round).
+func pickDue(due []dueLease, roundCap int) []dueLease {
+	if roundCap <= 0 || len(due) <= roundCap {
+		return due
+	}
+	sort.SliceStable(due, func(i, j int) bool {
+		if due[i].hasTTL != due[j].hasTTL {
+			return !due[i].hasTTL
+		}
+		return due[i].expMS < due[j].expMS
+	})
+	return due[:roundCap]
 }
