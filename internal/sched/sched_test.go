@@ -124,9 +124,9 @@ func TestDefaultsAreTheStatedNumbers(t *testing.T) {
 }
 
 // A newly seen critic keeps its cadence when its last round is less than an interval old; an overdue one (never
-// polled, or its interval passed while ebacd was down) runs at a jittered moment within ONE interval. RED if the
-// spread shrinks back to a fixed window (a boot stampede) or the cadence is lost.
-func TestFirstRoundKeepsCadenceOrSpreadsOverdueOverOneInterval(t *testing.T) {
+// polled, or its interval passed while ebacd was down) runs at a jittered moment within min(interval,
+// MaxOverdueSpread). RED if the cadence is lost, or the spread grows back to a whole long interval.
+func TestFirstRoundKeepsCadenceOrSpreadsOverdueWithinTheCap(t *testing.T) {
 	c := newClock()
 	recent := critic("recent", 5*time.Minute)
 	recent.Runtime.LastPolled = c.now().Add(-time.Minute)
@@ -135,7 +135,7 @@ func TestFirstRoundKeepsCadenceOrSpreadsOverdueOverOneInterval(t *testing.T) {
 	s := sched(c, ledger(t, c), newFake(), recent, stale, critic("never", 5*time.Minute))
 	s.Tick(context.Background())
 	snap := s.Snapshot()
-	for name, want := range map[string]time.Duration{"recent": 4 * time.Minute, "stale": 15 * time.Minute, "never": 150 * time.Second} {
+	for name, want := range map[string]time.Duration{"recent": 4 * time.Minute, "stale": 150 * time.Second, "never": 150 * time.Second} {
 		if got := snap[name].Next.Sub(c.now()); got != want {
 			t.Errorf("%s first due in %s, want %s", name, got, want)
 		}
@@ -497,5 +497,99 @@ func TestNoAuthorityIsNotScheduled(t *testing.T) {
 	snap := s.Snapshot()
 	if _, in := snap["none"]; in || len(snap) != 1 {
 		t.Fatalf("scheduled %v", keys(snap))
+	}
+}
+
+// RED if the caps move: an overdue critic spreads over at most 5 min, a failed round is retried within 5 min.
+func TestOverdueSpreadAndErrorRetryAreFiveMinutes(t *testing.T) {
+	if MaxOverdueSpread != 5*time.Minute || ErrorRetry != 5*time.Minute {
+		t.Fatalf("spread %s retry %s", MaxOverdueSpread, ErrorRetry)
+	}
+}
+
+// An hourly critic seen overdue (a resume, or a restart after its hour passed: its last persisted poll is old,
+// as a quiet round persists nothing) runs within MaxOverdueSpread, even at the jitter's far end. RED on master:
+// the spread was the whole interval, so gh-cache resumed at 03:28Z could wait until 04:28Z.
+func TestAnOverdueHourlyCriticRunsWithinTheSpreadCap(t *testing.T) {
+	c := newClock()
+	hourly := critic("hourly", time.Hour)
+	hourly.Runtime.LastPolled = c.now().Add(-100 * time.Minute)
+	hourly.Runtime.LastSuccess = hourly.Runtime.LastPolled.Add(40 * time.Second)
+	s := sched(c, ledger(t, c), newFake(), hourly)
+	s.Jitter = func(d time.Duration) time.Duration { return d - time.Nanosecond } // the far end of [0, d)
+	s.Tick(context.Background())
+	if got := s.Snapshot()["hourly"].Next.Sub(c.now()); got >= MaxOverdueSpread {
+		t.Fatalf("overdue hourly critic first due in %s, want < %s", got, MaxOverdueSpread)
+	}
+}
+
+// A critic whose last persisted round did not succeed (last_success older than last_polled: a round killed by
+// ebacd's stop, or one that failed) is overdue at start, not kept on its cadence. RED on master: it waited a
+// whole interval with health ok.
+func TestAFailedLastRoundIsRetriedAtStart(t *testing.T) {
+	c := newClock()
+	killed := critic("killed", time.Hour)
+	killed.Runtime.LastPolled = c.now().Add(-time.Minute)
+	killed.Runtime.LastSuccess = c.now().Add(-61 * time.Minute)
+	ok := critic("ok", time.Hour)
+	ok.Runtime.LastPolled = c.now().Add(-time.Minute)
+	ok.Runtime.LastSuccess = c.now().Add(-30 * time.Second)
+	quiet := critic("quiet", time.Hour) // its plugin never records last_success: not judged failed
+	quiet.Runtime.LastPolled = c.now().Add(-time.Minute)
+	s := sched(c, ledger(t, c), newFake(), killed, ok, quiet)
+	s.Tick(context.Background())
+	snap := s.Snapshot()
+	if got := snap["killed"].Next.Sub(c.now()); got >= MaxOverdueSpread {
+		t.Errorf("killed round's critic first due in %s, want < %s", got, MaxOverdueSpread)
+	}
+	for _, name := range []string{"ok", "quiet"} {
+		if got := snap[name].Next.Sub(c.now()); got != 59*time.Minute {
+			t.Errorf("%s lost its cadence: first due in %s, want 59m", name, got)
+		}
+	}
+}
+
+// A full round that ends in an error is due again after min(interval, ErrorRetry), not a whole interval later;
+// a round that succeeds keeps the interval. RED on master: the failed hourly critic waited an hour.
+func TestAFailedRoundIsRetriedWithinErrorRetry(t *testing.T) {
+	c := newClock()
+	s := sched(c, ledger(t, c), newFake(), critic("flaky", time.Hour))
+	s.Jitter = func(time.Duration) time.Duration { return 0 }
+	fail := true
+	s.Run = func(ctx context.Context, name string, settle func([]model.Spend)) error {
+		if fail {
+			return fmt.Errorf("boom")
+		}
+		return nil
+	}
+	s.Tick(context.Background())
+	s.Wait()
+	e := s.Snapshot()["flaky"]
+	if e.Err == "" || !e.Next.Equal(c.now().Add(ErrorRetry)) {
+		t.Fatalf("after a failed round: next in %s err %q, want %s", e.Next.Sub(c.now()), e.Err, ErrorRetry)
+	}
+	// Consecutive failures double the wait (10, 20, 40 min) and never pass the interval.
+	for _, want := range []time.Duration{10 * time.Minute, 20 * time.Minute, 40 * time.Minute, time.Hour, time.Hour} {
+		c.add(s.Snapshot()["flaky"].Next.Sub(c.now()))
+		s.Tick(context.Background())
+		s.Wait()
+		if e := s.Snapshot()["flaky"]; !e.Next.Equal(c.now().Add(want)) {
+			t.Fatalf("after another failure: next in %s, want %s", e.Next.Sub(c.now()), want)
+		}
+	}
+	c.add(s.Snapshot()["flaky"].Next.Sub(c.now()))
+	fail = false
+	s.Tick(context.Background())
+	s.Wait()
+	if e := s.Snapshot()["flaky"]; e.Err != "" || !e.Next.Equal(c.now().Add(time.Hour)) {
+		t.Fatalf("after the retry succeeded: next in %s err %q, want 1h", e.Next.Sub(c.now()), e.Err)
+	}
+	// A success resets the backoff: the next failure waits ErrorRetry again.
+	c.add(s.Snapshot()["flaky"].Next.Sub(c.now()))
+	fail = true
+	s.Tick(context.Background())
+	s.Wait()
+	if e := s.Snapshot()["flaky"]; !e.Next.Equal(c.now().Add(ErrorRetry)) {
+		t.Fatalf("a failure after a success: next in %s, want %s", e.Next.Sub(c.now()), ErrorRetry)
 	}
 }

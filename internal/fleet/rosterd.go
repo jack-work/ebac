@@ -13,6 +13,8 @@ import (
 	"sync"
 	"syscall"
 	"time"
+
+	"github.com/gluck/ebac/internal/sched"
 )
 
 // ebacd's roster door (#102). ebacd rebuilds the roster after each listing of
@@ -43,11 +45,14 @@ func RosterSock(root string) string { return filepath.Join(RosterDir(root), Rost
 
 // RosterReply is the door's answer to one request.
 type RosterReply struct {
-	Error   string            `json:"error,omitempty"`
-	BuiltAt time.Time         `json:"built_at"`
-	Summary RosterSummary     `json:"summary"`
-	Critics []RosterRow       `json:"critics,omitempty"`
-	Form    string            `json:"form,omitempty"`
+	Error   string        `json:"error,omitempty"`
+	BuiltAt time.Time     `json:"built_at"`
+	Summary RosterSummary `json:"summary"`
+	Critics []RosterRow   `json:"critics,omitempty"`
+	Form    string        `json:"form,omitempty"`
+	// Entry is the critic's live place in ebacd's schedule (op form): what
+	// ebac show prints its next due from without reading another form.
+	Entry *sched.Entry `json:"entry,omitempty"`
 }
 
 type rosterReq struct {
@@ -59,6 +64,9 @@ type rosterReq struct {
 type RosterServer struct {
 	// UID is the only peer uid answered (ebacd's own).
 	UID int
+	// Entries is the scheduler's live schedule (sched.Scheduler.Snapshot);
+	// nil: the form op answers no entry.
+	Entries func() map[string]sched.Entry
 
 	mu    sync.Mutex
 	built time.Time
@@ -89,7 +97,13 @@ func (r *RosterServer) answer(q rosterReq) RosterReply {
 		if !ok {
 			return RosterReply{BuiltAt: r.built, Error: fmt.Sprintf("ebacd's roster (built %s) has no critic %q", r.built.UTC().Format(time.RFC3339), q.Critic)}
 		}
-		return RosterReply{BuiltAt: r.built, Form: id}
+		rep := RosterReply{BuiltAt: r.built, Form: id}
+		if r.Entries != nil {
+			if e, ok := r.Entries()[q.Critic]; ok {
+				rep.Entry = &e
+			}
+		}
+		return rep
 	}
 	return RosterReply{Error: fmt.Sprintf("unknown op %q", q.Op)}
 }
@@ -218,6 +232,15 @@ func ask(ctx context.Context, path string, q rosterReq) (RosterReply, error) {
 // AskRoster is ebacd's roster as of rep.BuiltAt.
 func AskRoster(ctx context.Context, path string) (RosterReply, error) {
 	return ask(ctx, path, rosterReq{Op: "roster"})
+}
+
+// AskEntry is critic name's live place in ebacd's schedule (nil: not scheduled).
+func AskEntry(ctx context.Context, path, name string) (*sched.Entry, error) {
+	rep, err := ask(ctx, path, rosterReq{Op: "form", Critic: name})
+	if err != nil {
+		return nil, err
+	}
+	return rep.Entry, nil
 }
 
 // AskForm is the form ebacd's roster holds for critic name.

@@ -144,6 +144,13 @@ func cmdShow(ctx context.Context, g globals, args []string) error {
 	}
 	fmt.Printf("schedule  ebacd, every %s, last polled %s\n", w.Interval(), stamp(w.Runtime.LastPolled))
 	fmt.Printf("round     %d, last success %s\n", w.Runtime.Round, stamp(w.Runtime.LastSuccess))
+	// The scheduler's own next due, from ebacd's door (no figaro list or
+	// second form read, #156), best effort: a failure is printed, never fatal.
+	if e, err := fleet.AskEntry(ctx, fleet.RosterSock(st.Root), w.Name); err != nil {
+		fmt.Printf("next due  unknown: %v\n", err)
+	} else {
+		fmt.Printf("next due  %s\n", fleet.NextDue(e, time.Now()))
+	}
 	fmt.Printf("stop when %s\n", brief.DescribeStop(w.Stop))
 	if w.Runtime.LastError != "" {
 		fmt.Printf("error     %s\n", w.Runtime.LastError)

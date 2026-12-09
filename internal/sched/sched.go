@@ -33,6 +33,18 @@ const (
 	// after it (within 2 s on the 1 s tick), one entity at most once per 5 s.
 	DefaultWakeDelay = time.Second
 	DefaultWakeGap   = 5 * time.Second
+	// MaxOverdueSpread caps the start spread of an OVERDUE critic (firstDue):
+	// a 1 h critic seen overdue at a restart or a resume runs within 5 min,
+	// not up to an hour later (a 1 h critic lost ~2 h to 3 restarts, 12-06;
+	// gh-cache resumed 12-09 waited past its hour). The budget ledger still
+	// defers a round whose bucket is short, so the cap cannot drain it.
+	MaxOverdueSpread = 5 * time.Minute
+	// ErrorRetry: a full round that ends in an error is due again after
+	// ErrorRetry, doubling with each consecutive failure up to the interval
+	// (5, 10, 20 ... min), and back to the interval on a success: a
+	// persistently failing critic does not rerun 12 times an hour against a
+	// shared budget bucket.
+	ErrorRetry = 5 * time.Minute
 )
 
 // Runner runs one round of the named critic. settle is called with what the
@@ -65,6 +77,7 @@ type Entry struct {
 	wrote    map[string]time.Time // key -> when a round last took it
 	taken    []string             // the keys the running round took
 	wakeOnly bool                 // the running round is write-only
+	fails    int                  // consecutive failed full rounds (the error retry doubles with each)
 }
 
 // Scheduler runs the rounds. Fields are set before Run; zero values take
@@ -300,16 +313,22 @@ func (s *Scheduler) sync(ws []*model.Critic, now time.Time) {
 	}
 }
 
-// firstDue is when a critic newly seen (at start, or newly added) runs first:
-// one interval after its last round if that is still ahead, so a restart keeps
-// its cadence; an OVERDUE critic (never polled, or its interval passed while
-// ebacd was down) at a jittered moment within one interval, so after a long
-// outage the overdue rounds spread out instead of draining the budget at once.
+// firstDue is when a critic newly seen (at start, after a resume, or newly
+// added) runs first: one interval after its last round if that is still ahead
+// and that round succeeded, so a restart keeps its cadence; an OVERDUE critic
+// (never polled, its interval passed while ebacd was down or it was stopped,
+// or its last persisted round did not succeed: a round killed by ebacd's
+// stop is retried, never skipped) at a jittered moment within
+// min(interval, MaxOverdueSpread), so the overdue rounds spread out without
+// waiting up to a whole interval.
 func firstDue(w *model.Critic, now time.Time, jitter func(time.Duration) time.Duration) time.Time {
-	if next := w.Runtime.LastPolled.Add(w.Interval()); !w.Runtime.LastPolled.IsZero() && next.After(now) {
+	rt := w.Runtime
+	// A plugin that never records last_success (zero) is not judged failed.
+	failed := !rt.LastSuccess.IsZero() && rt.LastSuccess.Before(rt.LastPolled)
+	if next := rt.LastPolled.Add(w.Interval()); !rt.LastPolled.IsZero() && !failed && next.After(now) {
 		return next
 	}
-	return now.Add(jitter(w.Interval()))
+	return now.Add(jitter(min(w.Interval(), MaxOverdueSpread)))
 }
 
 // dueNames is the critics due now and not running (a cadence round or a
@@ -523,9 +542,15 @@ func (s *Scheduler) finish(name string, g budget.Grant, spent []model.Spend, mu 
 	}
 	e.Last = now
 	e.Next = now.Add(e.interval)
-	if err != nil {
+	if err == nil {
+		e.fails = 0
+	} else {
+		// A failed full round is retried soon, not a whole interval later;
+		// the wait doubles with each consecutive failure, up to the interval.
+		e.fails++
+		e.Next = now.Add(errorRetry(e.fails, e.interval))
 		e.Err = model.FirstLine(err.Error())
-		fmt.Fprintf(s.Out, "%s: %v\n", name, err)
+		fmt.Fprintf(s.Out, "%s: %v (retry at %s)\n", name, err, e.Next.UTC().Format(time.RFC3339))
 	}
 	// The next estimate is this round's spend, smoothed: half the last
 	// estimate, half what was spent (never below the default).
@@ -540,6 +565,16 @@ func (s *Scheduler) finish(name string, g budget.Grant, spent []model.Spend, mu 
 		}
 		e.Est[lim] = max(defaultEst, (prev+got[lim])/2)
 	}
+}
+
+// errorRetry is the wait after the n-th consecutive failed full round:
+// ErrorRetry doubled n-1 times, never more than the interval.
+func errorRetry(n int, interval time.Duration) time.Duration {
+	d := ErrorRetry
+	for i := 1; i < n && d < interval; i++ {
+		d *= 2
+	}
+	return min(d, interval)
 }
 
 // Snapshot is every entry, for the heartbeat.

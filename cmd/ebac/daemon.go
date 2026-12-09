@@ -141,6 +141,7 @@ func cmdDaemon(ctx context.Context, g globals, args []string) error {
 	// answer from, over ebacd's door, instead of listing figaro themselves.
 	roster := &fleet.RosterServer{UID: os.Getuid()}
 	var s *sched.Scheduler
+	roster.Entries = func() map[string]sched.Entry { return s.Snapshot() }
 	s = &sched.Scheduler{
 		List: func(ctx context.Context) ([]*model.Critic, error) {
 			ws, err := listAndRoster(ctx, st, roster, func() map[string]sched.Entry { return s.Snapshot() }, time.Now)
@@ -210,7 +211,7 @@ func cmdDaemon(ctx context.Context, g globals, args []string) error {
 	beatID := ""
 	beat := func() {
 		b := sched.Beat{At: time.Now().UTC(), EveryS: int(sched.BeatEvery.Seconds()), Critics: s.Snapshot(), Buckets: ledger.Levels()}
-		id, err := writeBeat(ctx, st.Fig, sched.BeatKind, "ebac-ebacd", beatID, b)
+		id, err := writeBeat(ctx, st.Fig, sched.BeatKind, fleet.BeatName, beatID, b)
 		if err != nil {
 			fmt.Printf("ebacd: heartbeat: %v\n", err)
 			return

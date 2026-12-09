@@ -398,6 +398,39 @@ func BeatOf(c *form.Census) (*sched.Beat, error) {
 	})
 }
 
+// BeatName is the name of ebacd's heartbeat form (writeBeat mints it).
+const BeatName = "ebac-ebacd"
+
+// NextDue is the line ebac show prints for a critic's place in ebacd's live
+// schedule (the entry ebacd's door answers with the critic's form): its next
+// round (and a pending wake), or why it has none.
+func NextDue(e *sched.Entry, now time.Time) string {
+	if e == nil {
+		return "not in ebacd's schedule (stopped, archived, without authority, or not yet listed)"
+	}
+	var parts []string
+	switch {
+	case e.Running && e.Hung:
+		parts = append(parts, "round HUNG past its deadline")
+	case e.Running:
+		parts = append(parts, "round running")
+	case !e.Next.After(now):
+		parts = append(parts, fmt.Sprintf("DUE since %s (%s ago)", e.Next.UTC().Format(time.RFC3339), now.Sub(e.Next).Round(time.Second)))
+	default:
+		parts = append(parts, fmt.Sprintf("%s (in %s)", e.Next.UTC().Format(time.RFC3339), e.Next.Sub(now).Round(time.Second)))
+	}
+	if !e.WakeAt.IsZero() {
+		parts = append(parts, "wake "+e.WakeAt.UTC().Format(time.RFC3339))
+	}
+	if e.Deferred != "" {
+		parts = append(parts, "deferred: "+e.Deferred)
+	}
+	if e.Err != "" {
+		parts = append(parts, "last round error: "+e.Err)
+	}
+	return strings.Join(parts, "; ")
+}
+
 // beatFrom decodes the heartbeat from the forms of its kind.
 func beatFrom(found []string, read func(id string) (map[string]any, error)) (*sched.Beat, error) {
 	switch len(found) {
@@ -424,4 +457,3 @@ func beatFrom(found []string, read func(id string) (map[string]any, error)) (*sc
 	}
 	return &b, nil
 }
-
