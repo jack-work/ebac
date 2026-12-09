@@ -35,6 +35,10 @@ or another writer left them. Writes are top-level only, always: setting a path t
 that is a leaf rather than an object adds a flat `"a.b"` sibling instead of nesting. Subtrees
 (`system`, `post`) are merged in `commit` and written whole.
 
+figaro (from 0.103.2) refuses a dot in a member name under `system` or `runtime`, and a GitHub cache entity not yet
+read back is written there whole, its maps keyed by free text (`cache-lost.cache`). Its object keys are escaped, `~`
+to `~t` and `.` to `~d`, and the line is marked `key_esc: 1`; only a marked line is unescaped.
+
 Before any write lands, `guardCritic` checks the board the write would **produce**, not what the
 caller meant to set: when the form holds a usable `critic` key, the board after the write must hold
 one naming the same critic. A corruption below the caller (a form library bug that nulled a deleted
