@@ -435,7 +435,8 @@ func pruneArchived(w *model.Critic, now time.Time) {
 }
 
 // renewChildren keeps every live child's lease ChildLease long, with one list
-// of the store for all of them.
+// of the store for all of them; each child is renewed in its own round
+// (RenewLeasesSpread), not every child every round.
 func (p *Poller) renewChildren(ctx context.Context, w *model.Critic) {
 	if len(w.Runtime.Children) == 0 {
 		return
@@ -444,7 +445,7 @@ func (p *Poller) renewChildren(ctx context.Context, w *model.Critic) {
 	for _, id := range w.Runtime.Children {
 		ids = append(ids, id)
 	}
-	if err := p.Fig.RenewLeases(ctx, ids, model.ChildLease); err != nil {
+	if err := p.Fig.RenewLeasesSpread(ctx, ids, model.ChildLease); err != nil {
 		fmt.Fprintf(p.Out, "%s: child leases: %v\n", w.Name, err)
 	}
 }
