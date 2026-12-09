@@ -51,7 +51,7 @@ func escapeKeys(raw []byte) ([]byte, error) { return mapKeys(raw, keyEscaper.Rep
 func unescapeKeys(raw []byte) ([]byte, error) { return mapKeys(raw, keyUnescaper.Replace) }
 
 func mapKeys(raw []byte, f func(string) string) ([]byte, error) {
-	if !bytes.ContainsAny(raw, ".~") {
+	if !bytes.ContainsAny(raw, `.~\`) { // a key may spell its dot as \u002e
 		return raw, nil
 	}
 	dec := json.NewDecoder(bytes.NewReader(raw))

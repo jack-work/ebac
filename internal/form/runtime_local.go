@@ -213,10 +213,25 @@ func (s *Store) DropRecordedChild(formID, key string) {
 	}
 }
 
-// Refused says whether err is a refused form write (over the budget, or the
-// critic guard), as opposed to figaro failing.
+// Refused says whether err is a refused form write (over the budget, the
+// critic guard, or a patch shape figaro refuses), as opposed to figaro failing.
 func Refused(err error) bool {
-	return errors.Is(err, ErrOverBudget) || errors.Is(err, ErrCriticGuard)
+	return errors.Is(err, ErrOverBudget) || errors.Is(err, ErrCriticGuard) || PatchShapeRefused(err)
+}
+
+// PatchShapeRefused says whether figaro refused the write's patch shape
+// (figaro >= 0.103.2: a dotted member under system or runtime, a dotted
+// top-level member, ...: "... nest it instead"). Every retry is refused the
+// same way, so it is a refusal (the critic turns unhealthy), not an outage.
+// figaro answers it with the generic server code (-32000, shared with
+// outages), so the text is the anchor: either of two phrases, so one
+// rewording does not hide it (TestPatchShapeIsRefused pins v0.103.2's text).
+func PatchShapeRefused(err error) bool {
+	if err == nil {
+		return false
+	}
+	m := err.Error()
+	return strings.Contains(m, "nest it instead") || strings.Contains(m, "reads as a path")
 }
 
 func (s *Store) refusedPath(formID string) string {
