@@ -16,8 +16,14 @@ per critic). The pieces: `internal/sched` (the schedule), `internal/budget` (wha
   ones leave, and a changed interval or class takes effect at the next round.
 - `firstDue` is when a critic newly seen (at start, or newly added) runs first: one interval after its last round if that is
   still ahead, so a restart keeps its cadence. An **overdue** critic (never polled, or its interval passed while ebacd was
-  down) runs at a jittered moment within one interval, so after a long outage the overdue rounds spread out instead of draining
-  the budget at once.
+  down) runs at a jittered moment within one interval, at most `MaxOverdueSpread` (5 min), so the overdue rounds spread out
+  and an hourly critic does not lose another hour to a restart. A critic whose last round failed (its last success is older than
+  its last poll) is overdue at start; one whose plugin never records a success is not judged. The budget still defers a round
+  whose bucket is short.
+- A full round that fails is due again after `ErrorRetry` (5 min), doubling with each failure in a row up to the interval, and
+  back to the interval on a success. So a stop that counts failures in a row comes sooner for a critic with an interval over
+  5 min: a keel critic is stopped after three "gone" answers, about 15 min for an hourly one, not two hours.
+- `ebac show` prints a critic's next due from ebacd's live schedule, over its roster endpoint.
 - `ends` enforces every critic's end before it is scheduled: a critic whose end is reached is ended (and leaves the schedule),
   one ended earlier whose forms are not all gone has its kills retried, and an expiry inside the warning window is announced
   once. A critic whose round is running is left for the next listing. `End` ends a critic for a reason, or retries the kills of

@@ -35,7 +35,7 @@ W2-wake-wait	internal/budget/budget.go	\t\t\t\tw = min(w, fill(e-lv.Wake, wr))\n
 W3-settle-wake	internal/budget/budget.go	\t\tif g.Wake[name] {	\t\tif false {	./internal/budget	TestSettleChargesThePoolTheGrantDrewOn
 W4-wake-refill-cap	internal/budget/budget.go	lv.Wake = math.Min(wb, lv.Wake+dt*wr/3600)	lv.Wake = math.Min(wb+100, lv.Wake+dt*wr/3600)	./internal/budget	TestRefillFillsBothPools
 O1-cadence	internal/sched/sched.go	\t\treturn next\n	\t\t_ = next\n	./internal/sched	TestFirstRoundKeepsCadence
-O2-overdue-spread	internal/sched/sched.go	\treturn now.Add(jitter(w.Interval()))	\treturn now.Add(jitter(2 * time.Minute))	./internal/sched	TestFirstRoundKeepsCadence
+O2-overdue-uncapped	internal/sched/sched.go	\treturn now.Add(jitter(min(w.Interval(), MaxOverdueSpread)))	\treturn now.Add(jitter(w.Interval()))	./internal/sched	^TestAnOverdueHourlyCriticRunsWithinTheSpreadCap$
 H1-late-from-beat	internal/fleet/roster.go	return max(0, now.Sub(e.Last)-LateFactor*w.Interval())	return 0	./internal/fleet	TestHealthReadsTheHeartbeat
 H2-stale-bound	internal/fleet/roster.go	return max(0, now.Sub(b.At)-2*every)	return max(0, now.Sub(b.At)-3*every)	./internal/fleet	TestHealthReadsTheHeartbeat
 H3-no-beat	internal/fleet/roster.go	\tcase beat == nil:	\tcase false:	./internal/fleet	TestHealthReadsTheHeartbeat
