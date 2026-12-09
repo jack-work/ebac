@@ -98,7 +98,14 @@ func timeOf(s int64) time.Time {
 func (e Entity) MarshalJSON() ([]byte, error) {
 	if e.unconfirmed {
 		type whole Entity
-		return json.Marshal((*whole)(&e))
+		b, err := json.Marshal((*whole)(&e))
+		if err != nil {
+			return nil, err
+		}
+		if b, err = escapeKeys(b); err != nil {
+			return nil, err
+		}
+		return markEscaped(b), nil
 	}
 	return json.Marshal(entityIndex{Kind: e.Kind, Repo: e.Repo, N: e.N, Rule: e.Rule, Tier: e.Tier, Since: unixOf(e.Since),
 		Seen: unixOf(e.Seen), MarkAt: unixOf(e.MarkAt), EndedAt: unixOf(e.EndedAt), ThreadsWait: unixOf(e.ThreadsWait),
@@ -111,13 +118,20 @@ func (e Entity) MarshalJSON() ([]byte, error) {
 // not yet read back.
 func (e *Entity) UnmarshalJSON(b []byte) error {
 	var probe struct {
-		R *string `json:"r"`
+		R   *string `json:"r"`
+		Esc int     `json:"key_esc"`
 	}
 	if err := json.Unmarshal(b, &probe); err != nil {
 		return err
 	}
 	if probe.R == nil {
 		type whole Entity
+		if probe.Esc == keyEscVersion { // a line written before the escape is read as written
+			var err error
+			if b, err = unescapeKeys(b); err != nil {
+				return err
+			}
+		}
 		if err := json.Unmarshal(b, (*whole)(e)); err != nil {
 			return err
 		}
