@@ -71,6 +71,14 @@ type Figaro struct {
 	followDied func()
 	// dialing, when set (tests), runs before a call connection is dialled.
 	dialing func()
+
+	// One store listing in flight, shared (list.go).
+	lmu  sync.Mutex
+	list *listing
+	// listGen moves when this Figaro mints or kills (listChanged).
+	listGen uint64
+	// listHook, when set (tests), answers a listing instead of the daemon.
+	listHook func(context.Context) (*rpc.ListResponse, error)
 }
 
 // NewFigaro takes the daemon's endpoint spec (figclient.Endpoint): a socket
@@ -178,6 +186,7 @@ func (f *Figaro) formCreate(ctx context.Context, name string) (string, error) {
 	}
 	// A fresh form is live: skip an Attach on the writes that always follow.
 	f.markAttached(resp.FormID)
+	f.listChanged()
 	return resp.FormID, nil
 }
 
@@ -354,6 +363,7 @@ func (f *Figaro) FormRemove(ctx context.Context, id string) error {
 	delete(f.attached, id)
 	f.mu.Unlock()
 	_, err = AuditAng(rpc.MethodKill, id, ang).Kill(ctx, rpc.KillRequest{FigaroID: id})
+	f.listChanged() // even a failed kill may have landed
 	return err
 }
 
@@ -375,6 +385,7 @@ func (f *Figaro) NewAria(ctx context.Context, outfits string) (string, error) {
 		return "", fmt.Errorf("create aria: %w", err)
 	}
 	f.markAttached(resp.FigaroID)
+	f.listChanged()
 	return resp.FigaroID, nil
 }
 
@@ -454,11 +465,7 @@ func (f *Figaro) AriaExists(ctx context.Context, id string) bool {
 func (f *Figaro) FormsNamed(ctx context.Context, name string) ([]string, error) {
 	ctx, cancel := f.bound(ctx)
 	defer cancel()
-	ang, err := f.Angelus()
-	if err != nil {
-		return nil, err
-	}
-	resp, err := AuditAng(rpc.MethodList, "", ang).ListGlobal(ctx)
+	resp, err := f.ListGlobal(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -550,11 +557,7 @@ const MintHint = "ebac holds no grant to mint an aria: create the seat as gluck 
 func (f *Figaro) ListArias(ctx context.Context) ([]model.Aria, error) {
 	ctx, cancel := f.bound(ctx)
 	defer cancel()
-	ang, err := f.Angelus()
-	if err != nil {
-		return nil, err
-	}
-	resp, err := AuditAng(rpc.MethodList, "", ang).ListGlobal(ctx)
+	resp, err := f.ListGlobal(ctx)
 	if err != nil {
 		return nil, err
 	}

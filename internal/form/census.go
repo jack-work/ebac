@@ -42,11 +42,7 @@ var ErrCensusOverCap = errors.New("census over its read cap")
 // (and whose name extends that critic's form name) is never read. A form whose name extends another candidate's waits until that
 // candidate is read, so a child is only read when no live critic claims it.
 func (s *Store) Census(ctx context.Context) (*Census, error) {
-	ang, err := s.Fig.Angelus()
-	if err != nil {
-		return nil, err
-	}
-	resp, err := figaro.AuditAng(rpc.MethodList, "", ang).ListGlobal(ctx)
+	resp, err := s.Fig.ListGlobal(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("list forms: %w", err)
 	}

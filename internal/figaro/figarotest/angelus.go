@@ -26,6 +26,9 @@ type Angelus struct {
 	// figaro.form before it answers (on the serving connection's goroutine).
 	Rows   []rpc.FigaroInfoResponse
 	OnForm func(id string)
+	// ListGate, when set, holds every figaro.list until it is closed (a
+	// listing still in flight).
+	ListGate chan struct{}
 	// Refuse answers figaro.form on these ids with an error of this text
 	// (the daemon answering, not the wire failing).
 	Refuse map[string]string
@@ -79,6 +82,9 @@ func (a *Angelus) serve(c net.Conn) {
 	var srv *jkrpc.Server
 	srv = jkrpc.NewServer(jkrpc.NewConn(c), a.counted(map[string]jkrpc.HandlerFunc{
 		rpc.MethodList: func(context.Context, json.RawMessage) (any, error) {
+			if a.ListGate != nil {
+				<-a.ListGate
+			}
 			return rpc.ListResponse{Figaros: a.Rows}, nil
 		},
 		rpc.MethodAttach: func(_ context.Context, p json.RawMessage) (any, error) {
