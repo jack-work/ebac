@@ -73,7 +73,7 @@ const MaxListFailures = 60
 // figaroGuard re-dials figaro after a transport failure and counts listings
 // that fail in a row.
 type figaroGuard struct {
-	reset func() error // drops the cached connections (figaro.Figaro.Close)
+	reset func() error // drops the angelus and call connections, keeps the follow connection (figaro.Figaro.ResetCalls)
 	fails int
 }
 
@@ -133,7 +133,7 @@ func cmdDaemon(ctx context.Context, g globals, args []string) error {
 		fmt.Printf("ebacd: %v\n", err) // starts with empty buckets: it errs toward spending less
 	}
 
-	guard := &figaroGuard{reset: st.Fig.Close}
+	guard := &figaroGuard{reset: st.Fig.ResetCalls}
 	var fatal error
 	base := poll.Poller{Store: st, Fig: st.Fig, Plugins: pl, Out: os.Stdout, GH: g.gh, Host: g.host, BackoffDir: st.Root,
 		OTel: otel.New(os.Getenv("EBAC_OTLP_ENDPOINT"))} // the node's agent, e.g. http://127.0.0.1:4318; unset exports nothing

@@ -18,7 +18,6 @@ import (
 
 	"github.com/jack-work/figaro/api/form"
 	"github.com/jack-work/figaro/api/message"
-	"github.com/jack-work/figaro/api/rpc"
 )
 
 // Every form ebac mints carries figaro's native lifetime (system.ttl) and is
@@ -91,11 +90,7 @@ func leaseTTLFor(now time.Time, ttlMS, expiresAtMS int64, lease time.Duration) (
 func (f *Figaro) RenewLease(ctx context.Context, id string) (bool, error) {
 	ctx, cancel := f.bound(ctx)
 	defer cancel()
-	ang, err := f.Angelus()
-	if err != nil {
-		return false, err
-	}
-	resp, err := AuditAng(rpc.MethodList, "", ang).ListGlobal(ctx)
+	resp, err := f.ListGlobal(ctx)
 	if err != nil {
 		return false, fmt.Errorf("list for lease: %w", err)
 	}
@@ -323,12 +318,8 @@ func leaseTTLSpread(now time.Time, id string, ttlMS, expiresAtMS int64, lease ti
 
 func (f *Figaro) renewLeases(ctx context.Context, ids []string, lease time.Duration,
 	dueTTL func(now time.Time, id string, ttlMS, expMS int64) (time.Duration, bool), roundCap int) error {
-	ang, err := f.Angelus()
-	if err != nil {
-		return err
-	}
 	lctx, cancel := f.bound(ctx)
-	resp, err := AuditAng(rpc.MethodList, "", ang).ListGlobal(lctx)
+	resp, err := f.ListGlobal(lctx)
 	cancel()
 	if err != nil {
 		return fmt.Errorf("list for leases: %w", err)
