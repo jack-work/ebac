@@ -53,7 +53,7 @@ func (pl Plugin) Handle(ctx context.Context, req plugin.Request) (*plugin.Reply,
 		}
 	}
 	rep := &plugin.Reply{Critic: w, Done: true}
-	r, err := Run(ctx, gh, hub, prev, Pass{Watch: *w.Scout, Inputs: req.Inputs, Board: req.Board, Now: now(), OwnKeys: req.OwnKeys, Reviewers: w.Reviewers})
+	r, err := Run(ctx, gh, hub, prev, passOf(req, w, now()))
 	for _, l := range r.Log {
 		rep.Logf("%s: %s", w.Name, l)
 	}
@@ -122,4 +122,11 @@ func countsOf(v any) Counts {
 		return &n
 	}
 	return Counts{TestsRun: num("tests_run"), Crates: num("crates_checked")}
+}
+
+// passOf is a round's pass from the core's request: the cap follows the form
+// budget the core sent (CapOf).
+func passOf(req plugin.Request, w *model.Critic, now time.Time) Pass {
+	return Pass{Watch: *w.Scout, Inputs: req.Inputs, Board: req.Board, Now: now, OwnKeys: req.OwnKeys, Reviewers: w.Reviewers,
+		Cap: CapOf(req.FormBudget)}
 }
