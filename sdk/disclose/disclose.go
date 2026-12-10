@@ -1,51 +1,46 @@
 package disclose
 
 import (
-	_ "embed"
 	"fmt"
 	"os"
 	"regexp"
 	"strings"
 )
 
-// GHE text may name figaro and no other internal tool, role, node or path.
-// The deployment's list of internal names (EnvList) is the real one; the
-// embedded disclose_names.txt is a fallback that names nothing internal: one
-// case-insensitive regex per line, # comments. A figaro line is skipped.
-//
-//go:embed disclose_names.txt
-var discloseNames string
-
 type discloseTerm struct {
 	src string
 	re  *regexp.Regexp
 }
 
-// EnvList names a file that REPLACES the embedded list: the deployment's one
-// list for every GHE text (the package wrapper sets it, so the daemon, the CLI
-// and every plugin read the same file). Set but unreadable, empty or invalid:
-// the process does not start (fail closed). Unset: the embedded list.
+// EnvList names the deployment's list file, which the daemon, the CLI and
+// every plugin read. Set but unreadable, empty or invalid: the process does
+// not start. Unset or empty: no list, and every forge text is refused.
 const EnvList = "EBAC_DISCLOSE_NAMES"
+
+type terms struct {
+	list     []discloseTerm
+	deployed bool
+}
 
 var discloseTerms = mustTerms(loadTerms(os.Getenv, os.ReadFile))
 
-func loadTerms(getenv func(string) string, read func(string) ([]byte, error)) ([]discloseTerm, error) {
+func loadTerms(getenv func(string) string, read func(string) ([]byte, error)) (terms, error) {
 	p := getenv(EnvList)
 	if p == "" {
-		return parseDisclose(discloseNames), nil
+		return terms{}, nil
 	}
 	b, err := read(p)
 	if err != nil {
-		return nil, fmt.Errorf("%s=%s: %v", EnvList, p, err)
+		return terms{}, fmt.Errorf("%s=%s: %v", EnvList, p, err)
 	}
 	ts := parseDisclose(string(b))
 	if len(ts) == 0 {
-		return nil, fmt.Errorf("%s=%s: no terms", EnvList, p)
+		return terms{}, fmt.Errorf("%s=%s: no terms", EnvList, p)
 	}
-	return ts, nil
+	return terms{list: ts, deployed: true}, nil
 }
 
-func mustTerms(ts []discloseTerm, err error) []discloseTerm {
+func mustTerms(ts terms, err error) terms {
 	if err != nil {
 		panic("disclose: " + err.Error())
 	}
@@ -63,7 +58,7 @@ func parseDisclose(list string) []discloseTerm {
 		}
 		re, err := regexp.Compile("(?i)" + strings.ReplaceAll(ln, "(?=", "(?:"))
 		if err != nil {
-			panic(fmt.Sprintf("disclose_names.txt: %q: %v", ln, err))
+			panic(fmt.Sprintf("%s: %q: %v", EnvList, ln, err))
 		}
 		out = append(out, discloseTerm{ln, re})
 	}
@@ -78,13 +73,16 @@ const TestList = "# a test deployment list\n\\bhubnode\\b\n\\bwidgetbox\\b\n\\bt
 // deployment's list) and returns the restore func.
 func SetTermsForTest(list string) func() {
 	old := discloseTerms
-	discloseTerms = parseDisclose(list)
+	discloseTerms = terms{list: parseDisclose(list), deployed: true}
 	return func() { discloseTerms = old }
 }
 
 // Disclosure returns why body may not go to GHE ("" when it is clean).
 func Disclosure(body string) string {
-	for _, t := range discloseTerms {
+	if !discloseTerms.deployed {
+		return fmt.Sprintf("no internal-names list (%s unset): forge text is refused until the deployment supplies one", EnvList)
+	}
+	for _, t := range discloseTerms.list {
 		if m := t.re.FindString(body); m != "" {
 			return fmt.Sprintf("body names an internal term %q (rule %s): GHE text may name figaro and nothing else internal; rephrase in broadly known terms", m, t.src)
 		}

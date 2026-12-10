@@ -1,4 +1,0 @@
-# Built-in fallback list (case-insensitive regex, one per line). The deployment's own list of internal names
-# replaces it (EBAC_DISCLOSE_NAMES, set by the package wrapper); public ebac ships no internal name. A hit is a
-# CANDIDATE a reviewer judges in context.
-\b[0-9a-f]{8}(?:[0-9a-f]{24})?\b(?=.{0,40}\b(aria|seat|figaro)\b)

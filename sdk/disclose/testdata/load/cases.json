@@ -1,0 +1,51 @@
+[
+  {
+    "name": "unset: a clean text is refused",
+    "env": null,
+    "files": {},
+    "body": "Fixed at 1a2b3c4; the failing test now passes.",
+    "want": {"refusal": "EBAC_DISCLOSE_NAMES unset"}
+  },
+  {
+    "name": "empty: a clean text is refused",
+    "env": "",
+    "files": {},
+    "body": "Fixed at 1a2b3c4; the failing test now passes.",
+    "want": {"refusal": "EBAC_DISCLOSE_NAMES unset"}
+  },
+  {
+    "name": "unset: an empty text is refused too",
+    "env": null,
+    "files": {},
+    "body": "",
+    "want": {"refusal": "EBAC_DISCLOSE_NAMES unset"}
+  },
+  {
+    "name": "the deployment's list passes a clean text",
+    "env": "/etc/example/disclose-names",
+    "files": {"/etc/example/disclose-names": "# an example deployment list\n\\bzorblax\\b\n"},
+    "body": "Fixed at 1a2b3c4; the failing test now passes.",
+    "want": {"refusal": ""}
+  },
+  {
+    "name": "the deployment's list refuses a text naming one of its terms",
+    "env": "/etc/example/disclose-names",
+    "files": {"/etc/example/disclose-names": "# an example deployment list\n\\bzorblax\\b\n"},
+    "body": "verified on the ZORBLAX stack",
+    "want": {"refusal": "ZORBLAX"}
+  },
+  {
+    "name": "a list that cannot be read stops the process",
+    "env": "/etc/example/missing",
+    "files": {},
+    "body": "",
+    "want": {"start_error": "no such file"}
+  },
+  {
+    "name": "a list with no terms stops the process",
+    "env": "/etc/example/disclose-names",
+    "files": {"/etc/example/disclose-names": "# comments only\n\n"},
+    "body": "",
+    "want": {"start_error": "no terms"}
+  }
+]
