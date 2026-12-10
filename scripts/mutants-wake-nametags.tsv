@@ -1,0 +1,3 @@
+# keel wake nametags on one line: id file old new package test-regex
+N1-waiting-on-uncut	plugins/keel/keel/source_keel.go	strings.Join(oneLine(w.Keel.WaitingOn), " or ")	strings.Join(w.Keel.WaitingOn, " or ")	./plugins/keel/keel	TestWakeDeliveryFixture
+N2-self-alias-uncut	plugins/keel/keel/source_keel.go	strings.Cut(model.FirstLine(ref.Self[0]), " ⟩ ")	strings.Cut(strings.TrimSpace(ref.Self[0]), " ⟩ ")	./plugins/keel/keel	TestWakeDeliveryFixture

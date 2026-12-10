@@ -601,7 +601,7 @@ func deliveryLine(w *model.Critic) string {
 	}
 	head := fmt.Sprintf("ebac %s round %d: keel %s", w.Name, w.Runtime.Round, w.Keel.Repo)
 	if len(w.Keel.WaitingOn) > 0 {
-		head += ", waiting on " + strings.Join(w.Keel.WaitingOn, " or ")
+		head += ", waiting on " + strings.Join(oneLine(w.Keel.WaitingOn), " or ")
 	}
 	rv := st.Review
 	if rv == nil {
@@ -682,7 +682,7 @@ func expectedAction(w *model.Critic) string {
 
 func selfAlias(ref *model.KeelRef) string {
 	if len(ref.Self) == 1 {
-		if alias, _, ok := strings.Cut(strings.TrimSpace(ref.Self[0]), " ⟩ "); ok && alias != "" {
+		if alias, _, ok := strings.Cut(model.FirstLine(ref.Self[0]), " ⟩ "); ok && alias != "" {
 			return alias
 		}
 	}
