@@ -201,7 +201,8 @@ func (p *Poller) pollRound(ctx context.Context, name string) (err error) {
 		// (sched.firstDue) counts from the last full round.
 		w.Runtime.LastPolled = time.Now().UTC()
 	}
-	req := plugin.Request{Op: plugin.OpRound, Snapshot: prev, Seat: p.seat(ctx, w.AlertTarget()), Keys: p.withReviewCheck(ctx, w), Wake: woken}
+	seat := p.seat(ctx, w.AlertTarget())
+	req := plugin.Request{Op: plugin.OpRound, Snapshot: prev, Seat: seat, Keys: p.withReviewCheck(ctx, w, seat), Wake: woken}
 	if CommitSources[w.SourceName()] {
 		req.CommitToken = newCommitToken()
 	}

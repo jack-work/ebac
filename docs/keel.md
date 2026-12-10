@@ -67,7 +67,9 @@ check where nothing is valid). `DocRev` is the reviewed doc's current revision: 
 seat or alert role is the author. A reviewer's critic names it with `--review-of N` (`ebac add-keel`, `ebac
 set`): each round the core hands that critic N's review and verdict keys, checked against N, so the reviewer's
 form carries the same `review_state`. The named critic must be a keel critic on the same repo, not itself, and not
-itself reviewer-side; otherwise the round reads no review and the core logs why.
+itself reviewer-side, and once it holds a review, the reviewer critic's seat must hold one of that review's reviewer
+roles (the holder, as `ebac verdict` requires; a fork does not count); otherwise the round reads no review and the
+core logs why. `--review-of` refuses the same, and refuses a critic that holds no review yet.
 
 **The delivery line.** Every keel wake opens with one line: the critic, the repo, whom it waits on (`--waiting-on`), the doc and the revision read
 that round (or "rev unknown"), the open threads on the doc and on the watched paths (ids when five or fewer), and

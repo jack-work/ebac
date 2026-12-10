@@ -5,11 +5,13 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"io"
 	"strings"
 	"time"
 
 	"github.com/jack-work/ebac/internal/figaro"
 	"github.com/jack-work/ebac/internal/form"
+	"github.com/jack-work/ebac/internal/identity"
 	"github.com/jack-work/ebac/internal/poll"
 	keelcfg "github.com/jack-work/ebac/sdk/cfg/keel"
 	"github.com/jack-work/ebac/sdk/model"
@@ -80,7 +82,7 @@ func cmdAddKeel(ctx context.Context, g globals, args []string) error {
 	}
 	w := &model.Critic{Name: *name, Mode: model.ModeKeel, Source: "keel-threads", CreatedAt: time.Now().UTC(),
 		FigaroSock: g.figaro, EverySec: int(interval.Seconds()), Keel: ref, Stop: model.StopConditions{}}
-	if err := checkReviewOf(ctx, st, w); err != nil {
+	if err := checkReviewOf(ctx, st, w, *aria); err != nil {
 		return err
 	}
 	formID, err := st.Fig.FormNew(ctx, "ebac-"+*name)
@@ -223,12 +225,22 @@ func overlayScope(cur map[string]json.RawMessage, given map[string]bool, vals ma
 	return set, unset, spec, nil
 }
 
-func checkReviewOf(ctx context.Context, st *form.Store, w *model.Critic) error {
+func checkReviewOf(ctx context.Context, st *form.Store, w *model.Critic, seat string) error {
 	if w.Keel == nil || w.Keel.ReviewOf == "" {
 		return nil
 	}
 	linked, err := st.LoadCritic(ctx, w.Keel.ReviewOf)
-	if _, why := poll.ReviewSource(w, linked, err); why != "" {
+	if err == nil && len(linked.Reads["review"]) == 0 {
+		return fmt.Errorf("--review-of %s: it holds no review yet; run ebac review on it first", w.Keel.ReviewOf)
+	}
+	p := &poll.Poller{Store: st, Fig: st.Fig, Out: io.Discard}
+	dir := func() (identity.Directory, error) { return p.Directory(ctx) }
+	if seat == "" {
+		if d, derr := dir(); derr == nil {
+			seat = d.Holder[w.AlertTarget()]
+		}
+	}
+	if _, why := poll.ReviewSource(w, linked, err, seat, dir); why != "" {
 		return fmt.Errorf("--review-of %s: %s", w.Keel.ReviewOf, why)
 	}
 	return nil

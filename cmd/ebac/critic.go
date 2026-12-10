@@ -270,7 +270,7 @@ func cmdSet(ctx context.Context, g globals, args []string) error {
 		if err := setKeelWho(w, given, *paths, *waitingOn, *selfNames, *reviewOf); err != nil {
 			return err
 		}
-		if err := checkReviewOf(ctx, st, w); err != nil {
+		if err := checkReviewOf(ctx, st, w, ""); err != nil {
 			return err
 		}
 		if err := st.SaveCritic(ctx, w); err != nil {

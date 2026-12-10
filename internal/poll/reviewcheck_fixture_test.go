@@ -27,6 +27,7 @@ type reviewCheckCase struct {
 		Over string `json:"over"`
 		Role string `json:"role"`
 	} `json:"stamps"`
+	Seat      string              `json:"seat"`
 	Directory *identity.Directory `json:"directory"`
 	DirError  string              `json:"dir_error"`
 	Want      struct {
@@ -89,6 +90,7 @@ func TestReviewCheckFixture(t *testing.T) {
 			w := c.Critic
 			w.Reads = c.OwnKeys
 			in := reviewReads{
+				Seat: c.Seat,
 				Key: func() ([]byte, error) {
 					if c.KeyError != "" {
 						return nil, errors.New(c.KeyError)

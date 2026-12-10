@@ -83,8 +83,9 @@ func (p *Poller) PostCheck(ctx context.Context, caller, role string) (form, why 
 // key's stamp, and per named reviewer whether its verdict counts. The plugin
 // never reads the stamp key. Any failure (no key, a figaro read error) gives
 // a check where nothing is valid: the review fails closed.
-func (p *Poller) withReviewCheck(ctx context.Context, w *model.Critic) map[string]json.RawMessage {
+func (p *Poller) withReviewCheck(ctx context.Context, w *model.Critic, seat string) map[string]json.RawMessage {
 	in := reviewReads{
+		Seat: seat,
 		Key: func() ([]byte, error) { return identity.LoadKey(identity.KeyPath(), false) },
 		Dir: func() (identity.Directory, error) { return p.Directory(ctx) },
 	}
@@ -104,6 +105,7 @@ func (p *Poller) withReviewCheck(ctx context.Context, w *model.Critic) map[strin
 }
 
 type reviewReads struct {
+	Seat    string
 	Linked  *model.Critic
 	LoadErr error
 	Key     func() ([]byte, error)
@@ -125,7 +127,7 @@ func reviewKeys(w *model.Critic, in reviewReads) reviewKeysOut {
 	src := w
 	if of := w.Keel.ReviewOf; of != "" {
 		var why string
-		if src, why = ReviewSource(w, in.Linked, in.LoadErr); why != "" {
+		if src, why = ReviewSource(w, in.Linked, in.LoadErr, in.Seat, in.Dir); why != "" {
 			out.Logs = append(out.Logs, fmt.Sprintf("%s: review_of %s: %s", w.Name, of, why))
 		}
 	}
@@ -153,7 +155,7 @@ func reviewKeys(w *model.Critic, in reviewReads) reviewKeysOut {
 	return out
 }
 
-func ReviewSource(w, linked *model.Critic, loadErr error) (*model.Critic, string) {
+func ReviewSource(w, linked *model.Critic, loadErr error, seat string, dir func() (identity.Directory, error)) (*model.Critic, string) {
 	if w.Keel == nil || w.Keel.ReviewOf == "" {
 		return w, ""
 	}
@@ -169,7 +171,25 @@ func ReviewSource(w, linked *model.Critic, loadErr error) (*model.Critic, string
 	case linked.Keel.ReviewOf != "":
 		return nil, "is itself a reviewer-side critic (review_of " + linked.Keel.ReviewOf + ")"
 	}
-	return linked, ""
+	var cfg model.KeelReviewConfig
+	if raw := linked.Reads["review"]; len(raw) == 0 || json.Unmarshal(raw, &cfg) != nil || len(cfg.Reviewers) == 0 {
+		return linked, ""
+	}
+	if seat == "" {
+		return nil, "the critic has no seat"
+	}
+	d, err := dir()
+	if err != nil {
+		return nil, "role check: " + err.Error()
+	}
+	names := make([]string, len(cfg.Reviewers))
+	for i, role := range cfg.Reviewers {
+		if _, ok, _ := d.MayVerdict(seat, role); ok {
+			return linked, ""
+		}
+		names[i] = model.FirstLine(role)
+	}
+	return nil, fmt.Sprintf("its seat holds none of %s's reviewer roles (%s)", linked.Name, strings.Join(names, ", "))
 }
 
 // stampKeyMissingLogged: the missing stamp key was reported once this process.
