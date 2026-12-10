@@ -1,0 +1,3 @@
+# keel review keys: id file old new package test-regex
+RC1-own-keys-kept	internal/poll/identity.go	if k != "review" && k != "verdict" {	if true || k != "review" && k != "verdict" {	./internal/poll	TestReviewCheckFixture
+RC2-stamps-over-reviewer	internal/poll/identity.go	reviewCheck(src, src.Reads["review"]	reviewCheck(w, src.Reads["review"]	./internal/poll	TestReviewCheckFixture

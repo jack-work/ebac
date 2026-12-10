@@ -103,8 +103,8 @@ A7-ls-flag	internal/fleet/roster.go	\tcase w.NoAuthority:\n\t\treturn model.NoAu
 A8-apply-write	sdk/model/authority.go	\tsetb("write", w.Write, a.Write, &w.Write)\n		./sdk/model	TestAuthorityApply
 A9-apply-source	sdk/model/authority.go	\tset("source", w.Source, a.Source, &w.Source)\n		./sdk/model	TestAuthorityApply
 A10-apply-approver	sdk/model/authority.go	\t\tset("org_approve.approver", o.Approver, a.Approver, &o.Approver)\n		./sdk/model	TestAuthorityApply
-S1-missing-once	internal/poll/identity.go	\t\tif !errors.Is(err, os.ErrNotExist) || !stampKeyMissingLogged.Swap(true) {	\t\tif !errors.Is(err, os.ErrNotExist) || true {	./internal/poll	TestMissingStampKey
-S2-other-always	internal/poll/identity.go	\t\tif !errors.Is(err, os.ErrNotExist) || !stampKeyMissingLogged.Swap(true) {	\t\tif errors.Is(err, os.ErrNotExist) && !stampKeyMissingLogged.Swap(true) {	./internal/poll	TestMissingStampKey
+S1-missing-once	internal/poll/identity.go	(!errors.Is(err, os.ErrNotExist) || !stampKeyMissingLogged.Swap(true))	(!errors.Is(err, os.ErrNotExist) || true)	./internal/poll	TestMissingStampKey
+S2-other-always	internal/poll/identity.go	(!errors.Is(err, os.ErrNotExist) || !stampKeyMissingLogged.Swap(true))	(errors.Is(err, os.ErrNotExist) && !stampKeyMissingLogged.Swap(true))	./internal/poll	TestMissingStampKey
 A12-least-source-mode	internal/form/formstate.go	\tleast.Source, least.Mode = "", "" // a critic with no authority runs nothing (review f0f3a1d9 B2)\n		./internal/form	TestAuthorityComesFrom
 A13-adopt-authority	internal/form/formstate.go	\tfresh.FormIgnored = append(fresh.FormIgnored, applyAuthority(&fresh)...)\n		./internal/form	TestAdoptWrittenReappliesAuthority
 A14-poll-refuses	internal/poll/poll.go	\tif w.NoAuthority {\n\t\treturn fmt.Errorf("%s: %s", w.Name, model.NoAuthorityNote(w.FormID))\n\t}	\t_ = model.NoAuthorityNote	./internal/poll	TestPollRefusesNoAuthority

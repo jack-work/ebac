@@ -84,35 +84,73 @@ func (p *Poller) PostCheck(ctx context.Context, caller, role string) (form, why 
 // never reads the stamp key. Any failure (no key, a figaro read error) gives
 // a check where nothing is valid: the review fails closed.
 func (p *Poller) withReviewCheck(ctx context.Context, w *model.Critic) map[string]json.RawMessage {
-	if w.SourceName() != "keel-threads" || w.Keel == nil {
-		return w.Reads
+	in := reviewReads{
+		Key: func() ([]byte, error) { return identity.LoadKey(identity.KeyPath(), false) },
+		Dir: func() (identity.Directory, error) { return p.Directory(ctx) },
 	}
+	if w.SourceName() == "keel-threads" && w.Keel != nil && w.Keel.ReviewOf != "" {
+		in.Linked, in.LoadErr = p.Store.LoadCritic(ctx, w.Keel.ReviewOf)
+	}
+	out := reviewKeys(w, in)
+	for _, l := range out.Logs {
+		fmt.Fprintln(p.Out, l)
+	}
+	// No key yet is normal until the first ebac review makes one: say so
+	// once per process, not every round. Any other failure every time.
+	if err := out.KeyErr; err != nil && (!errors.Is(err, os.ErrNotExist) || !stampKeyMissingLogged.Swap(true)) {
+		fmt.Fprintf(p.Out, "%s: review check: %v\n", out.Source, err)
+	}
+	return out.Keys
+}
+
+type reviewReads struct {
+	Linked  *model.Critic
+	LoadErr error
+	Key     func() ([]byte, error)
+	Dir     func() (identity.Directory, error)
+}
+
+type reviewKeysOut struct {
+	Keys   map[string]json.RawMessage
+	Logs   []string
+	Source string
+	KeyErr error
+}
+
+func reviewKeys(w *model.Critic, in reviewReads) reviewKeysOut {
+	if w.SourceName() != "keel-threads" || w.Keel == nil {
+		return reviewKeysOut{Keys: w.Reads}
+	}
+	var out reviewKeysOut
 	src := w
 	if of := w.Keel.ReviewOf; of != "" {
-		linked, err := p.Store.LoadCritic(ctx, of)
 		var why string
-		if src, why = ReviewSource(w, linked, err); why != "" {
-			fmt.Fprintf(p.Out, "%s: review_of %s: %s\n", w.Name, of, why)
+		if src, why = ReviewSource(w, in.Linked, in.LoadErr); why != "" {
+			out.Logs = append(out.Logs, fmt.Sprintf("%s: review_of %s: %s", w.Name, of, why))
 		}
 	}
 	if src == w && len(w.Reads["review"]) == 0 {
-		return w.Reads
+		out.Keys = w.Reads
+		return out
 	}
-	keys := make(map[string]json.RawMessage, len(w.Reads)+1)
+	out.Keys = make(map[string]json.RawMessage, len(w.Reads)+1)
 	for k, v := range w.Reads {
 		if k != "review" && k != "verdict" {
-			keys[k] = v
+			out.Keys[k] = v
 		}
 	}
 	if src == nil || len(src.Reads["review"]) == 0 {
-		return keys
+		return out
 	}
-	keys["review"] = src.Reads["review"]
+	out.Keys["review"] = src.Reads["review"]
 	if v := src.Reads["verdict"]; len(v) > 0 {
-		keys["verdict"] = v
+		out.Keys["verdict"] = v
 	}
-	keys[model.KeelReviewCheckKey] = model.MustJSON(p.reviewCheck(ctx, src, src.Reads["review"], src.Reads["verdict"]))
-	return keys
+	out.Source = src.Name
+	var chk model.KeelReviewCheck
+	chk, out.KeyErr = reviewCheck(src, src.Reads["review"], src.Reads["verdict"], in.Key, in.Dir)
+	out.Keys[model.KeelReviewCheckKey] = model.MustJSON(chk)
+	return out
 }
 
 func ReviewSource(w, linked *model.Critic, loadErr error) (*model.Critic, string) {
@@ -137,30 +175,26 @@ func ReviewSource(w, linked *model.Critic, loadErr error) (*model.Critic, string
 // stampKeyMissingLogged: the missing stamp key was reported once this process.
 var stampKeyMissingLogged atomic.Bool
 
-func (p *Poller) reviewCheck(ctx context.Context, w *model.Critic, rawCfg, rawVerdicts json.RawMessage) model.KeelReviewCheck {
+func reviewCheck(w *model.Critic, rawCfg, rawVerdicts json.RawMessage, loadKey func() ([]byte, error),
+	dir func() (identity.Directory, error)) (model.KeelReviewCheck, error) {
 	var chk model.KeelReviewCheck
 	var cfg model.KeelReviewConfig
 	if json.Unmarshal(rawCfg, &cfg) != nil {
-		return chk
+		return chk, nil
 	}
-	key, err := identity.LoadKey(identity.KeyPath(), false)
+	key, err := loadKey()
 	if err != nil {
-		// No key yet is normal until the first ebac review makes one: say so
-		// once per process, not every round. Any other failure every time.
-		if !errors.Is(err, os.ErrNotExist) || !stampKeyMissingLogged.Swap(true) {
-			fmt.Fprintf(p.Out, "%s: review check: %v\n", w.Name, err)
-		}
-		return chk
+		return chk, err
 	}
 	chk.Config = identity.Verify(key, cfg.Stamp, model.KeelConfigStampFields(w.FormID, w.Name, w.Keel.Repo, cfg)...)
 	chk.Roles = map[string]model.KeelRoleCheck{}
 	verdicts := map[string]json.RawMessage{}
 	_ = json.Unmarshal(rawVerdicts, &verdicts)
-	d, derr := p.Directory(ctx)
+	d, derr := dir()
 	for _, role := range cfg.Reviewers {
 		chk.Roles[role] = checkVerdict(key, w, cfg, role, verdicts[role], d, derr)
 	}
-	return chk
+	return chk, nil
 }
 
 // checkVerdict says whether one reviewer's verdict counts now.

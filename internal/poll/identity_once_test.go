@@ -20,10 +20,11 @@ func TestMissingStampKeyLoggedOnce(t *testing.T) {
 	t.Cleanup(func() { stampKeyMissingLogged.Store(false) })
 	var out bytes.Buffer
 	p := &Poller{Out: &out}
-	w := &model.Critic{Name: "keel-x", FormID: "@f", Keel: &model.KeelRef{Repo: "a/b"}}
-	cfg := json.RawMessage(`{"reviewers":["reviewer"]}`)
+	cfg := json.RawMessage(`{"doc":"d.md","reviewers":["reviewer"]}`)
+	w := &model.Critic{Name: "keel-x", FormID: "@f", Source: "keel-threads", Keel: &model.KeelRef{Repo: "a/b"},
+		Reads: map[string]json.RawMessage{"review": cfg}}
 	for i := 0; i < 3; i++ {
-		p.reviewCheck(t.Context(), w, cfg, nil)
+		p.withReviewCheck(t.Context(), w)
 	}
 	if n := strings.Count(out.String(), "review check: stamp key"); n != 1 {
 		t.Fatalf("missing key logged %d times in 3 rounds, want 1:\n%s", n, out.String())
@@ -33,7 +34,7 @@ func TestMissingStampKeyLoggedOnce(t *testing.T) {
 	t.Setenv("EBAC_STAMP_KEY", short)
 	out.Reset()
 	for i := 0; i < 2; i++ {
-		p.reviewCheck(t.Context(), w, cfg, nil)
+		p.withReviewCheck(t.Context(), w)
 	}
 	if n := strings.Count(out.String(), "want 32"); n != 2 {
 		t.Fatalf("a short key logged %d times in 2 rounds, want 2:\n%s", n, out.String())
