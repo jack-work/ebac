@@ -168,14 +168,9 @@ func FuzzKeelDiffInvariants(f *testing.F) {
 			if exactly(who, ref.Self) {
 				t.Fatalf("the seat's own comment %s was announced", e.Comment)
 			}
-			if e.Tier == model.TierWake {
-				if !shouldWake(who, ref) {
-					t.Fatalf("wake for %q/%q who is neither waited-on nor a stranger", c.Author, c.Account)
-				}
-				_, had := before[e.Comment]
-				if had && resolved[e.ThreadID] {
-					t.Fatalf("an edit in a resolved thread woke the seat: %+v", e)
-				}
+			_, had := before[e.Comment]
+			if wake := !had || !resolved[e.ThreadID]; (e.Tier == model.TierWake) != wake {
+				t.Fatalf("comment %s by %q/%q (edit %v, resolved %v): tier %v", e.Comment, c.Author, c.Account, had, resolved[e.ThreadID], e.Tier)
 			}
 			if _, ok := items["keel-"+e.Comment]; !ok {
 				t.Fatalf("event %s has no inbox item", e.Comment)

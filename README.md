@@ -263,9 +263,11 @@ threads fetch). A bad value keeps the last good scope and says why in `scope_err
 
 The keel watch's **who and where** are `--waiting-on`, `--self` and `--paths` (`ebac add-keel`, and
 `ebac set --critic N` on a live critic, replacing what it held). `--waiting-on` and `--self` are keel's
-nametags exactly as `/threads` shows them (`admin ⟩ admin`, `Reviewer ⟩ admin`): a bare name matches no
-comment, so it never wakes the seat and never silences the seat's own, and both verbs refuse it; a critic
-that already holds one shows it in `ebac show` and in `ebac ls` health. `--paths` are `path.Match` globs
+nametags exactly as `/threads` shows them (`admin ⟩ admin`, `Reviewer ⟩ admin`). Every comment not signed
+exactly with one of the seat's own nametags wakes it, whatever alias it carries: `--waiting-on` is a label
+the wake's delivery line shows, never a filter, and `--self` silences the seat's own. A bare name matches no
+comment, so it would never silence the seat's own, and both verbs refuse it; a critic that already holds one
+shows it in `ebac show` and in `ebac ls` health. `--paths` are `path.Match` globs
 on the file path (`*` is one segment, so `*/*/*/widget-design*.md` takes every revision of a dated
 note) and `dir/**` for a subtree; `**` anywhere else matches nothing and is refused. A feed critic
 (`--feed`, the default) records the threads once and then reads only feed events, so `ebac show` gives
@@ -287,7 +289,7 @@ plugin recomputes `review_state` from that, the threads and the doc's revision r
 every named reviewer's verdict counts at the current revision and no thread on the doc is open. Anything
 unreadable is never pass, and a hand-written `review_state` is overwritten on the next round. A reviewer's own
 keel critic follows the review with `--review-of N`, and every keel wake opens with a delivery line naming the
-critic, doc, revision, open threads and `review_state`, then the woken side's next step (docs/keel.md).
+critic, whom it waits on, doc, revision, open threads and `review_state`, then the woken side's next step (docs/keel.md).
 
 **Trust limit: `review_state` is ADVISORY, not a gate,** until figaro attests who wrote a form patch. Known
 bypasses: (1) the caller is an unattested claim: the wrapper passes FIGARO_ARIA, which each seat sets for itself,

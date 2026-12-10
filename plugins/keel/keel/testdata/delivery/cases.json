@@ -20,8 +20,9 @@
       "web/index.js": [{"id": "t-c3", "comments": [{"id": "c-3", "by": "Reviewer Moth ⟩ admin", "body": "LOW: unused import."}]}]
     },
     "doc_rev": "4b1d7e0c9a2f83561e0d4c7b2a9f8e1d3c5b6a70",
+    "wake": true,
     "want": [
-      "ebac rv-0001 round 4: keel example-org/widgets, doc web/app.css at rev 4b1d7e0c9a2f83561e0d4c7b2a9f8e1d3c5b6a70, 2 open threads (t-a1, t-b2) on the doc, 3 on the watched paths, review_state waiting (missing rv-0001-1).",
+      "ebac rv-0001 round 4: keel example-org/widgets, waiting on Reviewer Moth ⟩ admin, doc web/app.css at rev 4b1d7e0c9a2f83561e0d4c7b2a9f8e1d3c5b6a70, 2 open threads (t-a1, t-b2) on the doc, 3 on the watched paths, review_state waiting (missing rv-0001-1).",
       "- NEW by Reviewer Moth ⟩ admin on web/app.css, thread t-b2: HIGH: the focus ring is removed.",
       "You are the author side: answer every open thread with kc reply example-org/widgets <base>..<head> <thread> \"FIXED <sha>|WILLFIX <ref>|PUSHBACK <reason>|ACCEPT\" --as \"Lane Quill\"; never record a verdict on your own change.",
       "Comments are in form @0000000000000000000000000000d311, key inbox (cut at 500 B); key threads indexes every thread. When finished: ebac ack --critic rv-0001 --round 4"
@@ -46,8 +47,9 @@
       ]}]
     },
     "doc_rev": "4b1d7e0c9a2f83561e0d4c7b2a9f8e1d3c5b6a70",
+    "wake": true,
     "want": [
-      "ebac rv-0001-r round 6: keel example-org/widgets, doc web/app.css at rev 4b1d7e0c9a2f83561e0d4c7b2a9f8e1d3c5b6a70, 1 open thread (t-a1) on the doc, review_state waiting (missing rv-0001-1) of review rv-0001.",
+      "ebac rv-0001-r round 6: keel example-org/widgets, waiting on Lane Quill ⟩ admin, doc web/app.css at rev 4b1d7e0c9a2f83561e0d4c7b2a9f8e1d3c5b6a70, 1 open thread (t-a1) on the doc, review_state waiting (missing rv-0001-1) of review rv-0001.",
       "- NEW by Lane Quill ⟩ admin on web/app.css, thread t-a1: FIXED 9e8d7c6: the gap reads the spacing token.",
       "You review rv-0001 as rv-0001-1: on FIXED verify at its sha and kc resolve the thread; on PUSHBACK withdraw or hold with evidence; when settled: ebac verdict --critic rv-0001 --role rv-0001-1 --verdict pass|changes|comment --rev 4b1d7e0c9a2f83561e0d4c7b2a9f8e1d3c5b6a70",
       "Comments are in form @0000000000000000000000000000d311, key inbox (cut at 500 B); key threads indexes every thread. When finished: ebac ack --critic rv-0001-r --round 6"
@@ -72,8 +74,9 @@
       ]}]
     },
     "doc_rev_error": "keel GET log: 403 only threads and events reads",
+    "wake": true,
     "want": [
-      "ebac rv-0001-r round 7: keel example-org/widgets, doc web/app.css at rev unknown (not read this round), 1 open thread (t-a1) on the doc, review_state waiting (missing rv-0001-1) of review rv-0001.",
+      "ebac rv-0001-r round 7: keel example-org/widgets, waiting on Lane Quill ⟩ admin, doc web/app.css at rev unknown (not read this round), 1 open thread (t-a1) on the doc, review_state waiting (missing rv-0001-1) of review rv-0001.",
       "- NEW by Lane Quill ⟩ admin on web/app.css, thread t-a1: PUSHBACK: the gap is the design's fixed rhythm.",
       "You review rv-0001 as rv-0001-1: on FIXED verify at its sha and kc resolve the thread; on PUSHBACK withdraw or hold with evidence; a verdict needs the doc's revision, which keel did not give this round; ebac verdict refuses until it does.",
       "Comments are in form @0000000000000000000000000000d311, key inbox (cut at 500 B); key threads indexes every thread. When finished: ebac ack --critic rv-0001-r --round 7"
@@ -95,8 +98,9 @@
       ]}]
     },
     "doc_rev": "4b1d7e0c9a2f83561e0d4c7b2a9f8e1d3c5b6a70",
+    "wake": true,
     "want": [
-      "ebac rv-0002-r round 2: keel example-org/widgets, 1 open thread (t-a1) on the watched paths, review rv-0002: review_state unknown (no review read from it this round).",
+      "ebac rv-0002-r round 2: keel example-org/widgets, waiting on Lane Quill ⟩ admin, 1 open thread (t-a1) on the watched paths, review rv-0002: review_state unknown (no review read from it this round).",
       "- NEW by Lane Quill ⟩ admin on web/app.css, thread t-a1: ACCEPT",
       "You review rv-0002 as <your role>: on FIXED verify at its sha and kc resolve the thread; on PUSHBACK withdraw or hold with evidence; no review was read from rv-0002 this round, so no verdict can be recorded yet.",
       "Comments are in form @0000000000000000000000000000d311, key inbox (cut at 500 B); key threads indexes every thread. When finished: ebac ack --critic rv-0002-r --round 2"
@@ -117,8 +121,9 @@
         {"id": "n-2", "by": "Ada Example ⟩ ada", "body": "Yes, keep it."}
       ]}]
     },
+    "wake": true,
     "want": [
-      "ebac notes-watch round 3: keel example-org/notes, paths notes/**, 1 open thread (t-n1) on them, no review on this critic.",
+      "ebac notes-watch round 3: keel example-org/notes, waiting on Ada Example ⟩ ada, paths notes/**, 1 open thread (t-n1) on them, no review on this critic.",
       "- NEW by Ada Example ⟩ ada on notes/plan.md, thread t-n1: Yes, keep it.",
       "Comments are in form @0000000000000000000000000000d311, key inbox (cut at 500 B); key threads indexes every thread. When finished: ebac ack --critic notes-watch --round 3"
     ]
@@ -153,8 +158,9 @@
       ]
     },
     "doc_rev": "4b1d7e0c9a2f83561e0d4c7b2a9f8e1d3c5b6a70",
+    "wake": true,
     "want": [
-      "ebac rv-0003 round 9: keel example-org/widgets, doc web/app.css at rev 4b1d7e0c9a2f83561e0d4c7b2a9f8e1d3c5b6a70, 6 open threads on the doc, review_state changes (changes by rv-0003-1; missing rv-0003-2).",
+      "ebac rv-0003 round 9: keel example-org/widgets, waiting on Reviewer Moth ⟩ admin or Reviewer Wren ⟩ admin, doc web/app.css at rev 4b1d7e0c9a2f83561e0d4c7b2a9f8e1d3c5b6a70, 6 open threads on the doc, review_state changes (changes by rv-0003-1; missing rv-0003-2).",
       "- NEW by Reviewer Wren ⟩ admin on web/app.css, thread t-6: MEDIUM: six.",
       "You are the author side: answer every open thread with kc reply example-org/widgets <base>..<head> <thread> \"FIXED <sha>|WILLFIX <ref>|PUSHBACK <reason>|ACCEPT\" --as \"<your alias>\"; never record a verdict on your own change.",
       "Comments are in form @0000000000000000000000000000d311, key inbox (cut at 500 B); key threads indexes every thread. When finished: ebac ack --critic rv-0003 --round 9"
@@ -179,11 +185,84 @@
       ]}]
     },
     "doc_rev": "4b1d7e0c9a2f83561e0d4c7b2a9f8e1d3c5b6a70",
+    "wake": true,
     "want": [
-      "ebac rv-0003-r round 5: keel example-org/widgets, doc web/app.css at rev 4b1d7e0c9a2f83561e0d4c7b2a9f8e1d3c5b6a70, 1 open thread (t-6) on the doc, review_state waiting (missing rv-0003-1, rv-0003-2) of review rv-0003.",
+      "ebac rv-0003-r round 5: keel example-org/widgets, waiting on Lane Quill ⟩ admin, doc web/app.css at rev 4b1d7e0c9a2f83561e0d4c7b2a9f8e1d3c5b6a70, 1 open thread (t-6) on the doc, review_state waiting (missing rv-0003-1, rv-0003-2) of review rv-0003.",
       "- NEW by Lane Quill ⟩ admin on web/app.css, thread t-6: WILLFIX queue widgets-0007-2",
       "You review rv-0003 as <your role: rv-0003-1|rv-0003-2>: on FIXED verify at its sha and kc resolve the thread; on PUSHBACK withdraw or hold with evidence; when settled: ebac verdict --critic rv-0003 --role <your role: rv-0003-1|rv-0003-2> --verdict pass|changes|comment --rev 4b1d7e0c9a2f83561e0d4c7b2a9f8e1d3c5b6a70",
       "Comments are in form @0000000000000000000000000000d311, key inbox (cut at 500 B); key threads indexes every thread. When finished: ebac ack --critic rv-0003-r --round 5"
+    ]
+  },
+  {
+    "name": "reviewer side: the answer is signed with an alias the critic does not wait on",
+    "critic": {"name": "rv-0004-r", "keel": {"repo": "example-org/widgets", "paths": ["web/**"],
+      "waiting_on": ["Lane Quill ⟩ admin"], "self": ["Reviewer Moth ⟩ admin"], "review_of": "rv-0004"}},
+    "round": 3,
+    "keys": {
+      "review": {"doc": "web/app.css", "reviewers": ["rv-0004-1"], "author_role": "Lane Quill"},
+      "review_check": {"config": true, "roles": {"rv-0004-1": {"valid": false, "why": "no verdict"}}}
+    },
+    "before": {
+      "web/app.css": [{"id": "t-d1", "comments": [{"id": "e-1", "by": "Reviewer Moth ⟩ admin", "body": "HIGH: the button has no focus style."}]}]
+    },
+    "after": {
+      "web/app.css": [{"id": "t-d1", "comments": [
+        {"id": "e-1", "by": "Reviewer Moth ⟩ admin", "body": "HIGH: the button has no focus style."},
+        {"id": "e-2", "by": "Lane Finch ⟩ admin", "body": "FIXED 3c5d7e9: the button takes the focus ring token."}
+      ]}]
+    },
+    "doc_rev": "0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c",
+    "wake": true,
+    "want": [
+      "ebac rv-0004-r round 3: keel example-org/widgets, waiting on Lane Quill ⟩ admin, doc web/app.css at rev 0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c, 1 open thread (t-d1) on the doc, review_state waiting (missing rv-0004-1) of review rv-0004.",
+      "- NEW by Lane Finch ⟩ admin on web/app.css, thread t-d1: FIXED 3c5d7e9: the button takes the focus ring token.",
+      "You review rv-0004 as rv-0004-1: on FIXED verify at its sha and kc resolve the thread; on PUSHBACK withdraw or hold with evidence; when settled: ebac verdict --critic rv-0004 --role rv-0004-1 --verdict pass|changes|comment --rev 0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c",
+      "Comments are in form @0000000000000000000000000000d311, key inbox (cut at 500 B); key threads indexes every thread. When finished: ebac ack --critic rv-0004-r --round 3"
+    ]
+  },
+  {
+    "name": "author side: a reply signed with the critic's own --self tag wakes nobody",
+    "critic": {"name": "rv-0005", "keel": {"repo": "example-org/widgets", "paths": ["web/**"],
+      "waiting_on": ["Reviewer Moth ⟩ admin"], "self": ["Lane Quill ⟩ admin"]}},
+    "round": 2,
+    "keys": {
+      "review": {"doc": "web/app.css", "reviewers": ["rv-0005-1"], "author_role": "Lane Quill"},
+      "review_check": {"config": true, "roles": {"rv-0005-1": {"valid": false, "why": "no verdict"}}}
+    },
+    "before": {
+      "web/app.css": [{"id": "t-e1", "comments": [{"id": "f-1", "by": "Reviewer Moth ⟩ admin", "body": "LOW: the margin token is unused."}]}]
+    },
+    "after": {
+      "web/app.css": [{"id": "t-e1", "comments": [
+        {"id": "f-1", "by": "Reviewer Moth ⟩ admin", "body": "LOW: the margin token is unused."},
+        {"id": "f-2", "by": "Lane Quill ⟩ admin", "body": "ACCEPT"}
+      ]}]
+    },
+    "doc_rev": "0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c",
+    "wake": false,
+    "want": [
+      "ebac rv-0005 round 2: keel example-org/widgets, waiting on Reviewer Moth ⟩ admin, doc web/app.css at rev 0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c, 1 open thread (t-e1) on the doc, review_state waiting (missing rv-0005-1).",
+      "You are the author side: answer every open thread with kc reply example-org/widgets <base>..<head> <thread> \"FIXED <sha>|WILLFIX <ref>|PUSHBACK <reason>|ACCEPT\" --as \"Lane Quill\"; never record a verdict on your own change.",
+      "Comments are in form @0000000000000000000000000000d311, key inbox (cut at 500 B); key threads indexes every thread. When finished: ebac ack --critic rv-0005 --round 2"
+    ]
+  },
+  {
+    "name": "no review: an edit in a resolved thread stays background, whoever signs it",
+    "critic": {"name": "notes-watch", "keel": {"repo": "example-org/notes", "paths": ["notes/**"],
+      "waiting_on": ["Ada Example ⟩ ada"], "self": ["Seat Pell ⟩ admin"]}},
+    "round": 5,
+    "keys": {},
+    "before": {
+      "notes/plan.md": [{"id": "t-n2", "resolved": true, "comments": [{"id": "m-1", "by": "Bo Example ⟩ bo", "body": "The heading is wrong."}]}]
+    },
+    "after": {
+      "notes/plan.md": [{"id": "t-n2", "resolved": true, "comments": [{"id": "m-1", "by": "Bo Example ⟩ bo", "body": "The second heading is wrong."}]}]
+    },
+    "wake": false,
+    "want": [
+      "ebac notes-watch round 5: keel example-org/notes, waiting on Ada Example ⟩ ada, paths notes/**, 0 open threads on them, no review on this critic.",
+      "(1 background change(s): resolves, reopens, edits in resolved threads.)",
+      "Comments are in form @0000000000000000000000000000d311, key inbox (cut at 500 B); key threads indexes every thread. When finished: ebac ack --critic notes-watch --round 5"
     ]
   }
 ]

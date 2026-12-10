@@ -659,10 +659,8 @@ const ModeKeel Mode = "keel"
 // KeelRef is a keel-threads watch: one keel repo's comment threads, read
 // through ebac's own unix socket endpoint (read-only, GET threads only).
 type KeelRef struct {
-	Repo  string   `json:"repo"`            // owner/name; the viewer id is owner-name
-	Paths []string `json:"paths,omitempty"` // globs; empty = every path
-	// WaitingOn are the authors whose new or edited comment in an open
-	// thread wakes the seat (display name, account or alias).
+	Repo      string   `json:"repo"`            // owner/name; the viewer id is owner-name
+	Paths     []string `json:"paths,omitempty"` // globs; empty = every path
 	WaitingOn []string `json:"waiting_on"`
 	// Self are the seat's own names: their comments are never announced.
 	Self      []string `json:"self,omitempty"`

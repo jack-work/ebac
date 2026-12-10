@@ -15,7 +15,8 @@ import (
 
 // deliveryCase is one row of testdata/delivery/cases.json: a keel critic, the
 // keys the core hands its round, the threads before and after, what keel
-// answers for the doc's revision, and the wake text the round's events give.
+// answers for the doc's revision, whether the round wakes the seat, and the
+// wake text the round's events give.
 type deliveryCase struct {
 	Name     string                     `json:"name"`
 	Critic   json.RawMessage            `json:"critic"`
@@ -25,6 +26,7 @@ type deliveryCase struct {
 	After    map[string][]fixtureThread `json:"after"`
 	DocRev   string                     `json:"doc_rev"`
 	DocRevEr string                     `json:"doc_rev_error"`
+	Wake     *bool                      `json:"wake"`
 	Want     []string                   `json:"want"`
 }
 
@@ -98,6 +100,16 @@ func TestWakeDeliveryFixture(t *testing.T) {
 			rep, err = pl.Handle(ctx, plugin.Request{Op: plugin.OpRound, Critic: w, Keys: c.Keys})
 			if err != nil || rep.Error != "" {
 				t.Fatalf("round: %v %s", err, rep.Error)
+			}
+			if c.Wake == nil {
+				t.Fatal("the row states no wake")
+			}
+			woke := false
+			for _, e := range rep.Events {
+				woke = woke || e.Tier == model.TierWake
+			}
+			if woke != *c.Wake {
+				t.Errorf("wake %v, want %v (events %+v)", woke, *c.Wake, rep.Events)
 			}
 			w = *rep.Critic
 			br, err := pl.Handle(ctx, plugin.Request{Op: plugin.OpBrief, Critic: w, Pending: rep.Events})

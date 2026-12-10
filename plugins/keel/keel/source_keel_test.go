@@ -80,13 +80,13 @@ func TestKeelFirstRoundSilentThenOwnerReplyWakes(t *testing.T) {
 	}
 }
 
-func TestKeelOtherAuthorRecordsOwnIsSilent(t *testing.T) {
+func TestKeelOtherAuthorWakesOwnIsSilent(t *testing.T) {
 	q := th("t1", false, cm("c1", "figaro-seat ⟩ jack", "question?"))
 	st := baseline(t, ref(), map[string][]Thread{"doc/a.md": {q}})
 	q.Comments = append(q.Comments, cm("c2", "Liang Shi ⟩ jack", "my two cents"), cm("c3", "figaro-seat ⟩ jack", "follow-up"))
 	ev, items, _ := keelDiff(st, ref(), map[string][]Thread{"doc/a.md": {q}})
-	if len(ev) != 1 || ev[0].Comment != "c2" || ev[0].Tier != model.TierRecord {
-		t.Fatalf("events = %+v; want only c2, recorded", ev)
+	if len(ev) != 1 || ev[0].Comment != "c2" || ev[0].Tier != model.TierWake {
+		t.Fatalf("events = %+v; want only c2, waking", ev)
 	}
 	if _, own := items["keel-c3"]; own || items["keel-c2"].Body == "" {
 		t.Fatalf("items = %v; want c2 and not the seat's own c3", items)
@@ -149,28 +149,25 @@ func TestKeelPathFilter(t *testing.T) {
 	}
 }
 
-func TestKeelThreadsPathMatchesExactlyOnThePrincipal(t *testing.T) {
+func TestKeelThreadsPathMatchesSelfExactlyOnThePrincipal(t *testing.T) {
 	r := ref()
+	r.Self = []string{"figaro-seat ⟩ operator"}
 	for _, tc := range []struct {
-		c          Comment
-		self, wake bool
+		c    Comment
+		self bool
 	}{
-		{cm("1", owner, ""), false, true},
-		{cm("2", "figaro-seat ⟩ jack", ""), true, false},
-		{cm("3", "ADA EXAMPLE ⟩ jack", ""), false, false},
-		{cm("4", "jack", ""), false, false},
-		{Comment{Author: "Ada Example ⟩ jack ⟩ x", Account: "jack"}, false, false},
-		{Comment{Author: owner, Account: "eve", Alias: "Ada Example"}, false, true},
-		{Comment{Author: "figaro-seat ⟩ eve", Account: "eve", Alias: "figaro-seat"}, false, true},
-		{Comment{Author: "figaro-seat", Account: "eve"}, false, true},
-		{Comment{}, false, true},
+		{cm("1", owner, ""), false},
+		{cm("2", "figaro-seat ⟩ operator", ""), true},
+		{cm("3", "FIGARO-SEAT ⟩ operator", ""), false},
+		{cm("4", "operator", ""), false},
+		{Comment{Author: "figaro-seat ⟩ operator ⟩ x", Account: "operator"}, false},
+		{Comment{Author: "figaro-seat ⟩ eve", Account: "eve", Alias: "figaro-seat"}, false},
+		{Comment{Author: "figaro-seat", Account: "eve"}, false},
+		{Comment{}, false},
 	} {
 		who := FeedEvent{Signed: tc.c.Author, Author: tc.c.Account}
 		if got := exactly(who, r.Self); got != tc.self {
 			t.Errorf("self(%+v) = %v, want %v", tc.c, got, tc.self)
-		}
-		if got := !exactly(who, r.Self) && shouldWake(who, r); got != tc.wake {
-			t.Errorf("wake(%+v) = %v, want %v", tc.c, got, tc.wake)
 		}
 	}
 }
@@ -190,7 +187,7 @@ func TestKeelThreadsPathAStrangerSigningTheSeatsNameWakes(t *testing.T) {
 	for _, e := range ev {
 		got[e.Comment] = e.Tier
 	}
-	want := map[string]model.Tier{"s1": model.TierWake, "s2": model.TierWake, "g1": model.TierWake, "x1": model.TierRecord}
+	want := map[string]model.Tier{"s1": model.TierWake, "s2": model.TierWake, "g1": model.TierWake, "x1": model.TierWake}
 	if len(got) != len(want) {
 		t.Fatalf("events %v, want %v", got, want)
 	}

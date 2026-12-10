@@ -34,11 +34,11 @@ const usage = `ebac — snapshot GitHub pull requests into figaro forms and wake
                                             (form keys paths, title_match; bad value -> last good + filter_error)
   ebac set --critic N [--paths GLOB[,GLOB]] [--waiting-on NAMETAG[,..]] [--self NAMETAG[,..]] [--review-of C]   a keel critic's globs, nametags and review critic, replacing them
   ebac add-keel --name N --repo O/R [--paths GLOB[,GLOB]] [--aria SEAT | --alert @ROLE] --waiting-on "alias ⟩ account[,..]"
-              [--self "alias ⟩ account,.."] [--every 45s]  watch one keel repo's comment threads: wake when A answers (5m with --feed=false)
+              [--self "alias ⟩ account,.."] [--every 45s]  watch one keel repo's comment threads: wake on any comment not by --self (5m with --feed=false)
               [--feed=false] [--keel-url https://H --token-cmd "vault oauth get ebac"]
               [--threads all|changed] [--inbox all|heads|last:N] [--mirror KEY[.FIELD],...] [--review-of C]
-                                            every wake opens with one delivery line: critic, repo, doc and the
-                                            revision read that round, open threads, review_state; then the woken
+                                            every wake opens with one delivery line: critic, repo, whom it waits on,
+                                            doc and the revision read that round, open threads, review_state; then the woken
                                             side's next step (a critic with a review key: the author answers;
                                             --review-of C: the seat reviews C's review and records its verdict)
                                             scope: what the form gets (keys threads_scope, inbox_scope, mirror;

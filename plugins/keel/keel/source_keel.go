@@ -17,8 +17,7 @@ import (
 	"github.com/jack-work/ebac/sdk/plugin"
 )
 
-// Source translates one keel repo's comment threads into a critic's inbox and
-// wakes the seat when the waited-on author answers, like GitHub threads. It
+// Source translates one keel repo's comment threads into a critic's inbox. It
 // reads through the read endpoint; the outbox (post.<id>: replies, new threads on
 // a file line, resolves) goes through the write endpoint (post.go).
 //
@@ -159,23 +158,9 @@ func withSeat(ref *model.KeelRef, seat string) *model.KeelRef {
 	return &r
 }
 
-func shouldWake(e FeedEvent, ref *model.KeelRef) bool {
-	return exactly(e, ref.WaitingOn) || !knownPrincipal(e.Author, ref)
-}
-
-func knownPrincipal(author string, ref *model.KeelRef) bool {
-	for _, n := range append(append([]string{}, ref.Self...), ref.WaitingOn...) {
-		if n = strings.TrimSpace(n); n != "" && nametagAccount(n) == author {
-			return true
-		}
-	}
-	return false
-}
-
 // keelDiff compares a fetch with what was seen. The first round only records.
-// A new or edited comment by a waited-on author in an open thread wakes; any
-// other comment and a resolve or reopen are recorded; the seat's own comments
-// are never announced. Seen is rebuilt from the fetch, so it never outgrows it.
+// The seat's own comments are never announced. Seen is rebuilt from the fetch,
+// so it never outgrows it.
 func keelDiff(st *model.KeelState, ref *model.KeelRef, byPath map[string][]Thread) (events []model.Event, items map[string]model.InboxItem, index map[string]IndexEntry) {
 	items, index = map[string]model.InboxItem{}, map[string]IndexEntry{}
 	first := st.Seen == nil
@@ -221,7 +206,7 @@ func keelDiff(st *model.KeelState, ref *model.KeelRef, byPath map[string][]Threa
 					kind = EvKeelEdited
 				}
 				tier := model.TierRecord
-				if (!t.Resolved || !had) && shouldWake(who, ref) {
+				if !t.Resolved || !had {
 					tier = model.TierWake
 				}
 				body, cut := model.CutBody(c.Body, model.InboxItemBytes)
@@ -383,7 +368,7 @@ func feedDiff(after int64, ref *model.KeelRef, evs []FeedEvent, byPath map[strin
 				kind = EvKeelEdited
 			}
 			tier := model.TierRecord
-			if (!x.t.Resolved || e.Kind == "comment.created") && shouldWake(e, ref) {
+			if !x.t.Resolved || e.Kind == "comment.created" {
 				tier = model.TierWake
 			}
 			line := indexEntry(x.path, x.t).Line
@@ -589,7 +574,7 @@ func keelBrief(w *model.Critic, events []model.Event) string {
 		fmt.Fprintf(&b, "- %s by %s on %s, thread %s: %s\n", what, e.Author, e.Path, e.ThreadID, e.Detail)
 	}
 	if n := len(events) - wake; n > 0 {
-		fmt.Fprintf(&b, "(%d background change(s): other authors, resolves, reopens.)\n", n)
+		fmt.Fprintf(&b, "(%d background change(s): resolves, reopens, edits in resolved threads.)\n", n)
 	}
 	if a := expectedAction(w); a != "" {
 		b.WriteString(a + "\n")
@@ -610,6 +595,9 @@ func deliveryLine(w *model.Critic) string {
 		st = &model.KeelState{}
 	}
 	head := fmt.Sprintf("ebac %s round %d: keel %s", w.Name, w.Runtime.Round, w.Keel.Repo)
+	if len(w.Keel.WaitingOn) > 0 {
+		head += ", waiting on " + strings.Join(w.Keel.WaitingOn, " or ")
+	}
 	rv := st.Review
 	if rv == nil {
 		paths := "every path"

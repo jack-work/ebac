@@ -248,16 +248,16 @@ func wakesAndRecords(rep *plugin.Reply) (wakes, records int) {
 
 // What the live critic was given (--waiting-on admin --self Reviewer) matches
 // no comment: keel signs them "admin ⟩ admin" and "Reviewer ⟩ admin", and the
-// feed compares nametags exactly. The seat's own replies come through as news
-// and the owner's new comment never wakes it.
-func TestKeelCriticBareNamesNeverWakeExactNametagsDo(t *testing.T) {
+// feed compares nametags exactly. A bare --self silences nothing, so the seat's
+// own replies wake it with the owner's; exact nametags silence them.
+func TestKeelCriticBareSelfSilencesNothingExactSelfDoes(t *testing.T) {
 	for _, c := range []struct {
 		name         string
 		waiting      string
 		self         string
 		wakes, noted int
 	}{
-		{"bare names, as the live critic was made", "admin", "Reviewer", 0, 4},
+		{"bare names, as the live critic was made", "admin", "Reviewer", 4, 0},
 		{"exact nametags", adminTag, reviewerTag, 1, 0},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -279,10 +279,8 @@ func TestKeelCriticBareNamesNeverWakeExactNametagsDo(t *testing.T) {
 			if w.Runtime.Keel.Cursor != 149 {
 				t.Errorf("cursor %d, want 149", w.Runtime.Keel.Cursor)
 			}
-			if c.wakes == 1 {
-				if it := rep.Inbox["keel-c0deffff0001"]; it.By != adminTag || it.Path != "2030/03/05/widget-design-r5.md" {
-					t.Errorf("the woken item: %+v", it)
-				}
+			if it := rep.Inbox["keel-c0deffff0001"]; it.By != adminTag || it.Path != "2030/03/05/widget-design-r5.md" {
+				t.Errorf("the woken item: %+v", it)
 			}
 		})
 	}

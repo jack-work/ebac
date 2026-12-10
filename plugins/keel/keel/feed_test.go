@@ -44,40 +44,29 @@ func tiers(r keelRound) map[string]model.Tier {
 	return out
 }
 
-func TestExactNametagsAndThePrincipalDecide(t *testing.T) {
+func TestSelfIsTheExactNametagOnItsAccount(t *testing.T) {
 	for _, c := range []struct {
-		name  string
-		e     FeedEvent
-		self  bool
-		gluck bool
-		known bool
+		name string
+		e    FeedEvent
+		self bool
 	}{
-		{"gluck", ev(1, "comment.created", "t", "c", "admin", gluck), false, true, true},
-		{"the seat", ev(1, "comment.created", "t", "c", "admin", seat), true, false, true},
-		{"another figaro on gluck's account", ev(1, "comment.created", "t", "c", "admin", other), false, false, true},
-		{"the seat's nametag as a prefix", ev(1, "comment.created", "t", "c", "admin", "Figaro c9ff4e17x ⟩ admin"), false, false, true},
-		{"gluck's nametag as a prefix", ev(1, "comment.created", "t", "c", "admin", "admin ⟩ admin ⟩ x"), false, false, true},
-		{"bare account", ev(1, "comment.created", "t", "c", "admin", "admin"), false, false, true},
-		{"gluck's text from another principal", ev(1, "comment.created", "t", "c", "eve", gluck), false, false, false},
-		{"the seat's text from another principal", ev(1, "comment.created", "t", "c", "eve", seat), false, false, false},
-		{"no author", ev(1, "comment.created", "t", "c", "", gluck), false, false, false},
+		{"the person waited on", ev(1, "comment.created", "t", "c", "admin", "admin ⟩ admin"), false},
+		{"the seat", ev(1, "comment.created", "t", "c", "admin", seat), true},
+		{"another figaro on the same account", ev(1, "comment.created", "t", "c", "admin", other), false},
+		{"the seat's nametag as a prefix", ev(1, "comment.created", "t", "c", "admin", "Figaro c9ff4e17x ⟩ admin"), false},
+		{"bare account", ev(1, "comment.created", "t", "c", "admin", "admin"), false},
+		{"the seat's text from another principal", ev(1, "comment.created", "t", "c", "eve", seat), false},
+		{"no author", ev(1, "comment.created", "t", "c", "", seat), false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			r := feedRef()
-			if got := exactly(c.e, r.Self); got != c.self {
+			if got := exactly(c.e, feedRef().Self); got != c.self {
 				t.Errorf("self %v, want %v", got, c.self)
-			}
-			if got := exactly(c.e, r.WaitingOn); got != c.gluck {
-				t.Errorf("gluck %v, want %v", got, c.gluck)
-			}
-			if got := knownPrincipal(c.e.Author, r); got != c.known {
-				t.Errorf("known %v, want %v", got, c.known)
 			}
 		})
 	}
 }
 
-func TestFeedWakesOnGluckAndOnStrangersOnly(t *testing.T) {
+func TestFeedWakesOnEveryCommentButTheSeats(t *testing.T) {
 	q := th("t1", false,
 		cm("g", gluck, "please look"), cm("s", seat, "done"), cm("o", other, "aside"),
 		cm("b", "admin", "bare"), cm("e", "Jack ⟩ eve", "from eve"), cm("x", "admin ⟩ admin ⟩ x", "lookalike"))
@@ -98,10 +87,10 @@ func TestFeedWakesOnGluckAndOnStrangersOnly(t *testing.T) {
 	got := tiers(r)
 	want := map[string]model.Tier{
 		"g|" + string(EvKeelNew):     model.TierWake,
-		"o|" + string(EvKeelNew):     model.TierRecord,
-		"b|" + string(EvKeelNew):     model.TierRecord,
+		"o|" + string(EvKeelNew):     model.TierWake,
+		"b|" + string(EvKeelNew):     model.TierWake,
 		"e|" + string(EvKeelNew):     model.TierWake,
-		"x|" + string(EvKeelNew):     model.TierRecord,
+		"x|" + string(EvKeelNew):     model.TierWake,
 		"|" + string(EvKeelResolved): model.TierRecord,
 		"|" + string(EvKeelReopened): model.TierRecord,
 	}
@@ -151,7 +140,7 @@ func TestFeedSkipsSeenSeqsAndOtherPaths(t *testing.T) {
 	}
 }
 
-func TestGluckReplyingInAResolvedThreadStillWakes(t *testing.T) {
+func TestANewCommentInAResolvedThreadWakesAnEditDoesNot(t *testing.T) {
 	q := th("t1", true, cm("g", gluck, "one more thing"), cm("o", other, "aside"))
 	r := feedDiff(4, feedRef(), []FeedEvent{
 		ev(5, "comment.created", "t1", "g", "admin", gluck),
@@ -162,8 +151,8 @@ func TestGluckReplyingInAResolvedThreadStillWakes(t *testing.T) {
 	if got["g|"+string(EvKeelNew)] != model.TierWake {
 		t.Errorf("gluck's new comment in a resolved thread did not wake: %v", got)
 	}
-	if got["o|"+string(EvKeelNew)] != model.TierRecord {
-		t.Errorf("another figaro in a resolved thread: %v", got)
+	if got["o|"+string(EvKeelNew)] != model.TierWake {
+		t.Errorf("another figaro's new comment in a resolved thread did not wake: %v", got)
 	}
 	r = feedDiff(6, feedRef(), []FeedEvent{ev(7, "comment.edited", "t1", "g", "admin", gluck)}, byPathOf(q))
 	if got := tiers(r); got["g|"+string(EvKeelEdited)] != model.TierRecord {
@@ -442,7 +431,7 @@ func TestASeatIsNeverHandedItsOwnReplies(t *testing.T) {
 		"own-bare":   "Figaro ⟩ admin",
 		"own-full":   "Figaro " + urbanVinegar + " ⟩ admin",
 		"other-seat": "Figaro c9ff4e17 ⟩ admin",
-		"gluck":      gluck,
+		"waited-on":  "admin ⟩ admin",
 		"bare":       "admin",
 		"stranger":   "Jack ⟩ eve",
 	}
@@ -463,7 +452,7 @@ func TestASeatIsNeverHandedItsOwnReplies(t *testing.T) {
 	for _, e := range r.events {
 		got[e.Comment] = e.Tier
 	}
-	want := map[string]model.Tier{"other-seat": model.TierRecord, "gluck": model.TierWake, "bare": model.TierRecord, "stranger": model.TierWake}
+	want := map[string]model.Tier{"other-seat": model.TierWake, "waited-on": model.TierWake, "bare": model.TierWake, "stranger": model.TierWake}
 	if len(got) != len(want) {
 		t.Fatalf("events %v, want %v", got, want)
 	}
@@ -479,11 +468,11 @@ func TestASeatIsNeverHandedItsOwnReplies(t *testing.T) {
 	}
 }
 
-func TestAnotherSeatsReplyRecordsWithoutWaking(t *testing.T) {
+func TestAnotherSeatsReplyWakes(t *testing.T) {
 	ref := withSeat(&model.KeelRef{Repo: notesR, Feed: true, WaitingOn: []string{gluck}}, "c9ff4e17"+strings.Repeat("0", 24))
 	q := th("t1", false, cm("u", "Figaro edfcc588 ⟩ admin", "from urban-vinegar"))
 	r := feedDiff(0, ref, []FeedEvent{ev(1, "comment.created", "t1", "u", "admin", "Figaro edfcc588 ⟩ admin")}, byPathOf(q))
-	if len(r.events) != 1 || r.events[0].Tier != model.TierRecord {
+	if len(r.events) != 1 || r.events[0].Tier != model.TierWake {
 		t.Fatalf("another seat's reply: %+v", r.events)
 	}
 }

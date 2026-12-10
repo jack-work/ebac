@@ -366,10 +366,11 @@ func keelCharge(w *model.Critic) string {
 		scope += " (" + strings.Join(k.Paths, ", ") + ")"
 	}
 	return "YOUR JOB — KEEL THREADS WATCH\n" +
-		fmt.Sprintf("  You are woken when %s writes or edits a comment in an open keel thread of %s.\n", strings.Join(k.WaitingOn, " or "), scope) +
+		fmt.Sprintf("  You wait on %s. Anyone but you who writes a comment in a keel thread of %s, or edits one in an\n", strings.Join(k.WaitingOn, " or "), scope) +
+		"  open thread, wakes you, whatever alias they sign with.\n" +
 		"  Key inbox holds each new comment (author, thread, path, line, quote, text cut at " + fmt.Sprintf("%d B", model.InboxItemBytes) + "); key threads indexes\n" +
-		"  every thread (path, line, resolved, comment count, last author). Other authors, resolves and reopens are\n" +
-		"  recorded but do not wake you; your own comments are never announced. ebac only reads keel; it never posts.\n" +
+		"  every thread (path, line, resolved, comment count, last author). Resolves, reopens and edits in resolved\n" +
+		"  threads are recorded but do not wake you; your own comments are never announced. ebac only reads keel; it never posts.\n" +
 		"  If key gone appears, keel is unreadable: polling has stopped and the form says what to do.\n"
 }
 

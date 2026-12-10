@@ -8,13 +8,14 @@ parsing is `sdk/cfg/keel`.
 ## Threads: `keel-threads`
 
 `Source` translates one keel repo's comment threads into a critic's inbox and wakes the seat when
-the waited-on author answers, like GitHub threads. It reads through the read endpoint; the outbox
+anyone but the seat comments. It reads through the read endpoint; the outbox
 (`post.<id>`: replies, new threads on a file line, resolves) goes through the write endpoint.
 
-- **Diff.** `keelDiff` compares a fetch with what was seen. The first round only records. A new or
-  edited comment by a waited-on author in an open thread wakes. Any other comment, and a resolve or
-  reopen, is recorded. The seat's own comments are never announced. `Seen` is rebuilt from the fetch,
-  so it never outgrows it.
+- **Diff.** `keelDiff` compares a fetch with what was seen. The first round only records. A new
+  comment, or an edit in an open thread, wakes the seat whoever signed it, unless it is exactly one of the
+  seat's own nametags (`--self` and the seat's Figaro names). An edit in a resolved thread, a resolve and
+  a reopen are recorded. The seat's own comments are never announced. `--waiting-on` filters nothing: it
+  is a label the delivery line shows. `Seen` is rebuilt from the fetch, so it never outgrows it.
 - **Fetch.** `Threads` returns every thread of the repo, path by path as keel places them (at main's
   head). A body without the `paths` member is an error, never "no threads". `ThreadsAt` is the same at a
   revision (a branch head sha), **unplaced** (`place=0`: the threads as stored, anchors and resolved state
@@ -68,7 +69,7 @@ set`): each round the core hands that critic N's review and verdict keys, checke
 form carries the same `review_state`. The named critic must be a keel critic on the same repo, not itself, and not
 itself reviewer-side; otherwise the round reads no review and the core logs why.
 
-**The delivery line.** Every keel wake opens with one line: the critic, the repo, the doc and the revision read
+**The delivery line.** Every keel wake opens with one line: the critic, the repo, whom it waits on (`--waiting-on`), the doc and the revision read
 that round (or "rev unknown"), the open threads on the doc and on the watched paths (ids when five or fewer), and
 `review_state` with what keeps it from pass. A line follows the events with the woken side's next step: the author
 answers every thread with `kc reply` as the critic's own alias; a reviewer verifies FIXED, resolves, and records
