@@ -245,14 +245,15 @@ func cmdSet(ctx context.Context, g globals, args []string) error {
 	paths := fs.String("paths", "", "a keel critic's path globs, replacing them: * is one path segment ('*/*/*/design*.md'), dir/** a subtree; \"\" = every path")
 	waitingOn := fs.String("waiting-on", "", "a keel critic's waited-on nametags, replacing them: \"alias ⟩ account\" exactly as /threads shows it (\"admin ⟩ admin\")")
 	selfNames := fs.String("self", "", "a keel critic's own nametags, replacing them: never announced (\"Reviewer ⟩ admin\"); \"\" clears")
+	reviewOf := fs.String("review-of", "", "a keel critic's review critic: its seat reviews that critic's review; \"\" clears")
 	_ = fs.Parse(args)
 	given := map[string]bool{}
 	fs.Visit(func(f *flag.Flag) { given[f.Name] = true })
 	scoped := given["threads"] || given["inbox"] || given["mirror"]
 	ends := given["end"] || given["renew"] || given["purge-at"]
-	keelWho := given["paths"] || given["waiting-on"] || given["self"]
+	keelWho := given["paths"] || given["waiting-on"] || given["self"] || given["review-of"]
 	if *pingEvery < 0 && !scoped && !ends && !keelWho && !given["ask-name"] && !given["every"] && !given["logins"] && !given["known-breaks"] && !given["cache"] && !given["view"] {
-		return fmt.Errorf("nothing to set: give --every D, --ping-every D (0 turns collect mode off), for a keel critic --threads, --inbox, --mirror, --paths, --waiting-on or --self, for an approve critic --ask-name, for an org-approve critic --logins or --known-breaks, or for a github review critic --cache or --view")
+		return fmt.Errorf("nothing to set: give --every D, --ping-every D (0 turns collect mode off), for a keel critic --threads, --inbox, --mirror, --paths, --waiting-on, --self or --review-of, for an approve critic --ask-name, for an org-approve critic --logins or --known-breaks, or for a github review critic --cache or --view")
 	}
 	st, err := form.NewStore(figaro.NewFigaro(g.figaro))
 	if err != nil {
@@ -266,14 +267,17 @@ func cmdSet(ctx context.Context, g globals, args []string) error {
 	var unset []string
 	var scope model.KeelScope
 	if keelWho {
-		if err := setKeelWho(w, given, *paths, *waitingOn, *selfNames); err != nil {
+		if err := setKeelWho(w, given, *paths, *waitingOn, *selfNames, *reviewOf); err != nil {
+			return err
+		}
+		if err := checkReviewOf(ctx, st, w); err != nil {
 			return err
 		}
 		if err := st.SaveCritic(ctx, w); err != nil {
 			return err
 		}
-		fmt.Printf("%s: keel paths %q, waiting on %q, self %q; takes effect on the next round\n", w.Name,
-			strings.Join(w.Keel.Paths, ","), strings.Join(w.Keel.WaitingOn, ","), strings.Join(w.Keel.Self, ","))
+		fmt.Printf("%s: keel paths %q, waiting on %q, self %q, review of %q; takes effect on the next round\n", w.Name,
+			strings.Join(w.Keel.Paths, ","), strings.Join(w.Keel.WaitingOn, ","), strings.Join(w.Keel.Self, ","), w.Keel.ReviewOf)
 	}
 	if scoped {
 		if w.SourceName() != "keel-threads" {
@@ -403,9 +407,9 @@ func cmdSet(ctx context.Context, g globals, args []string) error {
 	return nil
 }
 
-func setKeelWho(w *model.Critic, given map[string]bool, paths, waitingOn, self string) error {
+func setKeelWho(w *model.Critic, given map[string]bool, paths, waitingOn, self, reviewOf string) error {
 	if w.Keel == nil {
-		return fmt.Errorf("--paths, --waiting-on and --self are for keel critics; %s is %s", w.Name, w.SourceName())
+		return fmt.Errorf("--paths, --waiting-on, --self and --review-of are for keel critics; %s is %s", w.Name, w.SourceName())
 	}
 	ref := *w.Keel
 	if given["paths"] {
@@ -419,6 +423,9 @@ func setKeelWho(w *model.Critic, given map[string]bool, paths, waitingOn, self s
 	}
 	if given["self"] {
 		ref.Self = splitList(self)
+	}
+	if given["review-of"] {
+		ref.ReviewOf = strings.TrimSpace(reviewOf)
 	}
 	if err := keelcfg.CheckRef(&ref); err != nil {
 		return err

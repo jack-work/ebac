@@ -32,11 +32,12 @@ const usage = `ebac — snapshot GitHub pull requests into figaro forms and wake
                                             watch one author's N most recent PRs: wake on a new PR or a merge;
                                             with a filter, only PRs whose title matches OR whose files match
                                             (form keys paths, title_match; bad value -> last good + filter_error)
-  ebac set --critic N [--paths GLOB[,GLOB]] [--waiting-on NAMETAG[,..]] [--self NAMETAG[,..]]   a keel critic's globs and nametags, replacing them
+  ebac set --critic N [--paths GLOB[,GLOB]] [--waiting-on NAMETAG[,..]] [--self NAMETAG[,..]] [--review-of C]   a keel critic's globs, nametags and review critic, replacing them
   ebac add-keel --name N --repo O/R [--paths GLOB[,GLOB]] [--aria SEAT | --alert @ROLE] --waiting-on "alias ⟩ account[,..]"
               [--self "alias ⟩ account,.."] [--every 45s]  watch one keel repo's comment threads: wake when A answers (5m with --feed=false)
               [--feed=false] [--keel-url https://H --token-cmd "vault oauth get ebac"]
-              [--threads all|changed] [--inbox all|heads|last:N] [--mirror KEY[.FIELD],...]
+              [--threads all|changed] [--inbox all|heads|last:N] [--mirror KEY[.FIELD],...] [--review-of C]
+                                            --review-of C: the seat reviews C's review (its review_state)
                                             scope: what the form gets (keys threads_scope, inbox_scope, mirror;
                                             bad value -> last good + scope_error); wakes always see the full fetch;
                                             changed and last:N trade completeness for size (the brief names the

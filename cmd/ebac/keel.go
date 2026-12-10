@@ -10,6 +10,7 @@ import (
 
 	"github.com/jack-work/ebac/internal/figaro"
 	"github.com/jack-work/ebac/internal/form"
+	"github.com/jack-work/ebac/internal/poll"
 	keelcfg "github.com/jack-work/ebac/sdk/cfg/keel"
 	"github.com/jack-work/ebac/sdk/model"
 )
@@ -28,6 +29,7 @@ func cmdAddKeel(ctx context.Context, g globals, args []string) error {
 	feed := fs.Bool("feed", true, "read keel's event feed (GET /api/v1/r/<id>/events, long-poll); false diffs /threads every round")
 	keelURL := fs.String("keel-url", "", "read keel over HTTPS at this base (https://...) instead of the unix endpoint")
 	tokenCmd := fs.String("token-cmd", "", "with --keel-url: the command that prints the bearer token, e.g. \"vault oauth get ebac\" (run without a shell)")
+	reviewOf := fs.String("review-of", "", "the seat reviews this keel critic's review (its review and verdict keys): the wake names the doc, revision, review_state and the verdict to record")
 	threads, inbox, mirror := scopeFlags(fs)
 	_ = fs.Parse(args)
 	if fs.NArg() > 0 {
@@ -37,7 +39,7 @@ func cmdAddKeel(ctx context.Context, g globals, args []string) error {
 		return err
 	}
 	ref := &model.KeelRef{Repo: strings.TrimSpace(*repo), Paths: splitList(*paths), WaitingOn: splitList(*waiting), Self: splitList(*self), AlertRole: *alert,
-		Feed: *feed, URL: strings.TrimSpace(*keelURL), TokenCmd: strings.Fields(*tokenCmd)}
+		Feed: *feed, URL: strings.TrimSpace(*keelURL), TokenCmd: strings.Fields(*tokenCmd), ReviewOf: strings.TrimSpace(*reviewOf)}
 	if err := validTransport(ref); err != nil {
 		return err
 	}
@@ -78,6 +80,9 @@ func cmdAddKeel(ctx context.Context, g globals, args []string) error {
 	}
 	w := &model.Critic{Name: *name, Mode: model.ModeKeel, Source: "keel-threads", CreatedAt: time.Now().UTC(),
 		FigaroSock: g.figaro, EverySec: int(interval.Seconds()), Keel: ref, Stop: model.StopConditions{}}
+	if err := checkReviewOf(ctx, st, w); err != nil {
+		return err
+	}
 	formID, err := st.Fig.FormNew(ctx, "ebac-"+*name)
 	if err != nil {
 		return fmt.Errorf("mint role form: %w", err)
@@ -216,4 +221,15 @@ func overlayScope(cur map[string]json.RawMessage, given map[string]bool, vals ma
 		}
 	}
 	return set, unset, spec, nil
+}
+
+func checkReviewOf(ctx context.Context, st *form.Store, w *model.Critic) error {
+	if w.Keel == nil || w.Keel.ReviewOf == "" {
+		return nil
+	}
+	linked, err := st.LoadCritic(ctx, w.Keel.ReviewOf)
+	if _, why := poll.ReviewSource(w, linked, err); why != "" {
+		return fmt.Errorf("--review-of %s: %s", w.Keel.ReviewOf, why)
+	}
+	return nil
 }

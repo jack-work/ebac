@@ -62,6 +62,12 @@ the plugin never sees the stamp key, and the core's check fails closed (no key, 
 check where nothing is valid). `DocRev` is the reviewed doc's current revision: the last commit on main touching it
 (keel's log filtered by path). A doc with no commit yet is "", and `review_state` then never passes.
 
+**Two sides, one review.** The review key lives on the author side's critic (`ebac review --critic N`), whose
+seat or alert role is the author. A reviewer's critic names it with `--review-of N` (`ebac add-keel`, `ebac
+set`): each round the core hands that critic N's review and verdict keys, checked against N, so the reviewer's
+form carries the same `review_state`. The named critic must be a keel critic on the same repo, not itself, and not
+itself reviewer-side; otherwise the round reads no review and the core logs why.
+
 ## Branches: `keel-branches`
 
 `keelbranch` is one keel repo's `work/<owner>/<topic>` branches, **one child form per branch**, holding the

@@ -84,16 +84,54 @@ func (p *Poller) PostCheck(ctx context.Context, caller, role string) (form, why 
 // never reads the stamp key. Any failure (no key, a figaro read error) gives
 // a check where nothing is valid: the review fails closed.
 func (p *Poller) withReviewCheck(ctx context.Context, w *model.Critic) map[string]json.RawMessage {
-	raw := w.Reads["review"]
-	if len(raw) == 0 || w.SourceName() != "keel-threads" || w.Keel == nil {
+	if w.SourceName() != "keel-threads" || w.Keel == nil {
+		return w.Reads
+	}
+	src := w
+	if of := w.Keel.ReviewOf; of != "" {
+		linked, err := p.Store.LoadCritic(ctx, of)
+		var why string
+		if src, why = ReviewSource(w, linked, err); why != "" {
+			fmt.Fprintf(p.Out, "%s: review_of %s: %s\n", w.Name, of, why)
+		}
+	}
+	if src == w && len(w.Reads["review"]) == 0 {
 		return w.Reads
 	}
 	keys := make(map[string]json.RawMessage, len(w.Reads)+1)
 	for k, v := range w.Reads {
-		keys[k] = v
+		if k != "review" && k != "verdict" {
+			keys[k] = v
+		}
 	}
-	keys[model.KeelReviewCheckKey] = model.MustJSON(p.reviewCheck(ctx, w, raw, w.Reads["verdict"]))
+	if src == nil || len(src.Reads["review"]) == 0 {
+		return keys
+	}
+	keys["review"] = src.Reads["review"]
+	if v := src.Reads["verdict"]; len(v) > 0 {
+		keys["verdict"] = v
+	}
+	keys[model.KeelReviewCheckKey] = model.MustJSON(p.reviewCheck(ctx, src, src.Reads["review"], src.Reads["verdict"]))
 	return keys
+}
+
+func ReviewSource(w, linked *model.Critic, loadErr error) (*model.Critic, string) {
+	if w.Keel == nil || w.Keel.ReviewOf == "" {
+		return w, ""
+	}
+	switch {
+	case w.Keel.ReviewOf == w.Name:
+		return nil, "names the critic itself"
+	case loadErr != nil:
+		return nil, loadErr.Error()
+	case linked == nil || linked.SourceName() != "keel-threads" || linked.Keel == nil:
+		return nil, "not a keel critic"
+	case linked.Keel.Repo != w.Keel.Repo:
+		return nil, "watches " + linked.Keel.Repo + ", not " + w.Keel.Repo
+	case linked.Keel.ReviewOf != "":
+		return nil, "is itself a reviewer-side critic (review_of " + linked.Keel.ReviewOf + ")"
+	}
+	return linked, ""
 }
 
 // stampKeyMissingLogged: the missing stamp key was reported once this process.

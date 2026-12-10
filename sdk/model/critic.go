@@ -670,6 +670,7 @@ type KeelRef struct {
 	Feed      bool     `json:"feed,omitempty"`
 	URL       string   `json:"url,omitempty"`
 	TokenCmd  []string `json:"token_cmd,omitempty"`
+	ReviewOf  string   `json:"review_of,omitempty"`
 	// Writers are the roles that may write through a keel write critic ("*":
 	// any role its writer holds). They come only from the trusted authority
 	// (keel_writers), which also pins Repo and Paths; empty: no one writes.

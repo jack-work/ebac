@@ -11,7 +11,7 @@ import (
 func TestSetKeelWhoReplacesWhatIsGivenAndKeepsTheRest(t *testing.T) {
 	w := liveKeelCritic()
 	given := map[string]bool{"paths": true, "waiting-on": true, "self": true}
-	if err := setKeelWho(w, given, "*/*/*/widget-design*.md", "admin ⟩ admin", "Reviewer ⟩ admin"); err != nil {
+	if err := setKeelWho(w, given, "*/*/*/widget-design*.md", "admin ⟩ admin", "Reviewer ⟩ admin", ""); err != nil {
 		t.Fatal(err)
 	}
 	k := w.Keel
@@ -25,7 +25,7 @@ func TestSetKeelWhoReplacesWhatIsGivenAndKeepsTheRest(t *testing.T) {
 		t.Fatalf("set lost the feed cursor: %+v", w.Runtime.Keel)
 	}
 
-	if err := setKeelWho(w, map[string]bool{"paths": true}, "", "", ""); err != nil || len(w.Keel.Paths) != 0 {
+	if err := setKeelWho(w, map[string]bool{"paths": true}, "", "", "", ""); err != nil || len(w.Keel.Paths) != 0 {
 		t.Fatalf("clearing paths: %v %+v", err, w.Keel)
 	}
 	if got := strings.Join(w.Keel.WaitingOn, "|"); got != "admin ⟩ admin" {
@@ -49,7 +49,7 @@ func TestSetKeelWhoRefusesWithoutChangingTheCritic(t *testing.T) {
 	} {
 		w := liveKeelCritic()
 		before := *w.Keel
-		err := setKeelWho(w, c.given, c.paths, c.wait, c.self)
+		err := setKeelWho(w, c.given, c.paths, c.wait, c.self, "")
 		if err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: %v, want %q", c.name, err, c.want)
 		}
@@ -58,7 +58,7 @@ func TestSetKeelWhoRefusesWithoutChangingTheCritic(t *testing.T) {
 		}
 	}
 	teams := &model.Critic{Name: "t", Source: "teams-chat"}
-	if err := setKeelWho(teams, map[string]bool{"paths": true}, "x", "", ""); err == nil || !strings.Contains(err.Error(), "keel critics") {
+	if err := setKeelWho(teams, map[string]bool{"paths": true}, "x", "", "", ""); err == nil || !strings.Contains(err.Error(), "keel critics") {
 		t.Errorf("a non-keel critic: %v", err)
 	}
 }
