@@ -288,8 +288,9 @@ every named reviewer's verdict counts at the current revision and no thread on t
 unreadable is never pass, and a hand-written `review_state` is overwritten on the next round.
 
 **Trust limit: `review_state` is ADVISORY, not a gate,** until figaro attests who wrote a form patch. Known
-bypasses: (1) the caller is a claim: every seat reaches ebac as the same uid, so a seat can name another aria
-(the holder) as `--caller` by running ebac outside the wrapper; (2) a seat can `figaro cast` itself into a role
+bypasses: (1) the caller is an unattested claim: the wrapper passes FIGARO_ARIA, which each seat sets for itself,
+and every seat reaches ebac as the same uid, so a seat can name another aria (the holder) by setting FIGARO_ARIA
+or by running ebac outside the wrapper; (2) a seat can `figaro cast` itself into a role
 and act as its holder while it holds it (a verdict stops counting once the holder changes); (3) the author side
 can re-run `ebac review` and change the reviewers (each review key records who set it); (4) a role can change
 hands between the flush's check and the write; (5) between rounds the form shows whatever was last written
