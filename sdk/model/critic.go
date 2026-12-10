@@ -738,6 +738,8 @@ type KeelReviewFacts struct {
 	Why       string   `json:"why,omitempty"`
 	Open      []string `json:"open,omitempty"`
 	Reviewers []string `json:"reviewers,omitempty"`
+	SeatHolds []string `json:"seat_holds,omitempty"`
+	Link      string   `json:"link,omitempty"`
 }
 
 // EndWarnBefore: an expires_after end is announced this long ahead, once per

@@ -129,13 +129,16 @@ func reviewKeys(w *model.Critic, in reviewReads) reviewKeysOut {
 		var why string
 		if src, why = ReviewSource(w, in.Linked, in.LoadErr, in.Seat, in.Dir); why != "" {
 			out.Logs = append(out.Logs, fmt.Sprintf("%s: review_of %s: %s", w.Name, of, why))
+			out.Keys = map[string]json.RawMessage{model.KeelReviewCheckKey: model.MustJSON(model.KeelReviewCheck{Link: why})}
 		}
 	}
 	if src == w && len(w.Reads["review"]) == 0 {
 		out.Keys = w.Reads
 		return out
 	}
-	out.Keys = make(map[string]json.RawMessage, len(w.Reads)+1)
+	if out.Keys == nil {
+		out.Keys = make(map[string]json.RawMessage, len(w.Reads)+1)
+	}
 	for k, v := range w.Reads {
 		if k != "review" && k != "verdict" {
 			out.Keys[k] = v
@@ -150,7 +153,7 @@ func reviewKeys(w *model.Critic, in reviewReads) reviewKeysOut {
 	}
 	out.Source = src.Name
 	var chk model.KeelReviewCheck
-	chk, out.KeyErr = reviewCheck(src, src.Reads["review"], src.Reads["verdict"], in.Key, in.Dir)
+	chk, out.KeyErr = reviewCheck(src, src.Reads["review"], src.Reads["verdict"], in.Key, in.Dir, in.Seat)
 	out.Keys[model.KeelReviewCheckKey] = model.MustJSON(chk)
 	return out
 }
@@ -196,7 +199,7 @@ func ReviewSource(w, linked *model.Critic, loadErr error, seat string, dir func(
 var stampKeyMissingLogged atomic.Bool
 
 func reviewCheck(w *model.Critic, rawCfg, rawVerdicts json.RawMessage, loadKey func() ([]byte, error),
-	dir func() (identity.Directory, error)) (model.KeelReviewCheck, error) {
+	dir func() (identity.Directory, error), seat string) (model.KeelReviewCheck, error) {
 	var chk model.KeelReviewCheck
 	var cfg model.KeelReviewConfig
 	if json.Unmarshal(rawCfg, &cfg) != nil {
@@ -213,6 +216,9 @@ func reviewCheck(w *model.Critic, rawCfg, rawVerdicts json.RawMessage, loadKey f
 	d, derr := dir()
 	for _, role := range cfg.Reviewers {
 		chk.Roles[role] = checkVerdict(key, w, cfg, role, verdicts[role], d, derr)
+		if _, ok, _ := d.MayVerdict(seat, role); ok && derr == nil && seat != "" {
+			chk.SeatHolds = append(chk.SeatHolds, role)
+		}
 	}
 	return chk, nil
 }

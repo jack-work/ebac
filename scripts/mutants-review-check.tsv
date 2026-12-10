@@ -2,4 +2,8 @@
 RC1-own-keys-kept	internal/poll/identity.go	if k != "review" && k != "verdict" {	if true || k != "review" && k != "verdict" {	./internal/poll	TestReviewCheckFixture
 RC2-stamps-over-reviewer	internal/poll/identity.go	reviewCheck(src, src.Reads["review"]	reviewCheck(w, src.Reads["review"]	./internal/poll	TestReviewCheckFixture
 RS1-no-seat-binding	internal/poll/identity.go	if seat == "" {\n\t\treturn nil, "the critic has no seat"	if true {\n\t\treturn linked, ""\n\t}\n\tif seat == "" {\n\t\treturn nil, "the critic has no seat"	./internal/poll	TestReviewSourceFixture
-RS2-a-fork-binds	internal/poll/identity.go	d.MayVerdict(seat, role)	d.MayPost(seat, role)	./internal/poll	TestReviewSourceFixture
+RS2-a-fork-binds	internal/poll/identity.go	d.MayVerdict(seat, role); ok {	d.MayPost(seat, role); ok {	./internal/poll	TestReviewSourceFixture
+SH1-no-seat-holds	internal/poll/identity.go	chk.SeatHolds = append(chk.SeatHolds, role)	_ = role	./internal/poll	TestReviewCheckFixture
+SH2-link-not-handed	internal/poll/identity.go	out.Keys = map[string]json.RawMessage{model.KeelReviewCheckKey: model.MustJSON(model.KeelReviewCheck{Link: why})}	_ = why	./internal/poll	TestReviewCheckFixture
+SH3-every-reviewer-named	plugins/keel/keel/source_keel.go	if rs := oneLine(rv.SeatHolds); len(rs) == 1 {	if rs := oneLine(rv.Reviewers); len(rs) == 1 {	./plugins/keel/keel	TestWakeDeliveryFixture
+SH4-link-ignored	plugins/keel/keel/source_keel.go	if chk.Link != "" {	if false {	./plugins/keel/keel	TestWakeDeliveryFixture

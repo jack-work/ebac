@@ -52,6 +52,11 @@ type KeelReviewCheck struct {
 	// this repo and doc, to the role's current form and current holder);
 	// Why says why not.
 	Roles map[string]KeelRoleCheck `json:"roles,omitempty"`
+	// SeatHolds are the named reviewers the critic's seat may record a
+	// verdict as.
+	SeatHolds []string `json:"seat_holds,omitempty"`
+	// Link says why a reviewer critic's review_of is not followed.
+	Link string `json:"link,omitempty"`
 }
 
 type KeelRoleCheck struct {

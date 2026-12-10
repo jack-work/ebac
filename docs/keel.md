@@ -75,7 +75,10 @@ core logs why. `--review-of` refuses the same, and refuses a critic that holds n
 that round (or "rev unknown"), the open threads on the doc and on the watched paths (ids when five or fewer), and
 `review_state` with what keeps it from pass. A line follows the events with the woken side's next step: the author
 answers every thread with `kc reply` as the critic's own alias; a reviewer verifies FIXED, resolves, and records
-`ebac verdict --critic N --role R --rev <the revision read>`. The facts ride in the critic's runtime
+`ebac verdict --critic N --role R --rev <the revision read>`, R being a reviewer role its seat holds (the core hands
+them as `review_check.seat_holds`). A seat that holds none, or a reviewer critic whose `--review-of` is not followed
+(`review_check.link` says why), is told so and to re-lease a reviewer seat or answer the author by message; no role
+is named. The facts ride in the critic's runtime
 (`runtime.keel.open`, `runtime.keel.review`), since the brief is a separate plugin exec.
 
 ## Branches: `keel-branches`

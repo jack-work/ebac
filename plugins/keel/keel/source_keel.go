@@ -499,18 +499,21 @@ func reviewRound(ctx context.Context, cl *Client, rep *plugin.Reply, w *model.Cr
 		st.ReviewErr = errText
 	}
 	onForm := keys[keelcfg.ReviewStateKey]
+	var chk model.KeelReviewCheck
+	_ = json.Unmarshal(keys[CheckKey], &chk) // absent: nothing valid (fails closed)
 	if !ok {
 		st.Review = nil
 		if w.Keel.ReviewOf != "" {
 			st.Review = &model.KeelReviewFacts{Critic: w.Keel.ReviewOf, State: "unknown", Why: "no review read from it this round"}
+			if chk.Link != "" {
+				st.Review.Why, st.Review.Link = "not followed: "+model.FirstLine(chk.Link), model.FirstLine(chk.Link)
+			}
 		}
 		if len(onForm) > 0 && string(onForm) != "null" {
 			rep.Unset = append(rep.Unset, keelcfg.ReviewStateKey)
 		}
 		return
 	}
-	var chk model.KeelReviewCheck
-	_ = json.Unmarshal(keys[CheckKey], &chk) // absent: nothing valid (fails closed)
 	open := map[string]IndexEntry{}
 	if byPath == nil {
 		var rerr error
@@ -542,8 +545,10 @@ func reviewRound(ctx context.Context, cl *Client, rep *plugin.Reply, w *model.Cr
 	}
 	reviewers := append([]string(nil), cfg.Reviewers...)
 	sort.Strings(reviewers)
+	holds := append([]string(nil), chk.SeatHolds...)
+	sort.Strings(holds)
 	st.Review = &model.KeelReviewFacts{Critic: of, Doc: cfg.Doc, Rev: rev, State: rs.State, Why: rs.why(threadsKnown),
-		Open: openIDs(open), Reviewers: reviewers}
+		Open: openIDs(open), Reviewers: reviewers, SeatHolds: holds}
 	b := model.MustJSON(rs)
 	if !jsonEqual(b, onForm) {
 		rep.SetKey(keelcfg.ReviewStateKey, rs)
@@ -650,8 +655,16 @@ func expectedAction(w *model.Critic) string {
 			"\"FIXED <sha>|WILLFIX <ref>|PUSHBACK <reason>|ACCEPT\" --as \"%s\"; never record a verdict on your own change.",
 			w.Keel.Repo, selfAlias(w.Keel))
 	}
+	if rv.Link != "" {
+		return fmt.Sprintf("You were to review %s, but this critic does not follow it: %s. No verdict can be recorded from this seat: "+
+			"re-lease a reviewer seat for it, or answer the author by message.", rv.Critic, rv.Link)
+	}
+	if rv.Doc != "" && len(rv.SeatHolds) == 0 {
+		return fmt.Sprintf("You review %s, but your seat holds none of its reviewer roles (%s), so ebac verdict would refuse you: "+
+			"re-lease a reviewer seat for it, or answer the author by message.", rv.Critic, strings.Join(oneLine(rv.Reviewers), ", "))
+	}
 	role := "<your role>"
-	if rs := oneLine(rv.Reviewers); len(rs) == 1 {
+	if rs := oneLine(rv.SeatHolds); len(rs) == 1 {
 		role = rs[0]
 	} else if len(rs) > 1 {
 		role = "<your role: " + strings.Join(rs, "|") + ">"

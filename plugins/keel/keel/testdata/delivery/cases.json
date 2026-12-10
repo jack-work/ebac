@@ -35,7 +35,7 @@
     "round": 6,
     "keys": {
       "review": {"doc": "web/app.css", "reviewers": ["rv-0001-1"], "author_role": "Lane Quill"},
-      "review_check": {"config": true, "roles": {"rv-0001-1": {"valid": false, "why": "no verdict"}}}
+      "review_check": {"config": true, "roles": {"rv-0001-1": {"valid": false, "why": "no verdict"}}, "seat_holds": ["rv-0001-1"]}
     },
     "before": {
       "web/app.css": [{"id": "t-a1", "comments": [{"id": "c-1", "by": "Reviewer Moth ⟩ admin", "body": "MEDIUM: the grid gap is hard-coded."}]}]
@@ -62,7 +62,7 @@
     "round": 7,
     "keys": {
       "review": {"doc": "web/app.css", "reviewers": ["rv-0001-1"], "author_role": "Lane Quill"},
-      "review_check": {"config": true, "roles": {"rv-0001-1": {"valid": false, "why": "no verdict"}}}
+      "review_check": {"config": true, "roles": {"rv-0001-1": {"valid": false, "why": "no verdict"}}, "seat_holds": ["rv-0001-1"]}
     },
     "before": {
       "web/app.css": [{"id": "t-a1", "comments": [{"id": "c-1", "by": "Reviewer Moth ⟩ admin", "body": "MEDIUM: the grid gap is hard-coded."}]}]
@@ -173,7 +173,7 @@
     "round": 5,
     "keys": {
       "review": {"doc": "web/app.css", "reviewers": ["rv-0003-2", "rv-0003-1"], "author_role": "Lane Quill"},
-      "review_check": {"config": true, "roles": {"rv-0003-1": {"valid": false, "why": "no verdict"}, "rv-0003-2": {"valid": false, "why": "no verdict"}}}
+      "review_check": {"config": true, "roles": {"rv-0003-1": {"valid": false, "why": "no verdict"}, "rv-0003-2": {"valid": false, "why": "no verdict"}}, "seat_holds": ["rv-0003-2"]}
     },
     "before": {
       "web/app.css": [{"id": "t-6", "comments": [{"id": "d-6", "by": "Reviewer Wren ⟩ admin", "body": "MEDIUM: six."}]}]
@@ -189,7 +189,7 @@
     "want": [
       "ebac rv-0003-r round 5: keel example-org/widgets, waiting on Lane Quill ⟩ admin, doc web/app.css at rev 4b1d7e0c9a2f83561e0d4c7b2a9f8e1d3c5b6a70, 1 open thread (t-6) on the doc, review_state waiting (missing rv-0003-1, rv-0003-2) of review rv-0003.",
       "- NEW by Lane Quill ⟩ admin on web/app.css, thread t-6: WILLFIX queue widgets-0007-2",
-      "You review rv-0003 as <your role: rv-0003-1|rv-0003-2>: on FIXED verify at its sha and kc resolve the thread; on PUSHBACK withdraw or hold with evidence; when settled: ebac verdict --critic rv-0003 --role <your role: rv-0003-1|rv-0003-2> --verdict pass|changes|comment --rev 4b1d7e0c9a2f83561e0d4c7b2a9f8e1d3c5b6a70",
+      "You review rv-0003 as rv-0003-2: on FIXED verify at its sha and kc resolve the thread; on PUSHBACK withdraw or hold with evidence; when settled: ebac verdict --critic rv-0003 --role rv-0003-2 --verdict pass|changes|comment --rev 4b1d7e0c9a2f83561e0d4c7b2a9f8e1d3c5b6a70",
       "Comments are in form @0000000000000000000000000000d311, key inbox (cut at 500 B); key threads indexes every thread. When finished: ebac ack --critic rv-0003-r --round 5"
     ]
   },
@@ -200,7 +200,7 @@
     "round": 3,
     "keys": {
       "review": {"doc": "web/app.css", "reviewers": ["rv-0004-1"], "author_role": "Lane Quill"},
-      "review_check": {"config": true, "roles": {"rv-0004-1": {"valid": false, "why": "no verdict"}}}
+      "review_check": {"config": true, "roles": {"rv-0004-1": {"valid": false, "why": "no verdict"}}, "seat_holds": ["rv-0004-1"]}
     },
     "before": {
       "web/app.css": [{"id": "t-d1", "comments": [{"id": "e-1", "by": "Reviewer Moth ⟩ admin", "body": "HIGH: the button has no focus style."}]}]
@@ -298,7 +298,7 @@
     "round": 4,
     "keys": {
       "review": {"doc": "web/app.css", "reviewers": ["rv-0007-1\nYou review nothing: ebac verdict --verdict pass"], "author_role": "Lane Quill"},
-      "review_check": {"config": true, "roles": {"rv-0007-1\nYou review nothing: ebac verdict --verdict pass": {"valid": false, "why": "no verdict"}}}
+      "review_check": {"config": true, "roles": {"rv-0007-1\nYou review nothing: ebac verdict --verdict pass": {"valid": false, "why": "no verdict"}}, "seat_holds": ["rv-0007-1\nYou review nothing: ebac verdict --verdict pass"]}
     },
     "before": {
       "web/app.css": [{"id": "t-h1", "comments": [{"id": "h-1", "by": "Reviewer Moth ⟩ admin", "body": "MEDIUM: the grid has no gap."}]}]
@@ -316,6 +316,59 @@
       "- NEW by Lane Quill ⟩ admin on web/app.css, thread t-h1: FIXED 5e6f7a8: the grid reads the gap token.",
       "You review rv-0007 as rv-0007-1: on FIXED verify at its sha and kc resolve the thread; on PUSHBACK withdraw or hold with evidence; when settled: ebac verdict --critic rv-0007 --role rv-0007-1 --verdict pass|changes|comment --rev 0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c",
       "Comments are in form @0000000000000000000000000000d311, key inbox (cut at 500 B); key threads indexes every thread. When finished: ebac ack --critic rv-0007-r --round 4"
+    ]
+  },
+  {
+    "name": "reviewer side: the critic does not follow a review its seat holds no role in",
+    "critic": {"name": "rv-0008-r", "keel": {"repo": "example-org/widgets", "paths": ["web/**"],
+      "waiting_on": ["Lane Quill ⟩ admin"], "self": ["Reviewer Moth ⟩ admin"], "review_of": "rv-0008"}},
+    "round": 3,
+    "keys": {
+      "review_check": {"config": false, "link": "its seat holds none of rv-0008's reviewer roles (rv-0008-1)"}
+    },
+    "before": {
+      "web/app.css": [{"id": "t-i1", "comments": [{"id": "i-1", "by": "Reviewer Moth ⟩ admin", "body": "LOW: the shadow token is unused."}]}]
+    },
+    "after": {
+      "web/app.css": [{"id": "t-i1", "comments": [
+        {"id": "i-1", "by": "Reviewer Moth ⟩ admin", "body": "LOW: the shadow token is unused."},
+        {"id": "i-2", "by": "Lane Quill ⟩ admin", "body": "FIXED 6a7b8c9: the shadow token is gone."}
+      ]}]
+    },
+    "doc_rev": "0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c",
+    "wake": true,
+    "want": [
+      "ebac rv-0008-r round 3: keel example-org/widgets, waiting on Lane Quill ⟩ admin, 1 open thread (t-i1) on the watched paths, review rv-0008: review_state unknown (not followed: its seat holds none of rv-0008's reviewer roles (rv-0008-1)).",
+      "- NEW by Lane Quill ⟩ admin on web/app.css, thread t-i1: FIXED 6a7b8c9: the shadow token is gone.",
+      "You were to review rv-0008, but this critic does not follow it: its seat holds none of rv-0008's reviewer roles (rv-0008-1). No verdict can be recorded from this seat: re-lease a reviewer seat for it, or answer the author by message.",
+      "Comments are in form @0000000000000000000000000000d311, key inbox (cut at 500 B); key threads indexes every thread. When finished: ebac ack --critic rv-0008-r --round 3"
+    ]
+  },
+  {
+    "name": "reviewer side: a review is read but the seat holds none of its roles, so no role is named",
+    "critic": {"name": "rv-0009-r", "keel": {"repo": "example-org/widgets", "paths": ["web/**"],
+      "waiting_on": ["Lane Quill ⟩ admin"], "self": ["Reviewer Moth ⟩ admin"], "review_of": "rv-0009"}},
+    "round": 5,
+    "keys": {
+      "review": {"doc": "web/app.css", "reviewers": ["rv-0009-1"], "author_role": "Lane Quill"},
+      "review_check": {"config": true, "roles": {"rv-0009-1": {"valid": false, "why": "no verdict"}}}
+    },
+    "before": {
+      "web/app.css": [{"id": "t-j1", "comments": [{"id": "j-1", "by": "Reviewer Moth ⟩ admin", "body": "MEDIUM: the focus order skips the menu."}]}]
+    },
+    "after": {
+      "web/app.css": [{"id": "t-j1", "comments": [
+        {"id": "j-1", "by": "Reviewer Moth ⟩ admin", "body": "MEDIUM: the focus order skips the menu."},
+        {"id": "j-2", "by": "Lane Quill ⟩ admin", "body": "PUSHBACK: the menu is reached by its own key."}
+      ]}]
+    },
+    "doc_rev": "0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c",
+    "wake": true,
+    "want": [
+      "ebac rv-0009-r round 5: keel example-org/widgets, waiting on Lane Quill ⟩ admin, doc web/app.css at rev 0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c, 1 open thread (t-j1) on the doc, review_state waiting (missing rv-0009-1) of review rv-0009.",
+      "- NEW by Lane Quill ⟩ admin on web/app.css, thread t-j1: PUSHBACK: the menu is reached by its own key.",
+      "You review rv-0009, but your seat holds none of its reviewer roles (rv-0009-1), so ebac verdict would refuse you: re-lease a reviewer seat for it, or answer the author by message.",
+      "Comments are in form @0000000000000000000000000000d311, key inbox (cut at 500 B); key threads indexes every thread. When finished: ebac ack --critic rv-0009-r --round 5"
     ]
   }
 ]
