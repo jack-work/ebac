@@ -6,7 +6,9 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"strings"
 	"time"
+	"unicode"
 
 	"github.com/jack-work/ebac/internal/figaro"
 	"github.com/jack-work/ebac/internal/form"
@@ -177,6 +179,9 @@ func cmdReview(ctx context.Context, g globals, args []string) error {
 	rs := splitList(*reviewers)
 	if *doc == "" || len(rs) == 0 || *author == "" {
 		return fmt.Errorf("--doc, --reviewers and --author-role are required")
+	}
+	if strings.ContainsFunc(*doc, unicode.IsControl) {
+		return fmt.Errorf("--doc %q holds a control character: refused", *doc)
 	}
 	st, err := form.NewStore(figaro.NewFigaro(g.figaro))
 	if err != nil {

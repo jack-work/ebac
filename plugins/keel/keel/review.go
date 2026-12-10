@@ -6,6 +6,7 @@ import (
 	"github.com/jack-work/ebac/sdk/model"
 	"sort"
 	"strings"
+	"unicode"
 )
 
 // Reviews on keel: a reviewer pool posts findings (new threads on the doc),
@@ -114,6 +115,9 @@ func readReview(keys map[string]json.RawMessage) (cfg ReviewConfig, verdicts map
 		}
 		return cfg, nil, false, err
 	}
+	if strings.ContainsFunc(cfg.Doc, unicode.IsControl) {
+		return cfg, nil, false, errControlDoc
+	}
 	verdicts = map[string]Verdict{}
 	if v := keys[keelcfg.VerdictKey]; len(v) > 0 && string(v) != "null" {
 		var m map[string]json.RawMessage
@@ -135,13 +139,16 @@ type reviewErr string
 
 func (e reviewErr) Error() string { return string(e) }
 
-const errNoDoc = reviewErr(`review: want {"doc": "<path>"}`)
+const (
+	errNoDoc      = reviewErr(`review: want {"doc": "<path>"}`)
+	errControlDoc = reviewErr("review: the doc holds a control character")
+)
 
 func (st ReviewState) why(threadsKnown bool) string {
 	var parts []string
 	add := func(label string, roles []string) {
 		if len(roles) > 0 {
-			parts = append(parts, label+" "+strings.Join(roles, ", "))
+			parts = append(parts, label+" "+strings.Join(oneLine(roles), ", "))
 		}
 	}
 	add("changes by", st.ChangesBy)
@@ -157,4 +164,12 @@ func (st ReviewState) why(threadsKnown bool) string {
 		parts = append(parts, "threads unread")
 	}
 	return strings.Join(parts, "; ")
+}
+
+func oneLine(names []string) []string {
+	out := make([]string, len(names))
+	for i, n := range names {
+		out[i] = model.FirstLine(n)
+	}
+	return out
 }

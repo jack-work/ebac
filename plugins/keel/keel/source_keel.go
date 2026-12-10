@@ -625,7 +625,7 @@ func deliveryLine(w *model.Critic) string {
 	if rv.Critic != w.Name {
 		of = " of review " + rv.Critic
 	}
-	return fmt.Sprintf("%s, doc %s at %s, %s, %s%s.", head, rv.Doc, rev, open, state, of)
+	return fmt.Sprintf("%s, doc %s at %s, %s, %s%s.", head, model.FirstLine(rv.Doc), rev, open, state, of)
 }
 
 func openThreads(ids []string) string {
@@ -651,10 +651,10 @@ func expectedAction(w *model.Critic) string {
 			w.Keel.Repo, selfAlias(w.Keel))
 	}
 	role := "<your role>"
-	if len(rv.Reviewers) == 1 {
-		role = rv.Reviewers[0]
-	} else if len(rv.Reviewers) > 1 {
-		role = "<your role: " + strings.Join(rv.Reviewers, "|") + ">"
+	if rs := oneLine(rv.Reviewers); len(rs) == 1 {
+		role = rs[0]
+	} else if len(rs) > 1 {
+		role = "<your role: " + strings.Join(rs, "|") + ">"
 	}
 	verdict := fmt.Sprintf("when settled: ebac verdict --critic %s --role %s --verdict pass|changes|comment --rev %s", rv.Critic, role, rv.Rev)
 	switch {
