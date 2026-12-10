@@ -231,6 +231,7 @@ func (p *Poller) pollRound(ctx context.Context, name string) (err error) {
 				}
 			}
 			sort.Strings(req.OwnKeys)
+			req.FormBudget = form.Budget() // its cap follows the budget in force, not the 2 MiB segment's
 		}
 	}
 	if err == nil && w.SourceName() == model.SourceGoalBeat {

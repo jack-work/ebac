@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/jack-work/ebac/sdk/model"
+	"github.com/jack-work/ebac/sdk/plugin"
 )
 
 // synthetic is a world of prs PRs and issues issues shaped like the live scout's (2026-11-11: 83 PRs, 60 issues; title
@@ -197,5 +198,38 @@ func TestWarningStandsAtTheCap(t *testing.T) {
 	r := w.pass(2 * time.Minute)
 	if r.Set["warning"] == nil || len(r.Unset) != 0 {
 		t.Fatalf("at the cap, nothing to do: set %v unset %v", setKeys(r), r.Unset)
+	}
+}
+
+// The cap follows the form budget the core passes (#form-budget): the old
+// 150 KiB under figaro's 2 MiB segment (192 KiB budget), up to MaxCapBytes
+// under a larger segment; no budget passed keeps FormCapBytes.
+func TestCapFollowsFormBudget(t *testing.T) {
+	for _, c := range []struct{ budget, want int }{
+		{0, FormCapBytes},
+		{-1, FormCapBytes},
+		{192 << 10, 150 << 10},
+		{256 << 10, 200 << 10},
+		{768 << 10, MaxCapBytes},
+		{100 << 10, FormCapBytes * 100 / 192},
+	} {
+		if got := CapOf(c.budget); got != c.want {
+			t.Errorf("CapOf(%d) = %d, want %d", c.budget, got, c.want)
+		}
+	}
+	if MaxCapBytes != 384<<10 {
+		t.Errorf("MaxCapBytes = %d, want 384 KiB", MaxCapBytes)
+	}
+}
+
+// The plugin hands the core's form budget to the pass as its cap.
+func TestPluginPassCarriesTheBudgetCap(t *testing.T) {
+	w := model.Critic{Name: "s", Source: model.SourceScout, Scout: &model.ScoutWatch{}}
+	now := time.Unix(1796900000, 0)
+	if p := passOf(plugin.Request{FormBudget: 768 << 10}, &w, now); p.Cap != MaxCapBytes || !p.Now.Equal(now) {
+		t.Errorf("768 KiB budget: cap %d now %v", p.Cap, p.Now)
+	}
+	if p := passOf(plugin.Request{}, &w, now); p.Cap != FormCapBytes {
+		t.Errorf("no budget: cap %d, want FormCapBytes", p.Cap)
 	}
 }

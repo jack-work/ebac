@@ -127,6 +127,10 @@ type Request struct {
 	// wrote and may need to remove.
 	OwnKeys []string                              `json:"own_keys,omitempty"`
 	Owned   map[string]map[string]json.RawMessage `json:"owned,omitempty"`
+	// FormBudget is the most the critic's form state may hold, in bytes (the
+	// core's form.Budget(): 3/32 of figaro's store segment). 0: the core did not
+	// say; a plugin keeps its own default. Sent to the scout.
+	FormBudget int `json:"form_budget,omitempty"`
 
 	// Wake are the child keys whose forms a seat changed since the last
 	// round (the GitHub cache, A3 write-on-change). A round with Wake set is

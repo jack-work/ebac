@@ -128,8 +128,9 @@ func clip(s string, max int) string {
 // MaxFiles caps the changed files an entry carries (fs, a claim's files).
 const MaxFiles = 50
 
-// The form's size: figaro's FormStateBudget is 192 KB for the whole form,
-// and the entries and this state share it. Past FormCapBytes the oldest merged or
+// The form's size: the entries and this state share the form budget the core
+// sends (Request.FormBudget; 192 KiB under figaro's default 2 MiB segment). Past
+// the cap (CapOf: FormCapBytes at 192 KiB, at most MaxCapBytes) the oldest merged or
 // closed entries go first (a PR's only once its ledger record is sent); if
 // that is not enough, new entries wait (Held) and the warn role is pinged
 // once. FormOverhead is the rest of the form (critic, harness, keys).
@@ -138,6 +139,26 @@ const (
 	FormOverhead = 4 << 10
 	budgetSlack  = 256
 )
+
+// MaxCapBytes bounds the cap however large the form budget: the form is read
+// whole by whoever studies it or reads it with figaro state.
+const MaxCapBytes = 384 << 10
+
+// CapOf is the form cap for a form budget (plugin.Request.FormBudget): the
+// FormCapBytes share of figaro's former 192 KiB budget (25/32), at most
+// MaxCapBytes; no budget (0) keeps FormCapBytes. FormCapBytes was fixed while
+// the budget grew with the store segment (8 MiB: 768 KiB), so the scout held
+// back new entries at 150 KiB with five times that room free.
+func CapOf(budget int) int {
+	if budget <= 0 {
+		return FormCapBytes
+	}
+	c := budget / 32 * 25
+	if c > MaxCapBytes {
+		c = MaxCapBytes
+	}
+	return c
+}
 
 // MissingRetry is how long a linked number that did not read as an issue
 // waits before it is tried again.
