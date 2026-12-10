@@ -68,6 +68,13 @@ set`): each round the core hands that critic N's review and verdict keys, checke
 form carries the same `review_state`. The named critic must be a keel critic on the same repo, not itself, and not
 itself reviewer-side; otherwise the round reads no review and the core logs why.
 
+**The delivery line.** Every keel wake opens with one line: the critic, the repo, the doc and the revision read
+that round (or "rev unknown"), the open threads on the doc and on the watched paths (ids when five or fewer), and
+`review_state` with what keeps it from pass. A line follows the events with the woken side's next step: the author
+answers every thread with `kc reply` as the critic's own alias; a reviewer verifies FIXED, resolves, and records
+`ebac verdict --critic N --role R --rev <the revision read>`. The facts ride in the critic's runtime
+(`runtime.keel.open`, `runtime.keel.review`), since the brief is a separate plugin exec.
+
 ## Branches: `keel-branches`
 
 `keelbranch` is one keel repo's `work/<owner>/<topic>` branches, **one child form per branch**, holding the

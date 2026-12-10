@@ -5,6 +5,7 @@ import (
 	keelcfg "github.com/jack-work/ebac/sdk/cfg/keel"
 	"github.com/jack-work/ebac/sdk/model"
 	"sort"
+	"strings"
 )
 
 // Reviews on keel: a reviewer pool posts findings (new threads on the doc),
@@ -135,3 +136,25 @@ type reviewErr string
 func (e reviewErr) Error() string { return string(e) }
 
 const errNoDoc = reviewErr(`review: want {"doc": "<path>"}`)
+
+func (st ReviewState) why(threadsKnown bool) string {
+	var parts []string
+	add := func(label string, roles []string) {
+		if len(roles) > 0 {
+			parts = append(parts, label+" "+strings.Join(roles, ", "))
+		}
+	}
+	add("changes by", st.ChangesBy)
+	add("missing", st.Missing)
+	add("stale", st.Stale)
+	add("comment from", st.Pending)
+	add("invalid from", st.Invalid)
+	add("unstamped from", st.Unstamped)
+	if st.ConfigUnstamped {
+		parts = append(parts, "review key unstamped")
+	}
+	if !threadsKnown {
+		parts = append(parts, "threads unread")
+	}
+	return strings.Join(parts, "; ")
+}

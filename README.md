@@ -286,7 +286,8 @@ verifies the review key and each verdict (stamp, repo, doc, the role's current f
 plugin recomputes `review_state` from that, the threads and the doc's revision read that round: pass only when
 every named reviewer's verdict counts at the current revision and no thread on the doc is open. Anything
 unreadable is never pass, and a hand-written `review_state` is overwritten on the next round. A reviewer's own
-keel critic follows the review with `--review-of N` (docs/keel.md).
+keel critic follows the review with `--review-of N`, and every keel wake opens with a delivery line naming the
+critic, doc, revision, open threads and `review_state`, then the woken side's next step (docs/keel.md).
 
 **Trust limit: `review_state` is ADVISORY, not a gate,** until figaro attests who wrote a form patch. Known
 bypasses: (1) the caller is an unattested claim: the wrapper passes FIGARO_ARIA, which each seat sets for itself,

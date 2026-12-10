@@ -37,7 +37,10 @@ const usage = `ebac — snapshot GitHub pull requests into figaro forms and wake
               [--self "alias ⟩ account,.."] [--every 45s]  watch one keel repo's comment threads: wake when A answers (5m with --feed=false)
               [--feed=false] [--keel-url https://H --token-cmd "vault oauth get ebac"]
               [--threads all|changed] [--inbox all|heads|last:N] [--mirror KEY[.FIELD],...] [--review-of C]
-                                            --review-of C: the seat reviews C's review (its review_state)
+                                            every wake opens with one delivery line: critic, repo, doc and the
+                                            revision read that round, open threads, review_state; then the woken
+                                            side's next step (a critic with a review key: the author answers;
+                                            --review-of C: the seat reviews C's review and records its verdict)
                                             scope: what the form gets (keys threads_scope, inbox_scope, mirror;
                                             bad value -> last good + scope_error); wakes always see the full fetch;
                                             changed and last:N trade completeness for size (the brief names the

@@ -727,7 +727,19 @@ type KeelState struct {
 	Scope    *KeelScope `json:"scope,omitempty"`
 	ScopeErr string     `json:"scope_error,omitempty"`
 	// ReviewErr is the review_error last written.
-	ReviewErr string `json:"review_err,omitempty"`
+	ReviewErr string           `json:"review_err,omitempty"`
+	Open      []string         `json:"open,omitempty"`
+	Review    *KeelReviewFacts `json:"review,omitempty"`
+}
+
+type KeelReviewFacts struct {
+	Critic    string   `json:"critic"`
+	Doc       string   `json:"doc,omitempty"`
+	Rev       string   `json:"rev,omitempty"`
+	State     string   `json:"state"`
+	Why       string   `json:"why,omitempty"`
+	Open      []string `json:"open,omitempty"`
+	Reviewers []string `json:"reviewers,omitempty"`
 }
 
 // EndWarnBefore: an expires_after end is announced this long ahead, once per

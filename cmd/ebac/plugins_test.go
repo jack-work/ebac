@@ -62,7 +62,7 @@ func TestPluginBinariesSpeakTheProtocol(t *testing.T) {
 	}{
 		{model.Critic{Name: "g", FormID: "@g", Source: "github-pr"}, "ebac g"},
 		{model.Critic{Name: "a", FormID: "@a", Source: "github-author", Author: &model.AuthorRef{Login: "someone"}}, "PRs by someone"},
-		{model.Critic{Name: "k", FormID: "@k", Source: "keel-threads", Keel: &model.KeelRef{Repo: "notes/x"}}, "answered on keel notes/x"},
+		{model.Critic{Name: "k", FormID: "@k", Source: "keel-threads", Keel: &model.KeelRef{Repo: "notes/x"}}, "ebac k round 0: keel notes/x"},
 	} {
 		name, err := pluginrun.For(c.critic.SourceName())
 		if err != nil {

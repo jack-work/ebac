@@ -35,7 +35,12 @@
     "last_ping": "0001-01-01T00:00:00Z",
     "keel": {
      "cursor": 7,
-     "feed_started": true
+     "feed_started": true,
+     "open": [
+      "t1",
+      "t2",
+      "t4"
+     ]
     },
     "stopped": false,
     "archived": false,
@@ -101,7 +106,12 @@
     "last_ping": "0001-01-01T00:00:00Z",
     "keel": {
      "cursor": 7,
-     "feed_started": true
+     "feed_started": true,
+     "open": [
+      "t1",
+      "t2",
+      "t4"
+     ]
     },
     "stopped": false,
     "archived": false,
@@ -289,7 +299,12 @@
     "last_ping": "0001-01-01T00:00:00Z",
     "keel": {
      "cursor": 7,
-     "feed_started": true
+     "feed_started": true,
+     "open": [
+      "t1",
+      "t2",
+      "t4"
+     ]
     },
     "stopped": false,
     "archived": false,
@@ -333,7 +348,12 @@
     "last_ping": "0001-01-01T00:00:00Z",
     "keel": {
      "cursor": 7,
-     "feed_started": true
+     "feed_started": true,
+     "open": [
+      "t1",
+      "t2",
+      "t4"
+     ]
     },
     "stopped": false,
     "archived": false,

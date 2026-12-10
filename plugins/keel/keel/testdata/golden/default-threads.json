@@ -47,7 +47,12 @@
       "t2": false,
       "t3": true,
       "t4": false
-     }
+     },
+     "open": [
+      "t1",
+      "t2",
+      "t4"
+     ]
     },
     "stopped": false,
     "archived": false,
@@ -125,7 +130,12 @@
       "t2": false,
       "t3": true,
       "t4": false
-     }
+     },
+     "open": [
+      "t1",
+      "t2",
+      "t4"
+     ]
     },
     "stopped": false,
     "archived": false,
@@ -325,7 +335,12 @@
       "t2": false,
       "t3": true,
       "t4": false
-     }
+     },
+     "open": [
+      "t1",
+      "t2",
+      "t4"
+     ]
     },
     "stopped": false,
     "archived": false,
@@ -410,7 +425,12 @@
       "t2": false,
       "t3": true,
       "t4": false
-     }
+     },
+     "open": [
+      "t1",
+      "t2",
+      "t4"
+     ]
     },
     "stopped": false,
     "archived": false,

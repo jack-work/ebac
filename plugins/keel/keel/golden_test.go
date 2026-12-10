@@ -101,7 +101,8 @@ func runRounds(t *testing.T, feed bool, keysAt func(i int) map[string]json.RawMe
 }
 
 // The control: with no scope keys a round is byte-identical to the round
-// before scopes existed (golden captured at bf02820).
+// before scopes existed (golden captured at bf02820, plus runtime.keel.open
+// since the wake delivery line).
 func TestDefaultRoundIsByteIdenticalToBeforeScopes(t *testing.T) {
 	for _, mode := range []struct {
 		name string

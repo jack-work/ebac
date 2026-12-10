@@ -439,6 +439,9 @@ func round(ctx context.Context, cl *Client, w *model.Critic, seat string, keys m
 	w.Runtime.LastError = ""
 	w.Runtime.LastSuccess = time.Now().UTC()
 
+	if r.index != nil {
+		st.Open = openIDs(r.index)
+	}
 	sc, serr := resolveScope(st, keys)
 	if serr != st.ScopeErr {
 		if serr == "" {
@@ -512,6 +515,10 @@ func reviewRound(ctx context.Context, cl *Client, rep *plugin.Reply, w *model.Cr
 	}
 	onForm := keys[keelcfg.ReviewStateKey]
 	if !ok {
+		st.Review = nil
+		if w.Keel.ReviewOf != "" {
+			st.Review = &model.KeelReviewFacts{Critic: w.Keel.ReviewOf, State: "unknown", Why: "no review read from it this round"}
+		}
 		if len(onForm) > 0 && string(onForm) != "null" {
 			rep.Unset = append(rep.Unset, keelcfg.ReviewStateKey)
 		}
@@ -544,6 +551,14 @@ func reviewRound(ctx context.Context, cl *Client, rep *plugin.Reply, w *model.Cr
 	rs := reviewState(cfg, chk.Config, verdicts, open, rev, func(role string, v Verdict) bool {
 		return chk.Roles[role].Valid
 	})
+	of := w.Name
+	if w.Keel.ReviewOf != "" {
+		of = w.Keel.ReviewOf
+	}
+	reviewers := append([]string(nil), cfg.Reviewers...)
+	sort.Strings(reviewers)
+	st.Review = &model.KeelReviewFacts{Critic: of, Doc: cfg.Doc, Rev: rev, State: rs.State, Why: rs.why(threadsKnown),
+		Open: openIDs(open), Reviewers: reviewers}
 	b := model.MustJSON(rs)
 	if !jsonEqual(b, onForm) {
 		rep.SetKey(keelcfg.ReviewStateKey, rs)
@@ -560,7 +575,7 @@ func jsonEqual(a, b json.RawMessage) bool {
 
 func keelBrief(w *model.Critic, events []model.Event) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "ebac %s round %d: answered on keel %s.\n", w.Name, w.Runtime.Round, w.Keel.Repo)
+	b.WriteString(deliveryLine(w) + "\n")
 	wake := 0
 	for _, e := range events {
 		if e.Tier != model.TierWake {
@@ -576,6 +591,9 @@ func keelBrief(w *model.Critic, events []model.Event) string {
 	if n := len(events) - wake; n > 0 {
 		fmt.Fprintf(&b, "(%d background change(s): other authors, resolves, reopens.)\n", n)
 	}
+	if a := expectedAction(w); a != "" {
+		b.WriteString(a + "\n")
+	}
 	if sc := briefScope(w); sc.partial() {
 		fmt.Fprintf(&b, "Comments are in form %s, key inbox (cut at %d B). %s "+
 			"When finished: ebac ack --critic %s --round %d\n", w.FormID, model.InboxItemBytes, sc.describe(w.Keel.Repo), w.Name, w.Runtime.Round)
@@ -584,6 +602,101 @@ func keelBrief(w *model.Critic, events []model.Event) string {
 	fmt.Fprintf(&b, "Comments are in form %s, key inbox (cut at %d B); key threads indexes every thread. "+
 		"When finished: ebac ack --critic %s --round %d\n", w.FormID, model.InboxItemBytes, w.Name, w.Runtime.Round)
 	return b.String()
+}
+
+func deliveryLine(w *model.Critic) string {
+	st := w.Runtime.Keel
+	if st == nil {
+		st = &model.KeelState{}
+	}
+	head := fmt.Sprintf("ebac %s round %d: keel %s", w.Name, w.Runtime.Round, w.Keel.Repo)
+	rv := st.Review
+	if rv == nil {
+		paths := "every path"
+		if len(w.Keel.Paths) > 0 {
+			paths = "paths " + strings.Join(w.Keel.Paths, ",")
+		}
+		return fmt.Sprintf("%s, %s, %s on them, no review on this critic.", head, paths, openThreads(st.Open))
+	}
+	if rv.Doc == "" {
+		return fmt.Sprintf("%s, %s on the watched paths, review %s: review_state %s (%s).", head, openThreads(st.Open), rv.Critic, rv.State, rv.Why)
+	}
+	rev := "rev " + rv.Rev
+	if rv.Rev == "" {
+		rev = "rev unknown (not read this round)"
+	}
+	open := openThreads(rv.Open) + " on the doc"
+	if len(st.Open) != len(rv.Open) {
+		open += fmt.Sprintf(", %d on the watched paths", len(st.Open))
+	}
+	state := "review_state " + rv.State
+	if rv.Why != "" {
+		state += " (" + rv.Why + ")"
+	}
+	of := ""
+	if rv.Critic != w.Name {
+		of = " of review " + rv.Critic
+	}
+	return fmt.Sprintf("%s, doc %s at %s, %s, %s%s.", head, rv.Doc, rev, open, state, of)
+}
+
+func openThreads(ids []string) string {
+	s := fmt.Sprintf("%d open thread", len(ids))
+	if len(ids) != 1 {
+		s += "s"
+	}
+	if len(ids) > 0 && len(ids) <= 5 {
+		s += " (" + strings.Join(ids, ", ") + ")"
+	}
+	return s
+}
+
+func expectedAction(w *model.Critic) string {
+	st := w.Runtime.Keel
+	if st == nil || st.Review == nil {
+		return ""
+	}
+	rv := st.Review
+	if w.Keel.ReviewOf == "" {
+		return fmt.Sprintf("You are the author side: answer every open thread with kc reply %s <base>..<head> <thread> "+
+			"\"FIXED <sha>|WILLFIX <ref>|PUSHBACK <reason>|ACCEPT\" --as \"%s\"; never record a verdict on your own change.",
+			w.Keel.Repo, selfAlias(w.Keel))
+	}
+	role := "<your role>"
+	if len(rv.Reviewers) == 1 {
+		role = rv.Reviewers[0]
+	} else if len(rv.Reviewers) > 1 {
+		role = "<your role: " + strings.Join(rv.Reviewers, "|") + ">"
+	}
+	verdict := fmt.Sprintf("when settled: ebac verdict --critic %s --role %s --verdict pass|changes|comment --rev %s", rv.Critic, role, rv.Rev)
+	switch {
+	case rv.Doc == "":
+		verdict = "no review was read from " + rv.Critic + " this round, so no verdict can be recorded yet."
+	case rv.Rev == "":
+		verdict = "a verdict needs the doc's revision, which keel did not give this round; ebac verdict refuses until it does."
+	}
+	return fmt.Sprintf("You review %s as %s: on FIXED verify at its sha and kc resolve the thread; on PUSHBACK withdraw or hold with evidence; %s",
+		rv.Critic, role, verdict)
+}
+
+func selfAlias(ref *model.KeelRef) string {
+	if len(ref.Self) == 1 {
+		if alias, _, ok := strings.Cut(strings.TrimSpace(ref.Self[0]), " ⟩ "); ok && alias != "" {
+			return alias
+		}
+	}
+	return "<your alias>"
+}
+
+func openIDs(index map[string]IndexEntry) []string {
+	var ids []string
+	for id, ix := range index {
+		if !ix.Resolved {
+			ids = append(ids, id)
+		}
+	}
+	sort.Strings(ids)
+	return ids
 }
 
 // briefScope is the scope the round ran under: the last good one.
