@@ -152,9 +152,6 @@ func sendPost(ctx context.Context, wr Writer, w *model.Critic, id string, post *
 					post.Refused = fmt.Sprintf("path %s is outside this critic's paths %v", post.Path, w.Keel.Paths)
 					return
 				}
-				// keel anchors a new thread at a commit: the given diff rev, or
-				// the default branch's, which locate resolves (and refuses a line
-				// not there).
 				rev := post.Rev
 				if rev == "" {
 					var loc struct {
