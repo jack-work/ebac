@@ -236,8 +236,8 @@ func checkVerdict(key []byte, w *model.Critic, cfg model.KeelReviewConfig, role 
 	if !identity.Verify(key, v.Stamp, model.KeelVerdictStampFields(w.FormID, w.Name, role, v)...) {
 		return model.KeelRoleCheck{Why: "unstamped or edited"}
 	}
-	if v.Repo != w.Keel.Repo || v.Doc != cfg.Doc {
-		return model.KeelRoleCheck{Why: "stamped for another repo or doc"}
+	if v.Repo != w.Keel.Repo || v.Ref != cfg.Ref || v.Doc != cfg.Doc {
+		return model.KeelRoleCheck{Why: "stamped for another repo, ref or doc"}
 	}
 	if derr != nil {
 		return model.KeelRoleCheck{Why: "role check: " + derr.Error()}
@@ -254,8 +254,8 @@ func checkVerdict(key []byte, w *model.Critic, cfg model.KeelReviewConfig, role 
 	return model.KeelRoleCheck{Valid: true}
 }
 
-func (p *Poller) DocRev(ctx context.Context, w *model.Critic, doc string) (string, error) {
-	rep, err := p.call(ctx, w, plugin.Request{Op: plugin.OpDocRev, Doc: doc})
+func (p *Poller) RefHead(ctx context.Context, w *model.Critic, ref, doc string) (string, error) {
+	rep, err := p.call(ctx, w, plugin.Request{Op: plugin.OpRefHead, Ref: ref, Doc: doc})
 	if err != nil {
 		return "", err
 	}

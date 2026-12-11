@@ -41,27 +41,34 @@ one leaves the last good one in force (else everything is written).
 A reviewer pool posts findings (new threads on the doc), the author answers (replies, resolves), and each
 reviewer records a verdict on the critic's role form. The critic derives `review_state`.
 
-    review              {"doc": "<path>", "reviewers": ["reviewer", ...]}   holder-edited
-    verdict.<role>      {"verdict", "rev", "at", "by_aria", "stamp"}        written by `ebac verdict` only (stamped)
+    review              {"doc", "ref", "head", "reviewers", ...}        written by `ebac review` only (stamped)
+    verdict.<role>      {"verdict", "ref", "rev", "at", "by_aria", "stamp"} written by `ebac verdict` only (stamped)
     review_state        written by the critic
+
+A review is of a change: the doc at the head of the review's ref, `refs/heads/<name>` or `refs/scratch/<name>`,
+each segment a plain name (no `..`, `.lock`, `@{`, `~`, `^`, `:`, encoding or trailing slash; refused before any keel
+read). `ebac review --ref` stamps the ref and its head then; a verdict is stamped with the ref and the head it was
+given at, and `ebac verdict` refuses a `--rev` that is not the ref's current head. A review key with no ref (older
+state) is refused: `review_error` says to re-run `ebac review --ref`, and `review_state` is removed.
 
 `review_state` is:
 
-- `pass` only when the doc's current revision is known, every required reviewer's verdict is pass at it, and no
-  thread on the doc is open;
-- `changes` when any required reviewer says changes at the current revision;
+- `pass` only when the ref's current head is known, every required reviewer's verdict is pass at that head on that
+  ref, and no thread on the doc is open;
+- `changes` when any required reviewer says changes at the current head;
 - else `waiting`, naming what is missing.
 
 Required reviewers are `review.reviewers`, which must be named: no reviewers never passes.
 
-`reviewRound` computes `review_state` from this round's facts only: the threads read now, the doc's revision read
-now (a failed read gives `waiting` and `rev_checked` false), and the core's verification of the review key and the
+`reviewRound` computes `review_state` from this round's facts only: the ref's head and the doc's threads read now
+(a failed read gives `waiting` and `rev_checked` false; a push since a verdict makes it `stale`), and the core's verification of the review key and the
 verdicts (`review_check`). Nothing is carried from earlier rounds, and the value is rewritten whenever the form's
 differs: a hand-written `review_state` does not survive a round. `CheckKey` carries, from the core to the plugin,
 the core's verification of the review key and of each named reviewer's verdict (a request key, never on the form):
 the plugin never sees the stamp key, and the core's check fails closed (no key, or a figaro read error, gives a
-check where nothing is valid). `DocRev` is the reviewed doc's current revision: the last commit on the repo's default
-branch touching it (keel's log at `HEAD` filtered by path, so a `master` repo and a `main` repo both resolve). A doc with no commit yet (keel answers `null`) is refused, `no commit for <doc>`, and `review_state` then never passes.
+check where nothing is valid). `RefHead` reads keel's threads at the ref for the doc (`threads?path=<doc>&place=0&rev=<ref>`, through the threads
+route the keel endpoint already forwards): keel answers the ref's head as `rev` (a full sha, else refused) and the
+doc's threads; an unknown ref is keel's 404. It does not check that the doc exists at the head.
 
 **Two sides, one review.** The review key lives on the author side's critic (`ebac review --critic N`), whose
 seat or alert role is the author. A reviewer's critic names it with `--review-of N` (`ebac add-keel`, `ebac
@@ -71,11 +78,11 @@ itself reviewer-side, and once it holds a review, the reviewer critic's seat mus
 roles (the holder, as `ebac verdict` requires; a fork does not count); otherwise the round reads no review and the
 core logs why. `--review-of` refuses the same, and refuses a critic that holds no review yet.
 
-**The delivery line.** Every keel wake opens with one line: the critic, the repo, whom it waits on (`--waiting-on`), the doc and the revision read
-that round (or "rev unknown"), the open threads on the doc and on the watched paths (ids when five or fewer), and
+**The delivery line.** Every keel wake opens with one line: the critic, the repo, whom it waits on (`--waiting-on`), the doc, the ref and its head read
+that round (or "head unknown"), the open threads on the doc and on the watched paths (ids when five or fewer), and
 `review_state` with what keeps it from pass. A line follows the events with the woken side's next step: the author
 answers every thread with `kc reply` as the critic's own alias; a reviewer verifies FIXED, resolves, and records
-`ebac verdict --critic N --role R --rev <the revision read>`, R being a reviewer role its seat holds (the core hands
+`ebac verdict --critic N --role R --rev <the head read>`, R being a reviewer role its seat holds (the core hands
 them as `review_check.seat_holds`). A seat that holds none, or a reviewer critic whose `--review-of` is not followed
 (`review_check.link` says why), is told so and to re-lease a reviewer seat or answer the author by message; no role
 is named. The facts ride in the critic's runtime

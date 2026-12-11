@@ -1,12 +1,22 @@
 package model
 
+import (
+	"fmt"
+	"regexp"
+	"strings"
+)
+
 // Reviews on keel (see the keel source): the review key and the verdicts,
 // shared by the CLI that stamps them, the core that verifies them and the
 // plugin that derives review_state.
 
 // KeelReviewConfig is written only by `ebac review` (stamped).
 type KeelReviewConfig struct {
-	Doc       string   `json:"doc"`
+	Doc string `json:"doc"`
+	// Ref is the reviewed change's ref (KeelReviewRefOK); Head is its head
+	// when the review was opened. Verdicts bind to the ref's head at the time.
+	Ref       string   `json:"ref"`
+	Head      string   `json:"head,omitempty"`
 	Reviewers []string `json:"reviewers,omitempty"`
 	// AuthorRole is the doc's author side: its holder (and forks) may not
 	// record a verdict.
@@ -18,18 +28,20 @@ type KeelReviewConfig struct {
 
 // KeelConfigStampFields are the stamped fields of a review key, in order.
 func KeelConfigStampFields(formID, critic, repo string, c KeelReviewConfig) []string {
-	return append([]string{"review", formID, critic, repo, c.Doc, c.AuthorRole, c.ByAria, c.At}, c.Reviewers...)
+	return append([]string{"review", formID, critic, repo, c.Ref, c.Head, c.Doc, c.AuthorRole, c.ByAria, c.At}, c.Reviewers...)
 }
 
 // KeelVerdict is written only by `ebac verdict` (stamped).
 type KeelVerdict struct {
 	Verdict string `json:"verdict"`
-	Rev     string `json:"rev,omitempty"`
-	At      string `json:"at,omitempty"`
-	ByAria  string `json:"by_aria,omitempty"`
-	Note    string `json:"note,omitempty"`
-	// Repo, Doc and RoleForm bind the verdict: a pass on one doc, repo or
-	// role form never counts for another.
+	// Rev is the head of Ref the verdict was given at.
+	Ref    string `json:"ref,omitempty"`
+	Rev    string `json:"rev,omitempty"`
+	At     string `json:"at,omitempty"`
+	ByAria string `json:"by_aria,omitempty"`
+	Note   string `json:"note,omitempty"`
+	// Repo, Ref, Doc and RoleForm bind the verdict: a pass on one doc, repo,
+	// ref or role form never counts for another.
 	Repo     string `json:"repo,omitempty"`
 	Doc      string `json:"doc,omitempty"`
 	RoleForm string `json:"role_form,omitempty"`
@@ -38,7 +50,7 @@ type KeelVerdict struct {
 
 // KeelVerdictStampFields are the stamped fields of a verdict, in order.
 func KeelVerdictStampFields(formID, critic, role string, v KeelVerdict) []string {
-	return []string{"verdict", formID, critic, v.Repo, v.Doc, v.Rev, role, v.RoleForm, v.Verdict, v.At, v.ByAria, v.Note}
+	return []string{"verdict", formID, critic, v.Repo, v.Ref, v.Doc, v.Rev, role, v.RoleForm, v.Verdict, v.At, v.ByAria, v.Note}
 }
 
 // KeelReviewCheckKey is the request key the core fills for a keel review.
@@ -63,3 +75,26 @@ type KeelRoleCheck struct {
 	Valid bool   `json:"valid"`
 	Why   string `json:"why,omitempty"`
 }
+
+var (
+	keelRefRe  = regexp.MustCompile(`^refs/(heads|scratch)/[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$`)
+	keelHeadRe = regexp.MustCompile(`^[0-9a-f]{40}([0-9a-f]{24})?$`)
+)
+
+// KeelReviewRefOK accepts a branch or scratch ref spelled out in full whose
+// every segment is a plain name: never a rev expression, an abbreviation or
+// a sha.
+func KeelReviewRefOK(ref string) error {
+	if len(ref) > 200 || !keelRefRe.MatchString(ref) {
+		return fmt.Errorf("ref %q: want refs/heads/<name> or refs/scratch/<name>, segments of [A-Za-z0-9._-]", ref)
+	}
+	for _, seg := range strings.Split(ref, "/") {
+		if strings.HasPrefix(seg, ".") || strings.HasSuffix(seg, ".") || strings.HasSuffix(seg, ".lock") || strings.Contains(seg, "..") {
+			return fmt.Errorf("ref %q: segment %q is not a plain name", ref, seg)
+		}
+	}
+	return nil
+}
+
+// KeelHeadOK accepts a full commit sha (sha1 or sha256), lower-case.
+func KeelHeadOK(sha string) bool { return keelHeadRe.MatchString(sha) }

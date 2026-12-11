@@ -1,11 +1,4 @@
-# keel default branch: docrev and a new thread read the repo's HEAD, never a branch literal: id file old new package test-regex
-B1-docrev-main	plugins/keel/keel/source_keel.go	cl.LogPath(ctx, repo, "HEAD", doc, 1)	cl.LogPath(ctx, repo, "main", doc, 1)	./plugins/keel/keel	TestDefaultBranchFixture
-B2-docrev-master	plugins/keel/keel/source_keel.go	cl.LogPath(ctx, repo, "HEAD", doc, 1)	cl.LogPath(ctx, repo, "master", doc, 1)	./plugins/keel/keel	TestDefaultBranchFixture
-B3-docrev-no-rev	plugins/keel/keel/source_keel.go	cl.LogPath(ctx, repo, "HEAD", doc, 1)	cl.LogPath(ctx, repo, "", doc, 1)	./plugins/keel/keel	TestDefaultBranchFixture
-B4-docrev-n2	plugins/keel/keel/source_keel.go	cl.LogPath(ctx, repo, "HEAD", doc, 1)	cl.LogPath(ctx, repo, "HEAD", doc, 2)	./plugins/keel/keel	TestDefaultBranchFixture
+# keel default branch: a new thread is located and anchored on the repo's HEAD, never a branch literal: id file old new package test-regex
 B5-locate-main	plugins/keel/keel/post.go	map[string]any{"rev": "HEAD", "path": post.Path	map[string]any{"rev": "main", "path": post.Path	./plugins/keel/keel	TestDefaultBranchFixture
 B6-locate-master	plugins/keel/keel/post.go	map[string]any{"rev": "HEAD", "path": post.Path	map[string]any{"rev": "master", "path": post.Path	./plugins/keel/keel	TestDefaultBranchFixture
 B7-thread-at-head-name	plugins/keel/keel/post.go	rev = loc.Rev	rev = "HEAD"	./plugins/keel/keel	TestDefaultBranchFixture
-B8-docrev-no-commit-blank	plugins/keel/keel/source_keel.go	return "", fmt.Errorf("no commit for %s", doc)	return "", nil	./plugins/keel/keel	TestDefaultBranchFixture
-B9-logpath-refuses-null	plugins/keel/keel/branches.go	err != nil {\n\t\treturn nil, fmt.Errorf("keel GET log %s %s: want a list	err != nil || cs == nil {\n\t\treturn nil, fmt.Errorf("keel GET log %s %s: want a list	./plugins/keel/keel	TestDefaultBranchFixture
-U1-docrev-swallows-keel-error	plugins/keel/keel/source_keel.go	doc, 1)\n\tif err != nil {\n\t\treturn "", err	doc, 1)\n\tif err != nil {\n\t\treturn "", nil	./plugins/keel/keel	TestDefaultBranchFixture

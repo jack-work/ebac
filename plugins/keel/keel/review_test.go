@@ -7,7 +7,6 @@ import (
 	keelcfg "github.com/jack-work/ebac/sdk/cfg/keel"
 	"reflect"
 	"testing"
-	"time"
 
 	"github.com/jack-work/ebac/sdk/model"
 	"github.com/jack-work/ebac/sdk/plugin"
@@ -16,8 +15,8 @@ import (
 func allStamped(string, Verdict) bool { return true }
 
 func TestUnstampedVerdictsCountAsMissing(t *testing.T) {
-	cfg := ReviewConfig{Doc: "d.md", Reviewers: []string{"reviewer"}}
-	v := map[string]Verdict{"reviewer": {Verdict: "pass", Rev: "r2"}}
+	cfg := ReviewConfig{Doc: "d.md", Ref: "refs/heads/main", Reviewers: []string{"reviewer"}}
+	v := map[string]Verdict{"reviewer": {Verdict: "pass", Ref: "refs/heads/main", Rev: "r2"}}
 	got := reviewState(cfg, true, v, nil, "r2", func(string, Verdict) bool { return false })
 	if got.State != "waiting" || !reflect.DeepEqual(got.Unstamped, []string{"reviewer"}) {
 		t.Fatalf("%+v", got)
@@ -76,7 +75,7 @@ func TestReviewStateArms(t *testing.T) {
 
 func TestReadReviewParsesAndRefuses(t *testing.T) {
 	keys := map[string]json.RawMessage{
-		keelcfg.ReviewKey:  json.RawMessage(`{"doc":"d.md","reviewers":["reviewer"]}`),
+		keelcfg.ReviewKey:  json.RawMessage(`{"doc":"d.md","ref":"refs/heads/main","reviewers":["reviewer"]}`),
 		keelcfg.VerdictKey: json.RawMessage(`{"reviewer":{"verdict":"pass","rev":"r2","at":"2026-11-19T20:00:00Z"},"gatekeeper":"nonsense"}`),
 	}
 	cfg, v, ok, err := readReview(keys)
@@ -91,20 +90,11 @@ func TestReadReviewParsesAndRefuses(t *testing.T) {
 	}
 }
 
-// logEndpoint answers keel's log for one path and records the query.
-type logEndpoint struct{ got *string }
-
-func (d logEndpoint) Where() string { return "log" }
-func (d logEndpoint) Get(_ context.Context, path string, _ time.Duration) (int, []byte, error) {
-	*d.got = path
-	return 200, []byte(`[{"sha":"a1b2c3","parents":[],"author":"jack","time":1,"subject":"edit d.md"}]`), nil
-}
-
 // roundKeys is a round's keys: a review of d.md (reviewer: reviewer), the
 // verdicts, the core's check, and the review_state now on the form.
 func roundKeys(config bool, valid bool, onForm json.RawMessage) map[string]json.RawMessage {
-	cfg := ReviewConfig{Doc: "d.md", Reviewers: []string{"reviewer"}, AuthorRole: "builder"}
-	v := Verdict{Verdict: "pass", Rev: "r9"}
+	cfg := ReviewConfig{Doc: "d.md", Ref: "refs/heads/main", Reviewers: []string{"reviewer"}, AuthorRole: "builder"}
+	v := Verdict{Verdict: "pass", Ref: "refs/heads/main", Rev: "r9"}
 	chk := model.KeelReviewCheck{Config: config, Roles: map[string]model.KeelRoleCheck{"reviewer": {Valid: valid}}}
 	keys := map[string]json.RawMessage{
 		keelcfg.ReviewKey:  model.MustJSON(cfg),
@@ -117,44 +107,46 @@ func roundKeys(config bool, valid bool, onForm json.RawMessage) map[string]json.
 	return keys
 }
 
-func roundState(t *testing.T, keys map[string]json.RawMessage, byPath map[string][]Thread, cl *Client) (ReviewState, bool) {
+func roundState(t *testing.T, keys map[string]json.RawMessage) (ReviewState, bool) {
 	t.Helper()
 	rep := &plugin.Reply{}
 	w := &model.Critic{Name: "k", FormID: "@00000000000000000000000000000017", Mode: model.ModeKeel, Keel: &model.KeelRef{Repo: repo}}
-	reviewRound(context.Background(), cl, rep, w, &model.KeelState{}, keys, byPath)
+	reviewRound(context.Background(), nil, rep, w, &model.KeelState{}, keys)
 	raw, set := rep.Set[keelcfg.ReviewStateKey]
 	var rs ReviewState
 	_ = json.Unmarshal(raw, &rs)
 	return rs, set
 }
 
-func stubRev(t *testing.T, rev string, err error) {
+func stubHead(t *testing.T, rev string, threads []Thread, err error) {
 	t.Helper()
-	old := DocRev
-	DocRev = func(context.Context, *Client, string, string) (string, error) { return rev, err }
-	t.Cleanup(func() { DocRev = old })
+	old := RefHead
+	RefHead = func(context.Context, *Client, string, string, string) (string, []Thread, error) {
+		return rev, threads, err
+	}
+	t.Cleanup(func() { RefHead = old })
 }
 
-var closedDoc = map[string][]Thread{"d.md": {{ID: "a", Resolved: true}}, "other.md": {{ID: "b"}}}
+var closedDoc = []Thread{{ID: "a", Resolved: true}}
 
 func TestReviewRoundPassesOnlyOnTheCoresCheckAndFreshFacts(t *testing.T) {
-	stubRev(t, "r9", nil)
-	if rs, _ := roundState(t, roundKeys(true, true, nil), closedDoc, nil); rs.State != "pass" || !rs.RevChecked {
+	stubHead(t, "r9", closedDoc, nil)
+	if rs, _ := roundState(t, roundKeys(true, true, nil)); rs.State != "pass" || !rs.RevChecked {
 		t.Fatalf("all good: %+v", rs)
 	}
-	if rs, _ := roundState(t, roundKeys(true, false, nil), closedDoc, nil); rs.State != "waiting" || len(rs.Unstamped) != 1 {
+	if rs, _ := roundState(t, roundKeys(true, false, nil)); rs.State != "waiting" || len(rs.Unstamped) != 1 {
 		t.Errorf("core says the verdict does not count: %+v", rs)
 	}
-	if rs, _ := roundState(t, roundKeys(false, true, nil), closedDoc, nil); rs.State != "waiting" || !rs.ConfigUnstamped {
+	if rs, _ := roundState(t, roundKeys(false, true, nil)); rs.State != "waiting" || !rs.ConfigUnstamped {
 		t.Errorf("core says the review key is unstamped: %+v", rs)
 	}
 	keys := roundKeys(true, true, nil)
 	delete(keys, CheckKey)
-	if rs, _ := roundState(t, keys, closedDoc, nil); rs.State != "waiting" {
+	if rs, _ := roundState(t, keys); rs.State != "waiting" {
 		t.Errorf("no core check: %+v", rs)
 	}
-	open := map[string][]Thread{"d.md": {{ID: "a"}}}
-	if rs, _ := roundState(t, roundKeys(true, true, nil), open, nil); rs.State != "waiting" || rs.Open != 1 {
+	stubHead(t, "r9", []Thread{{ID: "a"}}, nil)
+	if rs, _ := roundState(t, roundKeys(true, true, nil)); rs.State != "waiting" || rs.Open != 1 {
 		t.Errorf("an open thread: %+v", rs)
 	}
 }
@@ -162,12 +154,8 @@ func TestReviewRoundPassesOnlyOnTheCoresCheckAndFreshFacts(t *testing.T) {
 // F3/F4: nothing is carried from earlier rounds. No threads this round and
 // keel unreadable: waiting; the rev read failing: waiting, rev_checked false.
 func TestReviewRoundFailsClosedOnUnreadableFacts(t *testing.T) {
-	stubRev(t, "r9", nil)
-	if rs, _ := roundState(t, roundKeys(true, true, nil), nil, &Client{T: cannedEndpoint{}}); rs.State != "waiting" || rs.RevChecked {
-		t.Errorf("threads unreadable: %+v", rs)
-	}
-	stubRev(t, "r9", errors.New("keel down")) // a value with the error must not be used
-	if rs, _ := roundState(t, roundKeys(true, true, nil), closedDoc, nil); rs.State != "waiting" || rs.RevChecked {
+	stubHead(t, "r9", closedDoc, errors.New("keel down")) // a value with the error must not be used
+	if rs, _ := roundState(t, roundKeys(true, true, nil)); rs.State != "waiting" || rs.RevChecked {
 		t.Errorf("rev unreadable: %+v", rs)
 	}
 }
@@ -175,33 +163,20 @@ func TestReviewRoundFailsClosedOnUnreadableFacts(t *testing.T) {
 // N3: a hand-written review_state does not survive a round; an equal one is
 // not rewritten.
 func TestReviewRoundRewritesAHandWrittenState(t *testing.T) {
-	stubRev(t, "r9", nil)
+	stubHead(t, "r9", closedDoc, nil)
 	forged := json.RawMessage(`{"state":"pass","doc":"d.md","rev":"r9","rev_checked":true,"open":0}`)
-	rs, set := roundState(t, roundKeys(true, false, forged), closedDoc, nil)
+	rs, set := roundState(t, roundKeys(true, false, forged))
 	if !set || rs.State != "waiting" {
 		t.Fatalf("forged pass kept: set %v %+v", set, rs)
 	}
-	computed, _ := roundState(t, roundKeys(true, false, nil), closedDoc, nil)
-	if _, set := roundState(t, roundKeys(true, false, model.MustJSON(computed)), closedDoc, nil); set {
+	computed, _ := roundState(t, roundKeys(true, false, nil))
+	if _, set := roundState(t, roundKeys(true, false, model.MustJSON(computed))); set {
 		t.Fatal("an equal state was rewritten")
 	}
 	rep := &plugin.Reply{}
 	w := &model.Critic{Name: "k", Mode: model.ModeKeel, Keel: &model.KeelRef{Repo: repo}}
-	reviewRound(context.Background(), nil, rep, w, &model.KeelState{}, map[string]json.RawMessage{keelcfg.ReviewStateKey: forged}, nil)
+	reviewRound(context.Background(), nil, rep, w, &model.KeelState{}, map[string]json.RawMessage{keelcfg.ReviewStateKey: forged})
 	if len(rep.Unset) != 1 || rep.Unset[0] != keelcfg.ReviewStateKey {
 		t.Fatalf("no review configured: unset %v", rep.Unset)
-	}
-}
-
-func TestOpDocRevAnswersKeelsLogForTheDoc(t *testing.T) {
-	var got string
-	pl := Plugin{Client: &Client{T: logEndpoint{&got}}}
-	w := model.Critic{Name: "k", Mode: model.ModeKeel, Keel: &model.KeelRef{Repo: "team/notes"}}
-	rep, err := pl.Handle(context.Background(), plugin.Request{Op: plugin.OpDocRev, Critic: w, Doc: "2026/11/19/d.md"})
-	if err != nil || rep.Rev != "a1b2c3" || got != "/api/r/team-notes/log?n=1&path=2026%2F11%2F19%2Fd.md&rev=HEAD" {
-		t.Fatalf("rev %+v err %v query %q", rep, err, got)
-	}
-	if _, err := pl.Handle(context.Background(), plugin.Request{Op: plugin.OpDocRev, Critic: w}); err == nil {
-		t.Fatal("docrev without a doc answered")
 	}
 }

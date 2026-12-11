@@ -1,0 +1,1135 @@
+[
+  {
+    "name": "refhead: a scratch ref reads its own head, not HEAD's, with the ref query-encoded",
+    "op": "refhead",
+    "repo": "example-org/ledger",
+    "keel": {
+      "HEAD": {
+        "head": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+      },
+      "refs/scratch/lane/draft": {
+        "head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24"
+      }
+    },
+    "ref": "refs/scratch/lane/draft",
+    "doc": "notes/a.md",
+    "want": {
+      "requests": [
+        "/api/r/example-org-ledger/threads?path=notes%2Fa.md&place=0&rev=refs%2Fscratch%2Flane%2Fdraft"
+      ],
+      "head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24"
+    }
+  },
+  {
+    "name": "refhead: a branch ref reads that branch",
+    "op": "refhead",
+    "repo": "example-org/ledger",
+    "keel": {
+      "HEAD": {
+        "head": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+      },
+      "refs/heads/master": {
+        "head": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+      },
+      "refs/scratch/lane/draft": {
+        "head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24"
+      }
+    },
+    "ref": "refs/heads/master",
+    "doc": "notes/a.md",
+    "want": {
+      "requests": [
+        "/api/r/example-org-ledger/threads?path=notes%2Fa.md&place=0&rev=refs%2Fheads%2Fmaster"
+      ],
+      "head": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+    }
+  },
+  {
+    "name": "refhead: a doc with a space, a plus and non-ASCII goes out escaped",
+    "op": "refhead",
+    "repo": "example-org/ledger",
+    "keel": {
+      "HEAD": {
+        "head": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+      },
+      "refs/scratch/lane/draft": {
+        "head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24"
+      }
+    },
+    "ref": "refs/scratch/lane/draft",
+    "doc": "a b/été+x.md",
+    "want": {
+      "requests": [
+        "/api/r/example-org-ledger/threads?path=a+b%2F%C3%A9t%C3%A9%2Bx.md&place=0&rev=refs%2Fscratch%2Flane%2Fdraft"
+      ],
+      "head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24"
+    }
+  },
+  {
+    "name": "refhead: keel's 404 on an unknown ref is refused",
+    "op": "refhead",
+    "repo": "example-org/ledger",
+    "keel": {
+      "HEAD": {
+        "head": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+      },
+      "refs/scratch/lane/draft": {
+        "head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24"
+      }
+    },
+    "ref": "refs/scratch/lane/gone",
+    "doc": "notes/a.md",
+    "want": {
+      "requests": [
+        "/api/r/example-org-ledger/threads?path=notes%2Fa.md&place=0&rev=refs%2Fscratch%2Flane%2Fgone"
+      ],
+      "error": "404 unknown revision \"refs/scratch/lane/gone\""
+    }
+  },
+  {
+    "name": "refhead: keel answering a rev that is not a full sha is refused",
+    "op": "refhead",
+    "repo": "example-org/ledger",
+    "keel": {
+      "refs/scratch/lane/draft": {
+        "raw": "{\"rev\":\"HEAD\",\"paths\":{}}"
+      }
+    },
+    "ref": "refs/scratch/lane/draft",
+    "doc": "notes/a.md",
+    "want": {
+      "requests": [
+        "/api/r/example-org-ledger/threads?path=notes%2Fa.md&place=0&rev=refs%2Fscratch%2Flane%2Fdraft"
+      ],
+      "error": "is not a commit sha"
+    }
+  },
+  {
+    "name": "refhead: keel answering no paths member is refused",
+    "op": "refhead",
+    "repo": "example-org/ledger",
+    "keel": {
+      "refs/scratch/lane/draft": {
+        "raw": "{\"rev\":\"5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24\"}"
+      }
+    },
+    "ref": "refs/scratch/lane/draft",
+    "doc": "notes/a.md",
+    "want": {
+      "requests": [
+        "/api/r/example-org-ledger/threads?path=notes%2Fa.md&place=0&rev=refs%2Fscratch%2Flane%2Fdraft"
+      ],
+      "error": "want rev and paths"
+    }
+  },
+  {
+    "name": "refhead: an abbreviated branch is refused before any keel read",
+    "op": "refhead",
+    "repo": "example-org/ledger",
+    "keel": {
+      "HEAD": {
+        "head": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+      },
+      "refs/scratch/lane/draft": {
+        "head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24"
+      }
+    },
+    "ref": "master",
+    "doc": "notes/a.md",
+    "want": {
+      "requests": [],
+      "error": "ref "
+    }
+  },
+  {
+    "name": "refhead: HEAD is refused before any keel read",
+    "op": "refhead",
+    "repo": "example-org/ledger",
+    "keel": {
+      "HEAD": {
+        "head": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+      },
+      "refs/scratch/lane/draft": {
+        "head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24"
+      }
+    },
+    "ref": "HEAD",
+    "doc": "notes/a.md",
+    "want": {
+      "requests": [],
+      "error": "ref "
+    }
+  },
+  {
+    "name": "refhead: a sha is refused before any keel read",
+    "op": "refhead",
+    "repo": "example-org/ledger",
+    "keel": {
+      "HEAD": {
+        "head": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+      },
+      "refs/scratch/lane/draft": {
+        "head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24"
+      }
+    },
+    "ref": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
+    "doc": "notes/a.md",
+    "want": {
+      "requests": [],
+      "error": "ref "
+    }
+  },
+  {
+    "name": "refhead: a tag is refused before any keel read",
+    "op": "refhead",
+    "repo": "example-org/ledger",
+    "keel": {
+      "HEAD": {
+        "head": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+      },
+      "refs/scratch/lane/draft": {
+        "head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24"
+      }
+    },
+    "ref": "refs/tags/v1",
+    "doc": "notes/a.md",
+    "want": {
+      "requests": [],
+      "error": "ref "
+    }
+  },
+  {
+    "name": "refhead: a dot-dot segment is refused before any keel read",
+    "op": "refhead",
+    "repo": "example-org/ledger",
+    "keel": {
+      "HEAD": {
+        "head": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+      },
+      "refs/scratch/lane/draft": {
+        "head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24"
+      }
+    },
+    "ref": "refs/scratch/../heads/master",
+    "doc": "notes/a.md",
+    "want": {
+      "requests": [],
+      "error": "ref "
+    }
+  },
+  {
+    "name": "refhead: a dot-dot inside a segment is refused before any keel read",
+    "op": "refhead",
+    "repo": "example-org/ledger",
+    "keel": {
+      "HEAD": {
+        "head": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+      },
+      "refs/scratch/lane/draft": {
+        "head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24"
+      }
+    },
+    "ref": "refs/scratch/a..b",
+    "doc": "notes/a.md",
+    "want": {
+      "requests": [],
+      "error": "ref "
+    }
+  },
+  {
+    "name": "refhead: a .lock suffix is refused before any keel read",
+    "op": "refhead",
+    "repo": "example-org/ledger",
+    "keel": {
+      "HEAD": {
+        "head": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+      },
+      "refs/scratch/lane/draft": {
+        "head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24"
+      }
+    },
+    "ref": "refs/scratch/lane/draft.lock",
+    "doc": "notes/a.md",
+    "want": {
+      "requests": [],
+      "error": "ref "
+    }
+  },
+  {
+    "name": "refhead: a reflog @{ is refused before any keel read",
+    "op": "refhead",
+    "repo": "example-org/ledger",
+    "keel": {
+      "HEAD": {
+        "head": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+      },
+      "refs/scratch/lane/draft": {
+        "head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24"
+      }
+    },
+    "ref": "refs/scratch/lane/draft@{1}",
+    "doc": "notes/a.md",
+    "want": {
+      "requests": [],
+      "error": "ref "
+    }
+  },
+  {
+    "name": "refhead: a trailing slash is refused before any keel read",
+    "op": "refhead",
+    "repo": "example-org/ledger",
+    "keel": {
+      "HEAD": {
+        "head": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+      },
+      "refs/scratch/lane/draft": {
+        "head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24"
+      }
+    },
+    "ref": "refs/scratch/lane/",
+    "doc": "notes/a.md",
+    "want": {
+      "requests": [],
+      "error": "ref "
+    }
+  },
+  {
+    "name": "refhead: an empty segment is refused before any keel read",
+    "op": "refhead",
+    "repo": "example-org/ledger",
+    "keel": {
+      "HEAD": {
+        "head": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+      },
+      "refs/scratch/lane/draft": {
+        "head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24"
+      }
+    },
+    "ref": "refs/scratch//draft",
+    "doc": "notes/a.md",
+    "want": {
+      "requests": [],
+      "error": "ref "
+    }
+  },
+  {
+    "name": "refhead: a percent-encoded slash is refused before any keel read",
+    "op": "refhead",
+    "repo": "example-org/ledger",
+    "keel": {
+      "HEAD": {
+        "head": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+      },
+      "refs/scratch/lane/draft": {
+        "head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24"
+      }
+    },
+    "ref": "refs%2Fscratch%2Flane",
+    "doc": "notes/a.md",
+    "want": {
+      "requests": [],
+      "error": "ref "
+    }
+  },
+  {
+    "name": "refhead: a rev expression ~ is refused before any keel read",
+    "op": "refhead",
+    "repo": "example-org/ledger",
+    "keel": {
+      "HEAD": {
+        "head": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+      },
+      "refs/scratch/lane/draft": {
+        "head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24"
+      }
+    },
+    "ref": "refs/scratch/lane/draft~1",
+    "doc": "notes/a.md",
+    "want": {
+      "requests": [],
+      "error": "ref "
+    }
+  },
+  {
+    "name": "refhead: a rev expression ^ is refused before any keel read",
+    "op": "refhead",
+    "repo": "example-org/ledger",
+    "keel": {
+      "HEAD": {
+        "head": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+      },
+      "refs/scratch/lane/draft": {
+        "head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24"
+      }
+    },
+    "ref": "refs/scratch/lane/draft^",
+    "doc": "notes/a.md",
+    "want": {
+      "requests": [],
+      "error": "ref "
+    }
+  },
+  {
+    "name": "refhead: a leading-dot segment is refused before any keel read",
+    "op": "refhead",
+    "repo": "example-org/ledger",
+    "keel": {
+      "HEAD": {
+        "head": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+      },
+      "refs/scratch/lane/draft": {
+        "head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24"
+      }
+    },
+    "ref": "refs/scratch/.hidden",
+    "doc": "notes/a.md",
+    "want": {
+      "requests": [],
+      "error": "ref "
+    }
+  },
+  {
+    "name": "refhead: a trailing-dot segment is refused before any keel read",
+    "op": "refhead",
+    "repo": "example-org/ledger",
+    "keel": {
+      "HEAD": {
+        "head": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+      },
+      "refs/scratch/lane/draft": {
+        "head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24"
+      }
+    },
+    "ref": "refs/scratch/lane.",
+    "doc": "notes/a.md",
+    "want": {
+      "requests": [],
+      "error": "ref "
+    }
+  },
+  {
+    "name": "refhead: a colon is refused before any keel read",
+    "op": "refhead",
+    "repo": "example-org/ledger",
+    "keel": {
+      "HEAD": {
+        "head": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+      },
+      "refs/scratch/lane/draft": {
+        "head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24"
+      }
+    },
+    "ref": "refs/scratch/lane:x",
+    "doc": "notes/a.md",
+    "want": {
+      "requests": [],
+      "error": "ref "
+    }
+  },
+  {
+    "name": "refhead: a space is refused before any keel read",
+    "op": "refhead",
+    "repo": "example-org/ledger",
+    "keel": {
+      "HEAD": {
+        "head": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+      },
+      "refs/scratch/lane/draft": {
+        "head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24"
+      }
+    },
+    "ref": "refs/scratch/lane draft",
+    "doc": "notes/a.md",
+    "want": {
+      "requests": [],
+      "error": "ref "
+    }
+  },
+  {
+    "name": "refhead: a newline is refused before any keel read",
+    "op": "refhead",
+    "repo": "example-org/ledger",
+    "keel": {
+      "HEAD": {
+        "head": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+      },
+      "refs/scratch/lane/draft": {
+        "head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24"
+      }
+    },
+    "ref": "refs/scratch/lane\ndraft",
+    "doc": "notes/a.md",
+    "want": {
+      "requests": [],
+      "error": "ref "
+    }
+  },
+  {
+    "name": "refhead: a bare refs/scratch is refused before any keel read",
+    "op": "refhead",
+    "repo": "example-org/ledger",
+    "keel": {
+      "HEAD": {
+        "head": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+      },
+      "refs/scratch/lane/draft": {
+        "head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24"
+      }
+    },
+    "ref": "refs/scratch",
+    "doc": "notes/a.md",
+    "want": {
+      "requests": [],
+      "error": "ref "
+    }
+  },
+  {
+    "name": "refhead: a leading slash is refused before any keel read",
+    "op": "refhead",
+    "repo": "example-org/ledger",
+    "keel": {
+      "HEAD": {
+        "head": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+      },
+      "refs/scratch/lane/draft": {
+        "head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24"
+      }
+    },
+    "ref": "/refs/scratch/lane",
+    "doc": "notes/a.md",
+    "want": {
+      "requests": [],
+      "error": "ref "
+    }
+  },
+  {
+    "name": "refhead: no ref is refused before any keel read",
+    "op": "refhead",
+    "repo": "example-org/ledger",
+    "keel": {
+      "HEAD": {
+        "head": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+      },
+      "refs/scratch/lane/draft": {
+        "head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24"
+      }
+    },
+    "ref": "",
+    "doc": "notes/a.md",
+    "want": {
+      "requests": [],
+      "error": "needs a keel critic, a ref and a doc"
+    }
+  },
+  {
+    "name": "round: a pass at the ref's head is pass",
+    "op": "round",
+    "repo": "example-org/ledger",
+    "keel": {
+      "HEAD": {
+        "head": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+      },
+      "refs/scratch/lane/draft": {
+        "head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24"
+      }
+    },
+    "keys": {
+      "review": {
+        "doc": "notes/a.md",
+        "ref": "refs/scratch/lane/draft",
+        "head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
+        "reviewers": [
+          "rv-0001-1"
+        ],
+        "author_role": "Lane Quill"
+      },
+      "review_check": {
+        "config": true,
+        "roles": {
+          "rv-0001-1": {
+            "valid": true
+          }
+        }
+      },
+      "verdict": {
+        "rv-0001-1": {
+          "verdict": "pass",
+          "ref": "refs/scratch/lane/draft",
+          "rev": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
+          "repo": "example-org/ledger",
+          "doc": "notes/a.md"
+        }
+      }
+    },
+    "want": {
+      "requests": [
+        "/api/r/example-org-ledger/threads?path=notes%2Fa.md&place=0&rev=refs%2Fscratch%2Flane%2Fdraft"
+      ],
+      "review_state": {
+        "state": "pass",
+        "doc": "notes/a.md",
+        "ref": "refs/scratch/lane/draft",
+        "rev": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
+        "rev_checked": true,
+        "open": 0
+      }
+    }
+  },
+  {
+    "name": "round: a push to the ref after a pass makes the verdict stale, and the pass on the form is rewritten",
+    "op": "round",
+    "repo": "example-org/ledger",
+    "keel": {
+      "HEAD": {
+        "head": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+      },
+      "refs/scratch/lane/draft": {
+        "head": "c4e6a8b0d2f4a6c8e0b2d4f6a8c0e2b4d6f8a1c9"
+      }
+    },
+    "keys": {
+      "review": {
+        "doc": "notes/a.md",
+        "ref": "refs/scratch/lane/draft",
+        "head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
+        "reviewers": [
+          "rv-0001-1"
+        ],
+        "author_role": "Lane Quill"
+      },
+      "review_check": {
+        "config": true,
+        "roles": {
+          "rv-0001-1": {
+            "valid": true
+          }
+        }
+      },
+      "verdict": {
+        "rv-0001-1": {
+          "verdict": "pass",
+          "ref": "refs/scratch/lane/draft",
+          "rev": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
+          "repo": "example-org/ledger",
+          "doc": "notes/a.md"
+        }
+      },
+      "review_state": {
+        "state": "pass",
+        "doc": "notes/a.md",
+        "ref": "refs/scratch/lane/draft",
+        "rev": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
+        "rev_checked": true,
+        "open": 0
+      }
+    },
+    "want": {
+      "requests": [
+        "/api/r/example-org-ledger/threads?path=notes%2Fa.md&place=0&rev=refs%2Fscratch%2Flane%2Fdraft"
+      ],
+      "review_state": {
+        "state": "waiting",
+        "doc": "notes/a.md",
+        "ref": "refs/scratch/lane/draft",
+        "rev": "c4e6a8b0d2f4a6c8e0b2d4f6a8c0e2b4d6f8a1c9",
+        "rev_checked": true,
+        "open": 0,
+        "stale": [
+          "rv-0001-1"
+        ]
+      }
+    }
+  },
+  {
+    "name": "round: the ref moved between the verdict's read and this round: stale",
+    "op": "round",
+    "repo": "example-org/ledger",
+    "keel": {
+      "HEAD": {
+        "head": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+      },
+      "refs/scratch/lane/draft": {
+        "head": "c4e6a8b0d2f4a6c8e0b2d4f6a8c0e2b4d6f8a1c9"
+      }
+    },
+    "keys": {
+      "review": {
+        "doc": "notes/a.md",
+        "ref": "refs/scratch/lane/draft",
+        "head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
+        "reviewers": [
+          "rv-0001-1"
+        ],
+        "author_role": "Lane Quill"
+      },
+      "review_check": {
+        "config": true,
+        "roles": {
+          "rv-0001-1": {
+            "valid": true
+          }
+        }
+      },
+      "verdict": {
+        "rv-0001-1": {
+          "verdict": "pass",
+          "ref": "refs/scratch/lane/draft",
+          "rev": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
+          "repo": "example-org/ledger",
+          "doc": "notes/a.md"
+        }
+      }
+    },
+    "want": {
+      "requests": [
+        "/api/r/example-org-ledger/threads?path=notes%2Fa.md&place=0&rev=refs%2Fscratch%2Flane%2Fdraft"
+      ],
+      "review_state": {
+        "state": "waiting",
+        "doc": "notes/a.md",
+        "ref": "refs/scratch/lane/draft",
+        "rev": "c4e6a8b0d2f4a6c8e0b2d4f6a8c0e2b4d6f8a1c9",
+        "rev_checked": true,
+        "open": 0,
+        "stale": [
+          "rv-0001-1"
+        ]
+      }
+    }
+  },
+  {
+    "name": "round: a re-verdict at the new head is pass",
+    "op": "round",
+    "repo": "example-org/ledger",
+    "keel": {
+      "HEAD": {
+        "head": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+      },
+      "refs/scratch/lane/draft": {
+        "head": "c4e6a8b0d2f4a6c8e0b2d4f6a8c0e2b4d6f8a1c9"
+      }
+    },
+    "keys": {
+      "review": {
+        "doc": "notes/a.md",
+        "ref": "refs/scratch/lane/draft",
+        "head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
+        "reviewers": [
+          "rv-0001-1"
+        ],
+        "author_role": "Lane Quill"
+      },
+      "review_check": {
+        "config": true,
+        "roles": {
+          "rv-0001-1": {
+            "valid": true
+          }
+        }
+      },
+      "verdict": {
+        "rv-0001-1": {
+          "verdict": "pass",
+          "ref": "refs/scratch/lane/draft",
+          "rev": "c4e6a8b0d2f4a6c8e0b2d4f6a8c0e2b4d6f8a1c9",
+          "repo": "example-org/ledger",
+          "doc": "notes/a.md"
+        }
+      }
+    },
+    "want": {
+      "requests": [
+        "/api/r/example-org-ledger/threads?path=notes%2Fa.md&place=0&rev=refs%2Fscratch%2Flane%2Fdraft"
+      ],
+      "review_state": {
+        "state": "pass",
+        "doc": "notes/a.md",
+        "ref": "refs/scratch/lane/draft",
+        "rev": "c4e6a8b0d2f4a6c8e0b2d4f6a8c0e2b4d6f8a1c9",
+        "rev_checked": true,
+        "open": 0
+      }
+    }
+  },
+  {
+    "name": "round: a changes verdict at an older head does not count",
+    "op": "round",
+    "repo": "example-org/ledger",
+    "keel": {
+      "HEAD": {
+        "head": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+      },
+      "refs/scratch/lane/draft": {
+        "head": "c4e6a8b0d2f4a6c8e0b2d4f6a8c0e2b4d6f8a1c9"
+      }
+    },
+    "keys": {
+      "review": {
+        "doc": "notes/a.md",
+        "ref": "refs/scratch/lane/draft",
+        "head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
+        "reviewers": [
+          "rv-0001-1"
+        ],
+        "author_role": "Lane Quill"
+      },
+      "review_check": {
+        "config": true,
+        "roles": {
+          "rv-0001-1": {
+            "valid": true
+          }
+        }
+      },
+      "verdict": {
+        "rv-0001-1": {
+          "verdict": "changes",
+          "ref": "refs/scratch/lane/draft",
+          "rev": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
+          "repo": "example-org/ledger",
+          "doc": "notes/a.md"
+        }
+      }
+    },
+    "want": {
+      "requests": [
+        "/api/r/example-org-ledger/threads?path=notes%2Fa.md&place=0&rev=refs%2Fscratch%2Flane%2Fdraft"
+      ],
+      "review_state": {
+        "state": "waiting",
+        "doc": "notes/a.md",
+        "ref": "refs/scratch/lane/draft",
+        "rev": "c4e6a8b0d2f4a6c8e0b2d4f6a8c0e2b4d6f8a1c9",
+        "rev_checked": true,
+        "open": 0,
+        "stale": [
+          "rv-0001-1"
+        ]
+      }
+    }
+  },
+  {
+    "name": "round: a verdict at the same sha on another ref is stale",
+    "op": "round",
+    "repo": "example-org/ledger",
+    "keel": {
+      "HEAD": {
+        "head": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+      },
+      "refs/scratch/lane/draft": {
+        "head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24"
+      },
+      "refs/scratch/lane/other": {
+        "head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24"
+      }
+    },
+    "keys": {
+      "review": {
+        "doc": "notes/a.md",
+        "ref": "refs/scratch/lane/draft",
+        "head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
+        "reviewers": [
+          "rv-0001-1"
+        ],
+        "author_role": "Lane Quill"
+      },
+      "review_check": {
+        "config": true,
+        "roles": {
+          "rv-0001-1": {
+            "valid": true
+          }
+        }
+      },
+      "verdict": {
+        "rv-0001-1": {
+          "verdict": "pass",
+          "ref": "refs/scratch/lane/other",
+          "rev": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
+          "repo": "example-org/ledger",
+          "doc": "notes/a.md"
+        }
+      }
+    },
+    "want": {
+      "requests": [
+        "/api/r/example-org-ledger/threads?path=notes%2Fa.md&place=0&rev=refs%2Fscratch%2Flane%2Fdraft"
+      ],
+      "review_state": {
+        "state": "waiting",
+        "doc": "notes/a.md",
+        "ref": "refs/scratch/lane/draft",
+        "rev": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
+        "rev_checked": true,
+        "open": 0,
+        "stale": [
+          "rv-0001-1"
+        ]
+      }
+    }
+  },
+  {
+    "name": "round: a verdict at HEAD's sha does not count for the ref",
+    "op": "round",
+    "repo": "example-org/ledger",
+    "keel": {
+      "HEAD": {
+        "head": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+      },
+      "refs/scratch/lane/draft": {
+        "head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24"
+      }
+    },
+    "keys": {
+      "review": {
+        "doc": "notes/a.md",
+        "ref": "refs/scratch/lane/draft",
+        "head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
+        "reviewers": [
+          "rv-0001-1"
+        ],
+        "author_role": "Lane Quill"
+      },
+      "review_check": {
+        "config": true,
+        "roles": {
+          "rv-0001-1": {
+            "valid": true
+          }
+        }
+      },
+      "verdict": {
+        "rv-0001-1": {
+          "verdict": "pass",
+          "ref": "refs/scratch/lane/draft",
+          "rev": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d",
+          "repo": "example-org/ledger",
+          "doc": "notes/a.md"
+        }
+      }
+    },
+    "want": {
+      "requests": [
+        "/api/r/example-org-ledger/threads?path=notes%2Fa.md&place=0&rev=refs%2Fscratch%2Flane%2Fdraft"
+      ],
+      "review_state": {
+        "state": "waiting",
+        "doc": "notes/a.md",
+        "ref": "refs/scratch/lane/draft",
+        "rev": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
+        "rev_checked": true,
+        "open": 0,
+        "stale": [
+          "rv-0001-1"
+        ]
+      }
+    }
+  },
+  {
+    "name": "round: an open thread on the doc at the ref holds the pass",
+    "op": "round",
+    "repo": "example-org/ledger",
+    "keel": {
+      "HEAD": {
+        "head": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+      },
+      "refs/scratch/lane/draft": {
+        "head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
+        "open": [
+          "t-a1"
+        ],
+        "resolved": [
+          "t-b2"
+        ]
+      }
+    },
+    "keys": {
+      "review": {
+        "doc": "notes/a.md",
+        "ref": "refs/scratch/lane/draft",
+        "head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
+        "reviewers": [
+          "rv-0001-1"
+        ],
+        "author_role": "Lane Quill"
+      },
+      "review_check": {
+        "config": true,
+        "roles": {
+          "rv-0001-1": {
+            "valid": true
+          }
+        }
+      },
+      "verdict": {
+        "rv-0001-1": {
+          "verdict": "pass",
+          "ref": "refs/scratch/lane/draft",
+          "rev": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
+          "repo": "example-org/ledger",
+          "doc": "notes/a.md"
+        }
+      }
+    },
+    "want": {
+      "requests": [
+        "/api/r/example-org-ledger/threads?path=notes%2Fa.md&place=0&rev=refs%2Fscratch%2Flane%2Fdraft"
+      ],
+      "review_state": {
+        "state": "waiting",
+        "doc": "notes/a.md",
+        "ref": "refs/scratch/lane/draft",
+        "rev": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
+        "rev_checked": true,
+        "open": 1
+      }
+    }
+  },
+  {
+    "name": "round: keel's 404 on the ref is rev_checked false, never pass",
+    "op": "round",
+    "repo": "example-org/ledger",
+    "keel": {
+      "HEAD": {
+        "head": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+      }
+    },
+    "keys": {
+      "review": {
+        "doc": "notes/a.md",
+        "ref": "refs/scratch/lane/draft",
+        "head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
+        "reviewers": [
+          "rv-0001-1"
+        ],
+        "author_role": "Lane Quill"
+      },
+      "review_check": {
+        "config": true,
+        "roles": {
+          "rv-0001-1": {
+            "valid": true
+          }
+        }
+      },
+      "verdict": {
+        "rv-0001-1": {
+          "verdict": "pass",
+          "ref": "refs/scratch/lane/draft",
+          "rev": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
+          "repo": "example-org/ledger",
+          "doc": "notes/a.md"
+        }
+      }
+    },
+    "want": {
+      "requests": [
+        "/api/r/example-org-ledger/threads?path=notes%2Fa.md&place=0&rev=refs%2Fscratch%2Flane%2Fdraft"
+      ],
+      "review_state": {
+        "state": "waiting",
+        "doc": "notes/a.md",
+        "ref": "refs/scratch/lane/draft",
+        "rev_checked": false,
+        "open": 0
+      }
+    }
+  },
+  {
+    "name": "round: a review with no ref (made before reviews were bound to a change) is refused before any keel read",
+    "op": "round",
+    "repo": "example-org/ledger",
+    "keel": {
+      "HEAD": {
+        "head": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+      },
+      "refs/scratch/lane/draft": {
+        "head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24"
+      }
+    },
+    "keys": {
+      "review": {
+        "doc": "notes/a.md",
+        "reviewers": [
+          "rv-0001-1"
+        ],
+        "author_role": "Lane Quill"
+      },
+      "review_check": {
+        "config": true,
+        "roles": {
+          "rv-0001-1": {
+            "valid": true
+          }
+        }
+      },
+      "verdict": {
+        "rv-0001-1": {
+          "verdict": "pass",
+          "rev": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d",
+          "repo": "example-org/ledger",
+          "doc": "notes/a.md"
+        }
+      },
+      "review_state": {
+        "state": "pass",
+        "doc": "notes/a.md",
+        "rev": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d",
+        "rev_checked": true,
+        "open": 0
+      }
+    },
+    "want": {
+      "requests": [],
+      "review_error": "review: no ref; re-run ebac review --ref <ref of the change>",
+      "unset": [
+        "review_state"
+      ]
+    }
+  },
+  {
+    "name": "round: a review whose ref fails the strict pattern is refused before any keel read",
+    "op": "round",
+    "repo": "example-org/ledger",
+    "keel": {
+      "HEAD": {
+        "head": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+      },
+      "refs/scratch/lane/draft": {
+        "head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24"
+      }
+    },
+    "keys": {
+      "review": {
+        "doc": "notes/a.md",
+        "ref": "refs/scratch/lane/draft@{1}",
+        "head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
+        "reviewers": [
+          "rv-0001-1"
+        ],
+        "author_role": "Lane Quill"
+      },
+      "review_check": {
+        "config": true,
+        "roles": {
+          "rv-0001-1": {
+            "valid": true
+          }
+        }
+      },
+      "verdict": {
+        "rv-0001-1": {
+          "verdict": "pass",
+          "ref": "refs/scratch/lane/draft",
+          "rev": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
+          "repo": "example-org/ledger",
+          "doc": "notes/a.md"
+        }
+      }
+    },
+    "want": {
+      "requests": [],
+      "review_error": "review: ref \"refs/scratch/lane/draft@{1}\": want refs/heads/<name> or refs/scratch/<name>, segments of [A-Za-z0-9._-]"
+    }
+  }
+]

@@ -1,0 +1,206 @@
+[
+  {
+    "name": "verdict at the ref's head is accepted",
+    "op": "verdict",
+    "review": {
+      "doc": "notes/a.md",
+      "ref": "refs/scratch/lane/draft",
+      "head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
+      "reviewers": [
+        "reviewer"
+      ],
+      "author_role": "builder"
+    },
+    "keel_head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
+    "rev": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
+    "want_error": ""
+  },
+  {
+    "name": "verdict at the new head after a push is accepted",
+    "op": "verdict",
+    "review": {
+      "doc": "notes/a.md",
+      "ref": "refs/scratch/lane/draft",
+      "head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
+      "reviewers": [
+        "reviewer"
+      ],
+      "author_role": "builder"
+    },
+    "keel_head": "c4e6a8b0d2f4a6c8e0b2d4f6a8c0e2b4d6f8a1c9",
+    "rev": "c4e6a8b0d2f4a6c8e0b2d4f6a8c0e2b4d6f8a1c9",
+    "want_error": ""
+  },
+  {
+    "name": "verdict at the review's opening head after a push is refused",
+    "op": "verdict",
+    "review": {
+      "doc": "notes/a.md",
+      "ref": "refs/scratch/lane/draft",
+      "head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
+      "reviewers": [
+        "reviewer"
+      ],
+      "author_role": "builder"
+    },
+    "keel_head": "c4e6a8b0d2f4a6c8e0b2d4f6a8c0e2b4d6f8a1c9",
+    "rev": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
+    "want_error": "--rev \"5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24\" is not the head of refs/scratch/lane/draft, c4e6a8b0d2f4a6c8e0b2d4f6a8c0e2b4d6f8a1c9"
+  },
+  {
+    "name": "verdict at the default branch's head is refused",
+    "op": "verdict",
+    "review": {
+      "doc": "notes/a.md",
+      "ref": "refs/scratch/lane/draft",
+      "head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
+      "reviewers": [
+        "reviewer"
+      ],
+      "author_role": "builder"
+    },
+    "keel_head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
+    "rev": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d",
+    "want_error": "is not the head of refs/scratch/lane/draft"
+  },
+  {
+    "name": "verdict at an abbreviated head is refused",
+    "op": "verdict",
+    "review": {
+      "doc": "notes/a.md",
+      "ref": "refs/scratch/lane/draft",
+      "head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
+      "reviewers": [
+        "reviewer"
+      ],
+      "author_role": "builder"
+    },
+    "keel_head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
+    "rev": "5e7a9c1b3",
+    "want_error": "is not the head of"
+  },
+  {
+    "name": "verdict with no --rev is refused",
+    "op": "verdict",
+    "review": {
+      "doc": "notes/a.md",
+      "ref": "refs/scratch/lane/draft",
+      "head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
+      "reviewers": [
+        "reviewer"
+      ],
+      "author_role": "builder"
+    },
+    "keel_head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
+    "rev": "",
+    "want_error": "is not the head of"
+  },
+  {
+    "name": "verdict when keel gave no head is refused",
+    "op": "verdict",
+    "review": {
+      "doc": "notes/a.md",
+      "ref": "refs/scratch/lane/draft",
+      "head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
+      "reviewers": [
+        "reviewer"
+      ],
+      "author_role": "builder"
+    },
+    "keel_head": "",
+    "rev": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
+    "want_error": "keel has no head for refs/scratch/lane/draft"
+  },
+  {
+    "name": "verdict on a review with no ref (old state) is refused",
+    "op": "verdict",
+    "review": {
+      "doc": "notes/a.md",
+      "reviewers": [
+        "reviewer"
+      ],
+      "author_role": "builder"
+    },
+    "keel_head": "",
+    "rev": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d",
+    "want_error": "the review names no ref"
+  },
+  {
+    "name": "review of a scratch ref is accepted",
+    "op": "review",
+    "ref": "refs/scratch/lane/draft",
+    "want_error": ""
+  },
+  {
+    "name": "review of a branch ref is accepted",
+    "op": "review",
+    "ref": "refs/heads/master",
+    "want_error": ""
+  },
+  {
+    "name": "review of no ref is refused",
+    "op": "review",
+    "ref": "",
+    "want_error": "refused: --ref "
+  },
+  {
+    "name": "review of an abbreviated branch is refused",
+    "op": "review",
+    "ref": "master",
+    "want_error": "refused: --ref "
+  },
+  {
+    "name": "review of HEAD is refused",
+    "op": "review",
+    "ref": "HEAD",
+    "want_error": "refused: --ref "
+  },
+  {
+    "name": "review of a sha is refused",
+    "op": "review",
+    "ref": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
+    "want_error": "refused: --ref "
+  },
+  {
+    "name": "review of a tag is refused",
+    "op": "review",
+    "ref": "refs/tags/v1",
+    "want_error": "refused: --ref "
+  },
+  {
+    "name": "review of a dot-dot segment is refused",
+    "op": "review",
+    "ref": "refs/scratch/../heads/master",
+    "want_error": "refused: --ref "
+  },
+  {
+    "name": "review of a .lock suffix is refused",
+    "op": "review",
+    "ref": "refs/scratch/lane/draft.lock",
+    "want_error": "refused: --ref "
+  },
+  {
+    "name": "review of a reflog @{ is refused",
+    "op": "review",
+    "ref": "refs/scratch/lane/draft@{1}",
+    "want_error": "refused: --ref "
+  },
+  {
+    "name": "review of a trailing slash is refused",
+    "op": "review",
+    "ref": "refs/scratch/lane/",
+    "want_error": "refused: --ref "
+  },
+  {
+    "name": "review of a percent-encoded slash is refused",
+    "op": "review",
+    "ref": "refs%2Fscratch%2Flane",
+    "want_error": "refused: --ref "
+  },
+  {
+    "name": "review of a rev expression ~ is refused",
+    "op": "review",
+    "ref": "refs/scratch/lane/draft~1",
+    "want_error": "refused: --ref "
+  }
+]

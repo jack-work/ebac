@@ -18,7 +18,7 @@ func TestVerdictGuardArms(t *testing.T) {
 		Holder: map[string]string{rf: a(1), kf: a(9)},
 		Parent: map[string]string{a(1): "", a(9): "", a(10): a(9)},
 	}
-	cfg := model.KeelReviewConfig{Doc: "d.md", Reviewers: []string{"reviewer"}, AuthorRole: "builder"}
+	cfg := model.KeelReviewConfig{Doc: "d.md", Ref: "refs/scratch/lane/look", Reviewers: []string{"reviewer"}, AuthorRole: "builder"}
 	if form, err := verdictGuard(d, a(1), "reviewer", "r9", "r9", cfg); err != nil || form != rf {
 		t.Fatalf("holder at the current rev: %q %v", form, err)
 	}
@@ -31,8 +31,6 @@ func TestVerdictGuardArms(t *testing.T) {
 	}{
 		{"no caller", "", "reviewer", "r9", "r9", d, "no caller aria"},
 		{"not a reviewer of this review", a(1), "builder", "r9", "r9", d, "is not a reviewer of this review"},
-		{"no revision on keel", a(1), "reviewer", "r9", "", d, "keel has no revision"},
-		{"reviewed an older rev", a(1), "reviewer", "r8", "r9", d, `--rev "r8" is not the doc's current revision r9`},
 		{"a fork of the holder", a(10), "reviewer", "r9", "r9", d, "is not the holder of role reviewer"},
 		{"the author side", a(1), "reviewer", "r9", "r9", recastAuthor, "is the author side"},
 	}
@@ -51,10 +49,10 @@ func TestReviewGuardArms(t *testing.T) {
 		Holder: map[string]string{rf: a(1), kf: a(9)},
 		Parent: map[string]string{a(1): "", a(9): "", a(10): a(9)},
 	}
-	if err := reviewGuard(d, a(9), "builder", []string{"reviewer"}); err != nil {
+	if err := reviewGuard(d, a(9), "builder", "refs/scratch/lane/look", []string{"reviewer"}); err != nil {
 		t.Fatalf("author holder: %v", err)
 	}
-	if err := reviewGuard(d, a(10), "builder", []string{"reviewer"}); err != nil {
+	if err := reviewGuard(d, a(10), "builder", "refs/scratch/lane/look", []string{"reviewer"}); err != nil {
 		t.Fatalf("fork of the author holder: %v", err)
 	}
 	cases := []struct {
@@ -69,7 +67,7 @@ func TestReviewGuardArms(t *testing.T) {
 		{"author as reviewer", a(9), "builder", []string{"reviewer", "builder"}, "cannot be a reviewer"},
 	}
 	for _, c := range cases {
-		if err := reviewGuard(d, c.caller, c.author, c.reviewers); err == nil || !strings.Contains(err.Error(), c.want) {
+		if err := reviewGuard(d, c.caller, c.author, "refs/scratch/lane/look", c.reviewers); err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: %v, want %q", c.name, err, c.want)
 		}
 	}

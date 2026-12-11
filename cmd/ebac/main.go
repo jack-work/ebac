@@ -111,8 +111,8 @@ const usage = `ebac — snapshot GitHub pull requests into figaro forms and wake
   ebac resume --critic N
   ebac rm     --critic N [--purge]           archive and remove
   ebac ack    --critic N --round R           the seat says it has acted on a delta
-  ebac review --critic N --doc D --reviewers R[,R] --author-role A   (keel) stamped review key
-  ebac verdict --critic N --role R --verdict pass|changes|comment --rev REV [--note T]   (keel) stamped verdict
+  ebac review --critic N --doc D --ref REF --reviewers R[,R] --author-role A   (keel) stamped review key
+  ebac verdict --critic N --role R --verdict pass|changes|comment --rev HEAD_SHA [--note T]   (keel) stamped verdict
   ebac post   --critic N --pr P [--reply-to T [--react +1] [--resolve] | --path F --line L] [--event E] --body-file - < F
                                             queue a comment or review on the form; the next round sends it
   ebac compact --critic N [--dry-run]        rewrite the form without comment bodies (author watch: run one

@@ -24,7 +24,7 @@ func TestReviewRefusesAControlCharacterInTheDoc(t *testing.T) {
 		t.Run(c.Name, func(t *testing.T) {
 			t.Setenv("FIGARO_NO_SELF_SPAWN", "1")
 			g := globals{caller: "0000000000000000000000000000c0de", figaro: filepath.Join(t.TempDir(), "absent.sock")}
-			err := cmdReview(context.Background(), g, []string{"--critic", "rv-0001", "--doc", c.Doc, "--reviewers", "rv-0001-1", "--author-role", "Lane Quill"})
+			err := cmdReview(context.Background(), g, []string{"--critic", "rv-0001", "--doc", c.Doc, "--ref", "refs/scratch/lane/look", "--reviewers", "rv-0001-1", "--author-role", "Lane Quill"})
 			if err == nil || !strings.Contains(err.Error(), c.Want) {
 				t.Fatalf("error %v, want one holding %q", err, c.Want)
 			}

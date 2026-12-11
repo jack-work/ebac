@@ -15,12 +15,12 @@ import (
 func TestCheckVerdictCountsOnlyAStampedBoundVerdictOfTheCurrentHolder(t *testing.T) {
 	key := []byte(strings.Repeat("k", 32))
 	w := &model.Critic{Name: "k", FormID: "@00000000000000000000000000000017", Keel: &model.KeelRef{Repo: "team/notes"}}
-	cfg := model.KeelReviewConfig{Doc: "d.md", Reviewers: []string{"reviewer"}}
+	cfg := model.KeelReviewConfig{Doc: "d.md", Ref: "refs/scratch/lane/look", Reviewers: []string{"reviewer"}}
 	form, holder := "@000000a59578e0502343dbd0f6679c7c", fmt.Sprintf("%032x", 1)
 	d := identity.Directory{Forms: map[string][]string{"reviewer": {form}}, Holder: map[string]string{form: holder},
 		Parent: map[string]string{holder: ""}}
 	stamped := func(mut func(v *model.KeelVerdict)) []byte {
-		v := model.KeelVerdict{Verdict: "pass", Rev: "r9", At: "t", ByAria: holder, Repo: "team/notes", Doc: "d.md", RoleForm: form}
+		v := model.KeelVerdict{Verdict: "pass", Rev: "r9", At: "t", ByAria: holder, Repo: "team/notes", Ref: "refs/scratch/lane/look", Doc: "d.md", RoleForm: form}
 		mut(&v)
 		v.Stamp = identity.Stamp(key, model.KeelVerdictStampFields(w.FormID, w.Name, "reviewer", v)...)
 		return model.MustJSON(v)
@@ -35,6 +35,8 @@ func TestCheckVerdictCountsOnlyAStampedBoundVerdictOfTheCurrentHolder(t *testing
 	recast := d
 	recast.Holder = map[string]string{form: fmt.Sprintf("%032x", 2)}
 	edited := []byte(strings.Replace(string(ok), `"verdict":"pass"`, `"verdict":"changes"`, 1))
+	reRef := strings.NewReplacer(`"ref":"refs/scratch/lane/look"`, `"ref":"refs/scratch/lane/other"`)
+	editedRef := []byte(reRef.Replace(string(ok)))
 	cases := []struct {
 		name string
 		raw  []byte
@@ -45,8 +47,10 @@ func TestCheckVerdictCountsOnlyAStampedBoundVerdictOfTheCurrentHolder(t *testing
 		{"no verdict", nil, d, nil, "no verdict"},
 		{"hand-set, no stamp", []byte(`{"verdict":"pass","rev":"r9"}`), d, nil, "unstamped or edited"},
 		{"edited after stamping", edited, d, nil, "unstamped or edited"},
-		{"validly stamped for another doc", stamped(func(v *model.KeelVerdict) { v.Doc = "x.md" }), d, nil, "another repo or doc"},
-		{"validly stamped for another repo", stamped(func(v *model.KeelVerdict) { v.Repo = "notes/x" }), d, nil, "another repo or doc"},
+		{"ref edited after stamping", editedRef, d, nil, "unstamped or edited"},
+		{"validly stamped for another doc", stamped(func(v *model.KeelVerdict) { v.Doc = "x.md" }), d, nil, "another repo, ref or doc"},
+		{"validly stamped for another repo", stamped(func(v *model.KeelVerdict) { v.Repo = "notes/x" }), d, nil, "another repo, ref or doc"},
+		{"validly stamped for another ref", stamped(func(v *model.KeelVerdict) { v.Ref = "refs/scratch/lane/other" }), d, nil, "another repo, ref or doc"},
 		{"role moved to another form", ok, moved, nil, "the role is now @0000000000000000000000000000beef"},
 		{"role recast to another holder (G1)", ok, recast, nil, "re-verdict"},
 		{"figaro unreadable", ok, d, errors.New("list arias: down"), "role check: list arias: down"},
@@ -90,15 +94,15 @@ func TestBuildDirectoryFromOneListing(t *testing.T) {
 	}
 }
 
-func TestDocRevAsksTheCriticsPlugin(t *testing.T) {
+func TestRefHeadAsksTheCriticsPlugin(t *testing.T) {
 	var got plugin.Request
 	p := &Poller{Plugins: plugin.InProc{"keel": func(_ context.Context, req plugin.Request) (*plugin.Reply, error) {
 		got = req
 		return &plugin.Reply{Rev: "a1b2c3"}, nil
 	}}}
 	w := &model.Critic{Name: "k", Mode: model.ModeKeel, Source: "keel-threads", Keel: &model.KeelRef{Repo: "notes/x"}}
-	rev, err := p.DocRev(context.Background(), w, "d.md")
-	if err != nil || rev != "a1b2c3" || got.Op != plugin.OpDocRev || got.Doc != "d.md" || got.Critic.Name != "k" {
+	rev, err := p.RefHead(context.Background(), w, "refs/scratch/lane/look", "d.md")
+	if err != nil || rev != "a1b2c3" || got.Op != plugin.OpRefHead || got.Ref != "refs/scratch/lane/look" || got.Doc != "d.md" || got.Critic.Name != "k" {
 		t.Fatalf("rev %q err %v req %+v", rev, err, got)
 	}
 }

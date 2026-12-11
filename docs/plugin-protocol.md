@@ -41,7 +41,7 @@ not discovered.
 | `round` | Fetch the upstream once and return what changed. |
 | `post` | Take posts the core has already AUTHORIZED, as far as they go upstream, and return them with their receipt fields set. |
 | `brief` | Render the wake message for the pending events. |
-| `docrev` | (keel) Answer the newest commit on the repo's default branch (keel's `HEAD`) touching `Request.Doc` in the critic's repo, in `Reply.Rev` (refused, `no commit for <doc>`, when none yet). The CLI asks it for `ebac verdict`, so the core holds no keel client. |
+| `refhead` | (keel) Answer the head of `Request.Ref` (a strict `refs/heads/` or `refs/scratch/` ref) in the critic's repo, read with `Request.Doc`'s threads at it, in `Reply.Rev`. The CLI asks it for `ebac review` and `ebac verdict`, so the core holds no keel client. |
 | `commit` | The second phase of a two-phase round, below. |
 
 ## Two-phase rounds
@@ -78,7 +78,7 @@ read:
   cache). A round with `Wake` set is **write-only**: it writes those entities' pending
   changes and reads nothing else; reads keep their cadence.
 - `Arias`: the aria store, for the roster plugin only.
-- Per op: `Posts` (`post`), `Pending` and `Retry` (`brief`), `Doc` (`docrev`).
+- Per op: `Posts` (`post`), `Pending` and `Retry` (`brief`), `Ref` and `Doc` (`refhead`).
 
 `Event` is `model.Event` on the wire. `model.Event` keeps its full text out of every
 persisted form (`json:"-"`), but the trigger rules match on that text, so the wire

@@ -733,6 +733,7 @@ type KeelState struct {
 type KeelReviewFacts struct {
 	Critic    string   `json:"critic"`
 	Doc       string   `json:"doc,omitempty"`
+	Ref       string   `json:"ref,omitempty"`
 	Rev       string   `json:"rev,omitempty"`
 	State     string   `json:"state"`
 	Why       string   `json:"why,omitempty"`

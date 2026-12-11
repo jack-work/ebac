@@ -15,19 +15,19 @@ import (
 
 // deliveryCase is one row of testdata/delivery/cases.json: a keel critic, the
 // keys the core hands its round, the threads before and after, what keel
-// answers for the doc's revision, whether the round wakes the seat, and the
+// answers for the ref's head, whether the round wakes the seat, and the
 // wake text the round's events give.
 type deliveryCase struct {
-	Name     string                     `json:"name"`
-	Critic   json.RawMessage            `json:"critic"`
-	Round    int                        `json:"round"`
-	Keys     map[string]json.RawMessage `json:"keys"`
-	Before   map[string][]fixtureThread `json:"before"`
-	After    map[string][]fixtureThread `json:"after"`
-	DocRev   string                     `json:"doc_rev"`
-	DocRevEr string                     `json:"doc_rev_error"`
-	Wake     *bool                      `json:"wake"`
-	Want     []string                   `json:"want"`
+	Name    string                     `json:"name"`
+	Critic  json.RawMessage            `json:"critic"`
+	Round   int                        `json:"round"`
+	Keys    map[string]json.RawMessage `json:"keys"`
+	Before  map[string][]fixtureThread `json:"before"`
+	After   map[string][]fixtureThread `json:"after"`
+	Head    string                     `json:"head"`
+	HeadErr string                     `json:"head_error"`
+	Wake    *bool                      `json:"wake"`
+	Want    []string                   `json:"want"`
 }
 
 type fixtureThread struct {
@@ -69,23 +69,26 @@ func TestWakeDeliveryFixture(t *testing.T) {
 	if err := json.Unmarshal(b, &cases); err != nil {
 		t.Fatal(err)
 	}
-	old, oldRev := feedWait, DocRev
+	old, oldHead := feedWait, RefHead
 	feedWait = 0
-	t.Cleanup(func() { feedWait, DocRev = old, oldRev })
+	t.Cleanup(func() { feedWait, RefHead = old, oldHead })
 	for _, c := range cases {
 		t.Run(c.Name, func(t *testing.T) {
-			DocRev = func(context.Context, *Client, string, string) (string, error) {
-				if c.DocRevEr != "" {
-					return "", errors.New(c.DocRevEr)
+			var f *fakeKeel
+			RefHead = func(_ context.Context, _ *Client, _, _, doc string) (string, []Thread, error) {
+				if c.HeadErr != "" {
+					return "", nil, errors.New(c.HeadErr)
 				}
-				return c.DocRev, nil
+				f.mu.Lock()
+				defer f.mu.Unlock()
+				return c.Head, f.threads[doc], nil
 			}
 			var w model.Critic
 			if err := json.Unmarshal(c.Critic, &w); err != nil {
 				t.Fatal(err)
 			}
 			w.Mode, w.Source, w.FormID = model.ModeKeel, "keel-threads", "@0000000000000000000000000000d311"
-			f := &fakeKeel{threads: fixtureThreads(c.Before)}
+			f = &fakeKeel{threads: fixtureThreads(c.Before)}
 			pl := Plugin{Client: unixKeel(t, f)}
 			ctx := context.Background()
 			rep, err := pl.Handle(ctx, plugin.Request{Op: plugin.OpRound, Critic: w, Keys: c.Keys})

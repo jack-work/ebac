@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	keelcfg "github.com/jack-work/ebac/sdk/cfg/keel"
+	"net/url"
 	"reflect"
 	"sort"
 	"strings"
@@ -58,19 +59,19 @@ func (pl Plugin) Handle(ctx context.Context, req plugin.Request) (*plugin.Reply,
 		}
 		sendPosts(ctx, cl, wr, w, req.Posts)
 		return &plugin.Reply{Posts: req.Posts}, nil
-	case plugin.OpDocRev:
-		if w.Keel == nil || w.Keel.Repo == "" || req.Doc == "" {
-			return nil, fmt.Errorf("%s: docrev needs a keel critic and a doc", w.Name)
+	case plugin.OpRefHead:
+		if w.Keel == nil || w.Keel.Repo == "" || req.Doc == "" || req.Ref == "" {
+			return nil, fmt.Errorf("%s: refhead needs a keel critic, a ref and a doc", w.Name)
 		}
 		cl := pl.Client
 		if cl == nil {
 			cl = ForRef(w.Keel)
 		}
-		rev, err := DocRev(ctx, cl, w.Keel.Repo, req.Doc)
+		head, _, err := RefHead(ctx, cl, w.Keel.Repo, req.Ref, req.Doc)
 		if err != nil {
 			return nil, err
 		}
-		return &plugin.Reply{Rev: rev}, nil
+		return &plugin.Reply{Rev: head}, nil
 	case plugin.OpBrief:
 		return &plugin.Reply{Brief: keelBrief(w, plugin.Unwire(req.Pending))}, nil
 	}
@@ -255,10 +256,8 @@ type keelRound struct {
 	index  map[string]IndexEntry
 	// pos is each item's comment's place in its thread (0: the head), for
 	// the inbox scope.
-	pos map[string]int
-	// byPath is the threads read this round (nil: none read).
-	byPath map[string][]Thread
-	quiet  bool
+	pos   map[string]int
+	quiet bool
 }
 
 // positions maps every comment's inbox key to its place in its thread.
@@ -281,7 +280,7 @@ func fetchRound(ctx context.Context, cl *Client, st *model.KeelState, ref *model
 			return keelRound{}, err
 		}
 		ev, items, index := keelDiff(st, ref, byPath)
-		return keelRound{events: ev, items: items, index: index, pos: positions(byPath), byPath: byPath}, nil
+		return keelRound{events: ev, items: items, index: index, pos: positions(byPath)}, nil
 	}
 	if !st.FeedStarted {
 		head, err := feedHead(ctx, cl, ref.Repo)
@@ -295,7 +294,7 @@ func fetchRound(ctx context.Context, cl *Client, st *model.KeelState, ref *model
 		ev, items, index := keelDiff(st, ref, byPath)
 		st.Cursor, st.FeedStarted = head, true
 		st.Seen, st.Resolved = nil, nil
-		return keelRound{events: ev, items: items, index: index, pos: positions(byPath), byPath: byPath}, nil
+		return keelRound{events: ev, items: items, index: index, pos: positions(byPath)}, nil
 	}
 	evs, next, err := cl.Events(ctx, ref.Repo, st.Cursor, feedWait)
 	if err != nil {
@@ -310,7 +309,7 @@ func fetchRound(ctx context.Context, cl *Client, st *model.KeelState, ref *model
 		return keelRound{}, err
 	}
 	r := feedDiff(st.Cursor, ref, evs, byPath)
-	r.pos, r.byPath = positions(byPath), byPath
+	r.pos = positions(byPath)
 	st.Cursor = next
 	return r, nil
 }
@@ -457,31 +456,42 @@ func round(ctx context.Context, cl *Client, w *model.Critic, seat string, keys m
 	case r.index != nil:
 		rep.SetKey("threads", sc.indexValue(r.index))
 	}
-	reviewRound(ctx, cl, rep, w, st, keys, r.byPath)
+	reviewRound(ctx, cl, rep, w, st, keys)
 	rep.Quiet = r.quiet && len(rep.Events) == 0 && len(rep.Inbox) == 0 && len(rep.Wake) == 0 &&
 		len(rep.Set) == 0 && len(rep.Forms) == 0 && len(rep.Pings) == 0
 	return rep
 }
 
-var DocRev = func(ctx context.Context, cl *Client, repo, doc string) (string, error) {
-	cs, err := cl.LogPath(ctx, repo, "HEAD", doc, 1)
+var RefHead = func(ctx context.Context, cl *Client, repo, ref, doc string) (string, []Thread, error) {
+	if err := model.KeelReviewRefOK(ref); err != nil {
+		return "", nil, err
+	}
+	path := ThreadsPath(repo) + "?" + url.Values{"rev": {ref}, "path": {doc}, "place": {"0"}}.Encode()
+	body, err := cl.get(ctx, path, 0)
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
-	if len(cs) == 0 {
-		return "", fmt.Errorf("no commit for %s", doc)
+	var out struct {
+		Rev   string               `json:"rev"`
+		Paths *map[string][]Thread `json:"paths"`
 	}
-	return cs[0].SHA, nil
+	if err := json.Unmarshal(body, &out); err != nil || out.Paths == nil {
+		return "", nil, fmt.Errorf("keel GET threads at %s: want rev and paths (%v): %s", ref, err, snippet(body))
+	}
+	if !model.KeelHeadOK(out.Rev) {
+		return "", nil, fmt.Errorf("keel GET threads at %s: rev %q is not a commit sha", ref, snippet([]byte(out.Rev)))
+	}
+	return out.Rev, (*out.Paths)[doc], nil
 }
 
 // reviewRound computes review_state from this round's facts only: the
-// threads read now, the doc's revision read now (a failed read: waiting,
-// rev_checked false), and the core's verification of the review key and the
-// verdicts (review_check). Nothing is carried from earlier rounds, and the
-// value is rewritten whenever the form's differs (a hand-written
+// ref's head and the doc's threads read now at the ref (a failed read:
+// waiting, rev_checked false), and the core's verification of the review key
+// and the verdicts (review_check). Nothing is carried from earlier rounds,
+// and the value is rewritten whenever the form's differs (a hand-written
 // review_state does not survive a round).
 func reviewRound(ctx context.Context, cl *Client, rep *plugin.Reply, w *model.Critic, st *model.KeelState,
-	keys map[string]json.RawMessage, byPath map[string][]Thread) {
+	keys map[string]json.RawMessage) {
 	cfg, verdicts, ok, err := readReview(keys)
 	errText := ""
 	if err != nil {
@@ -512,26 +522,16 @@ func reviewRound(ctx context.Context, cl *Client, rep *plugin.Reply, w *model.Cr
 		return
 	}
 	open := map[string]IndexEntry{}
-	if byPath == nil {
-		var rerr error
-		if byPath, rerr = cl.Threads(ctx, w.Keel.Repo); rerr != nil {
-			rep.Logf("%s: review threads: %v", w.Name, rerr)
-			byPath = nil
-		}
+	rev, threads, rerr := RefHead(ctx, cl, w.Keel.Repo, cfg.Ref, cfg.Doc)
+	if rerr != nil {
+		rep.Logf("%s: review head of %s: %v", w.Name, cfg.Ref, rerr)
+		rev = "" // unknown: never pass
 	}
-	threadsKnown := byPath != nil
-	for _, t := range byPath[cfg.Doc] {
+	threadsKnown := rerr == nil
+	for _, t := range threads {
 		if !t.Resolved {
 			open[t.ID] = IndexEntry{Path: cfg.Doc}
 		}
-	}
-	rev, rerr := DocRev(ctx, cl, w.Keel.Repo, cfg.Doc)
-	if rerr != nil {
-		rep.Logf("%s: review rev of %s: %v", w.Name, cfg.Doc, rerr)
-		rev = "" // unknown: never pass
-	}
-	if !threadsKnown {
-		rev = "" // open threads unknown: never pass either
 	}
 	rs := reviewState(cfg, chk.Config, verdicts, open, rev, func(role string, v Verdict) bool {
 		return chk.Roles[role].Valid
@@ -544,7 +544,7 @@ func reviewRound(ctx context.Context, cl *Client, rep *plugin.Reply, w *model.Cr
 	sort.Strings(reviewers)
 	holds := append([]string(nil), chk.SeatHolds...)
 	sort.Strings(holds)
-	st.Review = &model.KeelReviewFacts{Critic: of, Doc: cfg.Doc, Rev: rev, State: rs.State, Why: rs.why(threadsKnown),
+	st.Review = &model.KeelReviewFacts{Critic: of, Doc: cfg.Doc, Ref: cfg.Ref, Rev: rev, State: rs.State, Why: rs.why(threadsKnown),
 		Open: openIDs(open), Reviewers: reviewers, SeatHolds: holds}
 	b := model.MustJSON(rs)
 	if !jsonEqual(b, onForm) {
@@ -611,9 +611,9 @@ func deliveryLine(w *model.Critic) string {
 	if rv.Doc == "" {
 		return fmt.Sprintf("%s, %s on the watched paths, review %s: review_state %s (%s).", head, openThreads(st.Open), rv.Critic, rv.State, rv.Why)
 	}
-	rev := "rev " + rv.Rev
+	rev := "head " + rv.Rev
 	if rv.Rev == "" {
-		rev = "rev unknown (not read this round)"
+		rev = "head unknown (not read this round)"
 	}
 	open := openThreads(rv.Open) + " on the doc"
 	if len(st.Open) != len(rv.Open) {
@@ -627,7 +627,7 @@ func deliveryLine(w *model.Critic) string {
 	if rv.Critic != w.Name {
 		of = " of review " + rv.Critic
 	}
-	return fmt.Sprintf("%s, doc %s at %s, %s, %s%s.", head, model.FirstLine(rv.Doc), rev, open, state, of)
+	return fmt.Sprintf("%s, doc %s on %s at %s, %s, %s%s.", head, model.FirstLine(rv.Doc), model.FirstLine(rv.Ref), rev, open, state, of)
 }
 
 func openThreads(ids []string) string {
@@ -671,7 +671,7 @@ func expectedAction(w *model.Critic) string {
 	case rv.Doc == "":
 		verdict = "no review was read from " + rv.Critic + " this round, so no verdict can be recorded yet."
 	case rv.Rev == "":
-		verdict = "a verdict needs the doc's revision, which keel did not give this round; ebac verdict refuses until it does."
+		verdict = "a verdict needs the head of " + model.FirstLine(rv.Ref) + ", which keel did not give this round; ebac verdict refuses until it does."
 	}
 	return fmt.Sprintf("You review %s as %s: on FIXED verify at its sha and kc resolve the thread; on PUSHBACK withdraw or hold with evidence; %s",
 		rv.Critic, role, verdict)

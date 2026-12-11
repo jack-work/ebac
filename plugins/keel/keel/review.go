@@ -13,13 +13,15 @@ import (
 // the author answers (replies, resolves), and each reviewer records a
 // verdict on the critic's role form. The critic derives review_state.
 //
-//	review              {"doc": "<path>", "reviewers": ["reviewer", ...]}   holder-edited
-//	verdict.<role>      {"verdict", "rev", "at", "by_aria", "stamp"}   written by `ebac verdict` only (stamped)
+//	review              {"doc", "ref", "head", "reviewers", ...}   written by `ebac review` only (stamped)
+//	verdict.<role>      {"verdict", "ref", "rev", "at", "by_aria", "stamp"}   written by `ebac verdict` only (stamped)
 //	review_state        written by the critic (below)
 //
-// review_state is "pass" only when the doc's current revision is known, every
-// required reviewer's verdict is pass at it, and no thread on the doc is open; "changes"
-// when any required reviewer says changes at the current revision; else
+// A review is of a change: the doc at the head of the review's ref. review_state
+// is "pass" only when the ref's current head is known, every required
+// reviewer's verdict is pass at that head on that ref, and no thread on the doc
+// is open; "changes" when any required reviewer says changes at the current
+// head; else
 // "waiting", naming what is missing. Required reviewers are review.reviewers,
 // which must be named (no reviewers: never pass).
 
@@ -43,13 +45,14 @@ const CheckKey = model.KeelReviewCheckKey
 type ReviewState struct {
 	State string `json:"state"`         // pass | changes | waiting
 	Doc   string `json:"doc"`           // the reviewed path
-	Rev   string `json:"rev,omitempty"` // the doc's current revision ("" = unknown)
-	// RevChecked is false when the doc's revision could not be learned: the
+	Ref   string `json:"ref"`           // the reviewed change's ref
+	Rev   string `json:"rev,omitempty"` // the ref's current head ("" = unknown)
+	// RevChecked is false when the ref's head could not be learned: the
 	// state is then never pass (fails closed), whatever the verdicts say.
 	RevChecked bool     `json:"rev_checked"`
 	Open       int      `json:"open"`                 // open threads on the doc
 	Missing    []string `json:"missing,omitempty"`    // required reviewers with no verdict
-	Stale      []string `json:"stale,omitempty"`      // verdicts at an older revision
+	Stale      []string `json:"stale,omitempty"`      // verdicts at another head or ref
 	Pending    []string `json:"pending,omitempty"`    // verdict "comment": no decision yet
 	ChangesBy  []string `json:"changes_by,omitempty"` // verdict "changes" at the current revision
 	Invalid    []string `json:"invalid,omitempty"`    // a verdict value that is none of the three
@@ -63,7 +66,7 @@ type ReviewState struct {
 
 // reviewState derives the state; index is the round's threads index.
 func reviewState(cfg ReviewConfig, cfgStamped bool, verdicts map[string]Verdict, index map[string]IndexEntry, rev string, stamped func(role string, v Verdict) bool) ReviewState {
-	st := ReviewState{Doc: cfg.Doc, Rev: rev, RevChecked: rev != "", ConfigUnstamped: !cfgStamped}
+	st := ReviewState{Doc: cfg.Doc, Ref: cfg.Ref, Rev: rev, RevChecked: rev != "", ConfigUnstamped: !cfgStamped}
 	for _, e := range index {
 		if e.Path == cfg.Doc && !e.Resolved {
 			st.Open++
@@ -80,7 +83,7 @@ func reviewState(cfg ReviewConfig, cfgStamped bool, verdicts map[string]Verdict,
 			st.Missing = append(st.Missing, r)
 		case !stamped(r, v):
 			st.Unstamped = append(st.Unstamped, r)
-		case st.RevChecked && v.Rev != rev:
+		case st.RevChecked && (v.Rev != rev || v.Ref != cfg.Ref):
 			st.Stale = append(st.Stale, r)
 		case v.Verdict == "pass":
 		case v.Verdict == "changes":
@@ -118,6 +121,12 @@ func readReview(keys map[string]json.RawMessage) (cfg ReviewConfig, verdicts map
 	if strings.ContainsFunc(cfg.Doc, unicode.IsControl) {
 		return cfg, nil, false, errControlDoc
 	}
+	if cfg.Ref == "" {
+		return cfg, nil, false, errNoRef
+	}
+	if err := model.KeelReviewRefOK(cfg.Ref); err != nil {
+		return cfg, nil, false, reviewErr("review: " + err.Error())
+	}
 	verdicts = map[string]Verdict{}
 	if v := keys[keelcfg.VerdictKey]; len(v) > 0 && string(v) != "null" {
 		var m map[string]json.RawMessage
@@ -142,6 +151,7 @@ func (e reviewErr) Error() string { return string(e) }
 const (
 	errNoDoc      = reviewErr(`review: want {"doc": "<path>"}`)
 	errControlDoc = reviewErr("review: the doc holds a control character")
+	errNoRef      = reviewErr("review: no ref; re-run ebac review --ref <ref of the change>")
 )
 
 func (st ReviewState) why(threadsKnown bool) string {

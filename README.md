@@ -280,16 +280,18 @@ argument (`--caller=<aria>`, the only place ebac reads it). `ebac post` makes th
 requires `--by-role` to be a role the caller holds (the holder of the one live role form of that name, or a live
 fork of it, walking through reaped ancestors; a name carried by two live forms is refused) and records the form (`by_role_form`); the flush re-checks
 caller and form right before sending (a figaro read failure only delays). keel's write endpoint stamps each comment
-`jack via Figaro <aria8> (<role>)`. `ebac review --critic N --doc D --reviewers R[,R] --author-role A` (only the
-author role's side) sets a review; `ebac verdict --critic N --role R --verdict pass|changes|comment --rev <rev>`
-(the reviewer role's holder only, at the doc's current revision read from keel, never the author side) records
-a verdict. Both are stamped with an HMAC key only ebac's core reads (plugins never see it); every round the core
-verifies the review key and each verdict (stamp, repo, doc, the role's current form AND current holder) and the
-plugin recomputes `review_state` from that, the threads and the doc's revision read that round: pass only when
-every named reviewer's verdict counts at the current revision and no thread on the doc is open. Anything
+`<account> via Figaro <aria8> (<role>)`. `ebac review --critic N --doc D --ref REF --reviewers R[,R] --author-role A` (only the
+author role's side) sets a review of a change: the doc at the head of REF (`refs/heads/<name>` or
+`refs/scratch/<name>`); `ebac verdict --critic N --role R --verdict pass|changes|comment --rev <head sha>`
+(the reviewer role's holder only, at the ref's current head read from keel, never the author side) records
+a verdict bound to the ref and that head. Both are stamped with an HMAC key only ebac's core reads (plugins never see it); every round the core
+verifies the review key and each verdict (stamp, repo, ref, doc, the role's current form AND current holder) and the
+plugin recomputes `review_state` from that, the ref's head and the doc's threads read that round: pass only when
+every named reviewer's verdict counts at the ref's current head and no thread on the doc is open, so a push to the
+ref makes every earlier verdict stale. A review with no ref is refused. Anything
 unreadable is never pass, and a hand-written `review_state` is overwritten on the next round. A reviewer's own
 keel critic follows the review with `--review-of N`, and every keel wake opens with a delivery line naming the
-critic, whom it waits on, doc, revision, open threads and `review_state`, then the woken side's next step (docs/keel.md).
+critic, whom it waits on, doc, ref, head, open threads and `review_state`, then the woken side's next step (docs/keel.md).
 
 **Trust limit: `review_state` is ADVISORY, not a gate,** until figaro attests who wrote a form patch. Known
 bypasses: (1) the caller is an unattested claim: the wrapper passes FIGARO_ARIA, which each seat sets for itself,

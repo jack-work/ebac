@@ -1,0 +1,25 @@
+# reviews bound to a change (repo, ref, head): the ref's head is read at the ref, verdicts at another head or ref are stale or refused, a bad or missing ref is refused first: id file old new package test-regex
+R1-head-read-at-HEAD	plugins/keel/keel/source_keel.go	url.Values{"rev": {ref}, "path": {doc}	url.Values{"rev": {"HEAD"}, "path": {doc}	./plugins/keel/keel	TestRefHeadFixture
+R2-head-read-unescaped	plugins/keel/keel/source_keel.go	ThreadsPath(repo) + "?" + url.Values{"rev": {ref}, "path": {doc}, "place": {"0"}}.Encode()	ThreadsPath(repo) + "?path=" + doc + "&place=0&rev=" + ref + url.Values{}.Encode()	./plugins/keel/keel	TestRefHeadFixture
+R3-head-read-no-ref-check	plugins/keel/keel/source_keel.go	if err := model.KeelReviewRefOK(ref); err != nil {	if err := model.KeelReviewRefOK(ref); err != nil && false {	./plugins/keel/keel	TestRefHeadFixture
+R4-head-not-a-sha-taken	plugins/keel/keel/source_keel.go	if !model.KeelHeadOK(out.Rev) {	if false {	./plugins/keel/keel	TestRefHeadFixture
+R5-stale-ignores-ref	plugins/keel/keel/review.go	(v.Rev != rev || v.Ref != cfg.Ref)	(v.Rev != rev)	./plugins/keel/keel	TestRefHeadFixture
+R6-stale-ignores-head	plugins/keel/keel/review.go	(v.Rev != rev || v.Ref != cfg.Ref)	(v.Ref != cfg.Ref)	./plugins/keel/keel	TestRefHeadFixture
+R7-review-without-ref-read	plugins/keel/keel/review.go	if cfg.Ref == "" {\n\t\treturn cfg, nil, false, errNoRef	if false {\n\t\treturn cfg, nil, false, errNoRef	./plugins/keel/keel	TestRefHeadFixture
+R8-review-ref-unchecked	plugins/keel/keel/review.go	if err := model.KeelReviewRefOK(cfg.Ref); err != nil {	if err := model.KeelReviewRefOK(cfg.Ref); err != nil && false {	./plugins/keel/keel	TestRefHeadFixture
+R9-open-threads-at-ref-ignored	plugins/keel/keel/source_keel.go	if !t.Resolved {\n\t\t\topen[t.ID] = IndexEntry{Path: cfg.Doc}	if false {\n\t\t\topen[t.ID] = IndexEntry{Path: cfg.Doc}	./plugins/keel/keel	TestRefHeadFixture
+R10-ref-class-admits-reflog	sdk/model/keelreview.go	[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$	[A-Za-z0-9._@{}-]+(/[A-Za-z0-9._@{}-]+)*$	./plugins/keel/keel	TestRefHeadFixture
+R11-ref-admits-tags	sdk/model/keelreview.go	^refs/(heads|scratch)/	^refs/(heads|scratch|tags)/	./plugins/keel/keel	TestRefHeadFixture
+R12-ref-admits-lock	sdk/model/keelreview.go	 || strings.HasSuffix(seg, ".lock")		./plugins/keel/keel	TestRefHeadFixture
+R13-ref-admits-dotdot	sdk/model/keelreview.go	 || strings.Contains(seg, "..")		./plugins/keel/keel	TestRefHeadFixture
+R14-ref-admits-leading-dot	sdk/model/keelreview.go	strings.HasPrefix(seg, ".") || 		./plugins/keel/keel	TestRefHeadFixture
+R15-ref-admits-trailing-dot	sdk/model/keelreview.go	 || strings.HasSuffix(seg, ".") ||	 ||	./plugins/keel/keel	TestRefHeadFixture
+R16-ref-unanchored	sdk/model/keelreview.go	`^refs/(heads|scratch)/[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$`	`refs/(heads|scratch)/[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*`	./plugins/keel/keel	TestRefHeadFixture
+R17-verdict-at-any-sha	cmd/ebac/verdict.go	if rev != current {	if false {	./cmd/ebac	TestVerdictHeadFixture
+R18-verdict-on-review-without-ref	cmd/ebac/verdict.go	if cfg.Ref == "" {\n\t\treturn "", fmt.Errorf("refused: the review names no ref	if false {\n\t\treturn "", fmt.Errorf("refused: the review names no ref	./cmd/ebac	TestVerdictHeadFixture
+R19-review-ref-unchecked	cmd/ebac/verdict.go	if err := model.KeelReviewRefOK(ref); err != nil {	if err := model.KeelReviewRefOK(ref); err != nil && false {	./cmd/ebac	TestVerdictHeadFixture
+R20-core-ignores-verdict-ref	internal/poll/identity.go	v.Repo != w.Keel.Repo || v.Ref != cfg.Ref || v.Doc != cfg.Doc	v.Repo != w.Keel.Repo || v.Doc != cfg.Doc	./internal/poll	TestCheckVerdictCountsOnlyAStampedBoundVerdictOfTheCurrentHolder
+R21-verdict-stamp-omits-ref	sdk/model/keelreview.go	v.Repo, v.Ref, v.Doc, v.Rev	v.Repo, v.Doc, v.Rev	./sdk/model	TestKeelStampFieldsBindRefAndHead
+R22-review-stamp-omits-ref	sdk/model/keelreview.go	repo, c.Ref, c.Head, c.Doc	repo, c.Head, c.Doc	./sdk/model	TestKeelStampFieldsBindRefAndHead
+R23-review-stamp-omits-head	sdk/model/keelreview.go	repo, c.Ref, c.Head, c.Doc	repo, c.Ref, c.Doc	./sdk/model	TestKeelStampFieldsBindRefAndHead
+R24-core-verdict-ref-unstamped	sdk/model/keelreview.go	v.Repo, v.Ref, v.Doc, v.Rev	v.Repo, v.Doc, v.Rev	./internal/poll	TestCheckVerdictCountsOnlyAStampedBoundVerdictOfTheCurrentHolder
