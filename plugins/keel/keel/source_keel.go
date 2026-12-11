@@ -463,11 +463,12 @@ func round(ctx context.Context, cl *Client, w *model.Critic, seat string, keys m
 	return rep
 }
 
-// DocRev is the reviewed doc's current revision: the last commit on main
-// touching it (keel's log filtered by path). A doc with no commit yet is "":
-// review_state then never passes (rev_checked false).
+// DocRev is the reviewed doc's current revision: the last commit on the
+// repo's default branch touching it (keel's log at HEAD filtered by path). A
+// doc with no commit yet is "": review_state then never passes (rev_checked
+// false).
 var DocRev = func(ctx context.Context, cl *Client, repo, doc string) (string, error) {
-	cs, err := cl.LogPath(ctx, repo, "main", doc, 1)
+	cs, err := cl.LogPath(ctx, repo, "HEAD", doc, 1)
 	if err != nil {
 		return "", err
 	}

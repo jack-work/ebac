@@ -216,7 +216,7 @@ func (c *Client) get(ctx context.Context, path string, extra time.Duration) ([]b
 }
 
 // Threads returns every thread of repo, path by path as keel places them
-// (at main's head). A body without the paths member is an error, never "no
+// (at the default branch's head). A body without the paths member is an error, never "no
 // threads".
 func (c *Client) Threads(ctx context.Context, repo string) (map[string][]Thread, error) {
 	return c.threads(ctx, ThreadsPath(repo))

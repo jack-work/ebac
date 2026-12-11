@@ -100,17 +100,6 @@ func (d logEndpoint) Get(_ context.Context, path string, _ time.Duration) (int, 
 	return 200, []byte(`[{"sha":"a1b2c3","parents":[],"author":"jack","time":1,"subject":"edit d.md"}]`), nil
 }
 
-func TestDocRevAsksKeelsLogForThePathOnMain(t *testing.T) {
-	var got string
-	rev, err := DocRev(context.Background(), &Client{T: logEndpoint{&got}}, "team/notes", "2026/11/19/d.md")
-	if err != nil || rev != "a1b2c3" {
-		t.Fatalf("rev %q err %v", rev, err)
-	}
-	if want := "/api/r/team-notes/log?n=1&path=2026%2F11%2F19%2Fd.md&rev=main"; got != want {
-		t.Fatalf("query %q, want %q", got, want)
-	}
-}
-
 // roundKeys is a round's keys: a review of d.md (reviewer: reviewer), the
 // verdicts, the core's check, and the review_state now on the form.
 func roundKeys(config bool, valid bool, onForm json.RawMessage) map[string]json.RawMessage {
@@ -209,7 +198,7 @@ func TestOpDocRevAnswersKeelsLogForTheDoc(t *testing.T) {
 	pl := Plugin{Client: &Client{T: logEndpoint{&got}}}
 	w := model.Critic{Name: "k", Mode: model.ModeKeel, Keel: &model.KeelRef{Repo: "team/notes"}}
 	rep, err := pl.Handle(context.Background(), plugin.Request{Op: plugin.OpDocRev, Critic: w, Doc: "2026/11/19/d.md"})
-	if err != nil || rep.Rev != "a1b2c3" || got != "/api/r/team-notes/log?n=1&path=2026%2F11%2F19%2Fd.md&rev=main" {
+	if err != nil || rep.Rev != "a1b2c3" || got != "/api/r/team-notes/log?n=1&path=2026%2F11%2F19%2Fd.md&rev=HEAD" {
 		t.Fatalf("rev %+v err %v query %q", rep, err, got)
 	}
 	if _, err := pl.Handle(context.Background(), plugin.Request{Op: plugin.OpDocRev, Critic: w}); err == nil {

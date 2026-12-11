@@ -255,7 +255,7 @@ func checkVerdict(key []byte, w *model.Critic, cfg model.KeelReviewConfig, role 
 }
 
 // DocRev asks the critic's plugin (keel: OpDocRev) for the newest commit on
-// main touching doc; the core holds no keel client.
+// the repo's default branch touching doc; the core holds no keel client.
 func (p *Poller) DocRev(ctx context.Context, w *model.Critic, doc string) (string, error) {
 	rep, err := p.call(ctx, w, plugin.Request{Op: plugin.OpDocRev, Doc: doc})
 	if err != nil {

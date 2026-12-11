@@ -47,8 +47,8 @@ const (
 	OpPost Op = "post"
 	// OpBrief renders the wake message for the pending events.
 	OpBrief Op = "brief"
-	// OpDocRev (keel) answers the newest commit on main touching Request.Doc
-	// in the critic's repo, in Reply.Rev ("" when there is none yet). The CLI
+	// OpDocRev (keel) answers the newest commit on the repo's default branch
+	// touching Request.Doc in the critic's repo, in Reply.Rev ("" when there is none yet). The CLI
 	// asks it for `ebac verdict`, so the core holds no keel client.
 	OpDocRev Op = "docrev"
 	// OpCommit is the second phase of a round whose reply asked Commit: the

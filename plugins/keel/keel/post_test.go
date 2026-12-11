@@ -94,7 +94,7 @@ func TestKeelReplyPostsToTheThreadWithMarkerAndWriterHeaders(t *testing.T) {
 
 const lpath = "/api/r/team-notes/locate"
 
-func TestKeelNewThreadOnALineLocatesMainThenPostsAtThatRev(t *testing.T) {
+func TestKeelNewThreadOnALineLocatesHEADThenPostsAtThatRev(t *testing.T) {
 	wr := &fakeWriter{reply: map[string]string{"POST " + tpath: `{"id":"n42","anchor":{}}`,
 		"POST " + lpath: `{"found":true,"rev":"081b8b4a"}`}}
 	p := &model.Post{PR: repo, Path: "2026/11/19/x.md", Line: 7, Body: "finding", ByAria: aria, ByRole: role}
@@ -103,7 +103,7 @@ func TestKeelNewThreadOnALineLocatesMainThenPostsAtThatRev(t *testing.T) {
 		t.Fatalf("calls %+v", wr.calls)
 	}
 	l, c := wr.calls[0], wr.calls[1]
-	if l.path != lpath || l.body["rev"] != "main" || l.body["view"] != "file" || l.body["path"] != "2026/11/19/x.md" {
+	if l.path != lpath || l.body["rev"] != "HEAD" || l.body["view"] != "file" || l.body["path"] != "2026/11/19/x.md" {
 		t.Fatalf("locate %+v", l)
 	}
 	lines, _ := json.Marshal(c.body["lines"])
@@ -130,11 +130,11 @@ func TestKeelNewThreadWithRevAnchorsOnTheDiffWithoutLocate(t *testing.T) {
 	}
 }
 
-func TestKeelNewThreadOnALineMainLacksIsRefused(t *testing.T) {
+func TestKeelNewThreadOnALineTheDefaultBranchLacksIsRefused(t *testing.T) {
 	wr := &fakeWriter{reply: map[string]string{"POST " + lpath: `{"found":false}`}}
 	p := &model.Post{PR: repo, Path: "a.md", Line: 99, Body: "x", ByAria: aria, ByRole: role}
 	runPosts(t, nil, wr, map[string]*model.Post{"f4": p})
-	if len(wr.calls) != 1 || p.Refused != "keel has no line 99 in a.md at main" || p.Sent != nil {
+	if len(wr.calls) != 1 || p.Refused != "keel has no line 99 in a.md on the default branch" || p.Sent != nil {
 		t.Fatalf("calls %d post %+v", len(wr.calls), p)
 	}
 }

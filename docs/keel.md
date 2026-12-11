@@ -16,8 +16,8 @@ anyone but the seat comments. It reads through the read endpoint; the outbox
   seat's own nametags (`--self` and the seat's Figaro names). An edit in a resolved thread, a resolve and
   a reopen are recorded. The seat's own comments are never announced. `--waiting-on` filters nothing: it
   is a label the delivery line shows. `Seen` is rebuilt from the fetch, so it never outgrows it.
-- **Fetch.** `Threads` returns every thread of the repo, path by path as keel places them (at main's
-  head). A body without the `paths` member is an error, never "no threads". `ThreadsAt` is the same at a
+- **Fetch.** `Threads` returns every thread of the repo, path by path as keel places them (at the
+  default branch's head). A body without the `paths` member is an error, never "no threads". `ThreadsAt` is the same at a
   revision (a branch head sha), **unplaced** (`place=0`: the threads as stored, anchors and resolved state
   as written, no blame, no loc): keel branches only count and resolve, and placing blames every threaded
   file at that sha, which is cold and slower than the client timeout. A keel that does not know `place=0`
@@ -60,8 +60,8 @@ verdicts (`review_check`). Nothing is carried from earlier rounds, and the value
 differs: a hand-written `review_state` does not survive a round. `CheckKey` carries, from the core to the plugin,
 the core's verification of the review key and of each named reviewer's verdict (a request key, never on the form):
 the plugin never sees the stamp key, and the core's check fails closed (no key, or a figaro read error, gives a
-check where nothing is valid). `DocRev` is the reviewed doc's current revision: the last commit on main touching it
-(keel's log filtered by path). A doc with no commit yet is "", and `review_state` then never passes.
+check where nothing is valid). `DocRev` is the reviewed doc's current revision: the last commit on the repo's default
+branch touching it (keel's log at `HEAD` filtered by path, so a `master` repo and a `main` repo both resolve). A doc with no commit yet is "", and `review_state` then never passes.
 
 **Two sides, one review.** The review key lives on the author side's critic (`ebac review --critic N`), whose
 seat or alert role is the author. A reviewer's critic names it with `--review-of N` (`ebac add-keel`, `ebac

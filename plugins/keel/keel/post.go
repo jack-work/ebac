@@ -153,7 +153,8 @@ func sendPost(ctx context.Context, wr Writer, w *model.Critic, id string, post *
 					return
 				}
 				// keel anchors a new thread at a commit: the given diff rev, or
-				// main's, which locate resolves (and refuses a line not there).
+				// the default branch's, which locate resolves (and refuses a line
+				// not there).
 				rev := post.Rev
 				if rev == "" {
 					var loc struct {
@@ -161,9 +162,9 @@ func sendPost(ctx context.Context, wr Writer, w *model.Critic, id string, post *
 						Rev   string `json:"rev"`
 					}
 					err = write(ctx, wr, "POST", writePath(repo)+"/locate", post,
-						map[string]any{"rev": "main", "path": post.Path, "view": "file", "lines": []int{post.Line, post.Line}}, &loc)
+						map[string]any{"rev": "HEAD", "path": post.Path, "view": "file", "lines": []int{post.Line, post.Line}}, &loc)
 					if err == nil && (!loc.Found || loc.Rev == "") {
-						post.Refused = fmt.Sprintf("keel has no line %d in %s at main", post.Line, post.Path)
+						post.Refused = fmt.Sprintf("keel has no line %d in %s on the default branch", post.Line, post.Path)
 						return
 					}
 					rev = loc.Rev

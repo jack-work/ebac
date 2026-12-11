@@ -274,7 +274,7 @@ note) and `dir/**` for a subtree; `**` anywhere else matches nothing and is refu
 its cursor and the threads on its form instead of seen counts; a threads critic (`--feed=false`) keeps them.
 
 **Keel posting and reviews.** A keel critic with write on (`ebac set-write --critic N --on`) carries an outbox
-like a PR critic: `post.<id>` with `reply_to` (a reply), `path` + `line` (a new thread at main's revision of that
+like a PR critic: `post.<id>` with `reply_to` (a reply), `path` + `line` (a new thread at the default branch's revision of that
 line; `rev` anchors it on a diff instead) and `resolve`. The operator wrapper passes the seat's aria as the first
 argument (`--caller=<aria>`, the only place ebac reads it). `ebac post` makes that caller the writer (`by_aria`),
 requires `--by-role` to be a role the caller holds (the holder of the one live role form of that name, or a live

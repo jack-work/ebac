@@ -81,7 +81,7 @@ func (d pathEndpoint) Get(_ context.Context, path string, _ time.Duration) (int,
 	return 200, []byte(`{"paths":{}}`), nil
 }
 
-// ThreadsAt asks keel for the threads at the given revision, unplaced (place=0); Threads asks at main's head.
+// ThreadsAt asks keel for the threads at the given revision, unplaced (place=0); Threads asks at the default branch's head.
 func TestThreadsAtRev(t *testing.T) {
 	var got []string
 	c := &Client{T: pathEndpoint{&got}}
