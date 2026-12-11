@@ -8,3 +8,4 @@ B6-locate-master	plugins/keel/keel/post.go	map[string]any{"rev": "HEAD", "path":
 B7-thread-at-head-name	plugins/keel/keel/post.go	rev = loc.Rev	rev = "HEAD"	./plugins/keel/keel	TestDefaultBranchFixture
 B8-docrev-no-commit-blank	plugins/keel/keel/source_keel.go	return "", fmt.Errorf("no commit for %s", doc)	return "", nil	./plugins/keel/keel	TestDefaultBranchFixture
 B9-logpath-refuses-null	plugins/keel/keel/branches.go	err != nil {\n\t\treturn nil, fmt.Errorf("keel GET log %s %s: want a list	err != nil || cs == nil {\n\t\treturn nil, fmt.Errorf("keel GET log %s %s: want a list	./plugins/keel/keel	TestDefaultBranchFixture
+U1-docrev-swallows-keel-error	plugins/keel/keel/source_keel.go	doc, 1)\n\tif err != nil {\n\t\treturn "", err	doc, 1)\n\tif err != nil {\n\t\treturn "", nil	./plugins/keel/keel	TestDefaultBranchFixture

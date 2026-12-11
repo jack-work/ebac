@@ -69,6 +69,26 @@
     "want_error": "no commit for notes/new.md"
   },
   {
+    "name": "docrev: an empty repo (HEAD names master, never pushed) is refused with keel's 404",
+    "op": "docrev",
+    "repo": "example-org/fresh",
+    "keel": {"head": "master", "branches": {}},
+    "doc": "notes/a.md",
+    "want_request": "/api/r/example-org-fresh/log?n=1&path=notes%2Fa.md&rev=HEAD",
+    "want_error": "404 unknown revision \"HEAD\""
+  },
+  {
+    "name": "docrev: a repo whose HEAD names a branch never pushed, beside a pushed one, is refused with keel's 404",
+    "op": "docrev",
+    "repo": "example-org/fresh",
+    "keel": {"head": "master", "branches": {
+      "main": [{"sha": "b2d4f6a8c0e1f3a5b7d9c2e4f6a8b0d1c3e5f794", "paths": ["notes/a.md"]}]
+    }},
+    "doc": "notes/a.md",
+    "want_request": "/api/r/example-org-fresh/log?n=1&path=notes%2Fa.md&rev=HEAD",
+    "want_error": "404 unknown revision \"HEAD\""
+  },
+  {
     "name": "docrev: a doc with a space, a plus and non-ASCII goes out escaped as the keel endpoint pins it",
     "op": "docrev",
     "repo": "example-org/ledger",

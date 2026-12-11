@@ -51,12 +51,17 @@ type branchCommit struct {
 }
 
 // resolve is keel's: no rev is HEAD, HEAD is the repo's default branch, a
-// branch name is that branch, anything else is keel's 404.
+// branch name is that branch, anything else (an unborn HEAD included) is
+// keel's 404 naming the rev asked.
 func (k branchKeel) resolve(rev string) ([]branchCommit, error) {
-	if rev == "" || rev == "HEAD" {
-		rev = k.Head
+	if rev == "" {
+		rev = "HEAD"
 	}
-	cs, ok := k.Branches[rev]
+	name := rev
+	if name == "HEAD" {
+		name = k.Head
+	}
+	cs, ok := k.Branches[name]
 	if !ok || len(cs) == 0 {
 		return nil, fmt.Errorf("unknown revision %q", rev)
 	}
