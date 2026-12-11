@@ -61,7 +61,7 @@ differs: a hand-written `review_state` does not survive a round. `CheckKey` carr
 the core's verification of the review key and of each named reviewer's verdict (a request key, never on the form):
 the plugin never sees the stamp key, and the core's check fails closed (no key, or a figaro read error, gives a
 check where nothing is valid). `DocRev` is the reviewed doc's current revision: the last commit on the repo's default
-branch touching it (keel's log at `HEAD` filtered by path, so a `master` repo and a `main` repo both resolve). A doc with no commit yet is "", and `review_state` then never passes.
+branch touching it (keel's log at `HEAD` filtered by path, so a `master` repo and a `main` repo both resolve). A doc with no commit yet (keel answers `null`) is refused, `no commit for <doc>`, and `review_state` then never passes.
 
 **Two sides, one review.** The review key lives on the author side's critic (`ebac review --critic N`), whose
 seat or alert role is the author. A reviewer's critic names it with `--review-of N` (`ebac add-keel`, `ebac

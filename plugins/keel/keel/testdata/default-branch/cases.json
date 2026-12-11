@@ -58,7 +58,7 @@
     "want_rev": "a0c2e4f6b8d1a3c5e7f9b0d2c4e6a8f1b3d5c792"
   },
   {
-    "name": "docrev: a master repo whose doc has no commit yet answers no revision",
+    "name": "docrev: a master repo whose doc has no commit yet (keel answers null) is refused",
     "op": "docrev",
     "repo": "example-org/ledger",
     "keel": {"head": "master", "branches": {
@@ -66,7 +66,7 @@
     }},
     "doc": "notes/new.md",
     "want_request": "/api/r/example-org-ledger/log?n=1&path=notes%2Fnew.md&rev=HEAD",
-    "want_rev": ""
+    "want_error": "no commit for notes/new.md"
   },
   {
     "name": "docrev: a doc with a space, a plus and non-ASCII goes out escaped as the keel endpoint pins it",

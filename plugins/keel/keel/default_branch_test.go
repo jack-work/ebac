@@ -31,6 +31,7 @@ type branchCase struct {
 	Doc      string     `json:"doc"`
 	WantReq  string     `json:"want_request"`
 	WantRev  string     `json:"want_rev"`
+	WantErr  string     `json:"want_error"`
 	PostLine *struct {
 		Path string `json:"path"`
 		Line int    `json:"line"`
@@ -67,7 +68,7 @@ func (k branchKeel) log(rev, path string, n int) ([]Commit, error) {
 	if err != nil {
 		return nil, err
 	}
-	out := []Commit{}
+	var out []Commit
 	for _, c := range cs {
 		for _, p := range c.Paths {
 			if p == path && len(out) < n {
@@ -165,10 +166,14 @@ func TestDefaultBranchFixture(t *testing.T) {
 			switch c.Op {
 			case "docrev":
 				rep, err := (Plugin{Client: cl}).Handle(context.Background(), plugin.Request{Op: plugin.OpDocRev, Critic: w, Doc: c.Doc})
-				if err != nil {
-					t.Fatalf("docrev: %v", err)
-				}
-				if rep.Rev != c.WantRev {
+				switch {
+				case c.WantErr != "":
+					if err == nil || !strings.Contains(err.Error(), c.WantErr) {
+						t.Errorf("docrev answered %+v, %v; want refused with %q", rep, err, c.WantErr)
+					}
+				case err != nil:
+					t.Errorf("docrev: %v", err)
+				case rep.Rev != c.WantRev:
 					t.Errorf("rev %q, want %q", rep.Rev, c.WantRev)
 				}
 				if got := strings.Join(reqs(), " "); got != c.WantReq {

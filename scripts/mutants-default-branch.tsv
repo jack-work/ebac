@@ -6,3 +6,5 @@ B4-docrev-n2	plugins/keel/keel/source_keel.go	cl.LogPath(ctx, repo, "HEAD", doc,
 B5-locate-main	plugins/keel/keel/post.go	map[string]any{"rev": "HEAD", "path": post.Path	map[string]any{"rev": "main", "path": post.Path	./plugins/keel/keel	TestDefaultBranchFixture
 B6-locate-master	plugins/keel/keel/post.go	map[string]any{"rev": "HEAD", "path": post.Path	map[string]any{"rev": "master", "path": post.Path	./plugins/keel/keel	TestDefaultBranchFixture
 B7-thread-at-head-name	plugins/keel/keel/post.go	rev = loc.Rev	rev = "HEAD"	./plugins/keel/keel	TestDefaultBranchFixture
+B8-docrev-no-commit-blank	plugins/keel/keel/source_keel.go	return "", fmt.Errorf("no commit for %s", doc)	return "", nil	./plugins/keel/keel	TestDefaultBranchFixture
+B9-logpath-refuses-null	plugins/keel/keel/branches.go	err != nil {\n\t\treturn nil, fmt.Errorf("keel GET log %s %s: want a list	err != nil || cs == nil {\n\t\treturn nil, fmt.Errorf("keel GET log %s %s: want a list	./plugins/keel/keel	TestDefaultBranchFixture

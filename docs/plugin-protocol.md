@@ -41,7 +41,7 @@ not discovered.
 | `round` | Fetch the upstream once and return what changed. |
 | `post` | Take posts the core has already AUTHORIZED, as far as they go upstream, and return them with their receipt fields set. |
 | `brief` | Render the wake message for the pending events. |
-| `docrev` | (keel) Answer the newest commit on the repo's default branch (keel's `HEAD`) touching `Request.Doc` in the critic's repo, in `Reply.Rev` ("" when none yet). The CLI asks it for `ebac verdict`, so the core holds no keel client. |
+| `docrev` | (keel) Answer the newest commit on the repo's default branch (keel's `HEAD`) touching `Request.Doc` in the critic's repo, in `Reply.Rev` (refused, `no commit for <doc>`, when none yet). The CLI asks it for `ebac verdict`, so the core holds no keel client. |
 | `commit` | The second phase of a two-phase round, below. |
 
 ## Two-phase rounds

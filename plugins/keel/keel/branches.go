@@ -87,7 +87,7 @@ func (c *Client) LogPath(ctx context.Context, repo, rev, path string, n int) ([]
 		return nil, err
 	}
 	var cs []Commit
-	if err := json.Unmarshal(body, &cs); err != nil || cs == nil {
+	if err := json.Unmarshal(body, &cs); err != nil {
 		return nil, fmt.Errorf("keel GET log %s %s: want a list (%v): %s", rev, path, err, snippet(body))
 	}
 	return cs, nil

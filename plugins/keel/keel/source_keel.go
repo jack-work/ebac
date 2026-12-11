@@ -469,7 +469,7 @@ var DocRev = func(ctx context.Context, cl *Client, repo, doc string) (string, er
 		return "", err
 	}
 	if len(cs) == 0 {
-		return "", nil
+		return "", fmt.Errorf("no commit for %s", doc)
 	}
 	return cs[0].SHA, nil
 }
