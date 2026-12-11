@@ -18,10 +18,6 @@ import (
 	"github.com/jack-work/ebac/sdk/model"
 )
 
-// cmdVerdict records the caller's verdict on a keel critic's review: the
-// caller must hold the role, --rev must be the current head of the review's
-// ref, and the verdict is stamped with the ref and that head so the critic
-// counts it until the ref moves (a verdict set by hand never counts).
 func cmdVerdict(ctx context.Context, g globals, args []string) error {
 	fs := flag.NewFlagSet("verdict", flag.ExitOnError)
 	name := fs.String("critic", "", "keel critic with a review key")
@@ -69,22 +65,14 @@ func cmdVerdict(ctx context.Context, g globals, args []string) error {
 		return err
 	}
 	p := &poll.Poller{Store: st, Fig: st.Fig, Out: roundOut(io.Discard), Plugins: runner}
-	var current string
-	if cfg.Ref != "" {
-		if current, err = p.RefHead(ctx, w, cfg.Ref, cfg.Doc); err != nil {
-			return fmt.Errorf("refused: the head of %s could not be read from keel: %w", cfg.Ref, err)
-		}
-	}
 	d, err := p.Directory(ctx)
 	if err != nil {
 		return fmt.Errorf("role check: %w", err)
 	}
-	roleForm, err := verdictGuard(d, g.caller, *role, *rev, current, cfg)
+	v, err := newVerdict(ctx, p, d, w, cfg, g.caller, *role, *rev, *verdict, *note, time.Now().UTC().Format(time.RFC3339))
 	if err != nil {
 		return err
 	}
-	v := model.KeelVerdict{Verdict: *verdict, Ref: cfg.Ref, Rev: current, At: time.Now().UTC().Format(time.RFC3339), ByAria: g.caller,
-		Note: *note, Repo: w.Keel.Repo, Doc: cfg.Doc, RoleForm: roleForm}
 	v.Stamp = identity.Stamp(key, model.KeelVerdictStampFields(w.FormID, w.Name, *role, v)...)
 	err = st.Commit(ctx, w.FormID, func(cur map[string]json.RawMessage, _ form.EbacState) (map[string]json.RawMessage, []string) {
 		all := map[string]json.RawMessage{}
@@ -95,15 +83,43 @@ func cmdVerdict(ctx context.Context, g globals, args []string) error {
 	if err != nil {
 		return err
 	}
-	fmt.Printf("verdict %s by %s (%s) on %s, %s at %s: recorded; review_state updates on the next round\n", *verdict, *role, g.caller[:8], cfg.Doc, cfg.Ref, current[:min(9, len(current))])
+	fmt.Printf("verdict %s by %s (%s) on %s, %s at %s: recorded; review_state updates on the next round\n", *verdict, *role, g.caller[:8], cfg.Doc, cfg.Ref, v.Rev[:min(9, len(v.Rev))])
 	return nil
 }
 
-// verdictGuard is every refusal of `ebac verdict` that does not need I/O:
-// the caller is required and must hold the reviewer role (holder only), the
-// role must be one of the review's reviewers, the reviewed sha must be the
-// current head of the review's ref, and the caller must be provably
-// independent of the author side.
+type headReader interface {
+	RefHead(ctx context.Context, w *model.Critic, ref, doc string) (string, error)
+}
+
+func newVerdict(ctx context.Context, heads headReader, d identity.Directory, w *model.Critic, cfg model.KeelReviewConfig,
+	caller, role, rev, verdict, note, at string) (model.KeelVerdict, error) {
+	var current string
+	if cfg.Ref != "" {
+		var err error
+		if current, err = heads.RefHead(ctx, w, cfg.Ref, cfg.Doc); err != nil {
+			return model.KeelVerdict{}, fmt.Errorf("refused: the head of %s could not be read from keel: %w", cfg.Ref, err)
+		}
+	}
+	roleForm, err := verdictGuard(d, caller, role, rev, current, cfg)
+	if err != nil {
+		return model.KeelVerdict{}, err
+	}
+	return model.KeelVerdict{Verdict: verdict, Ref: cfg.Ref, Rev: current, At: at, ByAria: caller, Note: note,
+		Repo: w.Keel.Repo, Doc: cfg.Doc, RoleForm: roleForm}, nil
+}
+
+func newReview(ctx context.Context, heads headReader, d identity.Directory, w *model.Critic,
+	caller, doc, ref, author string, reviewers []string, at string) (model.KeelReviewConfig, error) {
+	if err := reviewGuard(d, caller, author, ref, doc, reviewers); err != nil {
+		return model.KeelReviewConfig{}, err
+	}
+	head, err := heads.RefHead(ctx, w, ref, doc)
+	if err != nil {
+		return model.KeelReviewConfig{}, fmt.Errorf("refused: the head of %s could not be read from keel: %w", ref, err)
+	}
+	return model.KeelReviewConfig{Doc: doc, Ref: ref, Head: head, Reviewers: reviewers, AuthorRole: author, ByAria: caller, At: at}, nil
+}
+
 func verdictGuard(d identity.Directory, caller, role, rev, current string, cfg model.KeelReviewConfig) (roleForm string, err error) {
 	if caller == "" {
 		return "", fmt.Errorf("refused: no caller aria (run ebac from a figaro seat: the wrapper passes FIGARO_ARIA as --caller)")
@@ -134,14 +150,14 @@ func verdictGuard(d identity.Directory, caller, role, rev, current string, cfg m
 	return roleForm, nil
 }
 
-// reviewGuard is every refusal of `ebac review` that does not need I/O: a
-// caller, a strict ref, the author role held by the caller (or a fork of
-// it), every role resolving, and the author role not among the reviewers.
-func reviewGuard(d identity.Directory, caller, author, ref string, reviewers []string) error {
+func reviewGuard(d identity.Directory, caller, author, ref, doc string, reviewers []string) error {
 	if caller == "" {
 		return fmt.Errorf("refused: no caller aria (run ebac from a figaro seat: the wrapper passes FIGARO_ARIA as --caller)")
 	}
 	if err := model.KeelReviewRefOK(ref); err != nil {
+		return fmt.Errorf("refused: --%w", err)
+	}
+	if err := model.KeelDocOK(doc); err != nil {
 		return fmt.Errorf("refused: --%w", err)
 	}
 	if len(reviewers) == 0 || author == "" {
@@ -170,15 +186,11 @@ func contains(xs []string, x string) bool {
 	return false
 }
 
-// cmdReview writes a keel critic's review key, stamped: the doc, the
-// change's ref and its head now, the named reviewer roles (required,
-// non-empty) and the author role whose side may not record verdicts. Every
-// role is checked against the roster now.
 func cmdReview(ctx context.Context, g globals, args []string) error {
 	fs := flag.NewFlagSet("review", flag.ExitOnError)
 	name := fs.String("critic", "", "keel critic")
 	doc := fs.String("doc", "", "the reviewed path in the critic's repo")
-	ref := fs.String("ref", "", "the change's ref, refs/heads/<name> or refs/scratch/<name> (required)")
+	ref := fs.String("ref", "", "the change's ref, refs/heads/<name>, refs/scratch/<name> or refs/dev/<name> (required)")
 	reviewers := fs.String("reviewers", "", "comma-separated reviewer roles (required)")
 	author := fs.String("author-role", "", "the doc's author role: its holder and forks may not record verdicts (required)")
 	_ = fs.Parse(args)
@@ -212,24 +224,20 @@ func cmdReview(ctx context.Context, g globals, args []string) error {
 	if err != nil {
 		return fmt.Errorf("role check: %w", err)
 	}
-	if err := reviewGuard(d, g.caller, *author, *ref, rs); err != nil {
-		return err
-	}
-	head, err := p.RefHead(ctx, w, *ref, *doc)
+	cfg, err := newReview(ctx, p, d, w, g.caller, *doc, *ref, *author, rs, time.Now().UTC().Format(time.RFC3339))
 	if err != nil {
-		return fmt.Errorf("refused: the head of %s could not be read from keel: %w", *ref, err)
+		return err
 	}
 	key, err := identity.LoadKey(identity.KeyPath(), true)
 	if err != nil {
 		return err
 	}
-	cfg := model.KeelReviewConfig{Doc: *doc, Ref: *ref, Head: head, Reviewers: rs, AuthorRole: *author, ByAria: g.caller, At: time.Now().UTC().Format(time.RFC3339)}
 	cfg.Stamp = identity.Stamp(key, model.KeelConfigStampFields(w.FormID, w.Name, w.Keel.Repo, cfg)...)
 	if err := st.Commit(ctx, w.FormID, func(map[string]json.RawMessage, form.EbacState) (map[string]json.RawMessage, []string) {
 		return map[string]json.RawMessage{keelcfg.ReviewKey: model.MustJSON(cfg)}, nil
 	}); err != nil {
 		return err
 	}
-	fmt.Printf("review of %s on %s, %s at %s: reviewers %v, author %s (stamped)\n", *doc, *name, *ref, head[:min(9, len(head))], rs, *author)
+	fmt.Printf("review of %s on %s, %s at %s: reviewers %v, author %s (stamped)\n", *doc, *name, *ref, cfg.Head[:min(9, len(cfg.Head))], rs, *author)
 	return nil
 }

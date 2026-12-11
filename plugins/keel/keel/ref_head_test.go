@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -52,8 +53,24 @@ type refHeadWant struct {
 	Unset       []string        `json:"unset"`
 }
 
+// keelCleanPath is keel 0.5.2's gitx.CleanPath.
+func keelCleanPath(p string) (string, bool) {
+	p = strings.TrimPrefix(p, "/")
+	c := path.Clean(p)
+	if p == "" || c == "." || strings.HasPrefix(c, "../") || c == ".." || strings.Contains(c, "\x00") {
+		return "", false
+	}
+	for _, seg := range strings.Split(c, "/") {
+		if seg == ".git" {
+			return "", false
+		}
+	}
+	return c, true
+}
+
 // refHeadKeel serves keel's threads for one repo at a rev as keel 0.5.2
-// does: an unknown rev is a 404 naming it, path filters to the doc.
+// does: an unknown rev is a 404 naming it; path and paths are split on
+// commas, each cleaned, and the threads keyed by the cleaned path.
 func refHeadKeel(t *testing.T, id string, k map[string]refHeadAnswer) (*Client, func() []string) {
 	t.Helper()
 	var mu sync.Mutex
@@ -80,17 +97,22 @@ func refHeadKeel(t *testing.T, id string, k map[string]refHeadAnswer) (*Client, 
 			fmt.Fprint(w, a.Raw)
 			return
 		}
-		doc := q.Get("path")
-		var ts []Thread
-		for _, id := range a.Open {
-			ts = append(ts, Thread{ID: id, Anchor: &Anchor{File: doc, StartLine: 1}})
-		}
-		for _, id := range a.Settled {
-			ts = append(ts, Thread{ID: id, Resolved: true, Anchor: &Anchor{File: doc, StartLine: 1}})
-		}
 		paths := map[string][]Thread{}
-		if len(ts) > 0 {
-			paths[doc] = ts
+		for _, p := range strings.Split(q.Get("paths")+","+q.Get("path"), ",") {
+			if p == "" {
+				continue
+			}
+			doc, ok := keelCleanPath(p)
+			if !ok {
+				http.Error(w, fmt.Sprintf("bad path %q", p), http.StatusBadRequest)
+				return
+			}
+			for _, id := range a.Open {
+				paths[doc] = append(paths[doc], Thread{ID: id, Anchor: &Anchor{File: doc, StartLine: 1}})
+			}
+			for _, id := range a.Settled {
+				paths[doc] = append(paths[doc], Thread{ID: id, Resolved: true, Anchor: &Anchor{File: doc, StartLine: 1}})
+			}
 		}
 		json.NewEncoder(w).Encode(map[string]any{"rev": a.Head, "paths": paths})
 	})

@@ -49,10 +49,10 @@ func TestReviewGuardArms(t *testing.T) {
 		Holder: map[string]string{rf: a(1), kf: a(9)},
 		Parent: map[string]string{a(1): "", a(9): "", a(10): a(9)},
 	}
-	if err := reviewGuard(d, a(9), "builder", "refs/scratch/lane/look", []string{"reviewer"}); err != nil {
+	if err := reviewGuard(d, a(9), "builder", "refs/scratch/lane/look", "d.md", []string{"reviewer"}); err != nil {
 		t.Fatalf("author holder: %v", err)
 	}
-	if err := reviewGuard(d, a(10), "builder", "refs/scratch/lane/look", []string{"reviewer"}); err != nil {
+	if err := reviewGuard(d, a(10), "builder", "refs/scratch/lane/look", "d.md", []string{"reviewer"}); err != nil {
 		t.Fatalf("fork of the author holder: %v", err)
 	}
 	cases := []struct {
@@ -67,7 +67,7 @@ func TestReviewGuardArms(t *testing.T) {
 		{"author as reviewer", a(9), "builder", []string{"reviewer", "builder"}, "cannot be a reviewer"},
 	}
 	for _, c := range cases {
-		if err := reviewGuard(d, c.caller, c.author, "refs/scratch/lane/look", c.reviewers); err == nil || !strings.Contains(err.Error(), c.want) {
+		if err := reviewGuard(d, c.caller, c.author, "refs/scratch/lane/look", "d.md", c.reviewers); err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: %v, want %q", c.name, err, c.want)
 		}
 	}

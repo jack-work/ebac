@@ -281,8 +281,8 @@ requires `--by-role` to be a role the caller holds (the holder of the one live r
 fork of it, walking through reaped ancestors; a name carried by two live forms is refused) and records the form (`by_role_form`); the flush re-checks
 caller and form right before sending (a figaro read failure only delays). keel's write endpoint stamps each comment
 `<account> via Figaro <aria8> (<role>)`. `ebac review --critic N --doc D --ref REF --reviewers R[,R] --author-role A` (only the
-author role's side) sets a review of a change: the doc at the head of REF (`refs/heads/<name>` or
-`refs/scratch/<name>`); `ebac verdict --critic N --role R --verdict pass|changes|comment --rev <head sha>`
+author role's side) sets a review of a change: the doc at the head of REF (`refs/heads/<name>`,
+`refs/scratch/<name>` or `refs/dev/<name>`); `ebac verdict --critic N --role R --verdict pass|changes|comment --rev <head sha>`
 (the reviewer role's holder only, at the ref's current head read from keel, never the author side) records
 a verdict bound to the ref and that head. Both are stamped with an HMAC key only ebac's core reads (plugins never see it); every round the core
 verifies the review key and each verdict (stamp, repo, ref, doc, the role's current form AND current holder) and the

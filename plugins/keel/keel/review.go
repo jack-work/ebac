@@ -9,22 +9,6 @@ import (
 	"unicode"
 )
 
-// Reviews on keel: a reviewer pool posts findings (new threads on the doc),
-// the author answers (replies, resolves), and each reviewer records a
-// verdict on the critic's role form. The critic derives review_state.
-//
-//	review              {"doc", "ref", "head", "reviewers", ...}   written by `ebac review` only (stamped)
-//	verdict.<role>      {"verdict", "ref", "rev", "at", "by_aria", "stamp"}   written by `ebac verdict` only (stamped)
-//	review_state        written by the critic (below)
-//
-// A review is of a change: the doc at the head of the review's ref. review_state
-// is "pass" only when the ref's current head is known, every required
-// reviewer's verdict is pass at that head on that ref, and no thread on the doc
-// is open; "changes" when any required reviewer says changes at the current
-// head; else
-// "waiting", naming what is missing. Required reviewers are review.reviewers,
-// which must be named (no reviewers: never pass).
-
 const ()
 
 type (
@@ -43,19 +27,17 @@ var (
 const CheckKey = model.KeelReviewCheckKey
 
 type ReviewState struct {
-	State string `json:"state"`         // pass | changes | waiting
-	Doc   string `json:"doc"`           // the reviewed path
-	Ref   string `json:"ref"`           // the reviewed change's ref
-	Rev   string `json:"rev,omitempty"` // the ref's current head ("" = unknown)
-	// RevChecked is false when the ref's head could not be learned: the
-	// state is then never pass (fails closed), whatever the verdicts say.
+	State      string   `json:"state"`
+	Doc        string   `json:"doc"`
+	Ref        string   `json:"ref"`
+	Rev        string   `json:"rev,omitempty"`
 	RevChecked bool     `json:"rev_checked"`
-	Open       int      `json:"open"`                 // open threads on the doc
-	Missing    []string `json:"missing,omitempty"`    // required reviewers with no verdict
-	Stale      []string `json:"stale,omitempty"`      // verdicts at another head or ref
-	Pending    []string `json:"pending,omitempty"`    // verdict "comment": no decision yet
-	ChangesBy  []string `json:"changes_by,omitempty"` // verdict "changes" at the current revision
-	Invalid    []string `json:"invalid,omitempty"`    // a verdict value that is none of the three
+	Open       int      `json:"open"`              // open threads on the doc
+	Missing    []string `json:"missing,omitempty"` // required reviewers with no verdict
+	Stale      []string `json:"stale,omitempty"`
+	Pending    []string `json:"pending,omitempty"` // verdict "comment": no decision yet
+	ChangesBy  []string `json:"changes_by,omitempty"`
+	Invalid    []string `json:"invalid,omitempty"` // a verdict value that is none of the three
 	// Unstamped verdicts were not written by `ebac verdict` (set by hand, or
 	// edited since): they count as missing.
 	Unstamped []string `json:"unstamped,omitempty"`
@@ -120,6 +102,9 @@ func readReview(keys map[string]json.RawMessage) (cfg ReviewConfig, verdicts map
 	}
 	if strings.ContainsFunc(cfg.Doc, unicode.IsControl) {
 		return cfg, nil, false, errControlDoc
+	}
+	if err := model.KeelDocOK(cfg.Doc); err != nil {
+		return cfg, nil, false, reviewErr("review: " + err.Error())
 	}
 	if cfg.Ref == "" {
 		return cfg, nil, false, errNoRef

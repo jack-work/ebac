@@ -76,7 +76,7 @@
     "head_error": "keel GET /api/r/example-org-widgets/threads: 404 unknown revision \"refs/scratch/lane/look\"",
     "wake": true,
     "want": [
-      "ebac rv-0001-r round 7: keel example-org/widgets, waiting on Lane Quill ⟩ admin, doc web/app.css on refs/scratch/lane/look at head unknown (not read this round), 0 open threads on the doc, 1 on the watched paths, review_state waiting (missing rv-0001-1; threads unread) of review rv-0001.",
+      "ebac rv-0001-r round 7: keel example-org/widgets, waiting on Lane Quill ⟩ admin, doc web/app.css on refs/scratch/lane/look at head unknown (not read this round), open threads on the doc unknown, 1 on the watched paths, review_state waiting (missing rv-0001-1; threads unread) of review rv-0001.",
       "- NEW by Lane Quill ⟩ admin on web/app.css, thread t-a1: PUSHBACK: the gap is the design's fixed rhythm.",
       "You review rv-0001 as rv-0001-1: on FIXED verify at its sha and kc resolve the thread; on PUSHBACK withdraw or hold with evidence; a verdict needs the head of refs/scratch/lane/look, which keel did not give this round; ebac verdict refuses until it does.",
       "Comments are in form @0000000000000000000000000000d311, key inbox (cut at 500 B); key threads indexes every thread. When finished: ebac ack --critic rv-0001-r --round 7"

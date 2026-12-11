@@ -41,7 +41,7 @@ not discovered.
 | `round` | Fetch the upstream once and return what changed. |
 | `post` | Take posts the core has already AUTHORIZED, as far as they go upstream, and return them with their receipt fields set. |
 | `brief` | Render the wake message for the pending events. |
-| `refhead` | (keel) Answer the head of `Request.Ref` (a strict `refs/heads/` or `refs/scratch/` ref) in the critic's repo, read with `Request.Doc`'s threads at it, in `Reply.Rev`. The CLI asks it for `ebac review` and `ebac verdict`, so the core holds no keel client. |
+| `refhead` | (keel) Answer the head of `Request.Ref` (a strict `refs/heads/`, `refs/scratch/` or `refs/dev/` ref) in the critic's repo, read with `Request.Doc`'s threads at it, in `Reply.Rev`. The CLI asks it for `ebac review` and `ebac verdict`, so the core holds no keel client. |
 | `commit` | The second phase of a two-phase round, below. |
 
 ## Two-phase rounds

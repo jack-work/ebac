@@ -466,6 +466,9 @@ var RefHead = func(ctx context.Context, cl *Client, repo, ref, doc string) (stri
 	if err := model.KeelReviewRefOK(ref); err != nil {
 		return "", nil, err
 	}
+	if err := model.KeelDocOK(doc); err != nil {
+		return "", nil, err
+	}
 	path := ThreadsPath(repo) + "?" + url.Values{"rev": {ref}, "path": {doc}, "place": {"0"}}.Encode()
 	body, err := cl.get(ctx, path, 0)
 	if err != nil {
@@ -484,12 +487,6 @@ var RefHead = func(ctx context.Context, cl *Client, repo, ref, doc string) (stri
 	return out.Rev, (*out.Paths)[doc], nil
 }
 
-// reviewRound computes review_state from this round's facts only: the
-// ref's head and the doc's threads read now at the ref (a failed read:
-// waiting, rev_checked false), and the core's verification of the review key
-// and the verdicts (review_check). Nothing is carried from earlier rounds,
-// and the value is rewritten whenever the form's differs (a hand-written
-// review_state does not survive a round).
 func reviewRound(ctx context.Context, cl *Client, rep *plugin.Reply, w *model.Critic, st *model.KeelState,
 	keys map[string]json.RawMessage) {
 	cfg, verdicts, ok, err := readReview(keys)
@@ -525,7 +522,7 @@ func reviewRound(ctx context.Context, cl *Client, rep *plugin.Reply, w *model.Cr
 	rev, threads, rerr := RefHead(ctx, cl, w.Keel.Repo, cfg.Ref, cfg.Doc)
 	if rerr != nil {
 		rep.Logf("%s: review head of %s: %v", w.Name, cfg.Ref, rerr)
-		rev = "" // unknown: never pass
+		rev = ""
 	}
 	threadsKnown := rerr == nil
 	for _, t := range threads {
@@ -616,7 +613,10 @@ func deliveryLine(w *model.Critic) string {
 		rev = "head unknown (not read this round)"
 	}
 	open := openThreads(rv.Open) + " on the doc"
-	if len(st.Open) != len(rv.Open) {
+	if rv.Rev == "" {
+		open = "open threads on the doc unknown"
+	}
+	if rv.Rev == "" || len(st.Open) != len(rv.Open) {
 		open += fmt.Sprintf(", %d on the watched paths", len(st.Open))
 	}
 	state := "review_state " + rv.State

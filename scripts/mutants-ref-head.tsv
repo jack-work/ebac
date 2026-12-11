@@ -9,12 +9,12 @@ R7-review-without-ref-read	plugins/keel/keel/review.go	if cfg.Ref == "" {\n\t\tr
 R8-review-ref-unchecked	plugins/keel/keel/review.go	if err := model.KeelReviewRefOK(cfg.Ref); err != nil {	if err := model.KeelReviewRefOK(cfg.Ref); err != nil && false {	./plugins/keel/keel	TestRefHeadFixture
 R9-open-threads-at-ref-ignored	plugins/keel/keel/source_keel.go	if !t.Resolved {\n\t\t\topen[t.ID] = IndexEntry{Path: cfg.Doc}	if false {\n\t\t\topen[t.ID] = IndexEntry{Path: cfg.Doc}	./plugins/keel/keel	TestRefHeadFixture
 R10-ref-class-admits-reflog	sdk/model/keelreview.go	[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$	[A-Za-z0-9._@{}-]+(/[A-Za-z0-9._@{}-]+)*$	./plugins/keel/keel	TestRefHeadFixture
-R11-ref-admits-tags	sdk/model/keelreview.go	^refs/(heads|scratch)/	^refs/(heads|scratch|tags)/	./plugins/keel/keel	TestRefHeadFixture
+R11-ref-admits-tags	sdk/model/keelreview.go	^refs/(heads|scratch|dev)/	^refs/(heads|scratch|dev|tags)/	./plugins/keel/keel	TestRefHeadFixture
 R12-ref-admits-lock	sdk/model/keelreview.go	 || strings.HasSuffix(seg, ".lock")		./plugins/keel/keel	TestRefHeadFixture
 R13-ref-admits-dotdot	sdk/model/keelreview.go	 || strings.Contains(seg, "..")		./plugins/keel/keel	TestRefHeadFixture
 R14-ref-admits-leading-dot	sdk/model/keelreview.go	strings.HasPrefix(seg, ".") || 		./plugins/keel/keel	TestRefHeadFixture
 R15-ref-admits-trailing-dot	sdk/model/keelreview.go	 || strings.HasSuffix(seg, ".") ||	 ||	./plugins/keel/keel	TestRefHeadFixture
-R16-ref-unanchored	sdk/model/keelreview.go	`^refs/(heads|scratch)/[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$`	`refs/(heads|scratch)/[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*`	./plugins/keel/keel	TestRefHeadFixture
+R16-ref-unanchored	sdk/model/keelreview.go	`^refs/(heads|scratch|dev)/[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$`	`refs/(heads|scratch|dev)/[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*`	./plugins/keel/keel	TestRefHeadFixture
 R17-verdict-at-any-sha	cmd/ebac/verdict.go	if rev != current {	if false {	./cmd/ebac	TestVerdictHeadFixture
 R18-verdict-on-review-without-ref	cmd/ebac/verdict.go	if cfg.Ref == "" {\n\t\treturn "", fmt.Errorf("refused: the review names no ref	if false {\n\t\treturn "", fmt.Errorf("refused: the review names no ref	./cmd/ebac	TestVerdictHeadFixture
 R19-review-ref-unchecked	cmd/ebac/verdict.go	if err := model.KeelReviewRefOK(ref); err != nil {	if err := model.KeelReviewRefOK(ref); err != nil && false {	./cmd/ebac	TestVerdictHeadFixture
@@ -23,3 +23,24 @@ R21-verdict-stamp-omits-ref	sdk/model/keelreview.go	v.Repo, v.Ref, v.Doc, v.Rev	
 R22-review-stamp-omits-ref	sdk/model/keelreview.go	repo, c.Ref, c.Head, c.Doc	repo, c.Head, c.Doc	./sdk/model	TestKeelStampFieldsBindRefAndHead
 R23-review-stamp-omits-head	sdk/model/keelreview.go	repo, c.Ref, c.Head, c.Doc	repo, c.Ref, c.Doc	./sdk/model	TestKeelStampFieldsBindRefAndHead
 R24-core-verdict-ref-unstamped	sdk/model/keelreview.go	v.Repo, v.Ref, v.Doc, v.Rev	v.Repo, v.Doc, v.Rev	./internal/poll	TestCheckVerdictCountsOnlyAStampedBoundVerdictOfTheCurrentHolder
+R25-ref-refuses-dev	sdk/model/keelreview.go	^refs/(heads|scratch|dev)/	^refs/(heads|scratch)/	./plugins/keel/keel	TestRefHeadFixture
+R26-ref-length-uncapped	sdk/model/keelreview.go	len(ref) > 200 || 		./plugins/keel/keel	TestRefHeadFixture
+R27-ref-length-off-by-one	sdk/model/keelreview.go	len(ref) > 200 || 	len(ref) > 199 || 	./plugins/keel/keel	TestRefHeadFixture
+R28-head-any-length	sdk/model/keelreview.go	`^[0-9a-f]{40}([0-9a-f]{24})?$`	`^[0-9a-f]{7,64}$`	./plugins/keel/keel	TestRefHeadFixture
+R29-head-any-case	sdk/model/keelreview.go	`^[0-9a-f]{40}([0-9a-f]{24})?$`	`^(?i)[0-9a-f]{40}([0-9a-f]{24})?$`	./plugins/keel/keel	TestRefHeadFixture
+R30-head-sha256-refused	sdk/model/keelreview.go	`^[0-9a-f]{40}([0-9a-f]{24})?$`	`^[0-9a-f]{40}$`	./plugins/keel/keel	TestRefHeadFixture
+D1-doc-admits-comma	sdk/model/keelreview.go	doc == "" || strings.Contains(doc, ",") || 	doc == "" || 	./plugins/keel/keel	TestRefHeadFixture
+D2-doc-admits-unclean	sdk/model/keelreview.go	 || path.Clean(doc) != doc ||	 || path.Clean(doc) != path.Clean(doc) ||	./plugins/keel/keel	TestRefHeadFixture
+D3-doc-admits-leading-slash	sdk/model/keelreview.go	strings.HasPrefix(doc, "/") || 		./plugins/keel/keel	TestRefHeadFixture
+D4-doc-admits-dotgit	sdk/model/keelreview.go	if seg == ".git" {	if seg == ".git" && false {	./plugins/keel/keel	TestRefHeadFixture
+D5-doc-admits-dot	sdk/model/keelreview.go	 || doc == "." || doc == ".." || 	 || 	./plugins/keel/keel	TestRefHeadFixture
+D6-readreview-doc-unchecked	plugins/keel/keel/review.go	if err := model.KeelDocOK(cfg.Doc); err != nil {	if err := model.KeelDocOK(cfg.Doc); err != nil && false {	./plugins/keel/keel	TestRefHeadFixture
+D7-refhead-doc-unchecked	plugins/keel/keel/source_keel.go	if err := model.KeelDocOK(doc); err != nil {	if err := model.KeelDocOK(doc); err != nil && false {	./plugins/keel/keel	TestRefHeadFixture
+D8-review-doc-unchecked	cmd/ebac/verdict.go	if err := model.KeelDocOK(doc); err != nil {	if err := model.KeelDocOK(doc); err != nil && false {	./cmd/ebac	TestVerdictHeadFixture
+W1-verdict-reads-master	cmd/ebac/verdict.go	heads.RefHead(ctx, w, cfg.Ref, cfg.Doc)	heads.RefHead(ctx, w, "refs/heads/master", cfg.Doc)	./cmd/ebac	TestVerdictHeadFixture
+W2-verdict-stamps-no-ref	cmd/ebac/verdict.go	Verdict: verdict, Ref: cfg.Ref, Rev: current	Verdict: verdict, Ref: "", Rev: current	./cmd/ebac	TestVerdictHeadFixture
+W3-review-stamps-no-head	cmd/ebac/verdict.go	Ref: ref, Head: head,	Ref: ref, Head: head[:0],	./cmd/ebac	TestVerdictHeadFixture
+W4-review-reads-master	cmd/ebac/verdict.go	heads.RefHead(ctx, w, ref, doc)	heads.RefHead(ctx, w, "refs/heads/master", doc)	./cmd/ebac	TestVerdictHeadFixture
+F1-delivery-says-zero-open	plugins/keel/keel/source_keel.go	open = "open threads on the doc unknown"	_ = open	./plugins/keel/keel	TestWakeDeliveryFixture
+D9-doc-admits-leading-dotdot	sdk/model/keelreview.go	 || strings.HasPrefix(doc, "../") {	 {	./plugins/keel/keel	TestRefHeadFixture
+D10-doc-admits-nul	sdk/model/keelreview.go	 || strings.Contains(doc, "\x00") ||	 ||	./plugins/keel/keel	TestRefHeadFixture

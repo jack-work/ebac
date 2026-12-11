@@ -1,7 +1,11 @@
 [
   {
-    "name": "verdict at the ref's head is accepted",
+    "name": "verdict at the ref's head is accepted and bound to the ref and head",
     "op": "verdict",
+    "keel_heads": {
+      "refs/scratch/lane/draft": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
+      "refs/heads/master": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+    },
     "review": {
       "doc": "notes/a.md",
       "ref": "refs/scratch/lane/draft",
@@ -11,13 +15,25 @@
       ],
       "author_role": "builder"
     },
-    "keel_head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
     "rev": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
-    "want_error": ""
+    "want_reads": [
+      "refs/scratch/lane/draft"
+    ],
+    "want_error": "",
+    "want_record": {
+      "ref": "refs/scratch/lane/draft",
+      "rev": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
+      "doc": "notes/a.md",
+      "repo": "example-org/ledger"
+    }
   },
   {
     "name": "verdict at the new head after a push is accepted",
     "op": "verdict",
+    "keel_heads": {
+      "refs/scratch/lane/draft": "c4e6a8b0d2f4a6c8e0b2d4f6a8c0e2b4d6f8a1c9",
+      "refs/heads/master": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+    },
     "review": {
       "doc": "notes/a.md",
       "ref": "refs/scratch/lane/draft",
@@ -27,13 +43,23 @@
       ],
       "author_role": "builder"
     },
-    "keel_head": "c4e6a8b0d2f4a6c8e0b2d4f6a8c0e2b4d6f8a1c9",
     "rev": "c4e6a8b0d2f4a6c8e0b2d4f6a8c0e2b4d6f8a1c9",
-    "want_error": ""
+    "want_reads": [
+      "refs/scratch/lane/draft"
+    ],
+    "want_error": "",
+    "want_record": {
+      "ref": "refs/scratch/lane/draft",
+      "rev": "c4e6a8b0d2f4a6c8e0b2d4f6a8c0e2b4d6f8a1c9"
+    }
   },
   {
     "name": "verdict at the review's opening head after a push is refused",
     "op": "verdict",
+    "keel_heads": {
+      "refs/scratch/lane/draft": "c4e6a8b0d2f4a6c8e0b2d4f6a8c0e2b4d6f8a1c9",
+      "refs/heads/master": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+    },
     "review": {
       "doc": "notes/a.md",
       "ref": "refs/scratch/lane/draft",
@@ -43,13 +69,19 @@
       ],
       "author_role": "builder"
     },
-    "keel_head": "c4e6a8b0d2f4a6c8e0b2d4f6a8c0e2b4d6f8a1c9",
     "rev": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
+    "want_reads": [
+      "refs/scratch/lane/draft"
+    ],
     "want_error": "--rev \"5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24\" is not the head of refs/scratch/lane/draft, c4e6a8b0d2f4a6c8e0b2d4f6a8c0e2b4d6f8a1c9"
   },
   {
     "name": "verdict at the default branch's head is refused",
     "op": "verdict",
+    "keel_heads": {
+      "refs/scratch/lane/draft": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
+      "refs/heads/master": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+    },
     "review": {
       "doc": "notes/a.md",
       "ref": "refs/scratch/lane/draft",
@@ -59,13 +91,19 @@
       ],
       "author_role": "builder"
     },
-    "keel_head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
     "rev": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d",
+    "want_reads": [
+      "refs/scratch/lane/draft"
+    ],
     "want_error": "is not the head of refs/scratch/lane/draft"
   },
   {
     "name": "verdict at an abbreviated head is refused",
     "op": "verdict",
+    "keel_heads": {
+      "refs/scratch/lane/draft": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
+      "refs/heads/master": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+    },
     "review": {
       "doc": "notes/a.md",
       "ref": "refs/scratch/lane/draft",
@@ -75,13 +113,19 @@
       ],
       "author_role": "builder"
     },
-    "keel_head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
     "rev": "5e7a9c1b3",
+    "want_reads": [
+      "refs/scratch/lane/draft"
+    ],
     "want_error": "is not the head of"
   },
   {
     "name": "verdict with no --rev is refused",
     "op": "verdict",
+    "keel_heads": {
+      "refs/scratch/lane/draft": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
+      "refs/heads/master": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+    },
     "review": {
       "doc": "notes/a.md",
       "ref": "refs/scratch/lane/draft",
@@ -91,13 +135,18 @@
       ],
       "author_role": "builder"
     },
-    "keel_head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
     "rev": "",
+    "want_reads": [
+      "refs/scratch/lane/draft"
+    ],
     "want_error": "is not the head of"
   },
   {
-    "name": "verdict when keel gave no head is refused",
+    "name": "verdict when keel does not know the ref is refused",
     "op": "verdict",
+    "keel_heads": {
+      "refs/heads/master": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+    },
     "review": {
       "doc": "notes/a.md",
       "ref": "refs/scratch/lane/draft",
@@ -107,13 +156,40 @@
       ],
       "author_role": "builder"
     },
-    "keel_head": "",
     "rev": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
+    "want_reads": [
+      "refs/scratch/lane/draft"
+    ],
+    "want_error": "the head of refs/scratch/lane/draft could not be read from keel"
+  },
+  {
+    "name": "verdict when keel gives an empty head is refused",
+    "op": "verdict",
+    "keel_heads": {
+      "refs/scratch/lane/draft": ""
+    },
+    "review": {
+      "doc": "notes/a.md",
+      "ref": "refs/scratch/lane/draft",
+      "head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
+      "reviewers": [
+        "reviewer"
+      ],
+      "author_role": "builder"
+    },
+    "rev": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
+    "want_reads": [
+      "refs/scratch/lane/draft"
+    ],
     "want_error": "keel has no head for refs/scratch/lane/draft"
   },
   {
-    "name": "verdict on a review with no ref (old state) is refused",
+    "name": "verdict on a review with no ref (old state) is refused with no keel read",
     "op": "verdict",
+    "keel_heads": {
+      "refs/scratch/lane/draft": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
+      "refs/heads/master": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+    },
     "review": {
       "doc": "notes/a.md",
       "reviewers": [
@@ -121,86 +197,306 @@
       ],
       "author_role": "builder"
     },
-    "keel_head": "",
     "rev": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d",
+    "want_reads": [],
     "want_error": "the review names no ref"
   },
   {
-    "name": "review of a scratch ref is accepted",
+    "name": "verdict on a dev lane review is bound to the dev ref",
+    "op": "verdict",
+    "keel_heads": {
+      "refs/dev/lane-quill": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
+      "refs/heads/master": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+    },
+    "review": {
+      "doc": "notes/a.md",
+      "ref": "refs/dev/lane-quill",
+      "head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
+      "reviewers": [
+        "reviewer"
+      ],
+      "author_role": "builder"
+    },
+    "rev": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
+    "want_reads": [
+      "refs/dev/lane-quill"
+    ],
+    "want_error": "",
+    "want_record": {
+      "ref": "refs/dev/lane-quill",
+      "rev": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24"
+    }
+  },
+  {
+    "name": "review of a scratch ref stamps the ref and its head",
     "op": "review",
+    "keel_heads": {
+      "refs/scratch/lane/draft": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
+      "refs/heads/master": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+    },
+    "doc": "notes/a.md",
     "ref": "refs/scratch/lane/draft",
-    "want_error": ""
+    "want_reads": [
+      "refs/scratch/lane/draft"
+    ],
+    "want_error": "",
+    "want_record": {
+      "ref": "refs/scratch/lane/draft",
+      "head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
+      "doc": "notes/a.md"
+    }
   },
   {
-    "name": "review of a branch ref is accepted",
+    "name": "review of a branch ref reads that branch",
     "op": "review",
+    "keel_heads": {
+      "refs/scratch/lane/draft": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
+      "refs/heads/master": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+    },
+    "doc": "notes/a.md",
     "ref": "refs/heads/master",
-    "want_error": ""
+    "want_reads": [
+      "refs/heads/master"
+    ],
+    "want_error": "",
+    "want_record": {
+      "ref": "refs/heads/master",
+      "head": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+    }
   },
   {
-    "name": "review of no ref is refused",
+    "name": "review of a dev lane ref is accepted",
     "op": "review",
+    "keel_heads": {
+      "refs/dev/lane-quill": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24"
+    },
+    "doc": "notes/a.md",
+    "ref": "refs/dev/lane-quill",
+    "want_reads": [
+      "refs/dev/lane-quill"
+    ],
+    "want_error": "",
+    "want_record": {
+      "ref": "refs/dev/lane-quill",
+      "head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24"
+    }
+  },
+  {
+    "name": "review of a ref keel does not know is refused",
+    "op": "review",
+    "keel_heads": {
+      "refs/scratch/lane/draft": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
+      "refs/heads/master": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+    },
+    "doc": "notes/a.md",
+    "ref": "refs/scratch/lane/gone",
+    "want_reads": [
+      "refs/scratch/lane/gone"
+    ],
+    "want_error": "could not be read from keel"
+  },
+  {
+    "name": "review of no ref is refused with no keel read",
+    "op": "review",
+    "keel_heads": {
+      "refs/scratch/lane/draft": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
+      "refs/heads/master": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+    },
+    "doc": "notes/a.md",
     "ref": "",
+    "want_reads": [],
     "want_error": "refused: --ref "
   },
   {
-    "name": "review of an abbreviated branch is refused",
+    "name": "review of an abbreviated branch is refused with no keel read",
     "op": "review",
+    "keel_heads": {
+      "refs/scratch/lane/draft": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
+      "refs/heads/master": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+    },
+    "doc": "notes/a.md",
     "ref": "master",
+    "want_reads": [],
     "want_error": "refused: --ref "
   },
   {
-    "name": "review of HEAD is refused",
+    "name": "review of HEAD is refused with no keel read",
     "op": "review",
+    "keel_heads": {
+      "refs/scratch/lane/draft": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
+      "refs/heads/master": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+    },
+    "doc": "notes/a.md",
     "ref": "HEAD",
+    "want_reads": [],
     "want_error": "refused: --ref "
   },
   {
-    "name": "review of a sha is refused",
+    "name": "review of a sha is refused with no keel read",
     "op": "review",
+    "keel_heads": {
+      "refs/scratch/lane/draft": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
+      "refs/heads/master": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+    },
+    "doc": "notes/a.md",
     "ref": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
+    "want_reads": [],
     "want_error": "refused: --ref "
   },
   {
-    "name": "review of a tag is refused",
+    "name": "review of a tag is refused with no keel read",
     "op": "review",
+    "keel_heads": {
+      "refs/scratch/lane/draft": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
+      "refs/heads/master": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+    },
+    "doc": "notes/a.md",
     "ref": "refs/tags/v1",
+    "want_reads": [],
     "want_error": "refused: --ref "
   },
   {
-    "name": "review of a dot-dot segment is refused",
+    "name": "review of a dot-dot segment is refused with no keel read",
     "op": "review",
+    "keel_heads": {
+      "refs/scratch/lane/draft": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
+      "refs/heads/master": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+    },
+    "doc": "notes/a.md",
     "ref": "refs/scratch/../heads/master",
+    "want_reads": [],
     "want_error": "refused: --ref "
   },
   {
-    "name": "review of a .lock suffix is refused",
+    "name": "review of a .lock suffix is refused with no keel read",
     "op": "review",
+    "keel_heads": {
+      "refs/scratch/lane/draft": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
+      "refs/heads/master": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+    },
+    "doc": "notes/a.md",
     "ref": "refs/scratch/lane/draft.lock",
+    "want_reads": [],
     "want_error": "refused: --ref "
   },
   {
-    "name": "review of a reflog @{ is refused",
+    "name": "review of a reflog @{ is refused with no keel read",
     "op": "review",
+    "keel_heads": {
+      "refs/scratch/lane/draft": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
+      "refs/heads/master": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+    },
+    "doc": "notes/a.md",
     "ref": "refs/scratch/lane/draft@{1}",
+    "want_reads": [],
     "want_error": "refused: --ref "
   },
   {
-    "name": "review of a trailing slash is refused",
+    "name": "review of a trailing slash is refused with no keel read",
     "op": "review",
+    "keel_heads": {
+      "refs/scratch/lane/draft": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
+      "refs/heads/master": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+    },
+    "doc": "notes/a.md",
     "ref": "refs/scratch/lane/",
+    "want_reads": [],
     "want_error": "refused: --ref "
   },
   {
-    "name": "review of a percent-encoded slash is refused",
+    "name": "review of a percent-encoded slash is refused with no keel read",
     "op": "review",
+    "keel_heads": {
+      "refs/scratch/lane/draft": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
+      "refs/heads/master": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+    },
+    "doc": "notes/a.md",
     "ref": "refs%2Fscratch%2Flane",
+    "want_reads": [],
     "want_error": "refused: --ref "
   },
   {
-    "name": "review of a rev expression ~ is refused",
+    "name": "review of a rev expression ~ is refused with no keel read",
     "op": "review",
+    "keel_heads": {
+      "refs/scratch/lane/draft": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
+      "refs/heads/master": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+    },
+    "doc": "notes/a.md",
     "ref": "refs/scratch/lane/draft~1",
+    "want_reads": [],
     "want_error": "refused: --ref "
+  },
+  {
+    "name": "review of a 201-byte ref is refused with no keel read",
+    "op": "review",
+    "keel_heads": {
+      "refs/scratch/lane/draft": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
+      "refs/heads/master": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+    },
+    "doc": "notes/a.md",
+    "ref": "refs/scratch/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "want_reads": [],
+    "want_error": "refused: --ref "
+  },
+  {
+    "name": "review of a doc with a comma is refused with no keel read",
+    "op": "review",
+    "keel_heads": {
+      "refs/scratch/lane/draft": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
+      "refs/heads/master": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+    },
+    "doc": "notes/a.md,notes/b.md",
+    "ref": "refs/scratch/lane/draft",
+    "want_reads": [],
+    "want_error": "refused: --doc "
+  },
+  {
+    "name": "review of a doc with a leading ./ is refused with no keel read",
+    "op": "review",
+    "keel_heads": {
+      "refs/scratch/lane/draft": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
+      "refs/heads/master": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+    },
+    "doc": "./notes/a.md",
+    "ref": "refs/scratch/lane/draft",
+    "want_reads": [],
+    "want_error": "refused: --doc "
+  },
+  {
+    "name": "review of a doc with a doubled slash is refused with no keel read",
+    "op": "review",
+    "keel_heads": {
+      "refs/scratch/lane/draft": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
+      "refs/heads/master": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+    },
+    "doc": "notes//a.md",
+    "ref": "refs/scratch/lane/draft",
+    "want_reads": [],
+    "want_error": "refused: --doc "
+  },
+  {
+    "name": "review of a doc with a trailing slash is refused with no keel read",
+    "op": "review",
+    "keel_heads": {
+      "refs/scratch/lane/draft": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
+      "refs/heads/master": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+    },
+    "doc": "notes/a.md/",
+    "ref": "refs/scratch/lane/draft",
+    "want_reads": [],
+    "want_error": "refused: --doc "
+  },
+  {
+    "name": "review of a doc with a .git segment is refused with no keel read",
+    "op": "review",
+    "keel_heads": {
+      "refs/scratch/lane/draft": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
+      "refs/heads/master": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+    },
+    "doc": ".git/config",
+    "ref": "refs/scratch/lane/draft",
+    "want_reads": [],
+    "want_error": "refused: --doc "
   }
 ]

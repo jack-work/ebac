@@ -1129,7 +1129,511 @@
     },
     "want": {
       "requests": [],
-      "review_error": "review: ref \"refs/scratch/lane/draft@{1}\": want refs/heads/<name> or refs/scratch/<name>, segments of [A-Za-z0-9._-]"
+      "review_error": "review: ref \"refs/scratch/lane/draft@{1}\": want refs/heads/<name>, refs/scratch/<name> or refs/dev/<name>, segments of [A-Za-z0-9._-]"
+    }
+  },
+  {
+    "name": "refhead: a dev lane ref reads its head",
+    "op": "refhead",
+    "repo": "example-org/ledger",
+    "keel": {
+      "HEAD": {
+        "head": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+      },
+      "refs/dev/lane-quill": {
+        "head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24"
+      }
+    },
+    "ref": "refs/dev/lane-quill",
+    "doc": "notes/a.md",
+    "want": {
+      "requests": [
+        "/api/r/example-org-ledger/threads?path=notes%2Fa.md&place=0&rev=refs%2Fdev%2Flane-quill"
+      ],
+      "head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24"
+    }
+  },
+  {
+    "name": "refhead: a 200-byte ref is read",
+    "op": "refhead",
+    "repo": "example-org/ledger",
+    "keel": {
+      "refs/scratch/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": {
+        "head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24"
+      }
+    },
+    "ref": "refs/scratch/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "doc": "notes/a.md",
+    "want": {
+      "requests": [
+        "/api/r/example-org-ledger/threads?path=notes%2Fa.md&place=0&rev=refs%2Fscratch%2Faaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      ],
+      "head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24"
+    }
+  },
+  {
+    "name": "refhead: a 201-byte ref is refused before any keel read",
+    "op": "refhead",
+    "repo": "example-org/ledger",
+    "keel": {
+      "refs/scratch/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": {
+        "head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24"
+      }
+    },
+    "ref": "refs/scratch/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "doc": "notes/a.md",
+    "want": {
+      "requests": [],
+      "error": "ref "
+    }
+  },
+  {
+    "name": "refhead: a 64-hex head (sha256 repo) is taken",
+    "op": "refhead",
+    "repo": "example-org/ledger",
+    "keel": {
+      "refs/scratch/lane/draft": {
+        "head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a245e7a9c1b3d5f7a9c0e2b4d6f"
+      }
+    },
+    "ref": "refs/scratch/lane/draft",
+    "doc": "notes/a.md",
+    "want": {
+      "requests": [
+        "/api/r/example-org-ledger/threads?path=notes%2Fa.md&place=0&rev=refs%2Fscratch%2Flane%2Fdraft"
+      ],
+      "head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a245e7a9c1b3d5f7a9c0e2b4d6f"
+    }
+  },
+  {
+    "name": "refhead: keel answering a 7-hex head is refused",
+    "op": "refhead",
+    "repo": "example-org/ledger",
+    "keel": {
+      "refs/scratch/lane/draft": {
+        "head": "5e7a9c1"
+      }
+    },
+    "ref": "refs/scratch/lane/draft",
+    "doc": "notes/a.md",
+    "want": {
+      "requests": [
+        "/api/r/example-org-ledger/threads?path=notes%2Fa.md&place=0&rev=refs%2Fscratch%2Flane%2Fdraft"
+      ],
+      "error": "is not a commit sha"
+    }
+  },
+  {
+    "name": "refhead: keel answering an upper-case head is refused",
+    "op": "refhead",
+    "repo": "example-org/ledger",
+    "keel": {
+      "refs/scratch/lane/draft": {
+        "head": "5E7A9C1B3D5F7A9C0E2B4D6F8A1C3E5B7D9F0A24"
+      }
+    },
+    "ref": "refs/scratch/lane/draft",
+    "doc": "notes/a.md",
+    "want": {
+      "requests": [
+        "/api/r/example-org-ledger/threads?path=notes%2Fa.md&place=0&rev=refs%2Fscratch%2Flane%2Fdraft"
+      ],
+      "error": "is not a commit sha"
+    }
+  },
+  {
+    "name": "refhead: keel answering a 41-hex head is refused",
+    "op": "refhead",
+    "repo": "example-org/ledger",
+    "keel": {
+      "refs/scratch/lane/draft": {
+        "head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24a"
+      }
+    },
+    "ref": "refs/scratch/lane/draft",
+    "doc": "notes/a.md",
+    "want": {
+      "requests": [
+        "/api/r/example-org-ledger/threads?path=notes%2Fa.md&place=0&rev=refs%2Fscratch%2Flane%2Fdraft"
+      ],
+      "error": "is not a commit sha"
+    }
+  },
+  {
+    "name": "refhead: keel answering a 63-hex head is refused",
+    "op": "refhead",
+    "repo": "example-org/ledger",
+    "keel": {
+      "refs/scratch/lane/draft": {
+        "head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a245e7a9c1b3d5f7a9c0e2b4d6"
+      }
+    },
+    "ref": "refs/scratch/lane/draft",
+    "doc": "notes/a.md",
+    "want": {
+      "requests": [
+        "/api/r/example-org-ledger/threads?path=notes%2Fa.md&place=0&rev=refs%2Fscratch%2Flane%2Fdraft"
+      ],
+      "error": "is not a commit sha"
+    }
+  },
+  {
+    "name": "refhead: a doc with a comma is refused before any keel read",
+    "op": "refhead",
+    "repo": "example-org/ledger",
+    "keel": {
+      "HEAD": {
+        "head": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+      },
+      "refs/scratch/lane/draft": {
+        "head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24"
+      }
+    },
+    "ref": "refs/scratch/lane/draft",
+    "doc": "notes/a.md,notes/b.md",
+    "want": {
+      "requests": [],
+      "error": "want a clean repo path with no comma"
+    }
+  },
+  {
+    "name": "refhead: a doc with a leading ./ is refused before any keel read",
+    "op": "refhead",
+    "repo": "example-org/ledger",
+    "keel": {
+      "HEAD": {
+        "head": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+      },
+      "refs/scratch/lane/draft": {
+        "head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24"
+      }
+    },
+    "ref": "refs/scratch/lane/draft",
+    "doc": "./notes/a.md",
+    "want": {
+      "requests": [],
+      "error": "want a clean repo path with no comma"
+    }
+  },
+  {
+    "name": "refhead: a doc with a doubled slash is refused before any keel read",
+    "op": "refhead",
+    "repo": "example-org/ledger",
+    "keel": {
+      "HEAD": {
+        "head": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+      },
+      "refs/scratch/lane/draft": {
+        "head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24"
+      }
+    },
+    "ref": "refs/scratch/lane/draft",
+    "doc": "notes//a.md",
+    "want": {
+      "requests": [],
+      "error": "want a clean repo path with no comma"
+    }
+  },
+  {
+    "name": "refhead: a doc with a leading slash is refused before any keel read",
+    "op": "refhead",
+    "repo": "example-org/ledger",
+    "keel": {
+      "HEAD": {
+        "head": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+      },
+      "refs/scratch/lane/draft": {
+        "head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24"
+      }
+    },
+    "ref": "refs/scratch/lane/draft",
+    "doc": "/notes/a.md",
+    "want": {
+      "requests": [],
+      "error": "want a clean repo path with no comma"
+    }
+  },
+  {
+    "name": "refhead: a doc with a trailing slash is refused before any keel read",
+    "op": "refhead",
+    "repo": "example-org/ledger",
+    "keel": {
+      "HEAD": {
+        "head": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+      },
+      "refs/scratch/lane/draft": {
+        "head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24"
+      }
+    },
+    "ref": "refs/scratch/lane/draft",
+    "doc": "notes/a.md/",
+    "want": {
+      "requests": [],
+      "error": "want a clean repo path with no comma"
+    }
+  },
+  {
+    "name": "refhead: a doc with an inner .. is refused before any keel read",
+    "op": "refhead",
+    "repo": "example-org/ledger",
+    "keel": {
+      "HEAD": {
+        "head": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+      },
+      "refs/scratch/lane/draft": {
+        "head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24"
+      }
+    },
+    "ref": "refs/scratch/lane/draft",
+    "doc": "notes/../a.md",
+    "want": {
+      "requests": [],
+      "error": "want a clean repo path with no comma"
+    }
+  },
+  {
+    "name": "refhead: a doc with a .git segment is refused before any keel read",
+    "op": "refhead",
+    "repo": "example-org/ledger",
+    "keel": {
+      "HEAD": {
+        "head": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+      },
+      "refs/scratch/lane/draft": {
+        "head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24"
+      }
+    },
+    "ref": "refs/scratch/lane/draft",
+    "doc": ".git/config",
+    "want": {
+      "requests": [],
+      "error": "want a clean repo path with no comma"
+    }
+  },
+  {
+    "name": "refhead: a doc with .. is refused before any keel read",
+    "op": "refhead",
+    "repo": "example-org/ledger",
+    "keel": {
+      "HEAD": {
+        "head": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+      },
+      "refs/scratch/lane/draft": {
+        "head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24"
+      }
+    },
+    "ref": "refs/scratch/lane/draft",
+    "doc": "..",
+    "want": {
+      "requests": [],
+      "error": "want a clean repo path with no comma"
+    }
+  },
+  {
+    "name": "refhead: a doc with a lone . is refused before any keel read",
+    "op": "refhead",
+    "repo": "example-org/ledger",
+    "keel": {
+      "HEAD": {
+        "head": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+      },
+      "refs/scratch/lane/draft": {
+        "head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24"
+      }
+    },
+    "ref": "refs/scratch/lane/draft",
+    "doc": ".",
+    "want": {
+      "requests": [],
+      "error": "want a clean repo path with no comma"
+    }
+  },
+  {
+    "name": "refhead: a doc with a NUL is refused before any keel read",
+    "op": "refhead",
+    "repo": "example-org/ledger",
+    "keel": {
+      "HEAD": {
+        "head": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+      },
+      "refs/scratch/lane/draft": {
+        "head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24"
+      }
+    },
+    "ref": "refs/scratch/lane/draft",
+    "doc": "notes/a\u0000.md",
+    "want": {
+      "requests": [],
+      "error": "want a clean repo path with no comma"
+    }
+  },
+  {
+    "name": "refhead: a doc with a leading .. is refused before any keel read",
+    "op": "refhead",
+    "repo": "example-org/ledger",
+    "keel": {
+      "HEAD": {
+        "head": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+      },
+      "refs/scratch/lane/draft": {
+        "head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24"
+      }
+    },
+    "ref": "refs/scratch/lane/draft",
+    "doc": "../a.md",
+    "want": {
+      "requests": [],
+      "error": "want a clean repo path with no comma"
+    }
+  },
+  {
+    "name": "round: a review whose doc has a comma (keel splits it and keys each piece, so the doc read 0 open) is refused before any keel read",
+    "op": "round",
+    "repo": "example-org/ledger",
+    "keel": {
+      "HEAD": {
+        "head": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+      },
+      "refs/scratch/lane/draft": {
+        "head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
+        "open": [
+          "t-a1"
+        ]
+      }
+    },
+    "keys": {
+      "review": {
+        "doc": "notes/a.md,notes/b.md",
+        "ref": "refs/scratch/lane/draft",
+        "head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
+        "reviewers": [
+          "rv-0001-1"
+        ],
+        "author_role": "Lane Quill"
+      },
+      "review_check": {
+        "config": true,
+        "roles": {
+          "rv-0001-1": {
+            "valid": true
+          }
+        }
+      },
+      "verdict": {
+        "rv-0001-1": {
+          "verdict": "pass",
+          "ref": "refs/scratch/lane/draft",
+          "rev": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
+          "repo": "example-org/ledger",
+          "doc": "notes/a.md,notes/b.md"
+        }
+      }
+    },
+    "want": {
+      "requests": [],
+      "review_error": "review: doc \"notes/a.md,notes/b.md\": want a clean repo path with no comma, as keel names it"
+    }
+  },
+  {
+    "name": "round: a review whose doc has a non-canonical path (keel keys it cleaned, so the doc read 0 open) is refused before any keel read",
+    "op": "round",
+    "repo": "example-org/ledger",
+    "keel": {
+      "HEAD": {
+        "head": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+      },
+      "refs/scratch/lane/draft": {
+        "head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
+        "open": [
+          "t-a1"
+        ]
+      }
+    },
+    "keys": {
+      "review": {
+        "doc": "./notes/a.md",
+        "ref": "refs/scratch/lane/draft",
+        "head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
+        "reviewers": [
+          "rv-0001-1"
+        ],
+        "author_role": "Lane Quill"
+      },
+      "review_check": {
+        "config": true,
+        "roles": {
+          "rv-0001-1": {
+            "valid": true
+          }
+        }
+      },
+      "verdict": {
+        "rv-0001-1": {
+          "verdict": "pass",
+          "ref": "refs/scratch/lane/draft",
+          "rev": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
+          "repo": "example-org/ledger",
+          "doc": "./notes/a.md"
+        }
+      }
+    },
+    "want": {
+      "requests": [],
+      "review_error": "review: doc \"./notes/a.md\": want a clean repo path with no comma, as keel names it"
+    }
+  },
+  {
+    "name": "round: a review of a dev lane ref passes at its head",
+    "op": "round",
+    "repo": "example-org/ledger",
+    "keel": {
+      "HEAD": {
+        "head": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+      },
+      "refs/dev/lane-quill": {
+        "head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24"
+      }
+    },
+    "keys": {
+      "review": {
+        "doc": "notes/a.md",
+        "ref": "refs/dev/lane-quill",
+        "head": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
+        "reviewers": [
+          "rv-0001-1"
+        ],
+        "author_role": "Lane Quill"
+      },
+      "review_check": {
+        "config": true,
+        "roles": {
+          "rv-0001-1": {
+            "valid": true
+          }
+        }
+      },
+      "verdict": {
+        "rv-0001-1": {
+          "verdict": "pass",
+          "ref": "refs/dev/lane-quill",
+          "rev": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
+          "repo": "example-org/ledger",
+          "doc": "notes/a.md"
+        }
+      }
+    },
+    "want": {
+      "requests": [
+        "/api/r/example-org-ledger/threads?path=notes%2Fa.md&place=0&rev=refs%2Fdev%2Flane-quill"
+      ],
+      "review_state": {
+        "state": "pass",
+        "doc": "notes/a.md",
+        "ref": "refs/dev/lane-quill",
+        "rev": "5e7a9c1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a24",
+        "rev_checked": true,
+        "open": 0
+      }
     }
   }
 ]

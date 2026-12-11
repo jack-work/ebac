@@ -46,8 +46,7 @@ const (
 	// upstream and returns them with their receipt fields set.
 	OpPost Op = "post"
 	// OpBrief renders the wake message for the pending events.
-	OpBrief Op = "brief"
-	// OpRefHead answers the head of Request.Ref in the critic's repo.
+	OpBrief   Op = "brief"
 	OpRefHead Op = "refhead"
 	// OpCommit is the second phase of a round whose reply asked Commit: the
 	// core has durably saved that reply (the critic, with the records it
@@ -142,8 +141,8 @@ type Request struct {
 	Posts   map[string]*model.Post `json:"posts,omitempty"`   // OpPost
 	Pending []Event                `json:"pending,omitempty"` // OpBrief
 	Retry   int                    `json:"retry,omitempty"`   // OpBrief
-	Doc     string                 `json:"doc,omitempty"`     // OpRefHead
-	Ref     string                 `json:"ref,omitempty"`     // OpRefHead
+	Doc     string                 `json:"doc,omitempty"`
+	Ref     string                 `json:"ref,omitempty"`
 	// CommitToken is minted by the core for each round of a two-phase source
 	// (random, 16 hex) and sent with both its OpRound and its OpCommit: a
 	// record prepared under another token was not saved-then-committed in
@@ -259,7 +258,7 @@ type Reply struct {
 
 	Posts map[string]*model.Post `json:"posts,omitempty"` // OpPost
 	Brief string                 `json:"brief,omitempty"` // OpBrief
-	Rev   string                 `json:"rev,omitempty"`   // OpRefHead
+	Rev   string                 `json:"rev,omitempty"`
 
 	// Log lines go to the core's output, prefixed by nothing.
 	Log []string `json:"log,omitempty"`
