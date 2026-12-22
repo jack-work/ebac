@@ -102,6 +102,9 @@ func (g *GH) run(ctx context.Context, args []string) ([]byte, error) {
 	if g.exec != nil {
 		return g.exec(ctx, args)
 	}
+	if g.Host == "" {
+		return nil, model.ErrNoForgeHost
+	}
 	ctx, cancel := context.WithTimeout(ctx, g.Timeout)
 	defer cancel()
 	env := append(os.Environ(), "GH_HOST="+g.Host, "GH_PAGER=", "NO_COLOR=1", "GH_PROMPT_DISABLED=1")

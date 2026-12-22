@@ -9,6 +9,7 @@ import (
 	"github.com/jack-work/ebac/sdk/cfg/github"
 	"github.com/jack-work/ebac/sdk/grants"
 	"os"
+	"os/exec"
 	"regexp"
 	"sort"
 	"strconv"
@@ -17,6 +18,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jack-work/ebac/sdk/forge"
 	"github.com/jack-work/ebac/sdk/model"
 	"github.com/jack-work/ebac/sdk/plugin"
 	"github.com/jack-work/ebac/sdk/tomb"
@@ -708,5 +710,34 @@ func TestHandleWithoutAForgeHost(t *testing.T) {
 	_, err := pl.Handle(context.Background(), plugin.Request{Op: plugin.OpRound, Critic: model.Critic{Name: "approve", Source: model.SourceApprove, Requests: &w}, CredHostHelp: "how to configure one"})
 	if !errors.Is(err, model.ErrNoForgeHost) || !strings.Contains(err.Error(), "how to configure one") || read {
 		t.Fatalf("err %v, grants read %v", err, read)
+	}
+}
+
+// The approval's gh never runs with an empty GH_HOST, which gh takes as github.com. RED if run() starts gh, or asks
+// band-cred for a token, with no host.
+func TestGHRunsNothingWithoutAForgeHost(t *testing.T) {
+	t.Setenv("EBAC_BAND_CRED_SOCKET", "")
+	orig := forge.ExecCommandContext
+	t.Cleanup(func() { forge.ExecCommandContext = orig })
+	var started []string
+	forge.ExecCommandContext = func(ctx context.Context, bin string, _ ...string) *exec.Cmd {
+		started = append(started, bin)
+		return exec.CommandContext(ctx, "true")
+	}
+	run := func(host string, cred *forge.Cred) ([]string, error) {
+		started = nil
+		_, err := (&GH{Host: host, Bin: "gh", Cred: cred, Timeout: time.Minute}).run(context.Background(), []string{"pr", "review"})
+		return started, err
+	}
+	for _, cred := range []*forge.Cred{nil, forge.NewCred("band-cred", forge.CredGitHub)} {
+		if ran, err := run("", cred); !errors.Is(err, model.ErrNoForgeHost) || len(ran) != 0 {
+			t.Errorf("no host, credential %v: started %v, err %v", cred != nil, ran, err)
+		}
+	}
+	if ran, err := run("example.ghe.com", nil); err != nil || len(ran) != 1 || ran[0] != "gh" {
+		t.Errorf("control, a host: started %v, err %v", ran, err)
+	}
+	if ran, _ := run("example.ghe.com", forge.NewCred("band-cred", forge.CredGitHub)); len(ran) == 0 || ran[0] != "band-cred" {
+		t.Errorf("control, a host and a credential: started %v, want band-cred first", ran)
 	}
 }

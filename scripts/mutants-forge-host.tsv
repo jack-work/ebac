@@ -1,0 +1,2 @@
+# the approval's gh needs the configured forge host: id file old new package test-regex
+H1-empty-host-runs	plugins/github/internal/approve/gh.go	if g.Host == "" {	if false {	./plugins/github/internal/approve	^TestGHRunsNothingWithoutAForgeHost$
