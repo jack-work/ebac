@@ -273,8 +273,12 @@ note) and `dir/**` for a subtree; `**` anywhere else matches nothing and is refu
 (`--feed`, the default) records the threads once and then reads only feed events, so `ebac show` gives
 its cursor and the threads on its form instead of seen counts; a threads critic (`--feed=false`) keeps them.
 
-**Keel posting and reviews.** A keel critic with write on (`ebac set-write --critic N --on`) carries an outbox
-like a PR critic: `post.<id>` with `reply_to` (a reply), `path` + `line` (a new thread at the default branch's revision of that
+**Keel posting and reviews.** A keel critic with write on carries an outbox. `ebac set-write` cannot turn it on: four
+keys of the critic's trusted authority do (`trusted.critics.<form id>.authority` in ebac's `config.json`): `write`,
+`keel_repo` (the one repo it writes), `keel_writers` (the roles that may write through it, `*` for any role the writer
+holds) and `keel_paths` (the paths whose threads it may open, answer or resolve; empty: every path). Without `keel_repo` and `keel_writers`
+it writes nothing. `ebac post` stamps each post, and the flush refuses one that was written or edited on the form by
+hand. The outbox works like a PR critic's: `post.<id>` with `reply_to` (a reply), `path` + `line` (a new thread at the default branch's revision of that
 line; `rev` anchors it on a diff instead) and `resolve`. The operator wrapper passes the seat's aria as the first
 argument (`--caller=<aria>`, the only place ebac reads it). `ebac post` makes that caller the writer (`by_aria`),
 requires `--by-role` to be a role the caller holds (the holder of the one live role form of that name, or a live
@@ -301,7 +305,7 @@ and act as its holder while it holds it (a verdict stops counting once the holde
 can re-run `ebac review` and change the reviewers (each review key records who set it); (4) a role can change
 hands between the flush's check and the write; (5) between rounds the form shows whatever was last written
 (a hand edit lasts until the next round, about a minute); (6) a seat with ebac's uid or root can read the stamp
-key; (7) DENIAL, by design: any seat can mint a second live form with a role's name, and that role then resolves to
+key, so where seats share ebac's uid the stamp on a keel post stops a stray edit, not a seat that means to forge one; (7) DENIAL, by design: any seat can mint a second live form with a role's name, and that role then resolves to
 nothing (ambiguous, refused) for posts, reviews and verdicts until the extra form is gone; ebac fails closed rather
 than guess which form is the role; (8) "fork of the holder" follows the listing's `parent`, which is the DRAWN
 tree, not fork lineage: a promote or a succession re-draw changes who counts as a fork, so a succeeded
