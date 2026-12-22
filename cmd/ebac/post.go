@@ -9,6 +9,7 @@ import (
 	"os"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jack-work/ebac/internal/figaro"
 	"github.com/jack-work/ebac/internal/form"
@@ -50,6 +51,9 @@ func cmdPost(ctx context.Context, g globals, args []string) error {
 	}
 	if err != nil {
 		return err
+	}
+	if !utf8.Valid(body) {
+		return fmt.Errorf("refused: the body is not valid UTF-8")
 	}
 	if *id == "" {
 		*id = poll.NewPostID(time.Now())

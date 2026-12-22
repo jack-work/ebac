@@ -85,6 +85,8 @@ func TestKeelStampChecker(t *testing.T) {
 		{"repo edited: refused", "p1", func() *model.Post { p := stamped(); p.PR = "team/other"; return p }, refused},
 		{"resolve added: refused", "p1", func() *model.Post { p := stamped(); p.Resolve = true; return p }, refused},
 		{"path and line added: refused", "p1", func() *model.Post { p := stamped(); p.Path, p.Line = "a.md", 1; return p }, refused},
+		{"path alone added: refused", "p1", func() *model.Post { p := stamped(); p.Path = "a.md"; return p }, refused},
+		{"line alone added: refused", "p1", func() *model.Post { p := stamped(); p.Line = 1; return p }, refused},
 		{"rev added: refused", "p1", func() *model.Post { p := stamped(); p.Rev = "abc"; return p }, refused},
 		{"stamp in upper case: still verifies", "p1", func() *model.Post { p := stamped(); p.Stamp = strings.ToUpper(p.Stamp); return p }, ""},
 		{"stamp garbage: refused", "p1", func() *model.Post { p := base(); p.Stamp = "a]b[c"; return p }, refused},
@@ -93,6 +95,9 @@ func TestKeelStampChecker(t *testing.T) {
 		if got := keelStampChecker(w)(c.id, c.post()); got != c.want {
 			t.Errorf("%s: %q, want %q", c.description, got, c.want)
 		}
+	}
+	if tag := model.KeelPostStampFields(w.FormID, w.Name, "p1", base())[0]; tag != "keel-post/v1" {
+		t.Errorf("a post's stamp opens with %q: without its own tag another record's stamp could stand for it", tag)
 	}
 	// A stamp made for another critic (form id or name) does not verify here.
 	other := *w

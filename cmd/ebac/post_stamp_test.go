@@ -1,6 +1,8 @@
 package main
 
 import (
+	"context"
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -26,5 +28,18 @@ func TestAuthorizeAndStampMakesAPostTheFlushSends(t *testing.T) {
 		ByRole: "builder", ByRoleForm: "@000000ab"}
 	if err := authorizeAndStamp(keel, nil, "p2", other); err == nil || err.Error() != "refused: role builder may not write through this critic (its writers: strategist)" || other.Stamp != "" {
 		t.Fatalf("writer not allowed: err %v stamp %q", err, other.Stamp)
+	}
+}
+
+// The form keeps a body as JSON, which replaces bytes that are not UTF-8: the stamp over the raw bytes would never
+// verify at the flush. RED if ebac post queues such a body.
+func TestPostRefusesABodyThatIsNotUTF8(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "body")
+	if err := os.WriteFile(p, []byte("caf\xe9"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	err := cmdPost(context.Background(), globals{}, []string{"--critic", "k", "--body-file", p})
+	if err == nil || err.Error() != "refused: the body is not valid UTF-8" {
+		t.Fatalf("err %v", err)
 	}
 }

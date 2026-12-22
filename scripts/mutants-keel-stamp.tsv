@@ -1,0 +1,5 @@
+# what a keel post's stamp covers: id file old new package test-regex
+P1-path-uncovered	sdk/model/post.go	p.ReplyTo, p.Path, strconv.Itoa(p.Line)	p.ReplyTo, "", strconv.Itoa(p.Line)	./internal/poll	^TestKeelStampChecker$
+P2-line-uncovered	sdk/model/post.go	p.ReplyTo, p.Path, strconv.Itoa(p.Line)	p.ReplyTo, p.Path, strconv.Itoa(0*p.Line)	./internal/poll	^TestKeelStampChecker$
+P3-no-tag	sdk/model/post.go	return []string{"keel-post/v1", formID	return []string{"", formID	./internal/poll	^TestKeelStampChecker$
+P4-raw-bytes-queued	cmd/ebac/post.go	if !utf8.Valid(body) {	if false && !utf8.Valid(body) {	./cmd/ebac	^TestPostRefusesABodyThatIsNotUTF8$
