@@ -63,6 +63,11 @@ critic). There is one token bucket per (credential, limit). A round reserves its
 spent afterwards. When the account-wide remaining count reported by the upstream falls below `Floor`, every reservation on that
 credential waits for the reset, inside its share or not (0: no floor).
 
+The limits are `budget.credentials` in ebacd's configuration, keyed `github:<host>`. The built-in ones (GraphQL 40 an hour,
+burst 10, floor 1000; REST 600 an hour, burst 60) apply to the configured forge host only when that file does not exist, so a
+file written to name the forge host sets its `budget` too, or its rounds are unmetered. The error for a missing forge host prints
+such a file, limits included, when there is none.
+
 - Classes decide who waits when a bucket is short: `WakeCritical`, `Scan`, `Backfill`. `WakeShare` (default `DefaultWakeShare`, 0.2) is
   the fraction of each limit (rate and burst) set aside as the wake pool: only wake-critical rounds draw on it, so no scan or backfill
   debt can defer them. `Keep` is the fraction of the shared pool's burst a class may not spend into (default: wake 0, scan 0.2,

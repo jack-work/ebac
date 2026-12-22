@@ -34,11 +34,14 @@ func (pl Plugin) Handle(ctx context.Context, req plugin.Request) (*plugin.Reply,
 	}
 	gh := pl.GH
 	if gh == nil {
+		if req.CredHost == "" {
+			return nil, fmt.Errorf("%s: %w", w.Name, model.NoForgeHost(req.CredHostHelp))
+		}
 		bin := req.GH
 		if bin == "" {
 			bin = "gh"
 		}
-		gh = &GH{Bin: bin, Cred: forge.NewCred(os.Getenv("EBAC_BAND_CRED"), forge.CredGitHub), Timeout: 90 * time.Second}
+		gh = &GH{Host: req.CredHost, Bin: bin, Cred: forge.NewCred(os.Getenv("EBAC_BAND_CRED"), forge.CredGitHub), Timeout: 90 * time.Second}
 	}
 	var teams Teams = pl.Teams
 	if teams == nil {

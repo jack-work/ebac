@@ -36,7 +36,7 @@ func FakeGH(t *testing.T, scenario string) *forge.GH {
 		return exec.CommandContext(ctx, os.Args[0], cs...)
 	}
 	t.Cleanup(func() { forge.ExecCommandContext = orig })
-	g := forge.NewGH("unused", "microsoft.ghe.com")
+	g := forge.NewGH("unused", "example.ghe.com")
 	g.WriteGap = 0
 	g.NoCred = true // the fake gh needs no token
 	return g

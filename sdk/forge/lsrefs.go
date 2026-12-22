@@ -24,7 +24,7 @@ func (g *GH) PullHeads(ctx context.Context, repo string, prs []int) (map[int]str
 	}
 	tok := ""
 	if !g.NoCred {
-		t, err := g.cred().Token(ctx)
+		t, err := g.token(ctx)
 		if err != nil {
 			return nil, err
 		}

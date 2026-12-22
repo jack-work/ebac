@@ -103,6 +103,11 @@ type Request struct {
 	// GH and Host are the core's --gh and --host flags.
 	GH   string `json:"gh,omitempty"`
 	Host string `json:"host,omitempty"`
+	// CredHost is the one host the GitHub credential may go to
+	// (model.Trusted.CredHost). Empty: none, and CredHostHelp says how to
+	// configure one.
+	CredHost     string `json:"cred_host,omitempty"`
+	CredHostHelp string `json:"cred_host_help,omitempty"`
 
 	// Keys are the role-form keys the source reads (model.SourceReads): its
 	// holder-edited configuration, read fresh every round.

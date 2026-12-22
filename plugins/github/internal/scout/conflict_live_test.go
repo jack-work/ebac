@@ -79,7 +79,7 @@ func TestLiveBaseWatchReadOnly(t *testing.T) {
 		t.Fatal(err)
 	}
 	st := sys.Ebac.Runtime.Scout
-	gh := &ghCLI{host: "microsoft.ghe.com"}
+	gh := &ghCLI{host: "example.ghe.com"}
 	now := time.Now().UTC()
 	pass := func(label string) Result {
 		t.Helper()

@@ -59,7 +59,7 @@ func TestTrustedFileRootElseUser(t *testing.T) {
 	check("neither", want{path: root})
 	write(user, userBody, 0o600)
 	check("user only", want{path: user, anon: true, critics: 1, declared: true})
-	write(root, `{"trusted":{"forge_hosts":["microsoft.ghe.com"]}}`, 0o444)
+	write(root, `{"trusted":{"forge_hosts":["example.ghe.com"]}}`, 0o444)
 	check("root wins", want{path: root})
 	write(root, `{"trusted":`, 0o444)
 	check("a torn root file still wins, closed", want{path: root})

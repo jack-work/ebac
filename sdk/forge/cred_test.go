@@ -3,11 +3,15 @@ package forge
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jack-work/ebac/sdk/model"
 )
@@ -95,7 +99,8 @@ func TestCredTokenAndStale(t *testing.T) {
 func TestGHRunsWithTheHostsBandCredToken(t *testing.T) {
 	ctx := context.Background()
 	fakeCredExec(t, "gh-env")
-	g := NewGH("gh", "microsoft.ghe.com")
+	withCredHost(t, "example.ghe.com")
+	g := NewGH("gh", "example.ghe.com")
 	out, err := g.run(ctx, []string{"api", "user"}, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -104,7 +109,7 @@ func TestGHRunsWithTheHostsBandCredToken(t *testing.T) {
 	if err := json.Unmarshal(out, &got); err != nil {
 		t.Fatalf("%s: %v", out, err)
 	}
-	if got["GH_ENTERPRISE_TOKEN"] != fakeTok || got["GH_TOKEN"] != fakeTok || got["GH_HOST"] != "microsoft.ghe.com" {
+	if got["GH_ENTERPRISE_TOKEN"] != fakeTok || got["GH_TOKEN"] != fakeTok || got["GH_HOST"] != "example.ghe.com" {
 		t.Fatalf("gh env: %v", got)
 	}
 	if strings.Contains(got["argv"], fakeTok) {
@@ -116,7 +121,7 @@ func TestGHRunsWithTheHostsBandCredToken(t *testing.T) {
 		t.Fatalf("a host without a credential must be refused, got %v", err)
 	}
 	// Control: the test seam really bypasses band-cred.
-	g2 := NewGH("gh", "microsoft.ghe.com")
+	g2 := NewGH("gh", "example.ghe.com")
 	g2.NoCred = true
 	out, _ = g2.run(ctx, []string{"api", "user"}, nil)
 	if strings.Contains(string(out), fakeTok) {
@@ -127,13 +132,14 @@ func TestGHRunsWithTheHostsBandCredToken(t *testing.T) {
 // A shorthand PR (owner/repo#N) took the github.com default, which ebac cannot
 // reach since phase 1: three critics failed every round (2026-10-24).
 func TestShorthandPRResolvesToTheCredentialedForge(t *testing.T) {
+	withCredHost(t, "example.ghe.com")
 	ref, err := model.ParsePRRef("example-org/example-repo#64462")
 	if err != nil {
 		t.Fatal(err)
 	}
-	host, err := model.ForgeHost([]model.PRRef{ref}, DefaultForgeHost())
-	if err != nil || host != "microsoft.ghe.com" {
-		t.Fatalf("shorthand resolved to %q (%v); want microsoft.ghe.com", host, err)
+	host, err := model.ForgeHost([]model.PRRef{ref}, CredHost())
+	if err != nil || host != "example.ghe.com" {
+		t.Fatalf("shorthand resolved to %q (%v); want example.ghe.com", host, err)
 	}
 	if err := CheckForgeHost(host); err != nil {
 		t.Fatalf("credentialed host refused: %v", err)
@@ -141,5 +147,42 @@ func TestShorthandPRResolvesToTheCredentialedForge(t *testing.T) {
 	// Control: an uncredentialed host is refused at creation, naming the fix.
 	if err := CheckForgeHost("github.com"); err == nil || !strings.Contains(err.Error(), "full PR URL") {
 		t.Fatalf("github.com accepted or unhelpful: %v", err)
+	}
+}
+
+func withCredHost(t *testing.T, host string) {
+	t.Helper()
+	old, help := CredHost(), CredHostHelp()
+	SetCredHost(host, "")
+	t.Cleanup(func() { SetCredHost(old, help) })
+}
+
+// With no forge host configured the credential goes nowhere: no token is minted, no gh runs, nothing is dialled,
+// and the error carries the core's help. RED if a built-in host or another fallback returns.
+func TestNoForgeHostConfiguredSendsNothing(t *testing.T) {
+	withCredHost(t, "")
+	SetCredHost("", "how to configure one")
+	orig := ExecCommandContext
+	t.Cleanup(func() { ExecCommandContext = orig })
+	ran := false
+	ExecCommandContext = func(ctx context.Context, bin string, args ...string) *exec.Cmd {
+		ran = true
+		return orig(ctx, "false")
+	}
+	dialled := false
+	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { dialled = true }))
+	defer srv.Close()
+	for _, host := range []string{"", "example.ghe.com", "github.com"} {
+		g := &GH{Bin: "gh", Host: host, Timeout: time.Minute, GitBase: srv.URL}
+		_, runErr := g.run(context.Background(), []string{"api", "user"}, nil)
+		_, headsErr := g.PullHeads(context.Background(), "o/r", []int{1})
+		for what, err := range map[string]error{"run": runErr, "PullHeads": headsErr, "CheckForgeHost": CheckForgeHost(host)} {
+			if !errors.Is(err, model.ErrNoForgeHost) || !strings.Contains(err.Error(), "how to configure one") {
+				t.Errorf("%s with host %q: %v, want model.ErrNoForgeHost", what, host, err)
+			}
+		}
+	}
+	if ran || dialled {
+		t.Fatalf("something was sent: exec %v, dial %v", ran, dialled)
 	}
 }

@@ -100,6 +100,7 @@ const usage = `ebac — snapshot GitHub pull requests into figaro forms and wake
   ebac show   --critic N                     one critic in detail
   ebac poll   --critic N [--dry-run]         run one round now, by hand (ebacd runs them on schedule)
   ebac config check                         the declared critics (services.ebac) against the live ones; no lines = equal
+  ebac config missing                       what this machine's config.json must still name, as text to paste (exit 1)
   ebac probe  [--live] [--write] [--follow ID[,ID]]   ebac's own write and follow paths against a scratch daemon of a
                                             new figaro build (<live socket's runtime dir>/figaro-probe/angelus.sock, fixed);
                                             --live: follows only, on the live daemon; --write mints forms that are
@@ -163,13 +164,17 @@ func main() {
 	g := globals{
 		gh:     env("EBAC_GH", "gh"),
 		figaro: os.Getenv("EBAC_SOCKET"),
-		host:   env("EBAC_HOST", forge.DefaultForgeHost()),
+		host:   os.Getenv("EBAC_HOST"),
 		caller: caller,
 	}
 	cmd := rest[0]
 	args := rest[1:]
 	installLocator(cmd)
 	form.PreferRootElseUserTrusted()
+	configureCredHost()
+	if g.host == "" {
+		g.host = forge.CredHost()
+	}
 	if err := mainGate(); err != nil {
 		fmt.Fprintf(os.Stderr, "ebac: %v\n", err)
 		os.Exit(2)

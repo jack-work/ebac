@@ -17,7 +17,7 @@ func TestTrustedConfigFailsClosed(t *testing.T) {
 	_ = os.WriteFile(p, []byte(`{"trusted":`), 0o600)
 	ResetTrusted(p)
 	t.Cleanup(func() { ResetTrusted(model.TrustedConfigPath) })
-	if tr := TrustedConfig(); len(tr.Critics) != 0 || tr.ForgeHosts[0] != "microsoft.ghe.com" {
+	if tr := TrustedConfig(); len(tr.Critics) != 0 || len(tr.ForgeHosts) != 0 {
 		t.Fatalf("%+v", tr)
 	}
 }

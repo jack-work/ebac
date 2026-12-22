@@ -15,6 +15,7 @@ import (
 	"github.com/jack-work/ebac/internal/identity"
 	"github.com/jack-work/ebac/internal/otel"
 	"github.com/jack-work/ebac/internal/wake"
+	"github.com/jack-work/ebac/sdk/forge"
 	"github.com/jack-work/ebac/sdk/model"
 	"github.com/jack-work/ebac/sdk/plugin"
 )
@@ -89,6 +90,7 @@ func (p *Poller) call(ctx context.Context, w *model.Critic, req plugin.Request) 
 	}
 	req.Critic = *w
 	req.Me, req.GH, req.Host, req.DryRun = p.Me, p.GH, p.Host, p.DryRun
+	req.CredHost, req.CredHostHelp = forge.CredHost(), forge.CredHostHelp()
 	rep, err := p.Plugins.Call(ctx, name, req)
 	if p.cost != nil {
 		p.costCalled = true

@@ -101,7 +101,7 @@ func TestLiveLongMergedPRLeavesTheForm(t *testing.T) {
 	livetest.Remove(t, f, id)
 	gh := forgetest.FakeGH(t, "prs-closed")
 	w := &model.Critic{Name: "livetest-prune-" + strings.TrimPrefix(id, "@")[:8], FormID: id, Mode: model.ModeReview,
-		Host: "microsoft.ghe.com", CreatedAt: time.Now().UTC(), Stop: model.DefaultStop()}
+		Host: "example.ghe.com", CreatedAt: time.Now().UTC(), Stop: model.DefaultStop()}
 	pre := &model.Snapshot{Critic: w.Name, TakenAt: time.Now().UTC(), PRs: map[model.PRKey]*model.PRState{}, Complete: true}
 	for n := 1; n <= 3; n++ {
 		w.PRs = append(w.PRs, model.PRRef{Owner: "acme", Repo: "widget", Number: n})

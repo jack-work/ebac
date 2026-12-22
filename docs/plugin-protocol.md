@@ -60,7 +60,8 @@ requests and org approve) may ask `Commit`; a commit reply may not ask again.
 
 `Request` carries: the protocol versions, the `Op`, the `Critic`, and `Snapshot`
 (the previous round's on `round`, the current one on `post` and `brief`); `Seat` and
-`Me`; `DryRun`; the core's `--gh` and `--host` as `GH` and `Host`; and what the core
+`Me`; `DryRun`; the core's `--gh` and `--host` as `GH` and `Host`; `CredHost`, the one
+host the GitHub credential may go to; and what the core
 read:
 
 - `Keys`: the role-form keys the source reads (`model.SourceReads`), its holder-edited

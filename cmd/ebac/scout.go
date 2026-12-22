@@ -37,7 +37,7 @@ func cmdAddScout(ctx context.Context, g globals, args []string) error {
 	claimLabel := fs.String("claim-label", "", "claims: an issue carrying this label is a claim (e.g. praxis:pr-open)")
 	filesTitle := fs.String("files-title", "", "open PRs whose title matches this regex carry their changed files (fs)")
 	filesAuthor := fs.String("files-author", "", "fs only on PRs by these authors, comma-separated (default: the first of --authors)")
-	host := fs.String("host", "microsoft.ghe.com", "forge host")
+	host := fs.String("host", forge.CredHost(), "forge host")
 	every := fs.Duration("every", 2*time.Minute, "poll interval")
 	_ = fs.Parse(args)
 	if err := model.ValidName(*name); err != nil {

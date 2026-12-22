@@ -1,7 +1,7 @@
 # #80 ls-refs through ebac's GHE socket: id file old new package test-regex
 S1-socket-ignored	sdk/forge/lsrefs.go	sock != "" && g.HTTP == nil	false && sock != ""	./sdk/forge	TestPullHeadsThroughTheGHESocket|TestPullHeadsGHESocketFailsClosed
 S2-tls-over-socket	sdk/forge/lsrefs.go	base, cl = "http://"+gitHost(g.Host)	base, cl = "https://"+gitHost(g.Host)	./sdk/forge	TestPullHeadsThroughTheGHESocket
-S3-tcp-not-socket	sdk/forge/lsrefs.go	return d.DialContext(ctx, "unix", sock)	return d.DialContext(ctx, "tcp", "api.microsoft.ghe.com:443")	./sdk/forge	TestPullHeadsThroughTheGHESocket|TestPullHeadsGHESocketFailsClosed
+S3-tcp-not-socket	sdk/forge/lsrefs.go	return d.DialContext(ctx, "unix", sock)	return d.DialContext(ctx, "tcp", "api.example.ghe.com:443")	./sdk/forge	TestPullHeadsThroughTheGHESocket|TestPullHeadsGHESocketFailsClosed
 S4-wrong-host	sdk/forge/lsrefs.go	"http://"+gitHost(g.Host)	"http://"+g.Host	./sdk/forge	TestPullHeadsThroughTheGHESocket
 S5-socket-grant-never	internal/pluginrun/sandbox.go	if slices.Contains(g, GrantBandCred) {	if false && slices.Contains(g, GrantBandCred) {	./internal/pluginrun	TestSandboxGHESocketAndRelayKey
 S6-socket-grant-always	internal/pluginrun/sandbox.go	if slices.Contains(g, GrantBandCred) {	if true || slices.Contains(g, GrantBandCred) {	./internal/pluginrun	TestSandboxGHESocketAndRelayKey

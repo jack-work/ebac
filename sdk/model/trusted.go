@@ -18,6 +18,7 @@ import (
 // form token_cmd is never executed, a form host never chooses the credential.
 type Trusted struct {
 	// ForgeHosts are the hosts a critic may name; the first is the default.
+	// None is built in.
 	ForgeHosts []string          `json:"forge_hosts"`
 	ForgeCreds map[string]string `json:"forge_creds,omitempty"`
 	// Critics are the per-critic trusted values, keyed by the critic's ROLE
@@ -63,9 +64,26 @@ type TrustedCritic struct {
 	Authority *Authority `json:"authority,omitempty"`
 }
 
-// DefaultTrusted: the one forge host ebac reads today, and nothing per critic.
 func DefaultTrusted() Trusted {
-	return Trusted{ForgeHosts: []string{"microsoft.ghe.com"}, BandHubSocket: DefaultBandHubSocket}
+	return Trusted{BandHubSocket: DefaultBandHubSocket}
+}
+
+var ErrNoForgeHost = errors.New("no forge host is configured, so nothing was read from or written to the forge")
+
+func NoForgeHost(help string) error {
+	if help == "" {
+		return ErrNoForgeHost
+	}
+	return fmt.Errorf("%w: %s", ErrNoForgeHost, help)
+}
+
+func (t Trusted) CredHost() string {
+	for _, h := range t.ForgeHosts {
+		if h != AnonymousHost && t.CredOf(h) == CredBandCred {
+			return h
+		}
+	}
+	return ""
 }
 
 // DefaultBandHubSocket is band-hub's metadata socket (bandstate.DefaultSocket).
@@ -92,9 +110,6 @@ func LoadTrusted(path string) (Trusted, error) {
 	}
 	if f.Trusted == nil {
 		return DefaultTrusted(), nil
-	}
-	if len(f.Trusted.ForgeHosts) == 0 {
-		f.Trusted.ForgeHosts = DefaultTrusted().ForgeHosts
 	}
 	if f.Trusted.BandHubSocket == "" {
 		f.Trusted.BandHubSocket = DefaultBandHubSocket

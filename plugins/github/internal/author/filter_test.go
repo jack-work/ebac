@@ -146,7 +146,7 @@ func (ff *fakeFiles) list(_ context.Context, repo string, n int) ([]string, erro
 }
 
 func authorWatch() model.Critic {
-	return model.Critic{Name: "author-x", Mode: model.ModeAuthor, Source: "github-author", Host: "microsoft.ghe.com",
+	return model.Critic{Name: "author-x", Mode: model.ModeAuthor, Source: "github-author", Host: "example.ghe.com",
 		FormID: "@f", Author: &model.AuthorRef{Login: "user-q", Since: time.Now().Add(-time.Hour), Repos: []string{"example-org/example-repo"}}}
 }
 

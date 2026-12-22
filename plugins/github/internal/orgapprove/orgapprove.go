@@ -14,7 +14,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/jack-work/ebac/sdk/cfg/github"
 	"github.com/jack-work/ebac/sdk/grants"
 	"regexp"
 	"sort"
@@ -79,6 +78,7 @@ type Pass struct {
 	DryRun bool
 	Op     plugin.Op
 	Token  string
+	Host   string
 	// Reviewers are the critic's trusted review identities (model.Reviewers).
 	Reviewers *model.Reviewers
 }
@@ -373,7 +373,7 @@ func asks(ctx context.Context, wr Writer, fl Filer, p Pass, wh ident, out *Out, 
 			continue
 		}
 		st.Asks[id] = &model.OrgAsk{PR: pr.Number, Head: pr.Head, RequestID: rid, FiledAt: at, State: "open"}
-		ctxt := fmt.Sprintf("https://%s/%s/pull/%d by %s: %s. Score 6/6: %s.", ghcfg.Host, wh.repo, pr.Number, pr.Author, pr.Title, strings.Join(pr.Reasons, "; "))
+		ctxt := fmt.Sprintf("https://%s/%s/pull/%d by %s: %s. Score 6/6: %s.", p.Host, wh.repo, pr.Number, pr.Author, pr.Title, strings.Join(pr.Reasons, "; "))
 		if len(pr.Sens) > 0 {
 			ctxt += " Sensitive paths (never auto-approved): " + strings.Join(pr.Sens, ", ") + "."
 		}

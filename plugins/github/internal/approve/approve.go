@@ -16,7 +16,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/jack-work/ebac/sdk/cfg/github"
 	"github.com/jack-work/ebac/sdk/grants"
 	"regexp"
 	"sort"
@@ -116,9 +115,9 @@ func parse(id string, raw json.RawMessage) (request, string) {
 
 // namesPR reports whether a Teams message names repo's pull request n:
 // its URL, or #n standing alone (not owner/repo#n or another repo's link).
-func namesPR(content, repo string, n int) bool {
+func namesPR(content, host, repo string, n int) bool {
 	num := strconv.Itoa(n)
-	if regexp.MustCompile(`(?i)\b` + regexp.QuoteMeta(ghcfg.Host) + `/` + regexp.QuoteMeta(repo) + `/pull/` + num + `\b`).MatchString(content) {
+	if host != "" && regexp.MustCompile(`(?i)\b`+regexp.QuoteMeta(host)+`/`+regexp.QuoteMeta(repo)+`/pull/`+num+`\b`).MatchString(content) {
 		return true
 	}
 	// Another repository's /pull/n link makes a bare #n ambiguous: refuse.
@@ -441,7 +440,7 @@ func decide(ctx context.Context, gh *GH, teams Teams, p Pass, id string, used ma
 		return refuse(fmt.Sprintf("ask: message %s is not a live message", r.MsgID))
 	case ask.SenderID() != w.AskFrom:
 		return refuse(fmt.Sprintf("ask: message %s is from %s, not the asker", r.MsgID, ask.SenderID()))
-	case !namesPR(ask.Content, p.Watch.Repo, r.PR):
+	case !namesPR(ask.Content, gh.Host, p.Watch.Repo, r.PR):
 		return refuse(fmt.Sprintf("ask: message %s does not name %s#%d", r.MsgID, p.Watch.Repo, r.PR))
 	}
 	if prev, ok := used[r.MsgID]; ok {

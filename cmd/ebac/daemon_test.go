@@ -16,7 +16,8 @@ import (
 
 // RED if a default budget number moves: GHE GraphQL 40/h burst 10 floor 1000, REST 600/h burst 60; beat every minute.
 func TestDaemonDefaultsAreTheOwnersNumbers(t *testing.T) {
-	c := DefaultDaemonConfig().Budget.Credentials["github:microsoft.ghe.com"]
+	withCredHost(t, "example.ghe.com")
+	c := DefaultDaemonConfig().Budget.Credentials["github:example.ghe.com"]
 	if g := c["graphql"]; g.PerHour != 40 || g.Burst != 10 || g.Floor != 1000 {
 		t.Fatalf("graphql %+v", g)
 	}
@@ -28,9 +29,17 @@ func TestDaemonDefaultsAreTheOwnersNumbers(t *testing.T) {
 	}
 }
 
+func TestNoForgeHostHasNoDefaultBudget(t *testing.T) {
+	withCredHost(t, "")
+	if c := DefaultDaemonConfig(); len(c.Budget.Credentials) != 0 {
+		t.Fatalf("a budget for a host nobody configured: %+v", c)
+	}
+}
+
 func TestDaemonConfigFile(t *testing.T) {
+	withCredHost(t, "example.ghe.com")
 	dir := t.TempDir()
-	if c, err := loadDaemonConfig(filepath.Join(dir, "absent.json")); err != nil || c.Budget.Credentials["github:microsoft.ghe.com"]["graphql"].PerHour != 40 {
+	if c, err := loadDaemonConfig(filepath.Join(dir, "absent.json")); err != nil || c.Budget.Credentials["github:example.ghe.com"]["graphql"].PerHour != 40 {
 		t.Fatalf("absent file: %+v %v, want the defaults", c, err)
 	}
 	p := filepath.Join(dir, "c.json")

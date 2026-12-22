@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-const ghe = "github:microsoft.ghe.com"
+const ghe = "github:example.ghe.com"
 
 // cfg is the production numbers (ebac-owner 11-19): GraphQL 40 points/h, burst 10, floor 1000; REST 600/h, burst 60.
 func cfg() Config {
@@ -230,7 +230,7 @@ func TestLedgerPersistsAndATornFileStartsEmpty(t *testing.T) {
 	if lv := l2.Levels()[ghe]["graphql"]; lv.Tokens != 1 || lv.Wake != 2 || lv.Remaining != 2500 {
 		t.Fatalf("reloaded %+v, want shared 1 wake 2 remaining 2500", lv)
 	}
-	if err := os.WriteFile(path, []byte(`{"github:microsoft.ghe.com":{"graphql":{"tok`), 0o600); err != nil {
+	if err := os.WriteFile(path, []byte(`{"github:example.ghe.com":{"graphql":{"tok`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	l3, err := Open(cfg(), path, ck.now)

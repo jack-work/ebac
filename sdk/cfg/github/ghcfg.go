@@ -129,6 +129,3 @@ func CheckOrgApprove(w *model.OrgApproveWatch) error {
 func ValidLogin(s string) bool { return loginRe.MatchString(s) }
 
 var loginRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,38}$`)
-
-// Host is the forge host of approve.Repo and org-approve.
-const Host = "microsoft.ghe.com"

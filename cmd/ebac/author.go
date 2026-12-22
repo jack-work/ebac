@@ -24,7 +24,7 @@ func cmdAddAuthor(ctx context.Context, g globals, args []string) error {
 	repos := fs.String("repo", "", "comma-separated owner/repo list")
 	alert := fs.String("alert", "", "role to wake (@form); its target-aria is resolved at every send")
 	aria := fs.String("aria", "", "seat cast into the critic's own role form (optional)")
-	host := fs.String("host", "microsoft.ghe.com", "forge host")
+	host := fs.String("host", forge.CredHost(), "forge host")
 	every := fs.Duration("every", 5*time.Minute, "poll interval")
 	recent := fs.Int("recent", model.DefaultAuthorRecent, "follow only the author's N most recently updated PRs (all repos together)")
 	paths := fs.String("paths", "", "track only PRs changing a file matching one of these globs (GLOB[,GLOB]; ** spans directories)")

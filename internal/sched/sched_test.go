@@ -14,7 +14,7 @@ import (
 	"github.com/jack-work/ebac/sdk/model"
 )
 
-const ghe = "github:microsoft.ghe.com"
+const ghe = "github:example.ghe.com"
 
 type clock struct {
 	mu sync.Mutex
@@ -36,7 +36,7 @@ func ledger(t *testing.T, c *clock) *budget.Ledger {
 }
 
 func critic(name string, every time.Duration) *model.Critic {
-	return &model.Critic{Name: name, Host: "microsoft.ghe.com", Source: model.SourceScout, EverySec: int(every.Seconds())}
+	return &model.Critic{Name: name, Host: "example.ghe.com", Source: model.SourceScout, EverySec: int(every.Seconds())}
 }
 
 // fake is a Runner whose rounds the test releases by hand.
@@ -354,7 +354,7 @@ func TestCredentialAndClassBySource(t *testing.T) {
 		{model.SourceRoster, "", "", budget.Backfill},
 		{model.SourceReleases, "", "", budget.Backfill},
 	} {
-		w := &model.Critic{Source: c.source, Mode: c.mode, Host: "microsoft.ghe.com"}
+		w := &model.Critic{Source: c.source, Mode: c.mode, Host: "example.ghe.com"}
 		if got := Credential(w); got != c.cred {
 			t.Errorf("%s/%s: credential %q, want %q", c.source, c.mode, got, c.cred)
 		}

@@ -9,6 +9,7 @@ import (
 
 	"github.com/jack-work/ebac/internal/figaro"
 	"github.com/jack-work/ebac/internal/form"
+	"github.com/jack-work/ebac/sdk/forge"
 	"github.com/jack-work/ebac/sdk/model"
 )
 
@@ -36,6 +37,9 @@ func cmdAddApprove(ctx context.Context, g globals, args []string) error {
 	if err := ghcfg.CheckApprove(aw); err != nil {
 		return err
 	}
+	if err := forge.CheckForgeHost(forge.CredHost()); err != nil {
+		return err
+	}
 	if !strings.HasPrefix(*inputs, "@") {
 		return fmt.Errorf("--inputs %q: want a form (@id)", *inputs)
 	}
@@ -46,7 +50,7 @@ func cmdAddApprove(ctx context.Context, g globals, args []string) error {
 	if _, err := st.LoadCritic(ctx, *name); err == nil {
 		return fmt.Errorf("critic %q already exists", *name)
 	}
-	w := &model.Critic{Name: *name, Source: model.SourceApprove, Host: ghcfg.Host, CreatedAt: time.Now().UTC(), FigaroSock: g.figaro,
+	w := &model.Critic{Name: *name, Source: model.SourceApprove, Host: forge.CredHost(), CreatedAt: time.Now().UTC(), FigaroSock: g.figaro,
 		EverySec: int(every.Seconds()), InputsForm: *inputs, Requests: aw, Stop: model.StopConditions{}}
 	formID, err := st.Fig.FormNew(ctx, "ebac-"+*name)
 	if err != nil {

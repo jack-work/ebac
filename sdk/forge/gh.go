@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/jack-work/ebac/sdk/model"
@@ -69,6 +70,13 @@ func (g *GH) cred() *Cred {
 	return c
 }
 
+func (g *GH) token(ctx context.Context) (string, error) {
+	if CredHost() == "" {
+		return "", model.NoForgeHost(CredHostHelp())
+	}
+	return g.cred().Token(ctx)
+}
+
 // pace waits until WriteGap has passed since the last write.
 func (g *GH) pace() {
 	if wait := time.Until(g.lastWrite.Add(g.WriteGap)); wait > 0 {
@@ -84,36 +92,43 @@ func NewGH(bin, host string) *GH {
 	return &GH{Bin: bin, Host: host, Timeout: 90 * time.Second, WriteGap: time.Second}
 }
 
-// ghCreds names the band-cred credential for each forge host ebac may call.
-// A host without one is refused by band-cred: never another host's token.
-var ghCreds = map[string]string{"microsoft.ghe.com": CredGitHub}
+type credTarget struct{ host, help string }
 
-func DefaultForgeHost() string {
-	if len(ghCreds) == 1 {
-		for h := range ghCreds {
-			return h
-		}
+var credHost atomic.Pointer[credTarget]
+
+func SetCredHost(host, help string) { credHost.Store(&credTarget{host, help}) }
+
+func CredHost() string {
+	if c := credHost.Load(); c != nil {
+		return c.host
 	}
-	return "microsoft.ghe.com"
+	return ""
+}
+
+func CredHostHelp() string {
+	if c := credHost.Load(); c != nil {
+		return c.help
+	}
+	return ""
 }
 
 // CheckForgeHost refuses, at creation, a host ebac holds no credential for:
 // such a critic could never poll.
 func CheckForgeHost(host string) error {
-	if _, ok := ghCreds[host]; !ok {
-		hosts := make([]string, 0, len(ghCreds))
-		for h := range ghCreds {
-			hosts = append(hosts, h)
-		}
-		return fmt.Errorf("no band-cred credential for forge host %q (ebac can poll: %s): give the full PR URL or --host", host, strings.Join(hosts, ", "))
+	own := CredHost()
+	if own == "" {
+		return model.NoForgeHost(CredHostHelp())
+	}
+	if host != own {
+		return fmt.Errorf("no band-cred credential for forge host %q (ebac can poll: %s): give the full PR URL or --host", host, own)
 	}
 	return nil
 }
 
 func credForHost(host string) *Cred {
-	name, ok := ghCreds[host]
-	if !ok {
-		name = "no-credential-for-" + host
+	name := "no-credential-for-" + host
+	if host != "" && host == CredHost() {
+		name = CredGitHub
 	}
 	return NewCred(os.Getenv("EBAC_BAND_CRED"), name)
 }
@@ -135,7 +150,7 @@ func (g *GH) runKeep(ctx context.Context, args []string, stdin []byte) ([]byte, 
 	defer cancel()
 	env := append(os.Environ(), "GH_HOST="+g.Host, "GH_PAGER=", "NO_COLOR=1")
 	if !g.NoCred {
-		tok, err := g.cred().Token(ctx)
+		tok, err := g.token(ctx)
 		if err != nil {
 			return nil, err
 		}

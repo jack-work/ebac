@@ -22,6 +22,7 @@ import (
 	"github.com/jack-work/ebac/internal/sched"
 	"github.com/jack-work/ebac/internal/systemd"
 	"github.com/jack-work/ebac/internal/wake"
+	"github.com/jack-work/ebac/sdk/forge"
 	"github.com/jack-work/ebac/sdk/model"
 )
 
@@ -38,12 +39,20 @@ type DaemonConfig struct {
 // GraphQL 40 points/h, burst 10, every GitHub round defers while the account
 // has under 1000 points left; REST 600 calls/h, burst 60.
 func DefaultDaemonConfig() DaemonConfig {
-	return DaemonConfig{Budget: budget.Config{Credentials: map[string]map[string]budget.Limit{
-		"github:microsoft.ghe.com": {
+	host := forge.CredHost()
+	if host == "" {
+		return DaemonConfig{}
+	}
+	return DaemonConfig{Budget: builtInBudget(host)}
+}
+
+func builtInBudget(host string) budget.Config {
+	return budget.Config{Credentials: map[string]map[string]budget.Limit{
+		"github:" + host: {
 			"graphql": {PerHour: 40, Burst: 10, Floor: 1000},
 			"rest":    {PerHour: 600, Burst: 60},
 		},
-	}}}
+	}}
 }
 
 // loadDaemonConfig reads path; a missing file is the defaults, a bad one is

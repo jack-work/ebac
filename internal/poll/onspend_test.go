@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jack-work/ebac/sdk/forge"
 	"github.com/jack-work/ebac/sdk/model"
 	"github.com/jack-work/ebac/sdk/plugin"
 )
@@ -62,5 +63,30 @@ func TestPollRefusesNoAuthority(t *testing.T) {
 	}
 	if err := refuseNoAuthority(&model.Critic{Name: "y"}); err != nil {
 		t.Fatalf("control: %v", err)
+	}
+}
+
+type requestCaller struct{ got *plugin.Request }
+
+func (c requestCaller) Call(_ context.Context, _ string, req plugin.Request) (*plugin.Reply, error) {
+	*c.got = req
+	return &plugin.Reply{}, nil
+}
+
+// A plugin is told the one host the credential may go to, or how to configure it. RED if call() stops sending either:
+// every GitHub round would then fail with no way to see why.
+func TestCallSendsTheCredHost(t *testing.T) {
+	old, help := forge.CredHost(), forge.CredHostHelp()
+	t.Cleanup(func() { forge.SetCredHost(old, help) })
+	for _, c := range []struct{ host, help string }{{"example.ghe.com", ""}, {"", "how to configure one"}} {
+		forge.SetCredHost(c.host, c.help)
+		var got plugin.Request
+		p := &Poller{Plugins: requestCaller{&got}}
+		if _, err := p.call(context.Background(), &model.Critic{Name: "c", Source: "github-pr"}, plugin.Request{Op: plugin.OpRound}); err != nil {
+			t.Fatal(err)
+		}
+		if got.CredHost != c.host || got.CredHostHelp != c.help {
+			t.Errorf("sent %q, %q, want %q, %q", got.CredHost, got.CredHostHelp, c.host, c.help)
+		}
 	}
 }

@@ -483,7 +483,7 @@ func TestSandboxGHConfigOnlyWithBandCred(t *testing.T) {
 		critic *model.Critic
 		hidden bool
 	}{
-		{"gh", &model.Critic{Source: model.SourceGHCache, Host: "microsoft.ghe.com"}, false},
+		{"gh", &model.Critic{Source: model.SourceGHCache, Host: "example.ghe.com"}, false},
 		{"bandhub", &model.Critic{}, false},
 		{"tomb", &model.Critic{}, false},
 		{"gh", anonymous, true},
@@ -528,7 +528,7 @@ func TestRunnerDropsGHTokensWithoutBandCred(t *testing.T) {
 		critic model.Critic
 		tokens int
 	}{
-		{"gh", model.Critic{Name: "c", Source: model.SourceGHCache, Host: "microsoft.ghe.com"}, len(GHTokenEnv)},
+		{"gh", model.Critic{Name: "c", Source: model.SourceGHCache, Host: "example.ghe.com"}, len(GHTokenEnv)},
 		{"gh", anonymous, 0},
 		{"keel", model.Critic{Name: "k", Source: "keel-threads"}, 0},
 	} {

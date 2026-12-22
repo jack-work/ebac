@@ -7,13 +7,13 @@ critic. This rewrites each one in place to the neutral marker model.PostMarker c
 never needs to read the old form.
 
 Run it AFTER the new binary is live (the old binary searches the old marker for a post in flight).
-Dry run by default; --apply edits. Needs gh logged in to the host as the posting account.
+Dry run by default; --apply edits. Needs GH_HOST set to the forge host and gh logged in to it as the
+posting account.
 
   rewrite-post-markers.py [--since 2026-10-20] --org ORG --login LOGIN [--apply]
 """
-import argparse, datetime, hashlib, json, re, subprocess, sys, time
+import argparse, datetime, hashlib, json, os, re, subprocess, sys, time
 
-HOST = "microsoft.ghe.com"
 OLD = re.compile(r"<!-- ebac:post:([^:\s]+):([A-Za-z0-9_-]+) -->")
 
 
@@ -24,7 +24,7 @@ def new_marker(critic, pid):
 def gh(args, data=None):
     for wait in (0, 5, 20, 60):  # GHE drops a page now and then ("unexpected end of JSON input")
         time.sleep(wait)
-        r = subprocess.run(["gh", "api", "--hostname", HOST] + args, input=json.dumps(data) if data else None,
+        r = subprocess.run(["gh", "api", "--hostname", os.environ["GH_HOST"]] + args, input=json.dumps(data) if data else None,
                            capture_output=True, text=True)
         if not r.returncode:
             break

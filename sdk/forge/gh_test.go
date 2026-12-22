@@ -33,7 +33,7 @@ func fakeGH(t *testing.T, scenario string) *GH {
 		return exec.CommandContext(ctx, os.Args[0], cs...)
 	}
 	t.Cleanup(func() { ExecCommandContext = orig })
-	g := NewGH("unused", "microsoft.ghe.com")
+	g := NewGH("unused", "example.ghe.com")
 	g.WriteGap = 0
 	g.NoCred = true // the fake gh needs no token
 	return g
@@ -300,7 +300,7 @@ func reviewIDs(st *model.PRState) []string {
 }
 
 func TestForgeHost(t *testing.T) {
-	ghe := model.PRRef{URL: "https://microsoft.ghe.com/example-org/example-repo/pull/42612"}
+	ghe := model.PRRef{URL: "https://example.ghe.com/example-org/example-repo/pull/42612"}
 	pub := model.PRRef{URL: "https://github.com/acme/widget/pull/1"}
 	slug := model.PRRef{Owner: "acme", Repo: "widget", Number: 2}
 	for _, tc := range []struct {
@@ -309,7 +309,7 @@ func TestForgeHost(t *testing.T) {
 		want string
 		bad  bool
 	}{
-		{name: "url names the host", refs: []model.PRRef{ghe}, want: "microsoft.ghe.com"},
+		{name: "url names the host", refs: []model.PRRef{ghe}, want: "example.ghe.com"},
 		{name: "slug takes the fallback", refs: []model.PRRef{slug}, want: "fallback.example"},
 		{name: "no refs takes the fallback", want: "fallback.example"},
 		{name: "two forges is an error", refs: []model.PRRef{ghe, pub}, bad: true},

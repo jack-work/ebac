@@ -14,8 +14,11 @@ import (
 // difference; none = the configuration generates exactly the live set
 // (rework step 3's proof). Exit status 1 when they differ.
 func cmdConfig(ctx context.Context, g globals, args []string) error {
+	if len(args) == 1 && args[0] == "missing" {
+		return missingConfig()
+	}
 	if len(args) == 0 || args[0] != "check" {
-		return fmt.Errorf("usage: ebac config check")
+		return fmt.Errorf("usage: ebac config check | missing")
 	}
 	regs, declared := form.Registrations()
 	if !declared {

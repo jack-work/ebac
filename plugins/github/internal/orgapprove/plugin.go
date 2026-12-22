@@ -34,11 +34,14 @@ func (pl Plugin) Handle(ctx context.Context, req plugin.Request) (*plugin.Reply,
 	}
 	rd, wr := pl.Reader, pl.Writer
 	if rd == nil || wr == nil {
+		if req.CredHost == "" {
+			return nil, fmt.Errorf("%s: %w", w.Name, model.NoForgeHost(req.CredHostHelp))
+		}
 		bin := req.GH
 		if bin == "" {
 			bin = "gh"
 		}
-		gh := &approve.GH{Repo: w.OrgApprove.Repo, Bin: bin, Cred: approve.GHECred(os.Getenv("EBAC_BAND_CRED")), Timeout: 90 * time.Second}
+		gh := &approve.GH{Repo: w.OrgApprove.Repo, Host: req.CredHost, Bin: bin, Cred: approve.GHECred(os.Getenv("EBAC_BAND_CRED")), Timeout: 90 * time.Second}
 		if rd == nil {
 			rd = gh
 		}
@@ -63,7 +66,7 @@ func (pl Plugin) Handle(ctx context.Context, req plugin.Request) (*plugin.Reply,
 	}
 	rep := &plugin.Reply{Critic: w, Done: true}
 	o, err := Run(ctx, rd, wr, fl, Pass{Watch: *w.OrgApprove, State: w.Runtime.OrgApprove, Grants: gs, Now: now(), DryRun: req.DryRun,
-		Op: req.Op, Token: req.CommitToken, Reviewers: w.Reviewers})
+		Op: req.Op, Token: req.CommitToken, Host: req.CredHost, Reviewers: w.Reviewers})
 	rep.Commit = o.Commit && req.Op == plugin.OpRound && !req.DryRun
 	for _, l := range o.Log {
 		rep.Logf("%s: %s", w.Name, l)

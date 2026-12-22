@@ -16,8 +16,11 @@ GitHub access goes through the `gh` CLI rather than a token this process holds:
 
 Every call runs with a token minted for the **current** `Host` (a poller retargets `Host` per critic, so the
 credential is chosen per call, not at construction). `NoCred` is the test seam for a fake `gh`. `GH.run` sets
-`GH_HOST` and the token in the child's environment wholesale. `DefaultForgeHost` is the host a PR reference
-without one (`owner/repo#N`) resolves to: the one forge ebac holds a credential for.
+`GH_HOST` and the token in the child's environment wholesale. `CredHost` is the host a PR reference
+without one (`owner/repo#N`) resolves to and the only one the credential goes to: the first of
+`trusted.forge_hosts` in ebac's `config.json` that is not `github.com` and is not read anonymously. There is no
+built-in host. With none configured, a call that needs the credential fails before anything is sent and its error
+names the line to add (`ebac config missing` prints the same, with no daemon running); github.com read anonymously, keel and Teams need none.
 
 ## Credentials
 

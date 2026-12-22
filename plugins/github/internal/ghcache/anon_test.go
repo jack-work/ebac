@@ -288,12 +288,12 @@ func TestAnonymousLastComments(t *testing.T) {
 
 // Handle builds the anonymous reader for a critic the trusted config made anonymous, refuses a config that asks for
 // searches or pull requests before any request, and logs the rate it spent. RED if an anonymous critic reaches gh
-// or its search rule is read.
+// or its search rule is read, or if it needs a forge host configured (the request carries no CredHost).
 func TestHandleAnonymousCritic(t *testing.T) {
 	world, srv := newRESTWorld(t, anonIssues()...)
 	pl := Plugin{Now: func() time.Time { return t0 }, AnonAPI: srv.URL, HTTP: srv.Client()}
 	req := func(config string) plugin.Request {
-		return plugin.Request{Op: plugin.OpRound, GH: "/nonexistent/gh", Host: "microsoft.ghe.com",
+		return plugin.Request{Op: plugin.OpRound, GH: "/nonexistent/gh",
 			Critic: model.Critic{Name: "gh-cache", Source: model.SourceGHCache, Host: "github.com", ForgeCred: model.CredAnonymous, Reviewers: testRV},
 			Keys:   map[string]json.RawMessage{model.GHCacheConfigKey: json.RawMessage(config)}}
 	}

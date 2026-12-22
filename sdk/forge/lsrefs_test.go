@@ -23,7 +23,7 @@ func TestPullHeads(t *testing.T) {
 			"0043ad68d83c0284b19f31c9b18144b212fec0b7a9f1 refs/pull/951200/head\n0000")
 	}))
 	defer srv.Close()
-	g := &GH{Host: "microsoft.ghe.com", NoCred: true, GitBase: srv.URL}
+	g := &GH{Host: "example.ghe.com", NoCred: true, GitBase: srv.URL}
 	heads, err := g.PullHeads(context.Background(), "example-org/example-repo", []int{1, 951200, 7})
 	if err != nil {
 		t.Fatal(err)
@@ -36,7 +36,7 @@ func TestPullHeads(t *testing.T) {
 	if gotBody != want || gotProto != "version=2" || gotPath != "/example-org/example-repo.git/git-upload-pack" || gotUser != "" || gotPass != "" {
 		t.Fatalf("request %q proto %q path %q auth %q:%q", gotBody, gotProto, gotPath, gotUser, gotPass)
 	}
-	if gitHost("microsoft.ghe.com") != "api.microsoft.ghe.com" || gitHost("api.microsoft.ghe.com") != "api.microsoft.ghe.com" {
+	if gitHost("example.ghe.com") != "api.example.ghe.com" || gitHost("api.example.ghe.com") != "api.example.ghe.com" {
 		t.Fatal("the git host is not the API host the egress proxy passes")
 	}
 }
@@ -104,7 +104,7 @@ func TestPullHeadsThroughTheGHESocket(t *testing.T) {
 	t.Setenv("EBAC_GHE_SOCKET", sock)
 	t.Setenv("HTTPS_PROXY", "http://127.0.0.1:1")
 	t.Setenv("HTTP_PROXY", "http://127.0.0.1:1")
-	g := &GH{Host: "microsoft.ghe.com", NoCred: true}
+	g := &GH{Host: "example.ghe.com", NoCred: true}
 	heads, err := g.PullHeads(context.Background(), "o/r", []int{1})
 	if err != nil {
 		t.Fatal(err)
@@ -112,7 +112,7 @@ func TestPullHeadsThroughTheGHESocket(t *testing.T) {
 	if heads[1] != "3fdce1806b21348b50a91c13f0ab270edfb6191c" {
 		t.Fatalf("heads %v", heads)
 	}
-	if gotHost != "api.microsoft.ghe.com" || gotPath != "/o/r.git/git-upload-pack" || gotMethod != "POST" {
+	if gotHost != "api.example.ghe.com" || gotPath != "/o/r.git/git-upload-pack" || gotMethod != "POST" {
 		t.Fatalf("over the socket: host %q path %q method %q", gotHost, gotPath, gotMethod)
 	}
 	_ = gotPass
@@ -126,7 +126,7 @@ func TestPullHeadsGHESocketFailsClosed(t *testing.T) {
 	defer srv.Close()
 	t.Setenv("HTTPS_PROXY", srv.URL)
 	t.Setenv("HTTP_PROXY", srv.URL)
-	_, err := (&GH{Host: "microsoft.ghe.com", NoCred: true}).PullHeads(context.Background(), "o/r", []int{1})
+	_, err := (&GH{Host: "example.ghe.com", NoCred: true}).PullHeads(context.Background(), "o/r", []int{1})
 	if err == nil || direct || !strings.Contains(err.Error(), "absent.sock") {
 		t.Fatalf("absent socket: err %v (must name the socket), reached a direct/proxied server %v", err, direct)
 	}

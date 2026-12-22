@@ -132,7 +132,7 @@ func TestLiveAuthorWatchRoundsAndWindowEnd(t *testing.T) {
 	}
 	livetest.Remove(t, f, id)
 	w := &model.Critic{Name: "livetest-author-" + strings.TrimPrefix(id, "@")[:8], Mode: model.ModeAuthor, Source: "github-author",
-		Host: "microsoft.ghe.com", CreatedAt: time.Now().UTC(), FormID: id,
+		Host: "example.ghe.com", CreatedAt: time.Now().UTC(), FormID: id,
 		Author: &model.AuthorRef{Login: "user-q", Since: time.Now().Add(-time.Hour), Repos: []string{"example-org/example-repo"}}}
 	if err := st.SaveCriticRecordingForTest(ctx, w); err != nil {
 		t.Fatal(err)
@@ -144,7 +144,7 @@ func TestLiveAuthorWatchRoundsAndWindowEnd(t *testing.T) {
 	if err := p.Poll(ctx, w.Name); err != nil {
 		t.Fatalf("round: %v", err)
 	}
-	if gh.Host != "microsoft.ghe.com" {
+	if gh.Host != "example.ghe.com" {
 		t.Fatalf("round ran against %s, not the critic's host", gh.Host)
 	}
 	form, err := f.Form(ctx, id)
@@ -221,7 +221,7 @@ func authoredLen(t *testing.T, raw json.RawMessage) int {
 func TestAuthorSetByStateCapped(t *testing.T) {
 	log := t.TempDir() + "/calls"
 	t.Setenv("EBAC_FAKE_LOG", log)
-	w := &model.Critic{Name: "author-x", FormID: "@x", Source: "github-author", Host: "microsoft.ghe.com",
+	w := &model.Critic{Name: "author-x", FormID: "@x", Source: "github-author", Host: "example.ghe.com",
 		Author: &model.AuthorRef{Login: "user-q", Since: time.Date(2026, 8, 1, 0, 0, 0, 0, time.UTC), Repos: []string{"example-org/example-repo"}}}
 	w.Runtime.Author = &model.AuthorState{Seen: map[string]model.AuthorSeen{}}
 	for i := 0; i < 200; i++ {
@@ -332,7 +332,7 @@ func TestLiveAuthoredFormPrunedOnFirstRound(t *testing.T) {
 	}
 	livetest.Remove(t, f, id)
 	w := &model.Critic{Name: "livetest-authprune-" + strings.TrimPrefix(id, "@")[:8], Mode: model.ModeAuthor, Source: "github-author",
-		Host: "microsoft.ghe.com", CreatedAt: time.Now().UTC(), FormID: id,
+		Host: "example.ghe.com", CreatedAt: time.Now().UTC(), FormID: id,
 		Author: &model.AuthorRef{Login: "user-q", Since: time.Date(2026, 8, 1, 0, 0, 0, 0, time.UTC), Repos: []string{"example-org/example-repo"}}}
 	w.Runtime.Author = &model.AuthorState{Seen: map[string]model.AuthorSeen{}}
 	old := map[string]forge.AuthoredPR{}

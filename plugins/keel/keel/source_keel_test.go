@@ -83,7 +83,7 @@ func TestKeelFirstRoundSilentThenOwnerReplyWakes(t *testing.T) {
 func TestKeelOtherAuthorWakesOwnIsSilent(t *testing.T) {
 	q := th("t1", false, cm("c1", "figaro-seat ⟩ jack", "question?"))
 	st := baseline(t, ref(), map[string][]Thread{"doc/a.md": {q}})
-	q.Comments = append(q.Comments, cm("c2", "Liang Shi ⟩ jack", "my two cents"), cm("c3", "figaro-seat ⟩ jack", "follow-up"))
+	q.Comments = append(q.Comments, cm("c2", "Lee Example ⟩ jack", "my two cents"), cm("c3", "figaro-seat ⟩ jack", "follow-up"))
 	ev, items, _ := keelDiff(st, ref(), map[string][]Thread{"doc/a.md": {q}})
 	if len(ev) != 1 || ev[0].Comment != "c2" || ev[0].Tier != model.TierWake {
 		t.Fatalf("events = %+v; want only c2, waking", ev)

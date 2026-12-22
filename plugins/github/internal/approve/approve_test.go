@@ -84,7 +84,7 @@ type fakeHub struct {
 }
 
 func (h *fakeHub) gh() *GH {
-	return &GH{exec: func(_ context.Context, args []string) ([]byte, error) {
+	return &GH{Host: "example.ghe.com", exec: func(_ context.Context, args []string) ([]byte, error) {
 		a := append([]string(nil), args...)
 		h.calls = append(h.calls, a)
 		argvMu.Lock()
@@ -172,7 +172,7 @@ func world() (*fakeHub, fakeTeams) {
 			{ID: 2, State: "COMMENTED", Body: "nit", SubmittedAt: "2026-11-12T20:59:00Z"}}}}
 	t := fakeTeams{msgs: []tomb.TeamsMsg{
 		msg("1794516400000", jack, "hello", "2026-11-12T20:40:00.000Z"),
-		msg(msgID, asker, `Jack, can you approve <a href="https://microsoft.ghe.com/example-org/example-repo/pull/91001">this</a>?`, "2026-11-12T20:48:06.156Z"),
+		msg(msgID, asker, `Can you approve <a href="https://example.ghe.com/example-org/example-repo/pull/91001">this</a>?`, "2026-11-12T20:48:06.156Z"),
 	}}
 	return h, t
 }
@@ -321,7 +321,7 @@ func TestApproveRefusals(t *testing.T) {
 		{name: "ask names app-studio#N", req: reqJSON(good()), teams: func(f *fakeTeams) { f.msgs[1].Content = "approve app-studio#91001 please" },
 			want: "does not name"},
 		{name: "ask links another repo", req: reqJSON(good()), teams: func(f *fakeTeams) {
-			f.msgs[1].Content = `<a href="https://microsoft.ghe.com/other-org/other-repo/pull/91001">#91001</a>`
+			f.msgs[1].Content = `<a href="https://example.ghe.com/other-org/other-repo/pull/91001">#91001</a>`
 		}, want: "does not name"},
 		{name: "ask no arrival", req: reqJSON(good()), teams: func(f *fakeTeams) { f.msgs[1].Arrival = "" }, want: "no server arrival time"},
 		{name: "ask stale", req: reqJSON(good()), hub: func(h *fakeHub) {
@@ -484,17 +484,17 @@ func TestNamesPR(t *testing.T) {
 		{"approve #91001 please", true},
 		{"approve #91001.", true},
 		{"(#91001)", true},
-		{"https://microsoft.ghe.com/example-org/example-repo/pull/91001/files", true},
+		{"https://example.ghe.com/example-org/example-repo/pull/91001/files", true},
 		{"#1100011", false},
 		{"#11000", false},
 		{"app-studio#91001", false},
 		{"example-org/example-repo#91001", false},
-		{"https://microsoft.ghe.com/example-org/example-repo/pull/1100011", false},
-		{`<a href="https://microsoft.ghe.com/other-org/other-repo/pull/91001">#91001</a>`, false},
-		{"https://microsoft.ghe.com/other-org/other-repo/pull/91001 and #91001", false},
+		{"https://example.ghe.com/example-org/example-repo/pull/1100011", false},
+		{`<a href="https://example.ghe.com/other-org/other-repo/pull/91001">#91001</a>`, false},
+		{"https://example.ghe.com/other-org/other-repo/pull/91001 and #91001", false},
 		{"pr 91001", false},
 	} {
-		if got := namesPR(c.s, "example-org/example-repo", 91001); got != c.want {
+		if got := namesPR(c.s, "example.ghe.com", "example-org/example-repo", 91001); got != c.want {
 			t.Errorf("namesPR(%q) = %v, want %v", c.s, got, c.want)
 		}
 	}
@@ -696,5 +696,17 @@ func TestNoTrustedRepoRefusesTheRound(t *testing.T) {
 	w.Repo = ""
 	if _, err := Run(context.Background(), &GH{}, nil, Pass{Watch: w, Now: time.Now(), Op: plugin.OpRound}); err == nil || !strings.Contains(err.Error(), "approve_repo") {
 		t.Fatalf("no repo: err %v, want a refusal naming approve_repo", err)
+	}
+}
+
+// With no forge host configured an approve round fails with the line to add, before a grant, a chat or a pull request
+// is read. RED if the credential could go to a host nobody configured.
+func TestHandleWithoutAForgeHost(t *testing.T) {
+	read := false
+	pl := Plugin{Grants: func() ([]grants.Grant, error) { read = true; return nil, nil }}
+	w := watch
+	_, err := pl.Handle(context.Background(), plugin.Request{Op: plugin.OpRound, Critic: model.Critic{Name: "approve", Source: model.SourceApprove, Requests: &w}, CredHostHelp: "how to configure one"})
+	if !errors.Is(err, model.ErrNoForgeHost) || !strings.Contains(err.Error(), "how to configure one") || read {
+		t.Fatalf("err %v, grants read %v", err, read)
 	}
 }

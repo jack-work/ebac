@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/jack-work/ebac/sdk/cfg/github"
 	"github.com/jack-work/ebac/sdk/model"
 	"os"
 	"strconv"
@@ -21,6 +20,7 @@ import (
 // argv to the gh binary, never a shell.
 type GH struct {
 	Repo    string
+	Host    string
 	Bin     string
 	Cred    *forge.Cred // band-cred ghe-ebac; nil only in tests
 	Timeout time.Duration
@@ -104,7 +104,7 @@ func (g *GH) run(ctx context.Context, args []string) ([]byte, error) {
 	}
 	ctx, cancel := context.WithTimeout(ctx, g.Timeout)
 	defer cancel()
-	env := append(os.Environ(), "GH_HOST="+ghcfg.Host, "GH_PAGER=", "NO_COLOR=1", "GH_PROMPT_DISABLED=1")
+	env := append(os.Environ(), "GH_HOST="+g.Host, "GH_PAGER=", "NO_COLOR=1", "GH_PROMPT_DISABLED=1")
 	if g.Cred != nil {
 		tok, err := g.Cred.Token(ctx)
 		if err != nil {

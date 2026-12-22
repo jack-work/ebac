@@ -155,7 +155,7 @@
             "__typename": "CheckRun",
             "completedAt": "2026-11-10T23:24:34Z",
             "conclusion": "NEUTRAL",
-            "detailsUrl": "https://msazure.visualstudio.com/e0dc8320-4373-461c-a81c-6325677c4f86/_build/definition?definitionId=474258",
+            "detailsUrl": "https://ci.example/widget/_build/definition?definitionId=474258",
             "name": "Browser Container PR",
             "status": "COMPLETED"
            },
@@ -163,7 +163,7 @@
             "__typename": "CheckRun",
             "completedAt": "2026-11-10T23:22:28Z",
             "conclusion": "SUCCESS",
-            "detailsUrl": "https://msazure.visualstudio.com/e0dc8320-4373-461c-a81c-6325677c4f86/_build/results?buildId=190519919",
+            "detailsUrl": "https://ci.example/widget/_build/results?buildId=190519919",
             "name": "Runtime PR Pipeline",
             "status": "COMPLETED"
            },
@@ -171,7 +171,7 @@
             "__typename": "CheckRun",
             "completedAt": "2026-11-10T23:22:14Z",
             "conclusion": "SUCCESS",
-            "detailsUrl": "https://msazure.visualstudio.com/e0dc8320-4373-461c-a81c-6325677c4f86/_build/results?buildId=190519919&view=logs&jobId=845b1f3d-07f5-5aec-9756-16c6742dd3b8",
+            "detailsUrl": "https://ci.example/widget/_build/results?buildId=190519919&view=logs&jobId=00000000-0000-0000-0000-000000000001",
             "name": "Runtime PR Pipeline (Checks Trailer, frozen-path, registry, dashboard, CSC and supply-chain gates)",
             "status": "COMPLETED"
            },
@@ -179,7 +179,7 @@
             "__typename": "CheckRun",
             "completedAt": "2026-11-10T23:57:58Z",
             "conclusion": "SUCCESS",
-            "detailsUrl": "https://msazure.visualstudio.com/e0dc8320-4373-461c-a81c-6325677c4f86/_build/results?buildId=190519990",
+            "detailsUrl": "https://ci.example/widget/_build/results?buildId=190519990",
             "name": "Rust PR Pipeline",
             "status": "COMPLETED"
            },
