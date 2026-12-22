@@ -33,6 +33,8 @@ type listing struct {
 	done chan struct{}
 	resp *rpc.ListResponse
 	err  error
+
+	joined int
 }
 
 // ListGlobal lists every aria and form (figaro.list, global), sharing one
@@ -48,6 +50,7 @@ func (f *Figaro) ListGlobal(ctx context.Context) (*rpc.ListResponse, error) {
 			select {
 			case <-l.done:
 			default:
+				l.joined++
 				f.lmu.Unlock()
 				select {
 				case <-l.done:
@@ -76,6 +79,7 @@ func (f *Figaro) ListGlobal(ctx context.Context) (*rpc.ListResponse, error) {
 			}
 			return copyList(l.resp), nil
 		}
+		l.joined++
 		f.lmu.Unlock()
 		select {
 		case <-l.done:

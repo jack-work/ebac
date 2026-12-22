@@ -13,6 +13,23 @@ import (
 	"github.com/jack-work/ebac/internal/figaro/figarotest"
 )
 
+// waitJoined returns once a listing started after gen store changes is in flight with n callers waiting on it. The
+// tests wait for their callers, not for a time in which a loaded node may not have run them yet.
+func waitJoined(t *testing.T, f *Figaro, gen uint64, n int) {
+	t.Helper()
+	for deadline := time.Now().Add(time.Minute); ; time.Sleep(time.Millisecond) {
+		f.lmu.Lock()
+		ok := f.list != nil && f.list.gen == gen && f.list.joined == n
+		f.lmu.Unlock()
+		if ok {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("no listing of generation %d with %d callers waiting within a minute", gen, n)
+		}
+	}
+}
+
 // The follow loop of 12-09 (figaro 0.103.2): ebacd listed the store from
 // three places at once (the critic listing, the census, lease renewals), all
 // on the one angelus connection. Three answers of ~6.5 MB queued together
@@ -35,8 +52,7 @@ func TestOverlappingListingsShareOneList(t *testing.T) {
 	go func() { defer wg.Done(); _, errs[0] = f.ListArias(context.Background()) }()
 	go func() { defer wg.Done(); _, errs[1] = f.FormsNamed(context.Background(), "ebac-x") }()
 	go func() { defer wg.Done(); errs[2] = f.RenewLeases(context.Background(), []string{"@nobody"}, time.Hour) }()
-	// All three are waiting on the daemon (or on a listing in flight).
-	time.Sleep(200 * time.Millisecond)
+	waitJoined(t, f, 0, 2)
 	close(fa.ListGate)
 	wg.Wait()
 	for i, err := range errs {
@@ -68,7 +84,7 @@ func TestListGlobalCopiesAndListsAgainOnceAnswered(t *testing.T) {
 		wg.Add(1)
 		go func(i int) { defer wg.Done(); got[i], _ = f.ListGlobal(context.Background()) }(i)
 	}
-	time.Sleep(100 * time.Millisecond)
+	waitJoined(t, f, 0, 1)
 	close(gate)
 	wg.Wait()
 	if lists != 1 {
@@ -108,10 +124,10 @@ func TestListGlobalWaiterOutlivesTheLeadersDeadline(t *testing.T) {
 	lctx, cancel := context.WithCancel(context.Background())
 	leader := make(chan error, 1)
 	go func() { _, err := f.ListGlobal(lctx); leader <- err }()
-	time.Sleep(50 * time.Millisecond)
+	waitJoined(t, f, 0, 0)
 	waiter := make(chan error, 1)
 	go func() { _, err := f.ListGlobal(context.Background()); waiter <- err }()
-	time.Sleep(50 * time.Millisecond)
+	waitJoined(t, f, 0, 1)
 	cancel()
 	if err := <-leader; !errors.Is(err, context.Canceled) {
 		t.Fatalf("leader: %v; want its own context's end", err)
@@ -218,16 +234,16 @@ func TestAListingAfterAMintOrKillIsFreshAndStillOneInFlight(t *testing.T) {
 	got := make([]*rpc.ListResponse, 3)
 	wg.Add(1)
 	go func() { defer wg.Done(); got[0], _ = f.ListGlobal(context.Background()) }()
-	time.Sleep(50 * time.Millisecond) // the first listing is in flight
+	waitJoined(t, f, 0, 0)
 	f.listChanged()
 	f.listChanged() // two mints inside one listing
 	for i := 1; i <= 2; i++ {
 		wg.Add(1)
 		go func(i int) { defer wg.Done(); got[i], _ = f.ListGlobal(context.Background()) }(i)
 	}
-	time.Sleep(50 * time.Millisecond)
+	waitJoined(t, f, 0, 2)
 	close(gate)
-	time.Sleep(50 * time.Millisecond)
+	waitJoined(t, f, 2, 1)
 	close(gate2)
 	wg.Wait()
 	if peak != 1 {
