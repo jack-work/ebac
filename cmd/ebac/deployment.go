@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"slices"
+	"strings"
 
 	"github.com/jack-work/ebac/internal/form"
 	"github.com/jack-work/ebac/internal/poll"
@@ -29,6 +30,9 @@ func configureDeployment() {
 }
 
 func missingConfig(critics func() ([]*model.Critic, error)) error {
+	if err := placeholderLeft(form.TrustedPath); err != nil {
+		return err
+	}
 	t := form.TrustedConfig()
 	needOperator := t.OperatorSender == ""
 	if needOperator {
@@ -42,6 +46,22 @@ func missingConfig(critics func() ([]*model.Critic, error)) error {
 		return errors.New(help)
 	}
 	fmt.Println("nothing missing")
+	return nil
+}
+
+func placeholderLeft(path string) error {
+	raw, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	for _, p := range []string{hostPlaceholder, operatorPlaceholder} {
+		if strings.Contains(string(raw), p) {
+			return fmt.Errorf("%s still says %s: put your own value there, everywhere it stands", path, p)
+		}
+	}
 	return nil
 }
 

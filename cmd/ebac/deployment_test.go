@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
@@ -123,5 +124,29 @@ func TestMissingConfigWithoutTheCriticList(t *testing.T) {
 	useConfig(t, `{"trusted":{"forge_hosts":["example.ghe.com"]}}`)
 	if err := missingConfig(func() ([]*model.Critic, error) { return nil, errors.New("no figaro") }); err == nil || !strings.Contains(err.Error(), operatorPlaceholder) {
 		t.Fatalf("got %v", err)
+	}
+}
+
+// ebac config missing names a placeholder of the pasted text that is still in the file, wherever it stands. RED if a
+// file pasted as it was printed, or with only one of its two host places filled in, reads as complete.
+func TestAPlaceholderLeftInTheFileIsMissing(t *testing.T) {
+	const operator = `"operator_sender":"` + testOperator + `"`
+	for _, c := range []struct{ name, config, want string }{
+		{"the host", `{"trusted":{"forge_hosts":["` + hostPlaceholder + `"],` + operator + `}}`, hostPlaceholder},
+		{"the host of the limits only", `{"trusted":{"forge_hosts":["example.ghe.com"],` + operator + `},"budget":{"credentials":{"github:` + hostPlaceholder + `":{}}}}`, hostPlaceholder},
+		{"the operator", `{"trusted":{"forge_hosts":["example.ghe.com"],"operator_sender":"` + operatorPlaceholder + `"}}`, operatorPlaceholder},
+		{"control, none", `{"trusted":{"forge_hosts":["example.ghe.com"],` + operator + `}}`, ""},
+	} {
+		path := useConfig(t, c.config)
+		err := cmdConfig(context.Background(), globals{}, []string{"missing"})
+		if c.want == "" {
+			if err != nil {
+				t.Errorf("%s: %v", c.name, err)
+			}
+			continue
+		}
+		if err == nil || !strings.HasPrefix(err.Error(), path+" still says "+c.want+":") {
+			t.Errorf("%s: %v, want it to name %s in %s", c.name, err, c.want, path)
+		}
 	}
 }

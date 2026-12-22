@@ -1,0 +1,3 @@
+# ebac config missing: id file old new package test-regex
+C1-placeholder-unseen	cmd/ebac/deployment.go	if strings.Contains(string(raw), p) {	if false && strings.Contains(string(raw), p) {	./cmd/ebac	^TestAPlaceholderLeftInTheFileIsMissing$
+C2-only-the-host	cmd/ebac/deployment.go	range []string{hostPlaceholder, operatorPlaceholder} {	range []string{hostPlaceholder} {	./cmd/ebac	^TestAPlaceholderLeftInTheFileIsMissing$
