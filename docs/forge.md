@@ -20,7 +20,7 @@ credential is chosen per call, not at construction). `NoCred` is the test seam f
 without one (`owner/repo#N`) resolves to and the only one the credential goes to: the first of
 `trusted.forge_hosts` in ebac's `config.json` that is not `github.com` and is not read anonymously. There is no
 built-in host. With none configured, a call that needs the credential fails before anything is sent and its error
-names the line to add (`ebac config missing` prints the same, with no daemon running); github.com read anonymously, keel and Teams need none.
+names the line to add (`ebac config missing` prints it too, with no daemon running); github.com read anonymously, keel and Teams need none.
 
 ## Credentials
 

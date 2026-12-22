@@ -88,6 +88,11 @@ func (p *Poller) call(ctx context.Context, w *model.Critic, req plugin.Request) 
 	if err != nil {
 		return nil, err
 	}
+	if req.Op == plugin.OpRound {
+		if err := CheckOperator(w); err != nil {
+			return nil, err
+		}
+	}
 	req.Critic = *w
 	req.Me, req.GH, req.Host, req.DryRun = p.Me, p.GH, p.Host, p.DryRun
 	req.CredHost, req.CredHostHelp = forge.CredHost(), forge.CredHostHelp()
@@ -291,6 +296,14 @@ func (p *Poller) pollRound(ctx context.Context, name string) (err error) {
 	})
 	p.quiet = quietRound(rep, err)
 	return err
+}
+
+func CheckOperator(w *model.Critic) error {
+	if w.SourceName() != "teams-chat" && w.SourceName() != model.SourceTeamsLive {
+		return nil
+	}
+	rules, _ := Rules(w)
+	return rules.CheckOperator()
 }
 
 func (p *Poller) Quiet() bool { return p.quiet }

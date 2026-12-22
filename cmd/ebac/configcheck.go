@@ -15,7 +15,13 @@ import (
 // (rework step 3's proof). Exit status 1 when they differ.
 func cmdConfig(ctx context.Context, g globals, args []string) error {
 	if len(args) == 1 && args[0] == "missing" {
-		return missingConfig()
+		return missingConfig(func() ([]*model.Critic, error) {
+			st, err := form.NewStore(figaro.NewFigaro(g.figaro))
+			if err != nil {
+				return nil, err
+			}
+			return st.ListCritics(ctx)
+		})
 	}
 	if len(args) == 0 || args[0] != "check" {
 		return fmt.Errorf("usage: ebac config check | missing")

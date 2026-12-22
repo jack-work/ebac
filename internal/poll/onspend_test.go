@@ -3,12 +3,14 @@ package poll
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
 
 	"github.com/jack-work/ebac/sdk/forge"
 	"github.com/jack-work/ebac/sdk/model"
 	"github.com/jack-work/ebac/sdk/plugin"
+	"github.com/jack-work/ebac/sdk/trigger"
 )
 
 type spendCaller struct{ rep *plugin.Reply }
@@ -87,6 +89,41 @@ func TestCallSendsTheCredHost(t *testing.T) {
 		}
 		if got.CredHost != c.host || got.CredHostHelp != c.help {
 			t.Errorf("sent %q, %q, want %q, %q", got.CredHost, got.CredHostHelp, c.host, c.help)
+		}
+	}
+}
+
+// Without an operator configured a Teams critic whose rules name him reads nothing: with the owner unknown, his own
+// messages would wake the seat. Every other critic, a keel one above all, runs as before. RED if the round reaches
+// the plugin, or if a critic that reads no Teams starts to ask for the value.
+func TestTeamsRoundNeedsTheOperator(t *testing.T) {
+	old := trigger.Operator()
+	t.Cleanup(func() { trigger.SetOperator(old, "") })
+	const sender = "8:orgid:00000000-0000-0000-0000-0000000000c1"
+	named := json.RawMessage(`[{"not_from":"operator","action":"wake"},{"default":true,"action":"record"}]`)
+	unnamed := json.RawMessage(`[{"default":true,"action":"wake"}]`)
+	for _, c := range []struct {
+		name, source, operator string
+		rules                  json.RawMessage
+		want                   bool
+	}{
+		{"teams, default rules, not set", "teams-chat", "", nil, false},
+		{"teams, own rules naming him, not set", model.SourceTeamsLive, "", named, false},
+		{"teams, rules without him, not set", "teams-chat", "", unnamed, true},
+		{"teams, set", "teams-chat", sender, nil, true},
+		{"keel, not set", "keel-threads", "", nil, true},
+		{"keel, rules naming him, not set", "keel-threads", "", named, true},
+		{"github cache, not set", model.SourceGHCache, "", nil, true},
+	} {
+		trigger.SetOperator(c.operator, "how to configure one")
+		var got plugin.Request
+		p := &Poller{Plugins: requestCaller{&got}}
+		_, err := p.call(context.Background(), &model.Critic{Name: "c", Source: c.source, Trigger: c.rules}, plugin.Request{Op: plugin.OpRound})
+		if ran := got.Op != ""; ran != c.want || (err == nil) != c.want {
+			t.Errorf("%s: plugin ran %v, err %v", c.name, ran, err)
+		}
+		if err != nil && (!errors.Is(err, trigger.ErrNoOperator) || !strings.Contains(err.Error(), "how to configure one")) {
+			t.Errorf("%s: error %v", c.name, err)
 		}
 	}
 }

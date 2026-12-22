@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"regexp"
 	"slices"
 	"strings"
 	"unicode"
@@ -36,6 +37,9 @@ type Trusted struct {
 	// form budget is derived from it (FormStateBudget).
 	FigaroSegmentSize int    `json:"figaro_segment_size,omitempty"`
 	PraxisSignature   string `json:"praxis_signature,omitempty"`
+	// OperatorSender is the owner's Teams sender id (8:orgid:<guid>), what
+	// "operator" in a trigger rule means.
+	OperatorSender string `json:"operator_sender,omitempty"`
 }
 
 // DefaultFigaroSegmentSize is figaro's own default segment_size (2 MiB).
@@ -117,11 +121,16 @@ func LoadTrusted(path string) (Trusted, error) {
 	if err := f.Trusted.checkForgeCreds(); err != nil {
 		return Trusted{}, fmt.Errorf("%s: %w", path, err)
 	}
+	if s := f.Trusted.OperatorSender; s != "" && !teamsSender.MatchString(s) {
+		return Trusted{}, fmt.Errorf("%s: operator_sender %q: want a Teams sender id (8:orgid:<guid>)", path, s)
+	}
 	if strings.ContainsFunc(f.Trusted.PraxisSignature, unicode.IsControl) {
 		return Trusted{}, fmt.Errorf("%s: praxis_signature must be one line with no control characters", path)
 	}
 	return *f.Trusted, nil
 }
+
+var teamsSender = regexp.MustCompile(`^(?i)8:orgid:[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$`)
 
 const (
 	CredBandCred  = "band-cred"

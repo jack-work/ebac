@@ -171,7 +171,7 @@ func main() {
 	args := rest[1:]
 	installLocator(cmd)
 	form.PreferRootElseUserTrusted()
-	configureCredHost()
+	configureDeployment()
 	if g.host == "" {
 		g.host = forge.CredHost()
 	}

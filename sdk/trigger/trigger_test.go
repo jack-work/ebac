@@ -2,11 +2,16 @@ package trigger
 
 import (
 	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
 
 	"github.com/jack-work/ebac/sdk/model"
 )
+
+const testOperator = "8:orgid:00000000-0000-0000-0000-0000000000c1"
+
+func init() { SetOperator(testOperator, "") }
 
 func mustParse(t *testing.T, s string) Rules {
 	t.Helper()
@@ -33,14 +38,14 @@ func tierOf(rs Rules, e model.Event) string {
 }
 
 var (
-	owner   = model.Event{Kind: "teams_new", Author: "Ada Example", AuthorID: OperatorSender, Text: "owner note"}
+	owner   = model.Event{Kind: "teams_new", Author: "Ada Example", AuthorID: testOperator, Text: "owner note"}
 	usera2  = model.Event{Kind: "teams_new", Author: "UserA2", AuthorID: "8:orgid:00000000-0000-0000-0000-00000000000a", Text: "Please LOOK at the build"}
 	comment = model.Event{Kind: model.EvCommentNew, Author: "userq", Text: "first line\nsecond line says SHIP", Tier: model.TierRecord}
 )
 
 func TestFromMatchesNameIDGuidAndOperator(t *testing.T) {
-	for _, from := range []string{"operator", "OPERATOR", "Ada Example", "ada example", OperatorSender,
-		strings.ToUpper(OperatorSender), "bc3cb0f4-1239-4ec7-a528-4913522f79c5"} {
+	for _, from := range []string{"operator", "OPERATOR", "Ada Example", "ada example", testOperator,
+		strings.ToUpper(testOperator), "00000000-0000-0000-0000-0000000000c1"} {
 		rs := mustParse(t, `[{"from":`+string(mustJSON(from))+`,"action":"record"},{"default":true,"action":"wake"}]`)
 		if got := tierOf(rs, owner); got != "record" {
 			t.Errorf("from %q: owner -> %s; want record", from, got)
@@ -48,6 +53,34 @@ func TestFromMatchesNameIDGuidAndOperator(t *testing.T) {
 		if got := tierOf(rs, usera2); got != "wake" {
 			t.Errorf("from %q: control usera2 -> %s; want wake", from, got)
 		}
+	}
+}
+
+// With no operator configured the word matches nobody, not even a sender with no id, and a set that names him says so.
+// RED if "operator" falls back to anyone.
+func TestTheOperatorNotConfigured(t *testing.T) {
+	SetOperator("", "how to configure one")
+	defer SetOperator(testOperator, "")
+	for _, e := range []model.Event{owner, usera2, {Author: "operator"}, {}} {
+		if senderIs("operator", e) {
+			t.Errorf("operator matched %+v", e)
+		}
+	}
+	for _, s := range []string{`[{"from":" Operator ","action":"record"},{"default":true,"action":"wake"}]`,
+		`[{"not_from":["a","operator"],"action":"drop"},{"default":true,"action":"wake"}]`} {
+		if err := mustParse(t, s).CheckOperator(); !errors.Is(err, ErrNoOperator) || !strings.Contains(err.Error(), "how to configure one") {
+			t.Errorf("%s: %v", s, err)
+		}
+	}
+	if err := Teams().CheckOperator(); !errors.Is(err, ErrNoOperator) {
+		t.Errorf("the default Teams set: %v", err)
+	}
+	if err := SourceDefault().CheckOperator(); err != nil {
+		t.Errorf("control, a set that does not name him: %v", err)
+	}
+	SetOperator(testOperator, "")
+	if err := Teams().CheckOperator(); err != nil {
+		t.Errorf("control, configured: %v", err)
 	}
 }
 

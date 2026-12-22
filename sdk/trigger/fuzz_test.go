@@ -186,7 +186,7 @@ func FuzzStampRole(f *testing.F) {
 }
 
 func FuzzSenderMatch(f *testing.F) {
-	f.Add("operator", "Ada Example", OperatorSender)
+	f.Add("operator", "Ada Example", testOperator)
 	f.Add("Alice", "alice", "")
 	f.Add("\u00dc", "\u00fc", "")
 	f.Add("\u212a", "k", "")

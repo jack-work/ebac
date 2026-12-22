@@ -16,7 +16,7 @@
 // Match fields (all given fields must match; a list matches if any entry does):
 //
 //	from      the sender's display name, sender id or bare guid, case-insensitive;
-//	          the word "operator" is the owner (OperatorSender, the Teams id).
+//	          the word "operator" is the owner (SetOperator, his Teams sender id).
 //	not_from  matches when the sender is NONE of these.
 //	contains  case-insensitive substrings of the full message text.
 //	regex     a Go regular expression over the full text (add (?i) for case).
@@ -42,16 +42,53 @@ package trigger
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
+	"sync/atomic"
 
 	"github.com/jack-work/ebac/sdk/model"
 )
 
-// OperatorSender is the owner's Teams sender id; `from: operator` matches it,
-// the bare guid, or either in any case.
-const OperatorSender = "8:orgid:bc3cb0f4-1239-4ec7-a528-4913522f79c5"
+var ErrNoOperator = errors.New("no operator_sender is configured and this critic's trigger rules name the operator, so its chat was not read and no rule acted")
+
+type operatorID struct{ sender, help string }
+
+var operator atomic.Pointer[operatorID]
+
+func SetOperator(sender, help string) { operator.Store(&operatorID{sender, help}) }
+
+func Operator() string {
+	if o := operator.Load(); o != nil {
+		return o.sender
+	}
+	return ""
+}
+
+func (rs Rules) CheckOperator() error {
+	if Operator() != "" || !rs.nameOperator() {
+		return nil
+	}
+	if o := operator.Load(); o != nil && o.help != "" {
+		return fmt.Errorf("%w: %s", ErrNoOperator, o.help)
+	}
+	return ErrNoOperator
+}
+
+func (rs Rules) nameOperator() bool {
+	for _, r := range rs {
+		for _, n := range append(slices.Clone(r.From), r.NotFrom...) {
+			if isOperator(n) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func isOperator(name string) bool { return strings.EqualFold(strings.TrimSpace(name), "operator") }
 
 // FormKey is the role-form key the rules live in; ErrorKey says why the
 // current value is not in force.
@@ -334,8 +371,10 @@ func senderIs(name string, e model.Event) bool {
 	if name == "" {
 		return false
 	}
-	if strings.EqualFold(name, "operator") {
-		name = OperatorSender
+	if isOperator(name) {
+		if name = Operator(); name == "" {
+			return false
+		}
 	}
 	id := strings.ToLower(e.AuthorID)
 	low := strings.ToLower(name)

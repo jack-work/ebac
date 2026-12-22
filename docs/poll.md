@@ -68,6 +68,9 @@ The critic's state is its role form ([form-state.md](form-state.md)).
 `Classify` is the core's decision for every source: the critic's trigger rules set each event's tier or drop
 it. A broken rule set never silences or fails a round. The last good set stays in force (else the source's
 default set) and the parse error is written to the form key `trigger_error`, which the first good set removes.
+"operator" in a rule is `trusted.operator_sender`, the owner's Teams sender id, from ebac's `config.json`. Without it a Teams critic
+whose rules name him fails its rounds before the chat is read, and `ebac config missing` prints the line to add.
+Only the core knows the operator: it applies the rules, and a plugin is not told who he is.
 
 ## Two-phase rounds
 

@@ -199,3 +199,20 @@ func TestCredHost(t *testing.T) {
 		}
 	}
 }
+
+func TestOperatorSenderIsATeamsSenderID(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "c.json")
+	for id, ok := range map[string]bool{
+		"8:orgid:00000000-0000-0000-0000-0000000000c1": true,
+		"":                                     true,
+		"00000000-0000-0000-0000-0000000000c1": false,
+		"8:orgid:YOUR-DIRECTORY-ID":            false,
+		"Ada Example":                          false,
+	} {
+		_ = os.WriteFile(p, []byte(`{"trusted":{"operator_sender":"`+id+`"}}`), 0o600)
+		tr, err := LoadTrusted(p)
+		if (err == nil) != ok || ok && tr.OperatorSender != id {
+			t.Errorf("%q: %q, %v", id, tr.OperatorSender, err)
+		}
+	}
+}
