@@ -167,6 +167,10 @@ func (f *Figaro) FormNew(ctx context.Context, name string) (string, error) {
 	return f.FormNewLease(ctx, name, FormLease)
 }
 
+func (f *Figaro) FormNewUnleased(ctx context.Context, name string) (string, error) {
+	return f.formCreate(ctx, name)
+}
+
 // formCreate mints a form named name, with no lifetime: system.ttl is
 // owner-held, so FormNewLease sets it through the lifetime broker.
 func (f *Figaro) formCreate(ctx context.Context, name string) (string, error) {

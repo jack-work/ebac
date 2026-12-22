@@ -132,7 +132,7 @@ func probeWrite(ctx context.Context, fig *figaro.Figaro, raw bool) (string, erro
 	if err != nil {
 		return "", err
 	}
-	id, err := fig.FormNew(ctx, "ebac-probe")
+	id, err := fig.FormNewUnleased(ctx, "ebac-probe")
 	if err != nil {
 		return "", fmt.Errorf("mint: %w", err)
 	}
