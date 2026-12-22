@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/jack-work/ebac/internal/livetest"
+	"strings"
 	"testing"
 	"time"
 )
@@ -245,7 +246,7 @@ func TestSpreadFailedRenewalStaysDue(t *testing.T) {
 	}
 }
 
-// pickDue: no cap renews every due form; a cap keeps the forms with no lifetime first, then the nearest deadlines.
+// renewDue: no cap renews every due form; a cap keeps the forms with no lifetime first, then the nearest deadlines.
 func TestPickDueCapsNearestDeadlineFirst(t *testing.T) {
 	var due []dueLease
 	for i := 0; i < 30; i++ {
@@ -267,6 +268,47 @@ func TestPickDueCapsNearestDeadlineFirst(t *testing.T) {
 			t.Fatalf("cap 20: %s (deadline %d) renewed before a nearer one", got[i].id, got[i].expMS)
 		}
 	}
+}
+
+// A form that is due in every round and never renewed takes no place under the cap, however early it sorts, or
+// enough of them would hold every place for good: one older than the broker's longest ttl, and one the broker refuses
+// (with no lifetime, so it sorts before all). A broker that does not answer still uses the places up: the round ends.
+func TestOnlyARenewalTheBrokerGrantsTakesAPlace(t *testing.T) {
+	forms := func(prefix string, ttl time.Duration, hasTTL bool) []dueLease {
+		var out []dueLease
+		for i := 0; i < 25; i++ {
+			out = append(out, dueLease{id: fmt.Sprintf("%s%02d", prefix, i), ttl: ttl, expMS: int64(i), hasTTL: hasTTL})
+		}
+		return out
+	}
+	for _, c := range []struct {
+		name    string
+		first   []dueLease
+		refused bool
+		want    int
+	}{
+		{"older than the broker's longest ttl", forms("@old", BrokerMaxTTL+time.Second, true), false, 20},
+		{"refused by the broker", forms("@refused", time.Hour, false), true, 20},
+		{"asked, no answer", forms("@silent", time.Hour, false), false, 0},
+	} {
+		renewed := 0
+		renewDue(append(c.first, forms("@young", BrokerMaxTTL, true)...), 20, func(d dueLease) bool {
+			if strings.HasPrefix(d.id, "@young") {
+				renewed++
+				return false
+			}
+			return c.refused
+		})
+		if renewed != c.want {
+			t.Errorf("%s: %d of the other forms renewed, want %d", c.name, renewed, c.want)
+		}
+	}
+}
+
+func pickDue(due []dueLease, roundCap int) []dueLease {
+	var got []dueLease
+	renewDue(due, roundCap, func(d dueLease) bool { got = append(got, d); return false })
+	return got
 }
 
 // After a gap with no rounds (the daemon down 30 h) every child is due at once: the rounds that follow renew at most

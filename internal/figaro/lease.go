@@ -158,11 +158,17 @@ var (
 // ignored: the lease is a week long precisely so that a bad hour costs
 // nothing, and figaro's keepalive still holds a form that is read.
 func (f *Figaro) setLease(ctx context.Context, id string, ttl time.Duration) error {
+	_ = f.askLease(ctx, id, ttl)
+	return nil
+}
+
+func (f *Figaro) askLease(ctx context.Context, id string, ttl time.Duration) error {
 	v := ttl.String()
-	if err := f.lifetime(ctx, id, systemTTLKey, &v); err != nil && !lifetimeWarned.Swap(true) {
+	err := f.lifetime(ctx, id, systemTTLKey, &v)
+	if err != nil && !lifetimeWarned.Swap(true) {
 		fmt.Fprintf(lifetimeLog, "ebac: lifetime broker %s: %v (further broker failures are not logged)\n", LifetimeSock, err)
 	}
-	return nil
+	return err
 }
 
 // lifetime sets (or, with a nil value, unsets) a lifetime key through the broker.
@@ -338,9 +344,12 @@ func (f *Figaro) renewLeases(ctx context.Context, ids []string, lease time.Durat
 			due = append(due, dueLease{id: r.ID, ttl: ttl, expMS: r.ExpiresAt, hasTTL: r.TTLMS > 0})
 		}
 	}
-	for _, d := range pickDue(due, roundCap) {
-		f.renewTo(ctx, d.id, d.ttl)
-	}
+	renewDue(due, roundCap, func(d dueLease) bool {
+		if d.ttl > BrokerMaxTTL {
+			return !f.renewTo(ctx, d.id, d.ttl)
+		}
+		return errors.Is(f.askLease(ctx, d.id, d.ttl), errBrokerRefused)
+	})
 	return nil
 }
 
@@ -352,17 +361,26 @@ type dueLease struct {
 	hasTTL bool
 }
 
-// pickDue is the renewals one round makes: all of them when roundCap <= 0, else at most roundCap, a form with no
-// lifetime first, then the nearest deadline first (the rest stay due for the next round).
-func pickDue(due []dueLease, roundCap int) []dueLease {
-	if roundCap <= 0 || len(due) <= roundCap {
-		return due
+func renewDue(due []dueLease, roundCap int, renew func(dueLease) (refused bool)) {
+	if roundCap > 0 {
+		sort.SliceStable(due, func(i, j int) bool {
+			if due[i].hasTTL != due[j].hasTTL {
+				return !due[i].hasTTL
+			}
+			return due[i].expMS < due[j].expMS
+		})
 	}
-	sort.SliceStable(due, func(i, j int) bool {
-		if due[i].hasTTL != due[j].hasTTL {
-			return !due[i].hasTTL
+	places := 0
+	for _, d := range due {
+		if d.ttl > BrokerMaxTTL {
+			renew(d)
+			continue
 		}
-		return due[i].expMS < due[j].expMS
-	})
-	return due[:roundCap]
+		if roundCap > 0 && places == roundCap {
+			continue
+		}
+		if !renew(d) {
+			places++
+		}
+	}
 }

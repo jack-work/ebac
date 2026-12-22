@@ -1,0 +1,4 @@
+# the bulk renewal cap: id file old new package test-regex
+L1-farthest-first	internal/figaro/lease.go	return due[i].expMS < due[j].expMS	return due[i].expMS > due[j].expMS	./internal/figaro	^TestPickDueCapsNearestDeadlineFirst$
+L2-unrenewable-counts	internal/figaro/lease.go	\t\tif d.ttl > BrokerMaxTTL {\n\t\t\trenew(d)	\t\tif false {\n\t\t\trenew(d)	./internal/figaro	^TestOnlyARenewalTheBrokerGrantsTakesAPlace$
+L3-refused-counts	internal/figaro/lease.go	if !renew(d) {	if renew(d); true {	./internal/figaro	^TestOnlyARenewalTheBrokerGrantsTakesAPlace$
