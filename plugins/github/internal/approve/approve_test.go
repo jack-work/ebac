@@ -741,3 +741,22 @@ func TestGHRunsNothingWithoutAForgeHost(t *testing.T) {
 		t.Errorf("control, a host and a credential: started %v, want band-cred first", ran)
 	}
 }
+
+// Approve takes a repo as exactly owner/name. RED if it starts anything for another value.
+func TestApproveTakesOwnerSlashName(t *testing.T) {
+	orig := forge.ExecCommandContext
+	t.Cleanup(func() { forge.ExecCommandContext = orig })
+	started := 0
+	forge.ExecCommandContext = func(ctx context.Context, _ string, _ ...string) *exec.Cmd {
+		started++
+		return exec.CommandContext(ctx, "true")
+	}
+	for repo, ok := range map[string]bool{"acme/widget": true, "": false, "example.com/acme/widget": false, "https://example.com/acme/widget": false,
+		"git@example.com:acme/widget": false} {
+		started = 0
+		err := (&GH{Repo: repo, Host: "example.ghe.com", Bin: "gh", Timeout: time.Minute}).Approve(context.Background(), 1, "body")
+		if (err == nil) != ok || (started == 1) != ok {
+			t.Errorf("%q: err %v, started %d", repo, err, started)
+		}
+	}
+}

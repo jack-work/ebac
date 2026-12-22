@@ -235,6 +235,9 @@ func MarkStamped(reviews map[string]*model.Review) {
 
 // ListPRs finds pull requests matching a filter, for `ebac discover`.
 func (g *GH) ListPRs(ctx context.Context, repo, author, state string, limit int) ([]model.PRRef, error) {
+	if err := model.CheckRepo(repo); err != nil {
+		return nil, err
+	}
 	args := []string{"pr", "list", "--repo", repo, "--state", state,
 		"--limit", strconv.Itoa(limit), "--json", "number,url,title,isDraft,author,updatedAt"}
 	if author != "" {
@@ -271,6 +274,9 @@ func (g *GH) ListPRs(ctx context.Context, repo, author, state string, limit int)
 // CreateIssue files a bug. Develop-mode arias use this to report defects in
 // the harness itself rather than silently working around them.
 func (g *GH) CreateIssue(ctx context.Context, repo, title, body string, labels []string) (string, error) {
+	if err := model.CheckRepo(repo); err != nil {
+		return "", err
+	}
 	args := []string{"issue", "create", "--repo", repo, "--title", title, "--body-file", "-"}
 	for _, l := range labels {
 		args = append(args, "--label", l)

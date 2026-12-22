@@ -1,2 +1,5 @@
-# the approval's gh needs the configured forge host: id file old new package test-regex
+# the credential's host and repo: id file old new package test-regex
 H1-empty-host-runs	plugins/github/internal/approve/gh.go	if g.Host == "" {	if false {	./plugins/github/internal/approve	^TestGHRunsNothingWithoutAForgeHost$
+R1-list-any-repo	sdk/forge/gh.go	limit int) ([]model.PRRef, error) {\n\tif err := model.CheckRepo(repo); err != nil {	limit int) ([]model.PRRef, error) {\n\tif err := error(nil); err != nil {	./sdk/forge	^TestARepoIsOwnerSlashName$
+R2-issue-any-repo	sdk/forge/gh.go	labels []string) (string, error) {\n\tif err := model.CheckRepo(repo); err != nil {	labels []string) (string, error) {\n\tif err := error(nil); err != nil {	./sdk/forge	^TestARepoIsOwnerSlashName$
+R3-approve-any-repo	plugins/github/internal/approve/gh.go	if err := model.CheckRepo(g.Repo); err != nil {	if err := error(nil); err != nil {	./plugins/github/internal/approve	^TestApproveTakesOwnerSlashName$

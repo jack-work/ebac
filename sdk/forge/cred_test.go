@@ -186,3 +186,59 @@ func TestNoForgeHostConfiguredSendsNothing(t *testing.T) {
 		t.Fatalf("something was sent: exec %v, dial %v", ran, dialled)
 	}
 }
+
+// ListPRs and CreateIssue take a repo as exactly owner/name. RED if either starts anything, band-cred or gh, for
+// another value.
+func TestARepoIsOwnerSlashName(t *testing.T) {
+	withCredHost(t, "example.ghe.com")
+	t.Setenv("EBAC_BAND_CRED_SOCKET", "")
+	orig := ExecCommandContext
+	t.Cleanup(func() { ExecCommandContext = orig })
+	var started []string
+	ExecCommandContext = func(ctx context.Context, bin string, _ ...string) *exec.Cmd {
+		started = append(started, bin)
+		return exec.CommandContext(ctx, "echo", "[]")
+	}
+	calls := map[string]func(g *GH, repo string) error{
+		"ListPRs": func(g *GH, repo string) error {
+			_, err := g.ListPRs(context.Background(), repo, "", "open", 1)
+			return err
+		},
+		"CreateIssue": func(g *GH, repo string) error {
+			_, err := g.CreateIssue(context.Background(), repo, "title", "body", nil)
+			return err
+		},
+	}
+	for name, call := range calls {
+		for _, c := range []struct {
+			repo string
+			ok   bool
+		}{
+			{"acme/widget", true},
+			{"acme_corp/widget.js", true},
+			{"", false},
+			{"acme", false},
+			{"acme/", false},
+			{"/widget", false},
+			{"example.com/acme/widget", false},
+			{"https://example.com/acme/widget", false},
+			{"git@example.com:acme/widget", false},
+			{"acme/widget\n", false},
+		} {
+			for _, noCred := range []bool{true, false} {
+				started = nil
+				g := NewGH("gh", "example.ghe.com")
+				g.NoCred, g.WriteGap = noCred, 0
+				err := call(g, c.repo)
+				switch {
+				case !c.ok && (err == nil || len(started) != 0):
+					t.Errorf("%s %q: err %v, started %v; want a refusal and nothing started", name, c.repo, err, started)
+				case c.ok && noCred && (err != nil || len(started) != 1 || started[0] != "gh"):
+					t.Errorf("%s %q: err %v, started %v; want gh", name, c.repo, err, started)
+				case c.ok && !noCred && (len(started) == 0 || started[0] != "band-cred"):
+					t.Errorf("%s %q: started %v; want band-cred first", name, c.repo, started)
+				}
+			}
+		}
+	}
+}

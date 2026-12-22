@@ -94,6 +94,9 @@ func (g *GH) Reviews(ctx context.Context, n int) ([]Review, error) {
 
 // Approve posts an APPROVE review on a pull request of Repo: the one write.
 func (g *GH) Approve(ctx context.Context, n int, body string) error {
+	if err := model.CheckRepo(g.Repo); err != nil {
+		return err
+	}
 	_, err := g.run(ctx, []string{"pr", "review", strconv.Itoa(n), "--repo", g.Repo, "--approve", "--body", body})
 	return err
 }

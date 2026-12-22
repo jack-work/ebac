@@ -87,6 +87,14 @@ func ParsePRRef(s string) (PRRef, error) {
 // forgeName is what a forge allows in an owner or repo name (FuzzParsePRRef found " " and "#" accepted).
 var forgeName = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
 
+func CheckRepo(repo string) error {
+	owner, name, ok := strings.Cut(repo, "/")
+	if !ok || !forgeName.MatchString(owner) || !forgeName.MatchString(name) {
+		return fmt.Errorf("repo %q: want owner/name", repo)
+	}
+	return nil
+}
+
 // checkPRRef refuses a parsed reference that names no PR: an owner or repo that is empty or holds a
 // character no forge allows (a '/', a space, '#'), or a number below 1 (FuzzParsePRRef found "a/b#0", "/#1" and "a/b/c#1" accepted).
 func checkPRRef(s string, r PRRef) (PRRef, error) {
