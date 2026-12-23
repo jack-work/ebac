@@ -1,0 +1,17 @@
+# unfinished posts are judged every round, and only young ones go: id file old new package test-regex
+OR1-a-failed-post-is-left	internal/poll/outbox.go	failed = append(failed, id)	_ = id	./internal/poll	^TestAPostIsRetriedThoughItsErrorRepeats$
+OR2-failed-first	internal/poll/outbox.go	return append(fresh, failed...)	return append(failed, fresh...)	./internal/poll	^TestUnfinishedPostsWithoutAnErrorGoFirst$
+AG1-a-receipt-makes-it-new	internal/poll/outbox_age.go	strings.Cut(rest, "."); seatFields[field] {	strings.Cut(rest, "."); field != "" {	./internal/poll	^TestWhichPostsAreYoungEnough$
+AG2-unwritten-goes	internal/poll/outbox_age.go	a.written[id] && look >= 0	look >= 0	./internal/poll	^TestWhichPostsAreYoungEnough$
+AG3-any-look-will-do	internal/poll/outbox_age.go	look >= 0 && look <= model.PostLife	look >= 0	./internal/poll	^TestTheFirstRoundAfterAnUpdateSendsNothingOld$|^TestWhichPostsAreYoungEnough$
+AG4-a-look-from-the-future	internal/poll/outbox_age.go	look >= 0 && look <= model.PostLife	look <= model.PostLife	./internal/poll	^TestWhichPostsAreYoungEnough$
+AG5-no-limit	internal/poll/outbox_age.go	if a.now.Sub(at) <= model.PostLife {	if true {	./internal/poll	^TestWhichPostsAreYoungEnough$
+AG6-a-whole-write-makes-all-new	internal/poll/outbox_age.go	o.Set["post"]; whole {	o.Set["post"]; false && whole {	./internal/poll	^TestWhichPostsAreYoungEnough$
+AG7-at-from-the-future	sdk/model/post.go	return t, t.Sub(now) <= postClockSkew	return t, true	./internal/poll	^TestWhichPostsAreYoungEnough$
+AG8-id-from-the-future	sdk/model/post.go	t.After(firstPostID) && t.Sub(now) <= postClockSkew	t.After(firstPostID)	./internal/poll	^TestWhichPostsAreYoungEnough$
+AG9-the-look-is-not-kept	internal/poll/outbox_age.go	a.dated[id] = a.since	_ = id	./internal/poll	^TestAPostWithoutAnAgeIsRetried$
+AG10-no-look-is-written	internal/poll/outbox.go	since.Version, now\n	since.Version, w.Runtime.OutboxAt\n	./internal/poll	^TestTheFirstRoundAfterAnUpdateSendsNothingOld$
+AG11-landed-not-seen	internal/poll/outbox_age.go	w.Name, id)); landed {	w.Name, id)); false && landed {	./internal/poll	^TestAHeldPostThatLandedIsToldAsSent$
+AG12-id-read-as-any-time	sdk/model/post.go	t.After(firstPostID) && t.Sub(now)	t.Sub(now)	./internal/poll	^TestWhichPostsAreYoungEnough$
+AG13-a-finished-post-goes	internal/poll/outbox.go	case post == nil || post.Terminal():	case post == nil:	./internal/poll	^TestTheCommandOfAHeldPostSendsItOnce$
+AG14-held-for-good	internal/poll/outbox_age.go	p.Held, p.HeldAt = "", ""\n\t}\n\treturn why	_ = p\n\t}\n\treturn why	./internal/poll	^TestWhichPostsAreYoungEnough$

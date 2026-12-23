@@ -7,21 +7,46 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // The outbox: the review interface, through the form.
 //
 // A seat (or `ebac post`) writes post.<id> onto the critic's form. Each round
-// the poller reads every patch since its watermark, posts what is new to the
-// forge, and writes the receipt back onto the same post, in the same patch as
-// the new watermark. A post that did not reach an end gets a receipt
-// (attempts, error) too, and that receipt is itself a patch past the
-// watermark, so the next round sees the post again: retry needs no other
-// bookkeeping. If the round's patch is lost, neither moves. A hidden marker in
-// every body makes a post that landed but was never acked (a crash, a second
-// ebac) recognisable instead of posted twice.
+// the poller takes every unfinished post on it that is young enough as far as
+// it goes, and writes the receipt back onto the same post (attempts, error
+// too), so a post that did not reach an end is judged again next round. If the
+// round's patch is lost, so is the receipt: a hidden marker in every body makes
+// a post that landed but was never acked (a crash, a second ebac) recognisable
+// instead of posted twice.
 
 const maxPostAttempts = 5
+
+// PostLife is how long after it was queued a post may still be sent.
+const PostLife = 24 * time.Hour
+
+const postClockSkew = 5 * time.Minute
+
+// PostQueuedAt is when a post was queued: its at, else the time in the id
+// `ebac post` gives by default (NewPostID). known is false when neither says,
+// or says a time in the future.
+func PostQueuedAt(id string, p *Post, now time.Time) (at time.Time, known bool) {
+	if t, err := time.Parse(time.RFC3339, p.At); err == nil {
+		return t, t.Sub(now) <= postClockSkew
+	}
+	n, err := strconv.ParseInt(strings.TrimPrefix(id, "p"), 36, 64)
+	if err != nil || !strings.HasPrefix(id, "p") {
+		return time.Time{}, false
+	}
+	t := time.Unix(0, n)
+	return t, t.After(firstPostID) && t.Sub(now) <= postClockSkew
+}
+
+var firstPostID = time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC)
+
+func NewPostID(now time.Time) string {
+	return "p" + strconv.FormatInt(now.UnixNano(), 36)
+}
 
 type Post struct {
 	PR      string `json:"pr"`
@@ -38,6 +63,8 @@ type Post struct {
 	// Rev, keel only, with Path and Line: anchor the new thread on the diff
 	// view at this commit instead of the file at main's head.
 	Rev string `json:"rev,omitempty"`
+	// At is when the post was queued, RFC 3339: `ebac post` writes it.
+	At string `json:"at,omitempty"`
 	// ByAria and ByRole, keel only: the seat that wrote the post. keel's
 	// write endpoint stamps every comment with them ("jack via Figaro <aria8>
 	// (<role>): "), so the thread names its writer, never ebac.
@@ -59,6 +86,10 @@ type Post struct {
 	Refused  string       `json:"refused,omitempty"`
 	Error    string       `json:"error,omitempty"`
 	Attempts int          `json:"attempts,omitempty"`
+	// Held says why ebac does not send the post by itself, and the command
+	// that does, since HeldAt. A held post is neither sent nor refused.
+	Held   string `json:"held,omitempty"`
+	HeldAt string `json:"held_at,omitempty"`
 }
 
 type PostReceipt struct {

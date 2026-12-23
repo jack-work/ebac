@@ -50,11 +50,12 @@ func TestPrunePostsKeepsUnfinishedAndRecent(t *testing.T) {
 		"recent": model.MustJSON(map[string]any{"pr": "a/b#1", "body": "x", "sent": map[string]string{"url": "u"}, "done_at": now.Add(-10 * time.Minute).Format(time.RFC3339)}),
 		"old":    model.MustJSON(map[string]any{"pr": "a/b#1", "body": "x", "sent": map[string]string{"url": "u"}, "done_at": now.Add(-2 * time.Hour).Format(time.RFC3339)}),
 		"legacy": model.MustJSON(map[string]any{"pr": "a/b#1", "body": "x", "refused": "no"}),
+		"bare":   model.MustJSON(map[string]any{"at": now.Format(time.RFC3339)}),
 	}
 	if !prunePosts(posts, now) {
 		t.Fatal("nothing pruned")
 	}
-	for id, want := range map[string]bool{"open": true, "recent": true, "old": false, "legacy": false} {
+	for id, want := range map[string]bool{"open": true, "recent": true, "old": false, "legacy": false, "bare": false} {
 		if _, ok := posts[id]; ok != want {
 			t.Errorf("%s present=%v, want %v", id, ok, want)
 		}
@@ -141,6 +142,31 @@ func TestAnUnsentPostKeepsItsText(t *testing.T) {
 				t.Errorf("%s: post %s is %s, want %s: %.200s", c.description, id, got, want, c.posts[id])
 			}
 		}
+	}
+}
+
+// A held post waits for a person: it stays whole for thirty days, under the same byte limit, and is then gone.
+func TestAHeldPostStaysAMonth(t *testing.T) {
+	now := time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC)
+	held := func(age time.Duration, body string) json.RawMessage {
+		return model.MustJSON(map[string]any{"pr": "a/b#1", "body": body, "held": "too old", "held_at": now.Add(-age).Format(time.RFC3339)})
+	}
+	const day = 24 * time.Hour
+	posts := map[string]json.RawMessage{"week": held(7*day, "text"), "month": held(30*day, "text"), "big": held(day, strings.Repeat("x", 60*1024)),
+		"half": model.MustJSON(map[string]any{"pr": "a/b#1", "body": "text", "resolve": true, "sent": map[string]string{"url": "u"}, "held": "too old", "held_at": now.Format(time.RFC3339)})}
+	prunePosts(posts, now)
+	if half := model.ObjectOf(posts["half"]); half["body"] != nil || half["held"] == nil {
+		t.Errorf("its text was sent, its resolve is held: %s", posts["half"])
+	}
+	var week, big model.Post
+	if err := json.Unmarshal(posts["week"], &week); err != nil || week.Body != "text" || week.Held == "" {
+		t.Errorf("a week: %s (%v)", posts["week"], err)
+	}
+	if posts["month"] != nil {
+		t.Errorf("a month: %s", posts["month"])
+	}
+	if err := json.Unmarshal(posts["big"], &big); err != nil || big.HasBody() || big.Held != "" || !strings.Contains(big.Refused, "its text was dropped") {
+		t.Errorf("over the limit: %.200s (%v)", posts["big"], err)
 	}
 }
 

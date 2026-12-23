@@ -135,8 +135,28 @@ write landed before any follow of it could see it, and a quiet PR may never move
 
 ## The outbox
 
-A seat writes `post.<id>` on its form; `FlushOutbox` posts what was written since the watermark and returns the receipts for the
-round's one patch, moving the watermark. On any read failure it moves nothing. The core authorizes every post (`Authorize`); only
+A seat writes `post.<id>` on its critic's form (`ebac post`, or by hand). Every round `FlushOutbox` takes each unfinished post on it as
+far as it goes and returns the receipts for the round's one patch. A post is judged because it is unfinished, never because its form
+changed: the same error twice changes nothing on the form. Posts without an error go first, so failing ones do not take the round's
+writes from new ones. On any read failure it moves nothing.
+
+**Only a young post is sent by itself** (`outboxAge`, `PostLife`: 24 hours). An unfinished post may have stood on a form for days, while
+ebacd was off or under an ebac that never tried it again.
+
+- A known age decides: the post's `at`, which `ebac post` writes, else the time in the id it gives by default. Over a day old: held. A
+  time in the future counts as not known.
+- A post with no known age goes when a seat wrote it since the last look at the outbox (`outbox_watermark`: one of its own fields
+  changed, not a receipt) and that look (`outbox_at`) is itself less than a day old. The time of the look becomes its `at`, so it can be
+  tried again. Otherwise it is held: after a day or more without ebacd, when figaro no longer has the changes, and in the first round
+  after an update from an ebac that wrote no `outbox_at`.
+  A write of the whole post key does not show which post is new, so a post without a known age in it is held too.
+- **Held is not refused.** `held` says why and gives the one command that sends the post after all; `held_at` says since when. It does
+  not change from round to round, and a held post takes none of the round's writes. The command sets the post's `at` to now: the same
+  post, young again, goes in the next round under the same marker, so running it twice sends once. A held post without a known age also
+  goes once its text or target is changed by hand.
+- A post whose marker is on its pull request did go out: it is told as sent, not held.
+
+The core authorizes every post (`Authorize`); only
 authorized posts reach the plugin (`plugin.OpPost`), which takes them as far as they go upstream and returns their receipt fields.
 A plugin failure is every post's error for this round and each is retried next round.
 
@@ -147,8 +167,7 @@ A plugin failure is every post's error for this round and each is retried next r
 - **Pacing.** `MaxForgeWritesPerRound` (10) caps the forge writes one critic sends in a round: a reply or comment, a reaction and a
   resolve are each one write, one GraphQL point each on the account's shared hourly bucket. A seat that queues a batch drains it over
   the next rounds. `paceWrites` keeps in `todo`, in order, the posts that fit and returns the ids it held back. A held post stays
-  queued (never refused, never terminal): its receipt (`post.<id>.paced`) is a new write on the form, so the next round's outbox delta
-  carries it again. A keel critic writes to keel, never the forge: not paced.
+  queued (never refused, never terminal) with the receipt `post.<id>.paced`, and the next round judges it again. A keel critic writes to keel, never the forge: not paced.
 - **Keel posts.** `authorizeKeel`: a reply (`reply_to`), a new thread on a file line (`path` and `line`, optional `rev`) and resolve
   (`reply_to`). Keel has no reviews, events or reactions, and the writing seat must be named: keel's endpoint stamps every comment with
   it. Keel is internal, so a keel thread may name internal tools, roles and nodes: the internal-term scrub guards only text bound for
@@ -160,7 +179,8 @@ A plugin failure is every post's error for this round and each is retried next r
   one), the pacing note and, once terminal, `done_at`. `prunePosts` drops finished posts whose receipt is older than `postKeep` (15 min)
   and strips a sent post's body, because the forge has it. A post that ended unsent (refused, or given up after its attempts) keeps its
   text for `unsentKeep` (48 h): the form has the only copy. A form keeps `unsentBytes` (48 KiB) of such texts, the newest first; one that does not fit is dropped,
-  and its receipt says so for `droppedKeep` (30 days).
+  and its receipt says so for `droppedKeep` (30 days). A held post keeps its text for `heldKeep` (30 days), under the
+  same limit, and is then gone.
 
 ## Refused state writes
 

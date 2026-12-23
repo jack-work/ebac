@@ -19,6 +19,8 @@ import (
 	"github.com/jack-work/jkrpc"
 )
 
+const formVersion = 7
+
 type Angelus struct {
 	Sock string
 
@@ -34,7 +36,10 @@ type Angelus struct {
 	Refuse map[string]string
 	// Forms answers figaro.form on these ids with this snapshot (a JSON
 	// object of the form's keys); any other id answers a critic named for it.
+	// Every form is at formVersion, and a read since it answers the patches
+	// in Since.
 	Forms map[string]string
+	Since map[string][]rpc.FormVersionedPatch
 
 	mu        sync.Mutex
 	calls     map[string]int // method -> calls
@@ -105,6 +110,10 @@ func (a *Angelus) serve(c net.Conn) {
 			a.mu.Lock()
 			a.reads[id]++
 			a.mu.Unlock()
+			var req rpc.FormRequest
+			if json.Unmarshal(p, &req) == nil && req.Since == formVersion {
+				return rpc.FormResponse{Version: formVersion, Delta: true, Patches: a.Since[id]}, nil
+			}
 			if snap, ok := a.Forms[id]; ok {
 				return json.RawMessage(fmt.Sprintf(`{"snapshot":%s,"version":7}`, snap)), nil
 			}

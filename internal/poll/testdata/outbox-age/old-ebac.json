@@ -1,0 +1,11 @@
+{
+  "about": "The post key of a pull request critic's form around the last round of an ebac at fc3bf1db: before that round and after its receipts. Written from postReceipt, model.Post and SaveRound of fc3bf1db: a failed send leaves error and attempts, a held one paced, and no post says when it was queued.",
+  "before": {
+    "failed": {"pr": "acme/widget#1", "body": "a reply from last week", "reply_to": "PRRT_1"},
+    "never-tried": {"pr": "acme/widget#1", "body": "a comment from last week"}
+  },
+  "after": {
+    "failed": {"pr": "acme/widget#1", "body": "a reply from last week", "reply_to": "PRRT_1", "error": "gh api graphql: HTTP 502", "attempts": 1},
+    "never-tried": {"pr": "acme/widget#1", "body": "a comment from last week", "paced": "2026-12-15T09:00:00Z: held for the next round, 1 post(s) over the 10 forge writes a round"}
+  }
+}

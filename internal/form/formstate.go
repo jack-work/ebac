@@ -747,6 +747,7 @@ const postKeep = 15 * time.Minute
 
 const (
 	unsentKeep  = 48 * time.Hour
+	heldKeep    = 30 * 24 * time.Hour
 	droppedKeep = 30 * 24 * time.Hour
 	unsentBytes = 48 * 1024
 )
@@ -758,17 +759,41 @@ const (
 // A post that ended unsent (refused, or given up) is the only copy of its text:
 // it stays whole for unsentKeep. A form keeps unsentBytes of such texts, the
 // newest first; one that does not fit is dropped (dropText), and its receipt
-// says so for droppedKeep. Unfinished posts stay whole.
+// says so for droppedKeep. A held post
+// (Post.Held) stays for heldKeep, under the same limit. Any other unfinished
+// post stays whole.
 func prunePosts(posts map[string]json.RawMessage, now time.Time) bool {
 	var unsent []unsentText
 	pruned := false
+	strip := func(id string) {
+		obj := model.ObjectOf(posts[id])
+		if _, has := obj["body"]; has {
+			delete(obj, "body")
+			posts[id] = model.MustJSON(obj)
+			pruned = true
+		}
+	}
 	for id, raw := range posts {
 		var p struct {
 			model.Post
 			DoneAt      string `json:"done_at"`
 			TextDropped bool   `json:"text_dropped"`
 		}
-		if json.Unmarshal(raw, &p) != nil || !p.Post.Terminal() {
+		if json.Unmarshal(raw, &p) != nil {
+			continue
+		}
+		if since, err := time.Parse(time.RFC3339, p.HeldAt); err == nil && !p.Post.Terminal() {
+			if now.Sub(since) >= heldKeep {
+				delete(posts, id)
+				pruned = true
+			} else if p.Sent != nil {
+				strip(id)
+			} else if p.HasBody() {
+				unsent = append(unsent, unsentText{id, since})
+			}
+			continue
+		}
+		if !p.Post.Terminal() {
 			continue
 		}
 		lost, keep := p.HasBody() && p.Sent == nil, postKeep
@@ -788,12 +813,7 @@ func prunePosts(posts map[string]json.RawMessage, now time.Time) bool {
 			unsent = append(unsent, unsentText{id, t})
 			continue
 		}
-		obj := model.ObjectOf(raw)
-		if _, has := obj["body"]; has {
-			delete(obj, "body")
-			posts[id] = model.MustJSON(obj)
-			pruned = true
-		}
+		strip(id)
 	}
 	return capUnsent(posts, unsent, now) || pruned
 }
@@ -831,6 +851,8 @@ func dropText(raw json.RawMessage, now time.Time) json.RawMessage {
 		why = refused + "; " + why
 	}
 	delete(obj, "body")
+	delete(obj, "held")
+	delete(obj, "held_at")
 	obj["refused"], obj["text_dropped"], obj["done_at"] = model.MustJSON(why), json.RawMessage("true"), model.MustJSON(now.UTC().Format(time.RFC3339))
 	return model.MustJSON(obj)
 }

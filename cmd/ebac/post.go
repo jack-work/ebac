@@ -56,7 +56,7 @@ func cmdPost(ctx context.Context, g globals, args []string) error {
 		return fmt.Errorf("refused: the body is not valid UTF-8")
 	}
 	if *id == "" {
-		*id = poll.NewPostID(time.Now())
+		*id = model.NewPostID(time.Now())
 	}
 	if err := poll.ValidPostID(*id); err != nil {
 		return err
@@ -74,7 +74,7 @@ func cmdPost(ctx context.Context, g globals, args []string) error {
 		return err
 	}
 	post := &model.Post{PR: *pr, Body: string(body), ReplyTo: *replyTo, Path: *path, Line: *line, Event: strings.ToUpper(*event), Resolve: *resolve, React: *react,
-		Rev: *rev, ByAria: *byAria, ByRole: *byRole}
+		Rev: *rev, At: time.Now().UTC().Format(time.RFC3339), ByAria: *byAria, ByRole: *byRole}
 	if w.Mode == model.ModeKeel {
 		if err := keelWriter(ctx, g, st, post); err != nil {
 			return err

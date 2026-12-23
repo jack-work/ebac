@@ -160,9 +160,11 @@ type Runtime struct {
 	// last wrote.
 	Roster json.RawMessage `json:"roster,omitempty"`
 
-	// OutboxWatermark is the form version up to which every post has
-	// reached an end (outbox.go).
+	// OutboxWatermark is the form version at the last look at the outbox.
 	OutboxWatermark uint64 `json:"outbox_watermark,omitempty"`
+	// OutboxAt is when the outbox was last read, written with OutboxWatermark:
+	// what is new since the watermark is no older than this.
+	OutboxAt time.Time `json:"outbox_at,omitzero"`
 
 	// GoneStreak counts consecutive "not found" rounds per PR key.
 	GoneStreak map[string]int `json:"gone_streak,omitempty"`

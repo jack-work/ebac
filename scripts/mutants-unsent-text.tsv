@@ -6,3 +6,6 @@ UT4-dropped-in-silence	internal/form/formstate.go	why = refused + "; " + why	why
 UT5-the-word-goes-soon	internal/form/formstate.go	keep = droppedKeep	keep = postKeep	./internal/form	^TestAnUnsentPostKeepsItsText$
 UT6-the-dropped-one-counts	internal/form/formstate.go	if n := len(posts[u.id]); total+n <= unsentBytes {\n\t\t\ttotal += n	n := len(posts[u.id])\n\t\ttotal += n\n\t\tif total <= unsentBytes {	./internal/form	^TestAnUnsentPostKeepsItsText$
 UT7-the-oldest-first-on-a-tie	internal/form/formstate.go	return unsent[i].id > unsent[j].id	return unsent[i].id < unsent[j].id	./internal/form	^TestAnUnsentPostKeepsItsText$
+UT8-held-for-ever	internal/form/formstate.go	if now.Sub(since) >= heldKeep {	if false {	./internal/form	^TestAHeldPostStaysAMonth$
+UT9-held-has-no-limit	internal/form/formstate.go	unsent = append(unsent, unsentText{id, since})	_ = id	./internal/form	^TestAHeldPostStaysAMonth$
+UT10-a-held-post-keeps-a-sent-text	internal/form/formstate.go	} else if p.Sent != nil {\n\t\t\t\tstrip(id)\n	} else if p.Sent != nil {\n	./internal/form	^TestAHeldPostStaysAMonth$

@@ -176,6 +176,7 @@ func TestLiveSaveIsOnePatchThatKeepsSeatKeys(t *testing.T) {
 
 func writePost(t *testing.T, st *form.Store, w *model.Critic, id string, p model.Post) {
 	t.Helper()
+	p.At = time.Now().UTC().Format(time.RFC3339)
 	err := st.Commit(context.Background(), w.FormID, func(cur map[string]json.RawMessage, _ form.EbacState) (map[string]json.RawMessage, []string) {
 		posts := model.ObjectOf(cur["post"])
 		posts[id] = model.MustJSON(p)

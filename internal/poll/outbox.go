@@ -7,7 +7,6 @@ import (
 	"regexp"
 	"slices"
 	"sort"
-	"strconv"
 	"strings"
 	"time"
 
@@ -29,10 +28,6 @@ func ValidPostID(id string) error {
 		}
 	}
 	return nil
-}
-
-func NewPostID(now time.Time) string {
-	return "p" + strconv.FormatInt(now.UnixNano(), 36)
 }
 
 func Authorize(w *model.Critic, snap *model.Snapshot, me string, p *model.Post) string {
@@ -134,9 +129,8 @@ func forgeWrites(p *model.Post) int {
 
 // paceWrites keeps in todo, in order, the posts whose forge writes fit under
 // MaxForgeWritesPerRound and returns the ids it held back, in order. A held
-// post stays queued (never refused, never terminal): its receipt
-// (post.<id>.paced) is a new write on the form, so the next round's outbox
-// delta carries it again.
+// post stays queued (never refused, never terminal), and the next round judges
+// it again.
 func paceWrites(w *model.Critic, order []string, todo map[string]*model.Post) []string {
 	if w.Mode == model.ModeKeel {
 		return nil
@@ -199,11 +193,27 @@ func postReceipt(post *model.Post, alarm json.RawMessage, hadError bool, paced s
 	return r
 }
 
-// FlushOutbox posts what the seat wrote since the watermark and returns the
-// receipts for the round's one patch, and moves the watermark in w. On any
-// read failure it moves nothing. The core authorizes every post; only
-// authorized posts reach the plugin (plugin.OpPost), which takes them as far
-// as they go upstream and returns their receipt fields.
+func unfinished(posts map[string]*model.Post) []string {
+	var fresh, failed []string
+	for id, post := range posts {
+		switch {
+		case post == nil || post.Terminal():
+		case post.Error != "":
+			failed = append(failed, id)
+		default:
+			fresh = append(fresh, id)
+		}
+	}
+	sort.Strings(fresh)
+	sort.Strings(failed)
+	return append(fresh, failed...)
+}
+
+// FlushOutbox takes every unfinished post on the form as far as it goes this
+// round and returns the receipts for the round's one patch, and moves the
+// watermark in w. On any read failure it moves nothing. The core authorizes
+// every post; only authorized posts reach the plugin (plugin.OpPost), which
+// takes them as far as they go upstream and returns their receipt fields.
 func (p *Poller) FlushOutbox(ctx context.Context, w *model.Critic, snap *model.Snapshot) form.Receipts {
 	acks := form.Receipts{}
 	c, err := p.Fig.Node(ctx, w.FormID)
@@ -226,43 +236,21 @@ func (p *Poller) FlushOutbox(ctx context.Context, w *model.Critic, snap *model.S
 		fmt.Fprintf(p.Out, "%s: outbox unparseable: %v\n", w.Name, err)
 		return acks
 	}
-	ids := map[string]bool{}
-	if since.Delta {
-		for _, vp := range since.Patches {
-			for _, e := range vp.Patch.Entries() {
-				if rest, ok := strings.CutPrefix(e.Key, "post."); ok {
-					ids[strings.SplitN(rest, ".", 2)[0]] = true
-				} else if e.Key == "post" {
-					for id := range posts {
-						ids[id] = true
-					}
-				}
-			}
-		}
-	} else {
-		for id := range posts {
-			ids[id] = true
-		}
-	}
-	sorted := make([]string, 0, len(ids))
-	for id := range ids {
-		sorted = append(sorted, id)
-	}
-	sort.Strings(sorted)
-
+	now := time.Now().UTC()
+	age := outboxAge{written: writtenPosts(since), since: w.Runtime.OutboxAt, now: now}
 	todo := map[string]*model.Post{}
 	hadError := map[string]bool{}
+	hadHeld := map[string]bool{}
 	alarms := map[string]json.RawMessage{}
 	var wakes []plugin.Ping
 	var order []string
-	for _, id := range sorted {
+	for _, id := range unfinished(posts) {
 		post := posts[id]
-		if post == nil || post.Terminal() {
-			continue
-		}
-		hadError[id] = post.Error != ""
+		hadError[id], hadHeld[id] = post.Error != "", post.Held != ""
 		if err := ValidPostID(id); err != nil {
 			post.Refused = err.Error()
+		} else if why := age.hold(id, post); why != "" {
+			holdPost(w, snap, p.Me, id, post, why, now)
 		} else if why := Authorize(w, snap, p.Me, post); why != "" {
 			post.Refused = why
 		} else if why, alarm, wake := approveGate(w, snap, id, post, time.Now().UTC()); why != "" {
@@ -277,7 +265,6 @@ func (p *Poller) FlushOutbox(ctx context.Context, w *model.Critic, snap *model.S
 		}
 		order = append(order, id)
 	}
-	now := time.Now().UTC()
 	paced := map[string]string{}
 	if held := paceWrites(w, order, todo); len(held) > 0 {
 		for _, id := range held {
@@ -289,8 +276,17 @@ func (p *Poller) FlushOutbox(ctx context.Context, w *model.Critic, snap *model.S
 	for _, id := range order {
 		post := posts[id]
 		r := postReceipt(post, alarms[id], hadError[id], paced[id], now)
+		if at, ok := age.dated[id]; ok {
+			r["at"] = model.MustJSON(at.UTC().Format(time.RFC3339))
+		}
+		if post.Held != "" || hadHeld[id] {
+			r["held"], r["held_at"] = model.MustJSON(post.Held), model.MustJSON(post.HeldAt)
+		}
 		acks[id] = r
 		switch {
+		case post.Held != "" && hadHeld[id]:
+		case post.Held != "":
+			fmt.Fprintf(p.Out, "%s: held %s: %s\n", w.Name, id, post.Held)
 		case paced[id] != "":
 			fmt.Fprintf(p.Out, "%s: post %s paced to the next round\n", w.Name, id)
 		case post.Refused != "":
@@ -309,7 +305,7 @@ func (p *Poller) FlushOutbox(ctx context.Context, w *model.Critic, snap *model.S
 			fmt.Fprintf(p.Out, "%s: posted %s -> %s%s\n", w.Name, id, url, res)
 		}
 	}
-	w.Runtime.OutboxWatermark = since.Version
+	w.Runtime.OutboxWatermark, w.Runtime.OutboxAt = since.Version, now
 	// One wake per blocked approval: a refused post is terminal, never
 	// judged again.
 	p.sendPings(ctx, w, wakes)
