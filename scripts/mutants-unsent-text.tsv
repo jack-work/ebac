@@ -1,0 +1,8 @@
+# a post that ended unsent keeps its text: id file old new package test-regex
+UT1-refused-loses-its-text	internal/form/formstate.go	lost, keep := p.HasBody() && p.Sent == nil, postKeep	lost, keep := false, postKeep	./internal/form	^TestAnUnsentPostKeepsItsText$
+UT2-no-byte-limit	internal/form/formstate.go	total+n <= unsentBytes {	true {	./internal/form	^TestAnUnsentPostKeepsItsText$
+UT3-sent-text-kept	internal/form/formstate.go	lost, keep := p.HasBody() && p.Sent == nil, postKeep	lost, keep := p.HasBody(), postKeep	./internal/form	^TestAnUnsentPostKeepsItsText$
+UT4-dropped-in-silence	internal/form/formstate.go	why = refused + "; " + why	why = refused	./internal/form	^TestAnUnsentPostKeepsItsText$
+UT5-the-word-goes-soon	internal/form/formstate.go	keep = droppedKeep	keep = postKeep	./internal/form	^TestAnUnsentPostKeepsItsText$
+UT6-the-dropped-one-counts	internal/form/formstate.go	if n := len(posts[u.id]); total+n <= unsentBytes {\n\t\t\ttotal += n	n := len(posts[u.id])\n\t\ttotal += n\n\t\tif total <= unsentBytes {	./internal/form	^TestAnUnsentPostKeepsItsText$
+UT7-the-oldest-first-on-a-tie	internal/form/formstate.go	return unsent[i].id > unsent[j].id	return unsent[i].id < unsent[j].id	./internal/form	^TestAnUnsentPostKeepsItsText$

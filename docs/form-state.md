@@ -179,8 +179,9 @@ re-touching an old item's `at`, `url` or `kind` re-sends it to every studier.
 ## Posts
 
 `prunePosts` drops finished posts whose receipt is older than `postKeep` (15 min), or that finished before
-receipts carried `done_at`. A finished post kept for its receipt loses its body: the forge has it, and a reply
-burst of full bodies fills the form. Unfinished posts stay whole.
+receipts carried `done_at`. A sent post kept for its receipt loses its body: the forge has it, and a reply
+burst of full bodies fills the form. A post that ended unsent stays whole for `unsentKeep` (48 h);
+what does not fit into `unsentBytes` (48 KiB), the newest first, loses its text and says so. Unfinished posts stay whole.
 
 ## The census
 

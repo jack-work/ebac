@@ -80,6 +80,70 @@ func TestPrunePostsKeepsUnfinishedAndRecent(t *testing.T) {
 	}
 }
 
+// A post that ended without being sent keeps its text for two days, since the form is the only place that has it. Past
+// the byte limit the oldest lose theirs, and say so for thirty days. RED if a refused post loses its text while its
+// receipt says to queue it again, or if a text goes in silence.
+func TestAnUnsentPostKeepsItsText(t *testing.T) {
+	now := time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC)
+	post := func(age time.Duration, body string, extra map[string]any) json.RawMessage {
+		m := map[string]any{"pr": "a/b#1", "done_at": now.Add(-age).Format(time.RFC3339)}
+		if body != "" {
+			m["body"] = body
+		}
+		for k, v := range extra {
+			m[k] = v
+		}
+		return model.MustJSON(m)
+	}
+	refused, given := map[string]any{"refused": "no"}, map[string]any{"attempts": 5, "error": "no route"}
+	sentThenRefused := map[string]any{"sent": map[string]string{"url": "u"}, "refused": "resolve refused"}
+	dropped := map[string]any{"refused": "no; its text was dropped", "text_dropped": true}
+	big := strings.Repeat("x", 20*1024)
+	const whole, stripped, told = "whole", "stripped", "told"
+	for _, c := range []struct {
+		description string
+		posts       map[string]json.RawMessage
+		want        map[string]string
+	}{
+		{"refused an hour ago", map[string]json.RawMessage{"p": post(time.Hour, "text", refused)}, map[string]string{"p": whole}},
+		{"given up an hour ago", map[string]json.RawMessage{"p": post(time.Hour, "text", given)}, map[string]string{"p": whole}},
+		{"refused two days ago: gone", map[string]json.RawMessage{"p": post(48*time.Hour, "text", refused)}, nil},
+		{"its text was sent, then the resolve refused", map[string]json.RawMessage{"p": post(time.Minute, "text", sentThenRefused)}, map[string]string{"p": stripped}},
+		{"three of 20 KB: the oldest loses its text and says so", map[string]json.RawMessage{
+			"new": post(time.Minute, big, refused), "mid": post(time.Hour, big, refused), "old": post(2*time.Hour, big, refused)},
+			map[string]string{"new": whole, "mid": whole, "old": told}},
+		{"three of 20 KB that ended in the same second: the smallest id, the oldest, loses its text", map[string]json.RawMessage{
+			"p1": post(time.Hour, big, refused), "p2": post(time.Hour, big, refused), "p3": post(time.Hour, big, refused)},
+			map[string]string{"p1": told, "p2": whole, "p3": whole}},
+		{"one of 60 KB does not fit, the older small one stays", map[string]json.RawMessage{
+			"new": post(time.Minute, strings.Repeat("x", 60*1024), refused), "old": post(time.Hour, "text", refused)}, map[string]string{"new": told, "old": whole}},
+		{"told a week ago that its text was dropped", map[string]json.RawMessage{"p": post(7*24*time.Hour, "", dropped)}, map[string]string{"p": told}},
+		{"told a month ago: gone", map[string]json.RawMessage{"p": post(30*24*time.Hour, "", dropped)}, nil},
+	} {
+		prunePosts(c.posts, now)
+		if len(c.posts) != len(c.want) {
+			t.Errorf("%s: %d posts left, want %d", c.description, len(c.posts), len(c.want))
+		}
+		for id, want := range c.want {
+			var p model.Post
+			if err := json.Unmarshal(c.posts[id], &p); err != nil {
+				t.Errorf("%s: post %s: %v", c.description, id, err)
+				continue
+			}
+			got := stripped
+			switch {
+			case p.HasBody():
+				got = whole
+			case strings.Contains(p.Refused, "its text was dropped"):
+				got = told
+			}
+			if got != want || !p.Terminal() {
+				t.Errorf("%s: post %s is %s, want %s: %.200s", c.description, id, got, want, c.posts[id])
+			}
+		}
+	}
+}
+
 func TestPostKeepIsFifteenMinutes(t *testing.T) {
 	now := time.Date(2026, 10, 21, 2, 0, 0, 0, time.UTC)
 	posts := map[string]json.RawMessage{

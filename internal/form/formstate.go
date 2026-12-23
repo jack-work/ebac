@@ -745,34 +745,94 @@ func nextBoard(cur form.Snapshot, set map[string]json.RawMessage, remove []strin
 // postKeep is how long a finished post stays on the form after its receipt.
 const postKeep = 15 * time.Minute
 
+const (
+	unsentKeep  = 48 * time.Hour
+	droppedKeep = 30 * 24 * time.Hour
+	unsentBytes = 48 * 1024
+)
+
 // prunePosts drops finished posts whose receipt is older than postKeep, or
 // that finished before receipts carried done_at. A finished post kept for its
-// receipt loses its body: the forge has it, and a reply burst of full bodies
-// filled the form (ledger-front, 81 posts, 53 KB, 2026-11-17). Unfinished
-// posts stay whole.
+// receipt loses its body once it was sent: the forge has it, and a reply burst
+// of full bodies filled the form (ledger-front, 81 posts, 53 KB, 2026-11-17).
+// A post that ended unsent (refused, or given up) is the only copy of its text:
+// it stays whole for unsentKeep. A form keeps unsentBytes of such texts, the
+// newest first; one that does not fit is dropped (dropText), and its receipt
+// says so for droppedKeep. Unfinished posts stay whole.
 func prunePosts(posts map[string]json.RawMessage, now time.Time) bool {
+	var unsent []unsentText
 	pruned := false
 	for id, raw := range posts {
 		var p struct {
 			model.Post
-			DoneAt string `json:"done_at"`
+			DoneAt      string `json:"done_at"`
+			TextDropped bool   `json:"text_dropped"`
 		}
 		if json.Unmarshal(raw, &p) != nil || !p.Post.Terminal() {
 			continue
 		}
-		if t, err := time.Parse(time.RFC3339, p.DoneAt); err == nil && now.Sub(t) < postKeep {
-			obj := model.ObjectOf(raw)
-			if _, has := obj["body"]; has {
-				delete(obj, "body")
-				posts[id] = model.MustJSON(obj)
-				pruned = true
-			}
+		lost, keep := p.HasBody() && p.Sent == nil, postKeep
+		switch {
+		case p.TextDropped:
+			keep = droppedKeep
+		case lost:
+			keep = unsentKeep
+		}
+		t, err := time.Parse(time.RFC3339, p.DoneAt)
+		if err != nil || now.Sub(t) >= keep {
+			delete(posts, id)
+			pruned = true
 			continue
 		}
-		delete(posts, id)
-		pruned = true
+		if lost {
+			unsent = append(unsent, unsentText{id, t})
+			continue
+		}
+		obj := model.ObjectOf(raw)
+		if _, has := obj["body"]; has {
+			delete(obj, "body")
+			posts[id] = model.MustJSON(obj)
+			pruned = true
+		}
 	}
-	return pruned
+	return capUnsent(posts, unsent, now) || pruned
+}
+
+type unsentText struct {
+	id    string
+	since time.Time
+}
+
+func capUnsent(posts map[string]json.RawMessage, unsent []unsentText, now time.Time) (dropped bool) {
+	sort.Slice(unsent, func(i, j int) bool {
+		if !unsent[i].since.Equal(unsent[j].since) {
+			return unsent[i].since.After(unsent[j].since)
+		}
+		return unsent[i].id > unsent[j].id
+	})
+	total := 0
+	for _, u := range unsent {
+		if n := len(posts[u.id]); total+n <= unsentBytes {
+			total += n
+			continue
+		}
+		posts[u.id] = dropText(posts[u.id], now)
+		dropped = true
+	}
+	return dropped
+}
+
+func dropText(raw json.RawMessage, now time.Time) json.RawMessage {
+	obj := model.ObjectOf(raw)
+	var refused string
+	_ = json.Unmarshal(obj["refused"], &refused)
+	why := fmt.Sprintf("its text was dropped at %s: this form keeps at most %d KiB of unsent texts, the newest first, and this one did not fit", now.UTC().Format(time.RFC3339), unsentBytes/1024)
+	if refused != "" {
+		why = refused + "; " + why
+	}
+	delete(obj, "body")
+	obj["refused"], obj["text_dropped"], obj["done_at"] = model.MustJSON(why), json.RawMessage("true"), model.MustJSON(now.UTC().Format(time.RFC3339))
+	return model.MustJSON(obj)
 }
 
 // FormStateBudget caps a form's whole state under figaro's default segment

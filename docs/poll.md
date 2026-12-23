@@ -158,7 +158,9 @@ A plugin failure is every post's error for this round and each is retried next r
   unchecked); a role no longer held, or resolving to another form, refuses it.
 - **Receipts.** `postReceipt` is the receipt fields of one judged post: what the forge did, its alarm, its error (also clearing a past
   one), the pacing note and, once terminal, `done_at`. `prunePosts` drops finished posts whose receipt is older than `postKeep` (15 min)
-  and strips a finished post's body, because the forge has it.
+  and strips a sent post's body, because the forge has it. A post that ended unsent (refused, or given up after its attempts) keeps its
+  text for `unsentKeep` (48 h): the form has the only copy. A form keeps `unsentBytes` (48 KiB) of such texts, the newest first; one that does not fit is dropped,
+  and its receipt says so for `droppedKeep` (30 days).
 
 ## Refused state writes
 
